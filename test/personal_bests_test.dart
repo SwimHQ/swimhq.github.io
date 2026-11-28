@@ -112,4 +112,17 @@ void main() {
       'bea 6500',
     ]);
   });
+
+  test('team bests: swimmers on the same time share a place', () {
+    final results = [
+      swim('a', 'free', 50, 2650, swimmer: 'ana'),
+      swim('b', 'free', 50, 2750, swimmer: 'bea'),
+      swim('c', 'free', 50, 2750, swimmer: 'cy'),
+      swim('d', 'free', 50, 2800, swimmer: 'dee'),
+    ];
+    final ranking = teamRanking(results, [
+      for (final id in ['ana', 'bea', 'cy', 'dee']) swimmer(id),
+    ]);
+    expect(ranking.map((t) => t.place), [1, 2, 2, 3]);
+  });
 }

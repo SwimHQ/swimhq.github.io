@@ -171,7 +171,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text('Nobody yet.'),
           ),
-        for (final s in highest) _swimmerTile(s, scheme),
+        for (final (i, s) in highest.indexed) _swimmerTile(s, scheme, i + 1),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text('Lowest attendance', style: text.titleSmall),
@@ -181,7 +181,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Text('Nobody yet.'),
           ),
-        for (final s in lowest) _swimmerTile(s, scheme),
+        for (final (i, s) in lowest.indexed) _swimmerTile(s, scheme, i + 1),
         if (data.swimmers.length > highest.length + lowest.length)
           SeeAllButton(
             count: data.swimmers.length,
@@ -189,7 +189,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             page: Column(
               children: [
                 // Highest first, like the list above.
-                for (final s in data.swimmers.reversed) _swimmerTile(s, scheme),
+                for (final (i, s) in data.highestFirst.indexed)
+                  _swimmerTile(s, scheme, i + 1),
               ],
             ),
           ),
@@ -206,8 +207,12 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
     );
   }
 
-  Widget _swimmerTile(AttendanceRate s, ColorScheme scheme) => _RateTile(
+  /// [rank] is the swimmer's place in the list (1, 2, 3...), shown in the
+  /// circle so it isn't mistaken for their group's level.
+  Widget _swimmerTile(AttendanceRate s, ColorScheme scheme, int rank) =>
+      _RateTile(
     rate: s,
+    rank: rank,
     subtitle: [
       if (s.groupName != null) s.groupName!,
       _marks(s.summary),
@@ -240,11 +245,13 @@ class _RateTile extends StatelessWidget {
   const _RateTile({
     required this.rate,
     required this.subtitle,
+    this.rank,
     this.colour,
     this.onTap,
   });
   final AttendanceRate rate;
   final String subtitle;
+  final int? rank; // swimmers: place in the list; groups: null (level badge)
   final Color? colour;
   final VoidCallback? onTap;
 
@@ -253,7 +260,14 @@ class _RateTile extends StatelessWidget {
     final percent = rate.summary.percent;
     return ListTile(
       dense: true,
-      leading: LevelBadge(level: rate.level, colour: rate.colour),
+      leading: rank == null
+          ? LevelBadge(level: rate.level, colour: rate.colour)
+          : CircleAvatar(
+              radius: 16,
+              backgroundColor:
+                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: Text('$rank'),
+            ),
       title: Text(rate.name),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

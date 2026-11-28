@@ -189,12 +189,12 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
                   }
                   return Column(
                     children: [
-                      for (final (i, t) in ranking.indexed)
+                      for (final t in ranking)
                         ListTile(
                           dense: true,
                           leading: CircleAvatar(
                             radius: 14,
-                            child: Text('${i + 1}'),
+                            child: Text('${t.place}'),
                           ),
                           title: Text(t.swimmer.fullName),
                           trailing: Text(
