@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../brand/swimhq_logo.dart';
 import '../models.dart';
+import '../notifications/notification_bell.dart';
+import '../notifications/push_setup.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'family_screen.dart';
@@ -209,10 +211,15 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const SwimHQLogo(height: 28),
         actions: [
+          const NotificationBell(),
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
-            onPressed: () => _db.auth.signOut(),
+            onPressed: () async {
+              // This device stops getting your notifications.
+              await forgetThisDevice();
+              await _db.auth.signOut();
+            },
           ),
         ],
       ),

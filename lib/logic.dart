@@ -625,3 +625,21 @@ String coachesInCharge(List<String> fullNames) {
   if (names.length <= 1) return names.join();
   return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 }
+
+/// When a notification came, for people: "Just now", "5 min ago",
+/// "3 h ago", "Yesterday", "4 days ago", then the date ("26 Nov 2026").
+String timeAgo(DateTime when, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  final diff = n.difference(when);
+  if (diff.inMinutes < 1) return 'Just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) return '${diff.inHours} h ago';
+  final days = DateTime(
+    n.year,
+    n.month,
+    n.day,
+  ).difference(DateTime(when.year, when.month, when.day)).inDays;
+  if (days <= 1) return 'Yesterday';
+  if (days < 7) return '$days days ago';
+  return formatDate(when);
+}
