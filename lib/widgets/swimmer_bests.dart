@@ -89,101 +89,120 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         }
         final bests = personalBests(all, _course);
         final scheme = Theme.of(context).colorScheme;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity(horizontal: -2, vertical: -3),
-                ),
-                segments: [
-                  for (final c in courses)
-                    ButtonSegment(value: c, label: Text(courseShort(c))),
-                ],
-                selected: {_course},
-                onSelectionChanged: (s) => setState(() {
-                  _course = s.first;
-                  _courseChosen = true;
-                }),
-              ),
+        // Keep the list narrow on wide screens so the chevron stays
+        // close to the event and time.
+        return Align(
+          alignment: Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: _list(all, bests, scheme),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _list(
+    List<SwimResult> all,
+    List<SwimResult> bests,
+    ColorScheme scheme,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: SegmentedButton<String>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              visualDensity: VisualDensity(horizontal: -2, vertical: -3),
             ),
-            if (bests.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                child: Text(
-                  _isCoach
-                      ? 'No ${_course.toUpperCase()} times yet. '
-                            'Tap Add a time to enter one.'
-                      : 'No ${_course.toUpperCase()} times yet. Your '
-                            'coach adds times after meets and time trials.',
-                ),
-              ),
-            for (final b in bests)
-              ListTile(
-                dense: true,
-                title: Row(
-                  children: [
-                    Expanded(child: Text(b.event.label)),
-                    if (isNewPb(b))
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.tertiaryContainer,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            'NEW',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: scheme.onTertiaryContainer,
-                            ),
+            segments: [
+              for (final c in courses)
+                ButtonSegment(value: c, label: Text(courseShort(c))),
+            ],
+            selected: {_course},
+            onSelectionChanged: (s) => setState(() {
+              _course = s.first;
+              _courseChosen = true;
+            }),
+          ),
+        ),
+        if (bests.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 8,
+            ),
+            child: Text(
+              _isCoach
+                  ? 'No ${_course.toUpperCase()} times yet. '
+                        'Tap Add a time to enter one.'
+                  : 'No ${_course.toUpperCase()} times yet. Your '
+                        'coach adds times after meets and time trials.',
+            ),
+          ),
+        for (final b in bests)
+          ListTile(
+            dense: true,
+            title: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '${b.event.label} - '),
+                  TextSpan(
+                    text: formatSwimTime(b.timeCs),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (isNewPb(b))
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.tertiaryContainer,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'NEW',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: scheme.onTertiaryContainer,
                           ),
                         ),
                       ),
-                    Text(
-                      formatSwimTime(b.timeCs),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
                     ),
-                  ],
-                ),
-                subtitle: Text(
-                  '${b.meetName}  ·  ${formatDateRange(b.date, b.endDate)}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _openEvent(all, b.event),
+                ],
               ),
-            if (bests.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Text('NEW = best time set in the last 30 days.'),
-              ),
-            if (_isCoach)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: FilledButton.tonalIcon(
-                  onPressed: _add,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Add a time'),
-                ),
-              ),
-          ],
-        );
-      },
+            ),
+            subtitle: Text(
+              '(${b.meetName} - ${formatDateRange(b.date, b.endDate)})',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openEvent(all, b.event),
+          ),
+        if (bests.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text('NEW = best time set in the last 30 days.'),
+          ),
+        if (_isCoach)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: FilledButton.tonalIcon(
+              onPressed: _add,
+              icon: const Icon(Icons.add),
+              label: const Text('Add a time'),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -283,7 +302,7 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
                           : '  ${formatTimeDiff(r.timeCs - _swims.first.timeCs)}'),
                 ),
                 subtitle: Text(
-                  '${r.meetName}  ·  ${formatDateRange(r.date, r.endDate)}',
+                  '(${r.meetName} - ${formatDateRange(r.date, r.endDate)})',
                 ),
                 trailing: isCoach ? const Icon(Icons.edit_outlined) : null,
                 onTap: isCoach ? () => _open(result: r) : null,
