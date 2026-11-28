@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../hytek.dart' show nameKeyOf;
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -38,6 +39,7 @@ Future<Map<String, Swimmer>> addSwimmersFromResults(
   required List<NewSwimmerCandidate> candidates,
   required List<Group> groups,
   required DateTime? meetDate,
+  List<Swimmer> existing = const [],
 }) async {
   final added = await Navigator.of(context).push<Map<String, Swimmer>>(
     MaterialPageRoute(
@@ -46,6 +48,7 @@ Future<Map<String, Swimmer>> addSwimmersFromResults(
         candidates: candidates,
         groups: groups,
         meetDate: meetDate,
+        existing: existing,
       ),
     ),
   );
@@ -103,11 +106,16 @@ class _BulkAddScreen extends StatefulWidget {
     required this.candidates,
     required this.groups,
     required this.meetDate,
+    required this.existing,
   });
   final Membership club;
   final List<NewSwimmerCandidate> candidates;
   final List<Group> groups;
   final DateTime? meetDate;
+
+  /// The club's swimmers: the same name and birthday is the same swimmer,
+  /// so they are linked instead of added again.
+  final List<Swimmer> existing;
 
   @override
   State<_BulkAddScreen> createState() => _BulkAddScreenState();
@@ -170,31 +178,60 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
     }
     setState(() => _saving = true);
     final added = <String, Swimmer>{};
+    // Same name and birthday = same swimmer: link to the one already in
+    // the club, and add someone listed twice only once.
+    String same(String first, String last, DateTime b) =>
+        '${nameKeyOf(first, last)}|${dbDate(b)}';
+    final known = {
+      for (final s in widget.existing)
+        same(s.firstName, s.lastName, s.birthDate): s,
+    };
+    final toInsert = <String, List<_Row>>{};
+    var linked = 0;
+    for (final r in chosen) {
+      final k = same(r.first.text, r.last.text, r.birthDate!);
+      final already = known[k];
+      if (already != null) {
+        added[r.c.key] = already;
+        linked++;
+      } else {
+        toInsert.putIfAbsent(k, () => []).add(r);
+      }
+    }
+    final newCount = toInsert.length;
     final ok = await runAction(
       context,
       () async {
+        if (toInsert.isEmpty) return;
+        final groups = toInsert.values.toList();
         final inserted = await db
             .from('swimmers')
             .insert([
-              for (final r in chosen)
+              for (final g in groups)
                 {
                   'club_id': widget.club.clubId,
-                  'first_name': r.first.text.trim(),
-                  'last_name': r.last.text.trim(),
-                  'birth_date': dbDate(r.birthDate!),
-                  'gender': r.gender,
+                  'first_name': g.first.first.text.trim(),
+                  'last_name': g.first.last.text.trim(),
+                  'birth_date': dbDate(g.first.birthDate!),
+                  'gender': g.first.gender,
                   'current_group_id': _groupId,
                 },
             ])
             .select(swimmerColumns);
         // The rows come back in the order they were sent.
-        for (var i = 0; i < inserted.length && i < chosen.length; i++) {
-          added[chosen[i].c.key] = Swimmer.fromRow(inserted[i]);
+        for (var i = 0; i < inserted.length && i < groups.length; i++) {
+          final swimmer = Swimmer.fromRow(inserted[i]);
+          for (final r in groups[i]) {
+            added[r.c.key] = swimmer;
+          }
         }
       },
-      done:
-          '${chosen.length} ${chosen.length == 1 ? 'swimmer' : 'swimmers'} '
-          'added to the club.',
+      done: [
+        if (newCount > 0)
+          '$newCount ${newCount == 1 ? 'swimmer' : 'swimmers'} added to the club.',
+        if (linked > 0)
+          '$linked already in the club, so their times go to them.',
+      ].join(' '),
     );
     if (!mounted) return;
     setState(() => _saving = false);
