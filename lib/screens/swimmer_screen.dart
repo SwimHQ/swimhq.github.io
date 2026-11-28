@@ -7,6 +7,7 @@ import '../widgets/move_history.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_schedule.dart';
+import 'delete_swimmer_dialog.dart';
 import 'groups_screen.dart';
 import 'invite_dialog.dart';
 import 'move_sheet.dart';
@@ -184,6 +185,22 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
     if (ok) navigator.pop();
   }
 
+  Future<void> _delete(Swimmer s) async {
+    final yes = await confirmDeleteSwimmer(
+      context,
+      firstName: s.firstName,
+      fullName: s.fullName,
+    );
+    if (!yes || !mounted) return;
+    final navigator = Navigator.of(context);
+    final ok = await runAction(
+      context,
+      () => db.rpc('delete_swimmer', params: {'p_swimmer_id': s.id}),
+      done: '${s.fullName} deleted.',
+    );
+    if (ok) navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ClubData>(
@@ -215,14 +232,30 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
             actions: [
               if (club.isCoach)
                 PopupMenuButton<String>(
-                  onSelected: (v) =>
-                      v == 'edit' ? _edit(swimmer) : _markLeft(swimmer),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit details')),
-                    PopupMenuItem(
+                  onSelected: (v) => switch (v) {
+                    'edit' => _edit(swimmer),
+                    'left' => _markLeft(swimmer),
+                    _ => _delete(swimmer),
+                  },
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit details'),
+                    ),
+                    const PopupMenuItem(
                       value: 'left',
                       child: Text('Mark as left the club'),
                     ),
+                    if (club.isHeadCoach)
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete swimmer',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
             ],
