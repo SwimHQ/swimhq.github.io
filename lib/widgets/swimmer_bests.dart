@@ -64,20 +64,27 @@ class _SwimmerBestsState extends State<SwimmerBests> {
     if (changed && mounted) _refresh();
   }
 
-  Future<void> _openEvent(List<SwimResult> all, SwimEvent event) async {
+  Future<void> _openEvent(
+    List<SwimResult> all,
+    SwimEvent event,
+    String course,
+  ) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _EventSwimsScreen(
           club: widget.club,
           swimmer: widget.swimmer,
-          course: _course,
+          course: course,
           event: event,
-          swims: swimsIn(all, _course, event),
+          swims: swimsIn(all, course, event),
         ),
       ),
     );
     if (changed == true && mounted) _refresh();
   }
+
+  /// Screens at least this wide show LCM and SCM side by side.
+  static const _twoTablesWidth = 760.0;
 
   @override
   Widget build(BuildContext context) {
@@ -88,123 +95,174 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         if (all == null) {
           return LoadState(error: snapshot.error, onRetry: _refresh);
         }
-        final bests = personalBests(all, _course);
-        final scheme = Theme.of(context).colorScheme;
-        // Keep the list narrow on wide screens so the chevron stays
-        // close to the event and time.
-        return Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: _list(all, bests, scheme),
-          ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= _twoTablesWidth;
+            final footer = [
+              if (all.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Text('NEW = best time set in the last 30 days.'),
+                ),
+              if (_isCoach)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: FilledButton.tonalIcon(
+                    onPressed: _add,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add a time'),
+                  ),
+                ),
+            ];
+            if (wide) {
+              // Two tables side by side: LCM on the left, SCM on the right.
+              return Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1100),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final c in courses)
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      8,
+                                      16,
+                                      4,
+                                    ),
+                                    child: Text(
+                                      courseShort(c),
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleSmall,
+                                    ),
+                                  ),
+                                  const Divider(height: 1),
+                                  ..._rows(all, c),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      ...footer,
+                    ],
+                  ),
+                ),
+              );
+            }
+            // Phones: one table with an LCM / SCM switch.
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity(
+                        horizontal: -2,
+                        vertical: -3,
+                      ),
+                    ),
+                    segments: [
+                      for (final c in courses)
+                        ButtonSegment(value: c, label: Text(courseShort(c))),
+                    ],
+                    selected: {_course},
+                    onSelectionChanged: (s) => setState(() {
+                      _course = s.first;
+                      _courseChosen = true;
+                    }),
+                  ),
+                ),
+                ..._rows(all, _course),
+                ...footer,
+              ],
+            );
+          },
         );
       },
     );
   }
 
-  Widget _list(
-    List<SwimResult> all,
-    List<SwimResult> bests,
-    ColorScheme scheme,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+  /// One row per event for [course]: "50 Free - 29.90" with the meet and
+  /// date underneath.
+  List<Widget> _rows(List<SwimResult> all, String course) {
+    final bests = personalBests(all, course);
+    final scheme = Theme.of(context).colorScheme;
+    if (bests.isEmpty) {
+      return [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: SegmentedButton<String>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              visualDensity: VisualDensity(horizontal: -2, vertical: -3),
-            ),
-            segments: [
-              for (final c in courses)
-                ButtonSegment(value: c, label: Text(courseShort(c))),
-            ],
-            selected: {_course},
-            onSelectionChanged: (s) => setState(() {
-              _course = s.first;
-              _courseChosen = true;
-            }),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Text(
+            _isCoach
+                ? 'No ${course.toUpperCase()} times yet. '
+                      'Tap Add a time to enter one.'
+                : 'No ${course.toUpperCase()} times yet. Your '
+                      'coach adds times after meets and time trials.',
           ),
         ),
-        if (bests.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 8,
-            ),
-            child: Text(
-              _isCoach
-                  ? 'No ${_course.toUpperCase()} times yet. '
-                        'Tap Add a time to enter one.'
-                  : 'No ${_course.toUpperCase()} times yet. Your '
-                        'coach adds times after meets and time trials.',
-            ),
-          ),
-        for (final b in bests)
-          ListTile(
-            dense: true,
-            title: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: '${b.event.label} - '),
-                  TextSpan(
-                    text: formatSwimTime(b.timeCs),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
+      ];
+    }
+    return [
+      for (final b in bests)
+        ListTile(
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -3),
+          title: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${b.event.label} - '),
+                TextSpan(
+                  text: formatSwimTime(b.timeCs),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: [FontFeature.tabularFigures()],
                   ),
-                  if (isNewPb(b))
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Container(
-                        margin: const EdgeInsets.only(left: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.tertiaryContainer,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'NEW',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: scheme.onTertiaryContainer,
-                          ),
+                ),
+                if (isNewPb(b))
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Container(
+                      margin: const EdgeInsets.only(left: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'NEW',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onTertiaryContainer,
                         ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            subtitle: Text(
-              '(${b.meetName} - ${formatDateRange(b.date, b.endDate)})',
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _openEvent(all, b.event),
-          ),
-        if (bests.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text('NEW = best time set in the last 30 days.'),
-          ),
-        if (_isCoach)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: FilledButton.tonalIcon(
-              onPressed: _add,
-              icon: const Icon(Icons.add),
-              label: const Text('Add a time'),
+                  ),
+              ],
             ),
           ),
-      ],
-    );
+          subtitle: Text(
+            '(${b.meetName} - ${formatDateRange(b.date, b.endDate)})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openEvent(all, b.event, course),
+        ),
+    ];
   }
 }
 
