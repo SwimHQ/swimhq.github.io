@@ -53,6 +53,18 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <!--
+    Loads the app. The time on the end makes the browser fetch the newest
+    copy of this small file every time, so a new version shows up straight
+    after it is published instead of an old saved copy.
+  -->
+  <script>
+    (function () {
+      var s = document.createElement('script');
+      s.src = 'flutter_bootstrap.js?v=' + Date.now();
+      s.async = true;
+      document.body.appendChild(s);
+    })();
+  </script>
 </body>
 </html>
