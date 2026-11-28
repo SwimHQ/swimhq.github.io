@@ -2,14 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/group_coaches.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
 import 'team_bests_screen.dart';
 
-/// What a swimmer or parent sees when they open their club: upcoming
-/// events, personal bests, the training schedule and attendance.
+/// What a swimmer or parent sees when they open their club: their group
+/// and its coaches in charge, upcoming events, personal bests, the training schedule and attendance.
 /// Swimmers can also open Team bests; parents can't.
 /// A parent with several children picks a child at the top.
 class FamilyScreen extends StatefulWidget {
@@ -122,6 +123,11 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     club: widget.club,
                   ),
                 ] else ...[
+                  _GroupCard(
+                    key: ValueKey('group-${chosen.id}-$_version'),
+                    clubId: widget.club.clubId,
+                    groupId: chosen.currentGroupId,
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                     child: Text(
@@ -194,6 +200,53 @@ class _FamilyScreenState extends State<FamilyScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// The swimmer's current group and who is in charge of it, like
+/// "Seniors" / "Coaches in charge: Coach Miguel and Coach Jhazee".
+class _GroupCard extends StatefulWidget {
+  const _GroupCard({super.key, required this.clubId, required this.groupId});
+  final String clubId;
+  final String? groupId;
+
+  @override
+  State<_GroupCard> createState() => _GroupCardState();
+}
+
+class _GroupCardState extends State<_GroupCard> {
+  late final Future<String?> _name = _load();
+
+  Future<String?> _load() async {
+    final id = widget.groupId;
+    if (id == null) return null;
+    final row = await db
+        .from('groups')
+        .select('name')
+        .eq('id', id)
+        .maybeSingle();
+    return row?['name'] as String?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.groupId;
+    if (id == null) {
+      return const ListTile(
+        leading: Icon(Icons.groups_outlined),
+        title: Text('No group yet'),
+      );
+    }
+    return FutureBuilder<String?>(
+      future: _name,
+      builder: (context, snapshot) => Card(
+        margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: GroupCoachesTile(
+          groupId: id,
+          groupName: snapshot.data ?? 'Your group',
+        ),
       ),
     );
   }

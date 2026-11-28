@@ -310,4 +310,17 @@ void main() {
     expect(family.allDay, isTrue);
     expect(family.cancelsTraining, isFalse);
   });
+
+  test('coaches in charge are written with first names', () {
+    expect(coachesInCharge([]), '');
+    expect(coachesInCharge(['Miguel Ibazeta']), 'Coach Miguel');
+    expect(
+      coachesInCharge(['Miguel Ibazeta', 'Jhazee Santos']),
+      'Coach Miguel and Coach Jhazee',
+    );
+    expect(
+      coachesInCharge(['Ana Cruz', 'Cy Lee', '  ']),
+      'Coach Ana, Coach Cy and Coach',
+    );
+  });
 }
