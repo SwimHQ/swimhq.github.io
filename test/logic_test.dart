@@ -311,7 +311,8 @@ void main() {
   );
 
   test('attendance letters and names', () {
-    expect(attendanceStatuses.map(attendanceLetter).join(), 'PALUDE');
+    expect(attendanceStatuses.map(attendanceLetter).join(), 'PCALUDE');
+    expect(attendanceLabel('competition'), 'Competition');
     expect(attendanceLabel('early_up'), 'Early-Up');
     expect(excuseReasons.map(excuseLabel), ['Medical', 'School', 'Family']);
   });
