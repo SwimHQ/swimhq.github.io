@@ -172,7 +172,9 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
       title: '${s.firstName} has left the club?',
       message:
           '${s.fullName} will drop out of the group lists and their '
-          'parents\' links will end. Their history and times are kept.',
+          'parents\' links will end. Their history and times are kept. '
+          'They won\'t see the club any more, but can still see their own '
+          'times and personal bests.',
       yes: 'Mark as left',
     );
     if (!yes || !mounted) return;

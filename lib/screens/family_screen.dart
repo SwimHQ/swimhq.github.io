@@ -33,7 +33,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     if (widget.club.role == 'swimmer') {
       rows = await db
           .from('swimmers')
-          .select(swimmerColumns)
+          .select('$swimmerColumns, status')
           .eq('club_id', clubId)
           .eq('user_id', me);
     } else {
@@ -100,73 +100,96 @@ class _FamilyScreenState extends State<FamilyScreen> {
                       ],
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                  child: Text(
-                    'Upcoming events',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                SwimmerEvents(
-                  key: ValueKey('events-${chosen.id}-$_version'),
-                  swimmerId: chosen.id,
-                  limit: 3,
-                ),
-                const Divider(height: 32),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                  child: Text(
-                    '${chosen.firstName}\'s personal bests',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                SwimmerBests(
-                  key: ValueKey('bests-${chosen.id}-$_version'),
-                  swimmer: chosen,
-                  club: widget.club,
-                ),
-                if (widget.club.role == 'swimmer')
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => TeamBestsScreen(club: widget.club),
-                          ),
-                        ),
-                        icon: const Icon(Icons.leaderboard_outlined),
-                        label: const Text('Team bests'),
-                      ),
+                if (!chosen.active) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: Text(
+                      'You have left this club. You can still see your own '
+                      'times and personal bests here.',
                     ),
                   ),
-                const Divider(height: 32),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Text(
-                    '${chosen.firstName}\'s next training',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  const Divider(height: 32),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    child: Text(
+                      'Your personal bests',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                SwimmerSchedule(
-                  key: ValueKey('${chosen.id}-$_version'),
-                  swimmerId: chosen.id,
-                  limit: 4,
-                  title: '${chosen.firstName}\'s training, next 2 weeks',
-                ),
-                const Divider(height: 32),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Text(
-                    '${chosen.firstName}\'s attendance',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  SwimmerBests(
+                    key: ValueKey('bests-${chosen.id}-$_version'),
+                    swimmer: chosen,
+                    club: widget.club,
                   ),
-                ),
-                SwimmerAttendance(
-                  key: ValueKey('attendance-${chosen.id}-$_version'),
-                  swimmerId: chosen.id,
-                ),
+                ] else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text(
+                      'Upcoming events',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  SwimmerEvents(
+                    key: ValueKey('events-${chosen.id}-$_version'),
+                    swimmerId: chosen.id,
+                    limit: 3,
+                  ),
+                  const Divider(height: 32),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    child: Text(
+                      '${chosen.firstName}\'s personal bests',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  SwimmerBests(
+                    key: ValueKey('bests-${chosen.id}-$_version'),
+                    swimmer: chosen,
+                    club: widget.club,
+                  ),
+                  if (widget.club.role == 'swimmer')
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => TeamBestsScreen(club: widget.club),
+                            ),
+                          ),
+                          icon: const Icon(Icons.leaderboard_outlined),
+                          label: const Text('Team bests'),
+                        ),
+                      ),
+                    ),
+                  const Divider(height: 32),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Text(
+                      '${chosen.firstName}\'s next training',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  SwimmerSchedule(
+                    key: ValueKey('${chosen.id}-$_version'),
+                    swimmerId: chosen.id,
+                    limit: 4,
+                    title: '${chosen.firstName}\'s training, next 2 weeks',
+                  ),
+                  const Divider(height: 32),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: Text(
+                      '${chosen.firstName}\'s attendance',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                  SwimmerAttendance(
+                    key: ValueKey('attendance-${chosen.id}-$_version'),
+                    swimmerId: chosen.id,
+                  ),
+                ],
               ],
             ),
           );
