@@ -105,6 +105,8 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
                   final parts = [
                     if (manyGroups) e.groupName,
                     if (e.venue != null) e.venue!,
+                    if (!e.isCancelled && e.sessionNotes != null)
+                      e.sessionNotes!,
                     if (e.isCancelled)
                       'Cancelled${e.note != null ? ': ${e.note}' : ''}',
                   ];

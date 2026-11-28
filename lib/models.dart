@@ -133,6 +133,7 @@ class WeeklySession {
     this.endsOn,
     this.label,
     this.venue,
+    this.notes,
   });
 
   factory WeeklySession.fromRow(Map<String, dynamic> row) => WeeklySession(
@@ -144,6 +145,7 @@ class WeeklySession {
     endsOn: _date(row['ends_on']),
     label: row['label'] as String?,
     venue: row['venue'] as String?,
+    notes: row['notes'] as String?,
   );
 
   final String id;
@@ -154,6 +156,7 @@ class WeeklySession {
   final DateTime? endsOn;
   final String? label;
   final String? venue;
+  final String? notes; // the coach's notes, seen by families
 }
 
 /// One real training session on one date.
@@ -166,6 +169,7 @@ class TrainingSession {
     required this.end,
     this.label,
     this.venue,
+    this.notes,
     this.cancelled = false,
     this.cancelReason,
     this.restDayId,
@@ -180,6 +184,7 @@ class TrainingSession {
     end: _minutes(row['end_time']),
     label: row['label'] as String?,
     venue: row['venue'] as String?,
+    notes: row['notes'] as String?,
     cancelled: row['status'] == 'cancelled',
     cancelReason: row['cancel_reason'] as String?,
     restDayId: row['rest_day_id'] as String?,
@@ -193,6 +198,7 @@ class TrainingSession {
   final int end;
   final String? label;
   final String? venue;
+  final String? notes;
   final bool cancelled;
   final String? cancelReason;
   final String? restDayId;
@@ -243,6 +249,7 @@ class ScheduleEntry {
     this.label,
     this.venue,
     this.note,
+    this.sessionNotes,
   });
 
   factory ScheduleEntry.fromRow(Map<String, dynamic> row) => ScheduleEntry(
@@ -256,6 +263,7 @@ class ScheduleEntry {
     label: row['label'] as String?,
     venue: row['venue'] as String?,
     note: row['note'] as String?,
+    sessionNotes: row['session_notes'] as String?,
   );
 
   final DateTime date;
@@ -268,6 +276,7 @@ class ScheduleEntry {
   final String? label;
   final String? venue;
   final String? note;
+  final String? sessionNotes; // the coach's notes for the session
 
   bool get isRest => status == 'rest';
   bool get isCancelled => status == 'cancelled';

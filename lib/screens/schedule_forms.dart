@@ -476,69 +476,123 @@ class _RestState extends State<_Rest> {
   }
 }
 
-// ---------- Change one session's time ----------
+// ---------- Edit a session (a weekly line or one day) ----------
 
-class TimeChange {
-  TimeChange(this.start, this.end);
+class SessionEdit {
+  SessionEdit(this.start, this.end, this.label, this.venue, this.notes);
   final int start;
   final int end;
+  final String? label;
+  final String? venue;
+  final String? notes;
 }
 
-Future<TimeChange?> showTimeChangeForm(
-  BuildContext context,
-  TrainingSession session,
-) => showDialog<TimeChange>(
+/// Edits a session's time, name, pool and notes. [title] heads the dialog
+/// and [hint] says what the change affects. Returns null on Cancel.
+Future<SessionEdit?> showSessionEditForm(
+  BuildContext context, {
+  required String title,
+  required String hint,
+  required int start,
+  required int end,
+  String? label,
+  String? venue,
+  String? notes,
+}) => showDialog<SessionEdit>(
   context: context,
-  builder: (_) => _TimeChangeDialog(session: session),
+  builder: (_) => _SessionEditDialog(
+    title: title,
+    hint: hint,
+    initial: SessionEdit(start, end, label, venue, notes),
+  ),
 );
 
-class _TimeChangeDialog extends StatefulWidget {
-  const _TimeChangeDialog({required this.session});
-  final TrainingSession session;
+class _SessionEditDialog extends StatefulWidget {
+  const _SessionEditDialog({
+    required this.title,
+    required this.hint,
+    required this.initial,
+  });
+  final String title;
+  final String hint;
+  final SessionEdit initial;
   @override
-  State<_TimeChangeDialog> createState() => _TimeChangeDialogState();
+  State<_SessionEditDialog> createState() => _SessionEditDialogState();
 }
 
-class _TimeChangeDialogState extends State<_TimeChangeDialog> {
-  late int _start = widget.session.start;
-  late int _end = widget.session.end;
+class _SessionEditDialogState extends State<_SessionEditDialog> {
+  late int _start = widget.initial.start;
+  late int _end = widget.initial.end;
+  late final _label = TextEditingController(text: widget.initial.label);
+  late final _venue = TextEditingController(text: widget.initial.venue);
+  late final _notes = TextEditingController(text: widget.initial.notes);
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _venue.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final bad = _end <= _start;
     return AlertDialog(
-      title: Text('Change time on ${formatDayShort(widget.session.date)}'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Only this day changes. The weekly schedule stays.'),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _TimeButton(
-                label: 'From',
-                minutes: _start,
-                onChanged: (m) => setState(() => _start = m),
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.hint),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _TimeButton(
+                  label: 'From',
+                  minutes: _start,
+                  onChanged: (m) => setState(() => _start = m),
+                ),
+                _TimeButton(
+                  label: 'To',
+                  minutes: _end,
+                  onChanged: (m) => setState(() => _end = m),
+                ),
+              ],
+            ),
+            if (bad)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  'The end time must be after the start time.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
-              _TimeButton(
-                label: 'To',
-                minutes: _end,
-                onChanged: (m) => setState(() => _end = m),
-              ),
-            ],
-          ),
-          if (bad)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'The end time must be after the start time.',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            TextField(
+              controller: _label,
+              decoration: const InputDecoration(
+                labelText: 'Name (optional)',
+                hintText: 'e.g. AM, Dryland',
               ),
             ),
-        ],
+            TextField(
+              controller: _venue,
+              decoration: const InputDecoration(labelText: 'Pool (optional)'),
+            ),
+            TextField(
+              controller: _notes,
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                labelText: 'Notes for swimmers and parents (optional)',
+                hintText: 'e.g. Bring fins and a pull buoy',
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
@@ -548,7 +602,16 @@ class _TimeChangeDialogState extends State<_TimeChangeDialog> {
         FilledButton(
           onPressed: bad
               ? null
-              : () => Navigator.pop(context, TimeChange(_start, _end)),
+              : () => Navigator.pop(
+                  context,
+                  SessionEdit(
+                    _start,
+                    _end,
+                    _clean(_label),
+                    _clean(_venue),
+                    _clean(_notes),
+                  ),
+                ),
           child: const Text('Save'),
         ),
       ],
