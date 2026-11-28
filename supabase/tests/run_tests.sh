@@ -16,6 +16,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261128000017_hytek_import.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000018_meet_date_range.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000019_top_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000020_duplicate_swimmers.sql
+$PSQL -d "$DB" -f supabase/migrations/20261128000021_groups_left_out_of_attendance.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

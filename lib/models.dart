@@ -52,6 +52,7 @@ class Group {
     this.colour,
     this.description,
     this.archived = false,
+    this.leftOutOfAttendance = false,
   });
 
   factory Group.fromRow(Map<String, dynamic> row) => Group(
@@ -61,6 +62,7 @@ class Group {
     colour: row['colour'] as String?,
     description: row['description'] as String?,
     archived: row['archived_at'] != null,
+    leftOutOfAttendance: row['left_out_of_attendance'] == true,
   );
 
   final String id;
@@ -69,6 +71,10 @@ class Group {
   final String? colour;
   final String? description;
   final bool archived;
+
+  /// Swimmers in this group (e.g. Alumni / Masters) aren't in the
+  /// attendance rankings or the whole-club %.
+  final bool leftOutOfAttendance;
 }
 
 /// A swimmer's record, kept by the coaches.
@@ -399,6 +405,8 @@ class AttendanceCountRow {
     this.currentGroupLevel,
     this.currentGroupColour,
     this.active = true,
+    this.groupLeftOut = false,
+    this.currentGroupLeftOut = false,
   });
 
   factory AttendanceCountRow.fromRow(Map<String, dynamic> row) =>
@@ -415,6 +423,8 @@ class AttendanceCountRow {
         groupName: row['group_name'] as String? ?? '',
         groupLevel: (row['group_level'] as num?)?.toInt(),
         groupColour: row['group_colour'] as String?,
+        groupLeftOut: row['group_left_out'] == true,
+        currentGroupLeftOut: row['current_group_left_out'] == true,
         counts: {
           for (final s in const [
             'present',
@@ -439,6 +449,8 @@ class AttendanceCountRow {
   final String groupName;
   final int? groupLevel;
   final String? groupColour;
+  final bool groupLeftOut; // the session's group is left out of attendance
+  final bool currentGroupLeftOut; // the swimmer's group is left out
   final Map<String, int> counts; // status -> how many
 }
 

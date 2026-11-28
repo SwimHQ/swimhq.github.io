@@ -5,17 +5,25 @@ import '../widgets/common.dart';
 
 /// What the coach typed into the group form.
 class GroupFormResult {
-  GroupFormResult(this.name, this.level, this.colour, this.description);
+  GroupFormResult(
+    this.name,
+    this.level,
+    this.colour,
+    this.description, {
+    this.leftOutOfAttendance = false,
+  });
   final String name;
   final int level;
   final String? colour;
   final String? description;
+  final bool leftOutOfAttendance;
 
   Map<String, dynamic> toRow() => {
     'name': name,
     'level': level,
     'colour': colour,
     'description': description,
+    'left_out_of_attendance': leftOutOfAttendance,
   };
 }
 
@@ -49,6 +57,7 @@ class _GroupFormState extends State<_GroupForm> {
     text: widget.group?.description ?? '',
   );
   late String? _colour = widget.group?.colour;
+  late bool _leftOut = widget.group?.leftOutOfAttendance ?? false;
   String? _error;
 
   @override
@@ -78,6 +87,7 @@ class _GroupFormState extends State<_GroupForm> {
         level,
         _colour,
         description.isEmpty ? null : description,
+        leftOutOfAttendance: _leftOut,
       ),
     );
   }
@@ -144,6 +154,18 @@ class _GroupFormState extends State<_GroupForm> {
               maxLines: 2,
               decoration: const InputDecoration(
                 labelText: 'Description (optional)',
+              ),
+            ),
+            const SizedBox(height: 4),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _leftOut,
+              onChanged: (v) => setState(() => _leftOut = v ?? false),
+              title: const Text('Leave out of attendance rankings'),
+              subtitle: const Text(
+                'For groups like Alumni / Masters. Attendance is still '
+                'taken, but these swimmers aren\'t in the Highest and '
+                'Lowest lists or the whole-club %.',
               ),
             ),
             if (_error != null) ...[
