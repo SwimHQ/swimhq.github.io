@@ -141,6 +141,36 @@ void main() {
     expect(AttendanceDashboardData([]).isEmpty, isTrue);
   });
 
+  test(
+    'dashboard shows 3 highest and 3 lowest, never the same swimmer twice',
+    () {
+      AttendanceCountRow row(String name, int present, int absent) =>
+          AttendanceCountRow(
+            swimmerId: name,
+            swimmerName: name,
+            groupId: 'g',
+            groupName: 'g',
+            counts: {'present': present, 'absent': absent},
+          );
+      List<String> names(List<AttendanceRate> list) => [
+        for (final r in list) r.name,
+      ];
+      final eight = AttendanceDashboardData([
+        for (var i = 0; i < 8; i++) row('S$i', i, 8 - i),
+      ]);
+      expect(names(eight.highest()), ['S7', 'S6', 'S5']);
+      expect(names(eight.lowest()), ['S0', 'S1', 'S2']);
+      final four = AttendanceDashboardData([
+        for (var i = 0; i < 4; i++) row('S$i', i, 4 - i),
+      ]);
+      expect(names(four.lowest()), ['S0', 'S1']);
+      expect(names(four.highest()), ['S3', 'S2']);
+      final one = AttendanceDashboardData([row('Solo', 1, 0)]);
+      expect(names(one.lowest()), ['Solo']);
+      expect(one.highest(), isEmpty);
+    },
+  );
+
   test('coaches can mark for 7 days, then only the head coach', () {
     final today = DateTime(2026, 11, 26);
     bool can(DateTime d, {bool head = false}) =>
