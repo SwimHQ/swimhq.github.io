@@ -35,6 +35,9 @@ class _TimesData {
 class _TimesTabState extends State<TimesTab> {
   late Future<_TimesData> _data = _load();
 
+  /// Recently added shows 5 times until the coach asks for more.
+  bool _showAllRecent = false;
+
   Future<_TimesData> _load() async {
     final clubId = widget.club.clubId;
     final results = await Future.wait([
@@ -96,6 +99,11 @@ class _TimesTabState extends State<TimesTab> {
 
   void _refresh() => setState(() => _data = _load());
 
+  static double _sideSpace(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return width > 760 ? (width - 760) / 2 : 0;
+  }
+
   Future<void> _open(_TimesData data, {SwimResult? result}) async {
     final swimmers = result == null
         ? data.swimmers
@@ -123,7 +131,13 @@ class _TimesTabState extends State<TimesTab> {
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            // On a wide screen, keep the list (and the times on the right)
+            // in a readable column instead of across the whole window.
+            padding: EdgeInsets.only(
+              bottom: 24,
+              left: _sideSpace(context),
+              right: _sideSpace(context),
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -194,7 +208,8 @@ class _TimesTabState extends State<TimesTab> {
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Text('No times added yet.'),
                 ),
-              for (final r in data.recent)
+              for (final r
+                  in _showAllRecent ? data.recent : data.recent.take(5))
                 ListTile(
                   dense: true,
                   title: Text(
@@ -214,6 +229,17 @@ class _TimesTabState extends State<TimesTab> {
                   onTap: data.swimmer(r.swimmerId) == null
                       ? null
                       : () => _open(data, result: r),
+                ),
+              if (!_showAllRecent && data.recent.length > 5)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setState(() => _showAllRecent = true),
+                      child: Text('Show all ${data.recent.length}'),
+                    ),
+                  ),
                 ),
             ],
           ),
