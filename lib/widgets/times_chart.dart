@@ -4,8 +4,8 @@ import '../logic.dart';
 import '../models.dart';
 
 /// A line graph of one swimmer's times in one event, oldest swim on the
-/// left and newest on the right. Faster times sit higher, so a line going
-/// up means the swimmer is getting faster. The best time is marked.
+/// left and newest on the right. Faster times sit lower, so a line going
+/// down means the swimmer is getting faster. The best time is marked.
 /// Drawn by hand so the app needs no chart package.
 class TimesChart extends StatelessWidget {
   const TimesChart({super.key, required this.swims});
@@ -24,7 +24,7 @@ class TimesChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Times over time (higher = faster)',
+            'Times over time (lower = faster)',
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: 8),
@@ -89,11 +89,11 @@ class _TimesPainter extends CustomPainter {
     final plotW = right - left;
     final plotH = bottom - top;
 
-    // Times: fastest at the top, slowest at the bottom. If every time is
+    // Times: slowest at the top, fastest at the bottom. If every time is
     // the same, draw them across the middle.
     double yOf(int cs) => slowest == fastest
         ? top + plotH / 2
-        : top + plotH * (cs - fastest) / (slowest - fastest);
+        : top + plotH * (slowest - cs) / (slowest - fastest);
 
     // Dates: spread by real days, so long gaps look long.
     final firstDay = swims.first.date;
