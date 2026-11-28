@@ -1,7 +1,8 @@
 /// Reads the text of a Hy-Tek Meet Manager results PDF and picks out
-/// every individual swim: who swam (name, age, team), the event, and the
-/// final time. Relays, diving and yard events are left out, as are swims
-/// with no time (DQ, NS, DNF, scratches).
+/// every swim: who swam (name, age, team), the event, and the final time,
+/// and for relays the team, time and the swimmers in order. Diving and
+/// yard events are left out, as are swims with no time (DQ, NS, DNF,
+/// scratches).
 ///
 /// The text comes from web/pdf_text.js, one printed line per line (with
 /// side-by-side columns already put one after the other).
@@ -50,6 +51,69 @@ class HytekSwim {
   String get nameKey => nameKeyOf(firstName, lastName);
 }
 
+/// One swimmer on a relay team, as printed ("Reyes, Paolo 15").
+class HytekLeg {
+  HytekLeg(this.leg, this.lastName, this.firstName, this.age);
+  final int leg; // 1 = first swimmer
+  final String lastName;
+  final String firstName;
+  final int? age;
+  String get displayName => '$firstName $lastName'.trim();
+  String get nameKey => nameKeyOf(firstName, lastName);
+}
+
+/// One relay swim read from the results.
+class HytekRelay {
+  HytekRelay({
+    required this.team,
+    required this.letter,
+    required this.gender,
+    required this.ageGroup,
+    required this.course,
+    required this.stroke,
+    required this.distance,
+    required this.legDistance,
+    required this.timeCs,
+    required this.eventTitle,
+    required this.legs,
+  });
+
+  final String team;
+
+  /// The club's A, B, ... team in that event.
+  final String letter;
+
+  /// 'male', 'female' or 'mixed'.
+  final String gender;
+
+  /// As printed, e.g. "11 & Under", "15-17", or "" when none.
+  final String ageGroup;
+  final String? course;
+
+  /// free, medley, back, breast or fly.
+  final String stroke;
+
+  /// The whole relay (200 for 4 x 50).
+  final int distance;
+  final int legDistance;
+  final int timeCs;
+  final String eventTitle;
+
+  /// The swimmers in order. Empty when the PDF doesn't list them.
+  final List<HytekLeg> legs;
+
+  /// "200 Medley Relay".
+  String get label =>
+      '$distance ${switch (stroke) {
+        'free' => 'Free',
+        'medley' => 'Medley',
+        'back' => 'Back',
+        'breast' => 'Breast',
+        'fly' => 'Fly',
+        _ => stroke,
+      }} Relay';
+}
+
 /// Everything read from one results PDF.
 class HytekMeet {
   HytekMeet({
@@ -57,6 +121,7 @@ class HytekMeet {
     required this.startDate,
     required this.dateIsGuess,
     required this.swims,
+    this.relays = const [],
     required this.skippedEvents,
   });
 
@@ -67,18 +132,23 @@ class HytekMeet {
   /// 3 October), so the coach should check it.
   final bool dateIsGuess;
   final List<HytekSwim> swims;
+  final List<HytekRelay> relays;
 
-  /// Event titles that were left out (relays, yards, diving, ...).
+  /// Event titles that were left out (yards, diving, ...).
   final List<String> skippedEvents;
 
   /// True when at least one swim has no course and the coach has to pick.
-  bool get needsCourse => swims.any((s) => s.course == null);
+  bool get needsCourse =>
+      swims.any((s) => s.course == null) || relays.any((r) => r.course == null);
 
   /// Each team in the file with how many swims it has, most swims first.
   List<MapEntry<String, int>> get teams {
     final counts = <String, int>{};
     for (final s in swims) {
       counts[s.team] = (counts[s.team] ?? 0) + 1;
+    }
+    for (final r in relays) {
+      counts[r.team] = (counts[r.team] ?? 0) + 1;
     }
     return counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
   }
@@ -172,23 +242,36 @@ final _meetRe = RegExp(
 );
 
 class _Event {
-  _Event(this.title, this.gender, this.course, this.stroke, this.distance);
+  _Event(
+    this.title,
+    this.gender,
+    this.course,
+    this.stroke,
+    this.distance, {
+    this.relay = false,
+    this.legDistance = 0,
+    this.ageGroup = '',
+  });
   final String title;
   final String? gender;
   final String? course;
   final String stroke;
   final int distance;
+  final bool relay;
+  final int legDistance;
+  final String ageGroup;
 }
 
-/// Reads the event line. Returns null for an event that isn't an
-/// individual swim in metres (the caller then skips its rows), and also
-/// sets [skipped] to the title in that case.
+/// Reads the event line. Returns null for an event that isn't a swim in
+/// metres (the caller then skips its rows), and also sets [skipped] to
+/// the title in that case.
 _Event? _readEvent(String number, String rest, void Function(String) skipped) {
   var body = rest.trim();
   if (body.endsWith(')')) body = body.substring(0, body.length - 1).trim();
   final title = 'Event $number $body';
   final lower = body.toLowerCase();
-  if (lower.contains('relay') || lower.contains('diving')) {
+  final relay = lower.contains('relay');
+  if (lower.contains('diving')) {
     skipped(title);
     return null;
   }
@@ -209,7 +292,10 @@ _Event? _readEvent(String number, String rest, void Function(String) skipped) {
 
   final after = body.substring(d.end).toLowerCase();
   String? stroke;
-  if (RegExp(r'\b(im|i\.m\.|individual medley|medley)\b').hasMatch(after)) {
+  if (relay && RegExp(r'\bmedley\b').hasMatch(after)) {
+    stroke = 'medley';
+  } else if (RegExp(r'\b(im|i\.m\.|individual medley|medley)\b')
+      .hasMatch(after)) {
     stroke = 'im';
   } else if (RegExp(r'\bback').hasMatch(after)) {
     stroke = 'back';
@@ -226,12 +312,42 @@ _Event? _readEvent(String number, String rest, void Function(String) skipped) {
   }
   final before = body.substring(0, d.start).toLowerCase();
   String? gender;
-  if (RegExp(r'\b(girls|women|female|ladies)\b').hasMatch(before)) {
-    gender = 'female';
-  } else if (RegExp(r'\b(boys|men|male)\b').hasMatch(before)) {
-    gender = 'male';
+  final genderRe = RegExp(
+    r'\b(girls|women|female|ladies|boys|men|male|mixed)\b',
+  );
+  final g = genderRe.firstMatch(before)?.group(1);
+  if (g == 'mixed') {
+    gender = 'mixed';
+  } else if (g != null) {
+    gender = const {'boys', 'men', 'male'}.contains(g) ? 'male' : 'female';
   }
-  return _Event(title, gender, course, stroke, int.parse(d.group(1)!));
+  if (!relay) {
+    if (gender == 'mixed') gender = null;
+    return _Event(title, gender, course, stroke, int.parse(d.group(1)!));
+  }
+  // "4x50" or "4 X 50m" gives the legs; else the 200 is the whole relay.
+  final x = RegExp(r'(\d)\s*x\s*(\d+)', caseSensitive: false).firstMatch(body);
+  final legs = x == null ? 4 : int.parse(x.group(1)!);
+  final legDistance = x == null
+      ? int.parse(d.group(1)!) ~/ 4
+      : int.parse(x.group(2)!);
+  // The age group sits between the gender word and the distance.
+  final end = x != null && x.start < d.start ? x.start : d.start;
+  var ageGroup = body
+      .substring(0, end)
+      .replaceAll(RegExp(genderRe.pattern, caseSensitive: false), ' ')
+      .trim();
+  ageGroup = ageGroup.replaceAll(RegExp(r'\s+'), ' ');
+  return _Event(
+    title,
+    gender ?? 'mixed',
+    course,
+    stroke,
+    legs * legDistance,
+    relay: true,
+    legDistance: legDistance,
+    ageGroup: ageGroup,
+  );
 }
 
 /// A time token in hundredths, or null if [token] isn't a time.
@@ -303,6 +419,24 @@ HytekSwim? _readRow(String line, _Event event) {
   }
   if (time == null || time <= 0) return null;
 
+  final split = _splitName(name);
+  if (split == null) return null;
+  return HytekSwim(
+    lastName: split.$1,
+    firstName: split.$2,
+    age: age,
+    team: team,
+    gender: event.gender,
+    course: event.course ?? timeCourse,
+    stroke: event.stroke,
+    distance: event.distance,
+    timeCs: time,
+    eventTitle: event.title,
+  );
+}
+
+/// "Dela Cruz, Maria" -> ("Dela Cruz", "Maria"), tidied.
+(String, String)? _splitName(String name) {
   String last, first;
   if (name.contains(',')) {
     // "Uy, II, Mateo Luis": the II (Jr, III, ...) belongs to the last name.
@@ -326,19 +460,71 @@ HytekSwim? _readRow(String line, _Event event) {
     first = parts.sublist(0, parts.length - 1).join(' ');
   }
   if (last.isEmpty) return null;
-  return HytekSwim(
-    lastName: _tidy(last),
-    firstName: _tidy(first),
-    age: age,
+  return (_tidy(last), _tidy(first));
+}
+
+/// Reads a relay row ("1 XSSJ A 2:08.93" or "6 XS Swim Club A NT
+/// 3:09.01 8"). Null when it isn't one with a time.
+HytekRelay? _readRelayRow(String line, _Event event) {
+  final tokens = line.trim().split(RegExp(r'\s+'));
+  if (tokens.length < 3 || !_placeRe.hasMatch(tokens[0])) return null;
+  if (!RegExp(r'^[A-Za-zÀ-ÿ]').hasMatch(tokens[1])) return null;
+  var j = 1;
+  while (j < tokens.length && !_isTimeOrStatus(tokens[j])) {
+    j++;
+  }
+  if (j >= tokens.length) return null;
+  final rest = tokens.sublist(j);
+  if (rest.any((t) => _statusRe.hasMatch(t) && t.toUpperCase() != 'NT')) {
+    return null;
+  }
+  var teamEnd = j;
+  var letter = 'A';
+  if (j - 1 > 1 && RegExp(r'^[A-Z]$').hasMatch(tokens[j - 1])) {
+    letter = tokens[j - 1];
+    teamEnd = j - 1;
+  }
+  final team = tokens.sublist(1, teamEnd).join(' ');
+  if (team.isEmpty) return null;
+  int? time;
+  String? timeCourse;
+  for (final t in rest) {
+    String? c;
+    final v = _readTime(t, (x) => c = x);
+    if (v != null) {
+      time = v;
+      timeCourse = c;
+    }
+  }
+  if (time == null || time <= 0) return null;
+  // An X before the time is an exhibition swim: it doesn't count.
+  if (rest.any((t) => RegExp(r'^[xX]\d').hasMatch(t))) return null;
+  return HytekRelay(
     team: team,
-    gender: event.gender,
+    letter: letter,
+    gender: event.gender ?? 'mixed',
+    ageGroup: event.ageGroup,
     course: event.course ?? timeCourse,
     stroke: event.stroke,
     distance: event.distance,
+    legDistance: event.legDistance,
     timeCs: time,
     eventTitle: event.title,
+    legs: [],
   );
 }
+
+final _legRe = RegExp(
+  r"(?:(\d)\)\s*)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'\- ]*,[A-Za-zÀ-ÿ.'\-, ]+?)\s+[MWFB]?(\d{1,2})(?=\s|$)",
+);
+
+/// The relay swimmers on a line under a relay ("Reyes, Paolo 15
+/// Bautista, Diego 17", or "1) Reyes, Paolo 15 2) ...").
+List<(int?, String, String, int)> _readLegs(String line) => [
+  for (final m in _legRe.allMatches(line))
+    if (_splitName(m.group(2)!.trim()) case final n?)
+      (int.tryParse(m.group(1) ?? ''), n.$1, n.$2, int.parse(m.group(3)!)),
+];
 
 /// "DE Leon" -> "De Leon", "SY" -> "Sy"; "de Castro" and "McDonald" stay.
 String _tidy(String s) => s
@@ -372,6 +558,8 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   DateTime? date;
   var dateIsGuess = false;
   final swims = <HytekSwim>[];
+  final relays = <HytekRelay>[];
+  HytekRelay? relay; // the relay whose swimmers may follow
   final skipped = <String>[];
   _Event? event;
   var inEvent = false;
@@ -422,9 +610,33 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
       }
       inEvent = true;
       pendingName = null;
+      relay = null;
       continue;
     }
     if (!inEvent || event == null) continue;
+
+    if (event.relay) {
+      final r = _readRelayRow(line, event);
+      if (r != null) {
+        relays.add(r);
+        relay = r;
+        continue;
+      }
+      if (_placeRe.hasMatch(line.split(RegExp(r'\s+')).first)) {
+        relay = null; // a relay without a time (DQ, NS): ignore its names
+        continue;
+      }
+      final current = relay;
+      if (current != null) {
+        for (final leg in _readLegs(line)) {
+          final n = leg.$1 ?? current.legs.length + 1;
+          if (n < 1 || n > 8 || current.legs.any((l) => l.leg == n)) continue;
+          current.legs.add(HytekLeg(n, leg.$2, leg.$3, leg.$4));
+        }
+        current.legs.sort((a, b) => a.leg.compareTo(b.leg));
+      }
+      continue;
+    }
 
     var row = line;
     if (pendingName != null) {
@@ -451,6 +663,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
     startDate: date,
     dateIsGuess: dateIsGuess,
     swims: swims,
+    relays: relays,
     skippedEvents: skipped,
   );
 }
@@ -472,9 +685,18 @@ String? matchSwimmer(
   HytekSwim swim,
   List<NamedSwimmer> swimmers,
   Map<String, String> aliases,
+) => matchName(swim.firstName, swim.lastName, swimmers, aliases);
+
+/// [matchSwimmer] for a name in parts (also used for relay swimmers).
+String? matchName(
+  String firstName,
+  String lastName,
+  List<NamedSwimmer> swimmers,
+  Map<String, String> aliases,
 ) {
+  final key = nameKeyOf(firstName, lastName);
   final ids = {for (final s in swimmers) s.id};
-  final alias = aliases[swim.nameKey];
+  final alias = aliases[key];
   if (alias != null && ids.contains(alias)) return alias;
 
   String? only(Iterable<NamedSwimmer> found) {
@@ -483,14 +705,14 @@ String? matchSwimmer(
   }
 
   final exact = only(
-    swimmers.where((s) => nameKeyOf(s.firstName, s.lastName) == swim.nameKey),
+    swimmers.where((s) => nameKeyOf(s.firstName, s.lastName) == key),
   );
   if (exact != null) return exact;
 
   // Same last name and same first given name ("Maria" in the app,
   // "Maria Luisa C" in the results).
-  final last = normalizeName(swim.lastName);
-  final firstWord = _firstWord(swim.firstName);
+  final last = normalizeName(lastName);
+  final firstWord = _firstWord(firstName);
   if (firstWord.isEmpty) return null;
   return only(
     swimmers.where(
@@ -503,9 +725,13 @@ String? matchSwimmer(
 
 /// Swimmers who might be the same person as [swim], best first, for the
 /// "Same as..." choice.
-List<NamedSwimmer> likelySwimmers(HytekSwim swim, List<NamedSwimmer> swimmers) {
-  final last = normalizeName(swim.lastName);
-  final firstWord = _firstWord(swim.firstName);
+List<NamedSwimmer> likelySwimmers(
+  String firstName,
+  String lastName,
+  List<NamedSwimmer> swimmers,
+) {
+  final last = normalizeName(lastName);
+  final firstWord = _firstWord(firstName);
   int score(NamedSwimmer s) {
     var n = 0;
     if (normalizeName(s.lastName) == last) n += 2;

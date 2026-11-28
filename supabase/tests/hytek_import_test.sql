@@ -94,6 +94,67 @@ select tests.fails('swimmers cannot upload',
          tests.v('clubA'), tests.today(), tests.v('ben')));
 reset role;
 
+-- ===== Relays =====
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
+delete from up;
+insert into up select public.import_swim_results(
+  tests.v('clubA'), 'Relay Meet', tests.today() - 2, '[]'::jsonb, '[]'::jsonb, 'relays.pdf', null,
+  jsonb_build_array(
+    jsonb_build_object('course', 'scm', 'stroke', 'medley', 'distance', 200, 'leg_distance', 50,
+      'gender', 'mixed', 'age_group', '11 & Under', 'relay_letter', 'A', 'time_cs', 13000,
+      'legs', jsonb_build_array(
+        jsonb_build_object('leg', 1, 'swimmer_id', tests.v('ben'), 'name', 'Ben B', 'age', 11),
+        jsonb_build_object('leg', 2, 'swimmer_id', null, 'name', 'Guest Swimmer', 'age', 10),
+        jsonb_build_object('leg', 3, 'swimmer_id', tests.v('eva'), 'name', 'Eva E', 'age', 11),
+        jsonb_build_object('leg', 4, 'swimmer_id', null, 'name', 'Other One', 'age', 11))),
+    jsonb_build_object('course', 'scm', 'stroke', 'medley', 'distance', 200, 'leg_distance', 50,
+      'gender', 'mixed', 'age_group', '11 & Under', 'relay_letter', 'A', 'time_cs', 13000,
+      'legs', '[]'::jsonb),
+    jsonb_build_object('course', 'scm', 'stroke', 'kick', 'distance', 200, 'leg_distance', 50,
+      'gender', 'mixed', 'time_cs', 13000)));
+select tests.eq('a relay is saved', (select (r->>'relays_added')::int from up), 1);
+select tests.eq('the same relay twice is saved once', (select (r->>'relays_already_saved')::int from up), 1);
+select tests.eq('an unknown relay stroke is skipped', (select (r->>'skipped')::int from up), 1);
+select tests.set_v('imp2', (select (r->>'import_id')::uuid from up));
+select tests.eq('relay keeps its four swimmers in order', (select count(*) from public.relay_legs l
+  join public.relay_results r on r.id = l.relay_id where r.import_id = tests.v('imp2')), 4);
+select tests.eq('a swimmer not in the app keeps the printed name', (select count(*) from public.relay_legs l
+  join public.relay_results r on r.id = l.relay_id
+  where r.import_id = tests.v('imp2') and l.leg = 2 and l.swimmer_id is null and l.printed_name = 'Guest Swimmer'), 1);
+select tests.eq('upload counts the relay', (select relay_count from public.result_imports where id = tests.v('imp2')), 1);
+select tests.fails('relay swimmers must be in the club',
+  format('select public.import_swim_results(%L, ''X'', %L, ''[]'', ''[]'', null, null, ''[{"course":"scm","stroke":"free","distance":200,"leg_distance":50,"gender":"male","time_cs":12000,"legs":[{"leg":1,"swimmer_id":"%s","name":"X"}]}]'')',
+         tests.v('clubB'), tests.today(), tests.v('eva')));
+select tests.fails('cannot write relays directly',
+  format('insert into public.relay_results (club_id, course, stroke, distance, leg_distance, gender, time_cs, meet_name, swim_date) values (%L, ''scm'', ''free'', 200, 50, ''male'', 1, ''X'', current_date)', tests.v('clubA')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('kid')::text, false);
+set role authenticated;
+select tests.eq('club swimmers see the relays', (select count(*) from public.relay_results where import_id = tests.v('imp2')), 1);
+select tests.eq('...and who swam them', (select count(*) from public.relay_legs), 4);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('mom')::text, false);
+set role authenticated;
+select tests.eq('club parents see the relays (for Team Records)', (select count(*) from public.relay_results), 1);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('swim2')::text, false);
+set role authenticated;
+select tests.eq('a swimmer who left does not see the club''s relays', (select count(*) from public.relay_results), 0);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, false);
+set role authenticated;
+select tests.eq('another club does not see the relays', (select count(*) from public.relay_results), 0);
+select tests.eq('...nor who swam them', (select count(*) from public.relay_legs), 0);
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
+select public.undo_result_import(tests.v('imp2'));
+select tests.eq('undo removes the upload''s relays', (select count(*) from public.relay_results where import_id = tests.v('imp2')), 0);
+reset role;
+
 -- ===== Undo =====
 select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
 set role authenticated;

@@ -54,7 +54,8 @@ class _TimesTabState extends State<TimesTab> {
       db
           .from('result_imports')
           .select(
-            'id, meet_name, swim_date, file_name, added_count, created_at',
+            'id, meet_name, swim_date, file_name, added_count, relay_count, '
+            'created_at',
           )
           .eq('club_id', clubId)
           .order('created_at', ascending: false)
@@ -79,8 +80,9 @@ class _TimesTabState extends State<TimesTab> {
       context,
       title: 'Undo this upload?',
       message:
-          'This removes the $count ${count == 1 ? 'time' : 'times'} saved '
-          'from ${upload['meet_name']}. Times typed in by hand stay.',
+          'This removes the $count ${count == 1 ? 'time' : 'times'} '
+          '(and any relays) saved from ${upload['meet_name']}. Times typed '
+          'in by hand stay.',
       yes: 'Undo upload',
     );
     if (!sure || !mounted) return;
@@ -174,6 +176,7 @@ class _TimesTabState extends State<TimesTab> {
                     subtitle: Text(
                       '${formatDate(DateTime.parse(u['swim_date'] as String))}'
                       '  ·  ${u['added_count']} times'
+                      '${(u['relay_count'] as int? ?? 0) > 0 ? ', ${u['relay_count']} relays' : ''}'
                       '${u['file_name'] == null ? '' : '  ·  ${u['file_name']}'}',
                     ),
                     trailing: TextButton(

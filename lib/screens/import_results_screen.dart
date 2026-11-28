@@ -81,6 +81,21 @@ class _Person {
   bool autoMatched = false;
 }
 
+/// One of the club's relays in the results, and what to save.
+class _Relay {
+  _Relay(this.relay)
+    : legCount = relay.legDistance > 0
+          ? (relay.distance ~/ relay.legDistance).clamp(1, 8)
+          : 4;
+  final HytekRelay relay;
+  final int legCount;
+  bool include = true;
+
+  /// Swimmers the coach picked by hand, by leg (1 = first swimmer).
+  /// An empty string means "not in the app".
+  final Map<int, String> picked = {};
+}
+
 /// Shows what was read from the PDF: the meet, the club's swimmers found
 /// in it, and names not found (to add, link or skip). Then saves.
 class ImportResultsScreen extends StatefulWidget {
@@ -107,6 +122,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   late Future<_ClubSide> _side = _load();
   Set<String>? _teams; // the club's teams in this file
   List<_Person> _people = [];
+  List<_Relay> _relays = [];
   bool _saving = false;
 
   @override
@@ -187,6 +203,56 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               ..autoMatched =
                   matchSwimmer(e.value.first, named, side.aliases) != null),
     ]..sort((a, b) => a.first.displayName.compareTo(b.first.displayName));
+
+    final oldRelays = {for (final r in _relays) r.relay: r};
+    _relays = [
+      for (final r in widget.meet.relays)
+        if (_teams!.contains(r.team)) oldRelays[r] ?? _Relay(r),
+    ];
+  }
+
+  /// The printed relay swimmer for [leg], if the PDF lists one.
+  HytekLeg? _printedLeg(_Relay r, int leg) {
+    for (final l in r.relay.legs) {
+      if (l.leg == leg) return l;
+    }
+    return null;
+  }
+
+  /// The app swimmer for a relay leg: picked by hand, else the same as in
+  /// the individual events above, else found by name.
+  String? _legSwimmer(_ClubSide side, _Relay r, int leg) {
+    final picked = r.picked[leg];
+    if (picked != null) return picked.isEmpty ? null : picked;
+    final printed = _printedLeg(r, leg);
+    if (printed == null) return null;
+    for (final p in _people) {
+      if (p.key == printed.nameKey) return p.swimmerId;
+    }
+    return matchName(
+      printed.firstName,
+      printed.lastName,
+      _named(side),
+      side.aliases,
+    );
+  }
+
+  Future<void> _pickLeg(_ClubSide side, _Relay r, int leg) async {
+    final printed = _printedLeg(r, leg);
+    final likely = printed == null
+        ? const <NamedSwimmer>[]
+        : likelySwimmers(printed.firstName, printed.lastName, _named(side));
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (_) => _PickSwimmerDialog(
+        printedName: printed?.displayName ?? 'swimmer $leg',
+        swimmers: side.swimmers,
+        likelyIds: [for (final s in likely) s.id],
+        allowNone: true,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => r.picked[leg] = picked);
   }
 
   Swimmer? _swimmer(_ClubSide side, String? id) {
@@ -249,7 +315,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
 
   Future<void> _sameAs(_ClubSide side, _Person p) async {
     final named = _named(side);
-    final likely = likelySwimmers(p.first, named);
+    final likely = likelySwimmers(p.first.firstName, p.first.lastName, named);
     final picked = await showDialog<String>(
       context: context,
       builder: (_) => _PickSwimmerDialog(
@@ -278,13 +344,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     String? problem;
     final chosen = _people.where((p) => p.swimmerId != null).toList();
+    final relays = _relays.where((r) => r.include).toList();
     if (_meetName.text.trim().isEmpty) {
       problem = 'Type the meet name.';
     } else if (_date == null) {
       problem = 'Pick the date of the meet.';
     } else if (widget.meet.needsCourse && _course == null) {
       problem = 'Pick long course or short course.';
-    } else if (chosen.isEmpty) {
+    } else if (chosen.isEmpty && relays.isEmpty) {
       problem = 'There are no swimmers to save times for.';
     }
     if (problem != null) {
@@ -307,6 +374,38 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final aliases = [
       for (final p in chosen)
         if (p.linked) {'name_key': p.key, 'swimmer_id': p.swimmerId},
+      // Relay swimmers the coach linked by hand are remembered too.
+      for (final r in relays)
+        for (final e in r.picked.entries)
+          if (e.value.isNotEmpty && _printedLeg(r, e.key) != null)
+            {'name_key': _printedLeg(r, e.key)!.nameKey, 'swimmer_id': e.value},
+    ];
+    final relayRows = [
+      for (final r in relays)
+        {
+          'course': r.relay.course ?? _course,
+          'stroke': r.relay.stroke,
+          'distance': r.relay.distance,
+          'leg_distance': r.relay.legDistance,
+          'gender': r.relay.gender,
+          'age_group': r.relay.ageGroup,
+          'relay_letter': r.relay.letter,
+          'time_cs': r.relay.timeCs,
+          'legs': [
+            for (var leg = 1; leg <= r.legCount; leg++)
+              if (_printedLeg(r, leg) != null ||
+                  _legSwimmer(side, r, leg) != null)
+                {
+                  'leg': leg,
+                  'swimmer_id': _legSwimmer(side, r, leg),
+                  'name':
+                      _printedLeg(r, leg)?.displayName ??
+                      _swimmer(side, _legSwimmer(side, r, leg))?.fullName ??
+                      '?',
+                  'age': _printedLeg(r, leg)?.age,
+                },
+          ],
+        },
     ];
     setState(() => _saving = true);
     Map<String, dynamic>? result;
@@ -320,6 +419,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           'p_rows': rows,
           'p_aliases': aliases,
           'p_file_name': widget.fileName,
+          'p_relays': relayRows,
         },
       );
       result = Map<String, dynamic>.from(r as Map);
@@ -331,10 +431,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final pbs = result!['new_pbs'] as int? ?? 0;
     final dupes = result!['already_saved'] as int? ?? 0;
     final skipped = result!['skipped'] as int? ?? 0;
+    final relaysAdded = result!['relays_added'] as int? ?? 0;
+    final relayDupes = result!['relays_already_saved'] as int? ?? 0;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(added == 0 ? 'Nothing new to save' : 'Results saved'),
+        title: Text(
+          added + relaysAdded == 0 ? 'Nothing new to save' : 'Results saved',
+        ),
         content: Text(
           [
             '$added ${added == 1 ? 'time' : 'times'} saved'
@@ -342,10 +446,15 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             if (dupes > 0)
               '$dupes ${dupes == 1 ? 'was' : 'were'} already saved, so '
                   '${dupes == 1 ? 'it was' : 'they were'} left as they are.',
+            if (relaysAdded > 0)
+              '$relaysAdded ${relaysAdded == 1 ? 'relay' : 'relays'} saved.',
+            if (relayDupes > 0)
+              '$relayDupes ${relayDupes == 1 ? 'relay was' : 'relays were'} '
+                  'already saved.',
             if (skipped > 0)
               '$skipped not kept (events the app doesn\'t track, like '
                   '100 IM long course, or a date before the swimmer was born).',
-            if (added > 0)
+            if (added + relaysAdded > 0)
               'If something looks wrong, you can undo this upload from '
                   'the Times tab.',
           ].join('\n\n'),
@@ -358,7 +467,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         ],
       ),
     );
-    if (mounted) Navigator.pop(context, added > 0);
+    if (mounted) Navigator.pop(context, added + relaysAdded > 0);
   }
 
   @override
@@ -388,6 +497,11 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final count = _people
         .where((p) => p.swimmerId != null)
         .fold<int>(0, (n, p) => n + p.swims.length);
+    final relayCount = _relays.where((r) => r.include).length;
+    final saveLabel = [
+      if (count > 0) '$count ${count == 1 ? 'time' : 'times'}',
+      if (relayCount > 0) '$relayCount ${relayCount == 1 ? 'relay' : 'relays'}',
+    ].join(' and ');
     return Column(
       children: [
         Expanded(
@@ -511,12 +625,24 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 ),
                 for (final p in others) _personTile(side, p),
               ],
+              if (_relays.isNotEmpty) ...[
+                _heading(context, 'Relays (${_relays.length})'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'Kept for Team Records. Tap a swimmer to change who it '
+                    'is.',
+                    style: text.bodySmall,
+                  ),
+                ),
+                for (final r in _relays) _relayTile(side, r),
+              ],
               if (widget.meet.skippedEvents.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Text(
-                    'Left out: ${widget.meet.skippedEvents.length} relay or '
-                    'other events that aren\'t personal bests.',
+                    'Left out: ${widget.meet.skippedEvents.length} diving, '
+                    'yards or other events the app doesn\'t keep.',
                     style: text.bodySmall,
                   ),
                 ),
@@ -530,7 +656,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _saving || count == 0 ? null : () => _save(side),
+                onPressed: _saving || saveLabel.isEmpty
+                    ? null
+                    : () => _save(side),
                 icon: _saving
                     ? const SizedBox.square(
                         dimension: 18,
@@ -538,9 +666,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                       )
                     : const Icon(Icons.save_alt),
                 label: Text(
-                  count == 0
+                  saveLabel.isEmpty
                       ? 'No times to save yet'
-                      : 'Save $count ${count == 1 ? 'time' : 'times'}',
+                      : 'Save $saveLabel',
                 ),
               ),
             ),
@@ -554,6 +682,90 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
     child: Text(title, style: Theme.of(context).textTheme.titleMedium),
   );
+
+  Widget _relayTile(_ClubSide side, _Relay r) {
+    final x = r.relay;
+    final gender = switch (x.gender) {
+      'male' => 'Boys',
+      'female' => 'Girls',
+      _ => 'Mixed',
+    };
+    final title = [
+      gender,
+      if (x.ageGroup.isNotEmpty) x.ageGroup,
+      x.label,
+    ].join(' ');
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CheckboxListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+              value: r.include,
+              onChanged: (v) => setState(() => r.include = v ?? false),
+              title: Text(
+                '$title  ·  ${x.team} ${x.letter}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: Text(formatSwimTime(x.timeCs)),
+            ),
+            if (x.legs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: Text(
+                  'This PDF doesn\'t list the relay swimmers. Tap each one '
+                  'to choose them (optional).',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            for (var leg = 1; leg <= r.legCount; leg++) _legRow(side, r, leg),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _legRow(_ClubSide side, _Relay r, int leg) {
+    final printed = _printedLeg(r, leg);
+    final swimmer = _swimmer(side, _legSwimmer(side, r, leg));
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: r.include ? () => _pickLeg(side, r, leg) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            SizedBox(width: 20, child: Text('$leg.')),
+            Expanded(
+              child: Text(
+                printed == null
+                    ? (swimmer?.fullName ?? 'Tap to choose')
+                    : '${printed.displayName} (${printed.age})',
+              ),
+            ),
+            Icon(
+              swimmer == null ? Icons.help_outline : Icons.check_circle,
+              size: 18,
+              color: swimmer == null ? scheme.outline : scheme.primary,
+            ),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                swimmer == null
+                    ? (printed == null ? '' : 'Not in the app')
+                    : (printed == null ? '' : swimmer.fullName),
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _personTile(_ClubSide side, _Person p) {
     final s = p.first;
@@ -639,10 +851,14 @@ class _PickSwimmerDialog extends StatefulWidget {
     required this.printedName,
     required this.swimmers,
     required this.likelyIds,
+    this.allowNone = false,
   });
   final String printedName;
   final List<Swimmer> swimmers;
   final List<String> likelyIds;
+
+  /// Shows "Not in the app" (returns '').
+  final bool allowNone;
 
   @override
   State<_PickSwimmerDialog> createState() => _PickSwimmerDialogState();
@@ -702,6 +918,11 @@ class _PickSwimmerDialogState extends State<_PickSwimmerDialog> {
         ),
       ),
       actions: [
+        if (widget.allowNone)
+          TextButton(
+            onPressed: () => Navigator.pop(context, ''),
+            child: const Text('Not in the app'),
+          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),

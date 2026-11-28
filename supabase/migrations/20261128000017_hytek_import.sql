@@ -1,5 +1,5 @@
 -- =====================================================================
--- SwimBase update: read meet results from Hy-Tek PDFs
+-- SwimBase update: read meet results (and relays) from Hy-Tek PDFs
 -- =====================================================================
 -- Plain-English summary:
 --   * Each club can list the names its team goes by in meet results
@@ -9,28 +9,32 @@
 --   * Coaches (head coach and assistants) upload a Hy-Tek results PDF.
 --     The app reads it, then the coach checks the list and saves. All the
 --     times are saved in one go by import_swim_results().
+--   * Relays are saved too: the event (e.g. Boys 15-17 200 Medley Relay),
+--     the team (A, B, ...), the time, and the swimmers in order. These are
+--     kept for Team Records. A relay swimmer who isn't in the app keeps
+--     the printed name.
 --   * A name in the results that isn't found can be added as a new
 --     swimmer, linked to an existing swimmer ("same as"), or skipped.
 --     A link is remembered, so the next upload finds that name by itself.
 --   * The same time saved twice (same swimmer, event, time and day) is
 --     skipped, so uploading a PDF again does no harm.
 --   * Each upload is listed with who did it. A coach can undo an upload,
---     which removes the times it added.
---   * New times go to the push notification waiting list, like times
---     typed in by hand.
+--     which removes the times and relays it added.
+--   * New individual times go to the push notification waiting list,
+--     like times typed in by hand.
 --
--- Run this once in the Supabase SQL Editor.
+-- Run this once in the Supabase SQL Editor. Running it again is safe.
 -- =====================================================================
 
 -- ---------- Team names in results ------------------------------------
 
-alter table public.clubs add column team_names text[] not null default '{}';
+alter table public.clubs add column if not exists team_names text[] not null default '{}';
 grant update (team_names) on public.clubs to authenticated;
 
--- Tidies a list of team names: trims, drops blanks and repeats.
-create function public.clean_team_names(p_names text[])
+-- Tidies a list of team names: trims, drops blanks and repeats, and
+-- keeps the first spelling of each name (XSSJ, not a later xssj).
+create or replace function public.clean_team_names(p_names text[])
 returns text[] language sql immutable as $$
-  -- Keeps the first spelling of each name (XSSJ, not a later xssj).
   select coalesce(array_agg(n order by first_at), '{}')
   from (
     select distinct on (lower(trimmed)) ord as first_at, trimmed as n
@@ -44,7 +48,7 @@ returns text[] language sql immutable as $$
 $$;
 
 -- The head coach changes the club's team names.
-create function public.set_club_team_names(p_club_id uuid, p_names text[])
+create or replace function public.set_club_team_names(p_club_id uuid, p_names text[])
 returns void language plpgsql security definer set search_path = public as $$
 begin
   perform public.require_signed_in();
@@ -56,8 +60,8 @@ end;
 $$;
 
 -- register_club now also takes the team names.
-drop function public.register_club(text, text, text);
-create function public.register_club(
+drop function if exists public.register_club(text, text, text);
+create or replace function public.register_club(
   p_name text,
   p_country text default 'PH',
   p_timezone text default 'Asia/Manila',
@@ -111,7 +115,7 @@ $$;
 
 -- "This name in the results is this swimmer." name_key is the printed
 -- name in plain lowercase letters, e.g. 'maria luisa dela cruz'.
-create table public.swimmer_name_aliases (
+create table if not exists public.swimmer_name_aliases (
   club_id     uuid not null references public.clubs (id) on delete cascade,
   name_key    text not null check (length(name_key) > 0),
   swimmer_id  uuid not null,
@@ -123,7 +127,7 @@ create table public.swimmer_name_aliases (
 
 -- ---------- Uploads --------------------------------------------------
 
-create table public.result_imports (
+create table if not exists public.result_imports (
   id           uuid primary key default gen_random_uuid(),
   club_id      uuid not null references public.clubs (id) on delete cascade,
   meet_name    text not null,
@@ -133,45 +137,115 @@ create table public.result_imports (
   imported_by  uuid references auth.users (id) on delete set null,
   created_at   timestamptz not null default now()
 );
-create index result_imports_club_idx on public.result_imports (club_id, created_at desc);
+alter table public.result_imports add column if not exists relay_count integer not null default 0;
+create index if not exists result_imports_club_idx on public.result_imports (club_id, created_at desc);
 
 -- Which upload a time came from (empty for times typed in by hand).
 alter table public.swim_results
-  add column import_id uuid references public.result_imports (id) on delete set null;
-create index swim_results_import_idx on public.swim_results (import_id);
+  add column if not exists import_id uuid references public.result_imports (id) on delete set null;
+create index if not exists swim_results_import_idx on public.swim_results (import_id);
+
+-- ---------- Relays ---------------------------------------------------
+
+-- One relay swim by one of the club's relay teams.
+create table if not exists public.relay_results (
+  id            uuid primary key default gen_random_uuid(),
+  club_id       uuid not null references public.clubs (id) on delete cascade,
+  course        public.pool_course not null,
+  -- free, medley, or a one-stroke relay (back, breast, fly).
+  stroke        text not null check (stroke in ('free', 'medley', 'back', 'breast', 'fly')),
+  distance      integer not null check (distance > 0),      -- whole relay: 200 for 4 x 50
+  leg_distance  integer not null check (leg_distance > 0),  -- 50 for 4 x 50
+  gender        text not null check (gender in ('male', 'female', 'mixed')),
+  -- The age group as printed, e.g. '11 & Under' or '15-17' ('' = open).
+  age_group     text not null default '',
+  relay_letter  text not null default 'A',
+  time_cs       integer not null check (time_cs > 0 and time_cs < 360000),
+  meet_name     text not null check (length(trim(meet_name)) > 0),
+  swim_date     date not null,
+  event_id      uuid references public.events (id) on delete set null,
+  import_id     uuid references public.result_imports (id) on delete cascade,
+  source        text not null default 'import' check (source in ('manual', 'import')),
+  entered_by    uuid references auth.users (id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+create index if not exists relay_results_club_idx
+  on public.relay_results (club_id, course, stroke, distance, gender, time_cs);
+
+-- The swimmers of a relay, in order. swimmer_id is empty when the
+-- swimmer isn't in the app (the printed name is kept either way).
+create table if not exists public.relay_legs (
+  relay_id      uuid not null references public.relay_results (id) on delete cascade,
+  leg           integer not null check (leg between 1 and 8),
+  swimmer_id    uuid references public.swimmers (id) on delete set null,
+  printed_name  text not null,
+  age           integer,
+  primary key (relay_id, leg)
+);
+create index if not exists relay_legs_swimmer_idx on public.relay_legs (swimmer_id);
+
+-- ---------- Privacy rules --------------------------------------------
 
 alter table public.swimmer_name_aliases enable row level security;
 alter table public.result_imports       enable row level security;
+alter table public.relay_results        enable row level security;
+alter table public.relay_legs           enable row level security;
 
+drop policy if exists "Coaches see remembered names" on public.swimmer_name_aliases;
 create policy "Coaches see remembered names" on public.swimmer_name_aliases
   for select to authenticated using (public.is_coach(club_id));
+
+drop policy if exists "Coaches see uploads" on public.result_imports;
 create policy "Coaches see uploads" on public.result_imports
   for select to authenticated using (public.is_coach(club_id) or public.is_superadmin());
 
-revoke all on public.swimmer_name_aliases, public.result_imports from anon;
-revoke insert, update, delete on public.swimmer_name_aliases, public.result_imports from authenticated;
-grant select on public.swimmer_name_aliases, public.result_imports to authenticated;
+-- Relays are club results (for Team Records): everyone in the club sees them.
+drop policy if exists "Club members see relays" on public.relay_results;
+create policy "Club members see relays" on public.relay_results
+  for select to authenticated using (public.is_club_member(club_id) or public.is_superadmin());
+
+drop policy if exists "Club members see relay swimmers" on public.relay_legs;
+create policy "Club members see relay swimmers" on public.relay_legs
+  for select to authenticated using (exists (
+    select 1 from public.relay_results r
+     where r.id = relay_id and (public.is_club_member(r.club_id) or public.is_superadmin())));
+
+revoke all on public.swimmer_name_aliases, public.result_imports,
+  public.relay_results, public.relay_legs from anon;
+revoke insert, update, delete on public.swimmer_name_aliases, public.result_imports,
+  public.relay_results, public.relay_legs from authenticated;
+grant select on public.swimmer_name_aliases, public.result_imports,
+  public.relay_results, public.relay_legs to authenticated;
 
 -- ---------- Saving an upload -----------------------------------------
 
 -- Saves the times from one results PDF.
 --   p_rows:    [{"swimmer_id", "course", "stroke", "distance", "time_cs"}, ...]
 --   p_aliases: [{"name_key", "swimmer_id"}, ...] names the coach linked
--- Returns {"import_id", "added", "already_saved", "new_pbs", "skipped"}.
-create function public.import_swim_results(
+--   p_relays:  [{"course", "stroke", "distance", "leg_distance", "gender",
+--                "age_group", "relay_letter", "time_cs",
+--                "legs": [{"leg", "swimmer_id" (or null), "name", "age"}]}, ...]
+-- Returns {"import_id", "added", "already_saved", "new_pbs", "skipped",
+--          "relays_added", "relays_already_saved"}.
+drop function if exists public.import_swim_results(uuid, text, date, jsonb, jsonb, text, uuid);
+create or replace function public.import_swim_results(
   p_club_id   uuid,
   p_meet_name text,
   p_swim_date date,
   p_rows      jsonb,
   p_aliases   jsonb default '[]',
   p_file_name text default null,
-  p_event_id  uuid default null
+  p_event_id  uuid default null,
+  p_relays    jsonb default '[]'
 )
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_meet text := regexp_replace(trim(coalesce(p_meet_name, '')), '\s+', ' ', 'g');
+  v_rows jsonb := coalesce(p_rows, '[]');
+  v_relays jsonb := coalesce(p_relays, '[]');
   v_import uuid;
   v_row jsonb;
+  v_leg jsonb;
   v_swimmer public.swimmers;
   v_course public.pool_course;
   v_stroke public.swim_stroke;
@@ -183,6 +257,8 @@ declare
   v_dupes integer := 0;
   v_pbs integer := 0;
   v_skipped integer := 0;
+  v_relays_added integer := 0;
+  v_relay_dupes integer := 0;
 begin
   perform public.require_signed_in();
   if not public.is_coach(p_club_id) then
@@ -197,10 +273,11 @@ begin
   if p_swim_date > public.club_today(p_club_id) then
     raise exception 'The meet date can''t be in the future.';
   end if;
-  if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) = 0 then
+  if jsonb_typeof(v_rows) is distinct from 'array' or jsonb_typeof(v_relays) is distinct from 'array'
+     or jsonb_array_length(v_rows) + jsonb_array_length(v_relays) = 0 then
     raise exception 'There are no times to save.';
   end if;
-  if jsonb_array_length(p_rows) > 5000 then
+  if jsonb_array_length(v_rows) + jsonb_array_length(v_relays) > 5000 then
     raise exception 'That is too many times for one upload.';
   end if;
   if p_event_id is not null
@@ -212,7 +289,8 @@ begin
   values (p_club_id, v_meet, p_swim_date, nullif(trim(p_file_name), ''), auth.uid())
   returning id into v_import;
 
-  for v_row in select * from jsonb_array_elements(p_rows) loop
+  -- Individual times.
+  for v_row in select * from jsonb_array_elements(v_rows) loop
     select * into v_swimmer from public.swimmers
      where id = (v_row->>'swimmer_id')::uuid and club_id = p_club_id;
     if v_swimmer.id is null then
@@ -262,31 +340,86 @@ begin
     end if;
   end loop;
 
+  -- Relays.
+  for v_row in select * from jsonb_array_elements(v_relays) loop
+    v_course := (v_row->>'course')::public.pool_course;
+    v_time := (v_row->>'time_cs')::integer;
+    if v_course is null or v_time is null or v_time <= 0 or v_time >= 360000
+       or coalesce(v_row->>'stroke', '') not in ('free', 'medley', 'back', 'breast', 'fly')
+       or coalesce(v_row->>'gender', '') not in ('male', 'female', 'mixed')
+       or coalesce((v_row->>'distance')::integer, 0) <= 0
+       or coalesce((v_row->>'leg_distance')::integer, 0) <= 0 then
+      v_skipped := v_skipped + 1;
+      continue;
+    end if;
+    -- Every relay swimmer given by id must be in this club.
+    if exists (
+      select 1 from jsonb_array_elements(coalesce(v_row->'legs', '[]')) l
+       where nullif(l->>'swimmer_id', '') is not null
+         and not exists (select 1 from public.swimmers s
+                          where s.id = (l->>'swimmer_id')::uuid and s.club_id = p_club_id)
+    ) then
+      raise exception 'One of the relay swimmers is not in this club. Reload and try again.';
+    end if;
+
+    if exists (
+      select 1 from public.relay_results
+       where club_id = p_club_id and course = v_course and stroke = v_row->>'stroke'
+         and distance = (v_row->>'distance')::integer and gender = v_row->>'gender'
+         and age_group = coalesce(trim(v_row->>'age_group'), '')
+         and relay_letter = coalesce(nullif(trim(v_row->>'relay_letter'), ''), 'A')
+         and time_cs = v_time and swim_date = p_swim_date
+    ) then
+      v_relay_dupes := v_relay_dupes + 1;
+      continue;
+    end if;
+
+    insert into public.relay_results
+      (club_id, course, stroke, distance, leg_distance, gender, age_group, relay_letter,
+       time_cs, meet_name, swim_date, event_id, import_id, source, entered_by)
+    values
+      (p_club_id, v_course, v_row->>'stroke', (v_row->>'distance')::integer,
+       (v_row->>'leg_distance')::integer, v_row->>'gender', coalesce(trim(v_row->>'age_group'), ''),
+       coalesce(nullif(trim(v_row->>'relay_letter'), ''), 'A'), v_time, v_meet, p_swim_date,
+       p_event_id, v_import, 'import', auth.uid())
+    returning id into v_id;
+
+    for v_leg in select * from jsonb_array_elements(coalesce(v_row->'legs', '[]')) loop
+      insert into public.relay_legs (relay_id, leg, swimmer_id, printed_name, age)
+      values (v_id, (v_leg->>'leg')::integer, nullif(v_leg->>'swimmer_id', '')::uuid,
+              coalesce(nullif(trim(v_leg->>'name'), ''), '?'), (v_leg->>'age')::integer)
+      on conflict (relay_id, leg) do nothing;
+    end loop;
+    v_relays_added := v_relays_added + 1;
+  end loop;
+
   -- Remember the names the coach linked, for next time.
   insert into public.swimmer_name_aliases (club_id, name_key, swimmer_id, created_by)
-  select p_club_id, a->>'name_key', s.id, auth.uid()
+  select distinct on (a->>'name_key') p_club_id, a->>'name_key', s.id, auth.uid()
     from jsonb_array_elements(coalesce(p_aliases, '[]')) a
     join public.swimmers s on s.id = (a->>'swimmer_id')::uuid and s.club_id = p_club_id
    where length(coalesce(a->>'name_key', '')) > 0
   on conflict (club_id, name_key) do update set swimmer_id = excluded.swimmer_id;
 
-  if v_added = 0 then
+  if v_added + v_relays_added = 0 then
     -- Nothing new: don't list an empty upload.
     delete from public.result_imports where id = v_import;
     v_import := null;
   else
-    update public.result_imports set added_count = v_added where id = v_import;
+    update public.result_imports set added_count = v_added, relay_count = v_relays_added
+     where id = v_import;
   end if;
 
   return jsonb_build_object(
     'import_id', v_import, 'added', v_added, 'already_saved', v_dupes,
-    'new_pbs', v_pbs, 'skipped', v_skipped);
+    'new_pbs', v_pbs, 'skipped', v_skipped,
+    'relays_added', v_relays_added, 'relays_already_saved', v_relay_dupes);
 end;
 $$;
 
--- Removes every time an upload added (times changed by hand since then
--- go too). The history list keeps a copy of each removed time.
-create function public.undo_result_import(p_import_id uuid)
+-- Removes every time and relay an upload added (times changed by hand
+-- since then go too). The history list keeps a copy of each removed time.
+create or replace function public.undo_result_import(p_import_id uuid)
 returns integer language plpgsql security definer set search_path = public as $$
 declare
   v_import public.result_imports;
@@ -302,6 +435,7 @@ begin
   end if;
   delete from public.swim_results where import_id = p_import_id;
   get diagnostics v_count = row_count;
+  -- Its relays go with it (on delete cascade).
   delete from public.result_imports where id = p_import_id;
   return v_count;
 end;
@@ -312,13 +446,13 @@ $$;
 revoke execute on function
   public.set_club_team_names(uuid, text[]),
   public.register_club(text, text, text, text[]),
-  public.import_swim_results(uuid, text, date, jsonb, jsonb, text, uuid),
+  public.import_swim_results(uuid, text, date, jsonb, jsonb, text, uuid, jsonb),
   public.undo_result_import(uuid)
 from public, anon;
 
 grant execute on function
   public.set_club_team_names(uuid, text[]),
   public.register_club(text, text, text, text[]),
-  public.import_swim_results(uuid, text, date, jsonb, jsonb, text, uuid),
+  public.import_swim_results(uuid, text, date, jsonb, jsonb, text, uuid, jsonb),
   public.undo_result_import(uuid)
 to authenticated;

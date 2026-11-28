@@ -27,8 +27,10 @@ Sample Swim Challenge - 21/11/2026
 Event 239 Mixed 11 & Under 4x50 LC Meter Backstroke Relay
 Team                                 Relay                            Seed Time         Finals Time             Points
 1  XS Swim Club                          A                                 NT           2:49.28             50
+41.20                              2:11.42 ( )      2:49.28 (37.86)
 (Event 239 Mixed 11 & Under 4x50 LC Meter Backstroke Relay)
 2  Sample Sharks Swim Club               A                                 NT           2:51.65             36
+---  Other Swim Club                     A                                 NT                NS
 ''';
 
 const _columns = '''
@@ -49,6 +51,9 @@ Name                 Age  Team       Finals Time
 Team                   Relay          Finals Time
 1  XSSJ                        A              2:08.93
 Lim, Marco 15           Garcia, Lorenzo Emmanuel 17
+Tan, Andre 15          Reyes, Paolo 16
+---  FA                          B             X2:05.36
+Uy, Bea 16          Sy, Tia 15
 ''';
 
 void main() {
@@ -82,16 +87,14 @@ void main() {
       expect(meet.swims[3].stroke, 'fly');
     });
 
-    test('relays are left out and listed once', () {
-      expect(meet.skippedEvents, [
-        'Event 239 Mixed 11 & Under 4x50 LC Meter Backstroke Relay',
-      ]);
+    test('nothing left out, course known', () {
+      expect(meet.skippedEvents, isEmpty);
       expect(meet.needsCourse, isFalse);
     });
 
     test('teams with counts', () {
       expect(meet.teams.first.key, 'XS Swim Club');
-      expect(meet.teams.first.value, 2);
+      expect(meet.teams.first.value, 3); // 2 swims and a relay
     });
   });
 
@@ -114,7 +117,6 @@ void main() {
       expect(meet.swims.first.stroke, 'im');
       expect(meet.swims.first.distance, 400);
       expect(meet.needsCourse, isTrue);
-      expect(meet.skippedEvents, hasLength(1));
     });
 
     test('a date in the future is not picked when the other way is past', () {
@@ -123,6 +125,63 @@ void main() {
         today: DateTime(2026, 5, 1),
       );
       expect(m.startDate, DateTime(2026, 3, 10));
+    });
+  });
+
+  group('relays', () {
+    test('reads relay team, time and the swimmers in order', () {
+      final meet = parseHytekResults(_columns, today: DateTime(2026, 11, 28));
+      expect(meet.relays, hasLength(1));
+      final r = meet.relays.single;
+      expect(r.team, 'XSSJ');
+      expect(r.letter, 'A');
+      expect(r.gender, 'male');
+      expect(r.stroke, 'medley');
+      expect(r.distance, 200);
+      expect(r.legDistance, 50);
+      expect(r.timeCs, 12893);
+      expect(r.course, isNull);
+      expect(r.legs.map((l) => '${l.leg} ${l.displayName} ${l.age}'), [
+        '1 Marco Lim 15',
+        '2 Lorenzo Emmanuel Garcia 17',
+        '3 Andre Tan 15',
+        '4 Paolo Reyes 16',
+      ]);
+      expect(meet.skippedEvents, isEmpty);
+    });
+
+    test('relays without swimmer names, age groups, NS and exhibition', () {
+      final meet = parseHytekResults(_classic, today: DateTime(2026, 11, 28));
+      expect(meet.relays.map((r) => '${r.team} ${r.letter} ${r.timeCs}'), [
+        'XS Swim Club A 16928',
+        'Sample Sharks Swim Club A 17165',
+      ]);
+      final r = meet.relays.first;
+      expect(r.gender, 'mixed');
+      expect(r.ageGroup, '11 & Under');
+      expect(r.stroke, 'back');
+      expect(r.course, 'lcm');
+      expect(r.legs, isEmpty);
+    });
+
+    test('numbered relay swimmers', () {
+      final meet = parseHytekResults('''
+Event 5 Girls 13-14 200 SC Meter Freestyle Relay
+1  XSSJ  B   2:01.00   1:59.50
+1) Cruz, Ana 13    2) Lim, Bea 14
+3) Uy, Cara 14     4) Go, Dee 13
+''');
+      final r = meet.relays.single;
+      expect(r.letter, 'B');
+      expect(r.ageGroup, '13-14');
+      expect(r.course, 'scm');
+      expect(r.timeCs, 11950);
+      expect(r.legs.map((l) => l.displayName), [
+        'Ana Cruz',
+        'Bea Lim',
+        'Cara Uy',
+        'Dee Go',
+      ]);
     });
   });
 
@@ -187,7 +246,7 @@ void main() {
     });
 
     test('likely swimmers: same last name first', () {
-      final likely = likelySwimmers(swim('Annie', 'Lim'), swimmers);
+      final likely = likelySwimmers("Annie", "Lim", swimmers);
       expect(likely.map((s) => s.id), ['d']);
     });
   });
