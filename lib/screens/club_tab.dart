@@ -54,7 +54,8 @@ List<String> splitTeamNames(String text) => [
     if (t.trim().isNotEmpty) t.trim().replaceAll(RegExp(r'\s+'), ' '),
 ];
 
-/// The field where a head coach types the club's names in meet results.
+/// The field where a head coach types the club's short name(s) in meet
+/// programs and results (the full club name counts by itself).
 class TeamNamesField extends StatelessWidget {
   const TeamNamesField({super.key, required this.controller});
   final TextEditingController controller;
@@ -64,12 +65,16 @@ class TeamNamesField extends StatelessWidget {
     return TextField(
       controller: controller,
       decoration: const InputDecoration(
-        labelText: 'Team names in meet results',
-        hintText: 'e.g. XSSJ, XSSC, XS Swim Club',
+        hintText: 'e.g. XSSC',
         helperText:
-            'The short names (and full name) your club has in Hy-Tek '
-            'results. Separate them with commas.',
+            'If your club uses more than one, separate them with commas '
+            '(e.g. XSSJ, XSSC).',
         helperMaxLines: 3,
+        // The label is long: let it wrap instead of being cut off.
+        label: Text(
+          'Team Abbreviation (Short Name in Meet Programs)',
+          maxLines: 2,
+        ),
       ),
     );
   }
@@ -159,7 +164,7 @@ class _ClubTabState extends State<ClubTab> {
     final text = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Team names in meet results'),
+        title: const Text('Team Abbreviation'),
         content: TeamNamesField(controller: controller),
         actions: [
           TextButton(
@@ -180,7 +185,7 @@ class _ClubTabState extends State<ClubTab> {
         'set_club_team_names',
         params: {'p_club_id': _clubId, 'p_names': splitTeamNames(text)},
       ),
-      done: 'Team names saved.',
+      done: 'Team abbreviation saved.',
     );
     if (ok) _refresh();
   }
@@ -346,7 +351,7 @@ class _ClubTabState extends State<ClubTab> {
               const SizedBox(height: 16),
               _header(
                 context,
-                'Team names in meet results',
+                'Team Abbreviation (Short Name in Meet Programs)',
                 action: _isHead
                     ? OutlinedButton.icon(
                         onPressed: () => _editTeamNames(info.teamNames),
@@ -359,7 +364,7 @@ class _ClubTabState extends State<ClubTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   info.teamNames.isEmpty
-                      ? 'None yet. These help find your swimmers when a '
+                      ? 'None yet. It helps find your swimmers when a '
                             'coach uploads Hy-Tek results'
                             '${_isHead ? '' : ' (the head coach sets them)'}.'
                       : info.teamNames.join(', '),

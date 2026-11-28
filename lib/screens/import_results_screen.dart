@@ -35,7 +35,7 @@ Future<bool> uploadHytekResults(BuildContext context, Membership club) async {
   if (meet.swims.isEmpty) {
     say(
       'No swims found in ${picked.fileName}. Only Hy-Tek Meet Manager '
-      'results PDFs can be read.',
+      'results and Team Manager Top Times PDFs can be read.',
     );
     return false;
   }
@@ -154,12 +154,13 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final side = _ClubSide(
       [for (final r in results[0]) Swimmer.fromRow(r)],
       sortGroups([for (final r in results[1]) Group.fromRow(r)]),
-      clubRows.isEmpty
-          ? const []
-          : [
-              for (final t in (clubRows.first['team_names'] as List?) ?? [])
-                t as String,
-            ],
+      [
+        if (clubRows.isNotEmpty)
+          for (final t in (clubRows.first['team_names'] as List?) ?? [])
+            t as String,
+        // The club's full name counts too ("Xavier School Swim Club").
+        if (widget.club.clubName.trim().isNotEmpty) widget.club.clubName.trim(),
+      ],
       {
         for (final r in results[3])
           r['name_key'] as String: r['swimmer_id'] as String,
@@ -170,7 +171,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   }
 
   List<NamedSwimmer> _named(_ClubSide side) => [
-    for (final s in side.swimmers) NamedSwimmer(s.id, s.firstName, s.lastName),
+    for (final s in side.swimmers)
+      NamedSwimmer(s.id, s.firstName, s.lastName, s.birthDate),
   ];
 
   /// Picks the club's teams in the file (first time only) and sorts the
@@ -293,9 +295,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       firstName: s.firstName,
       lastName: s.lastName,
       gender: s.gender,
+      birthDate: s.birthDate,
       note:
           'From the results: ${s.displayName}, ${s.team}'
-          '${s.age == null ? '' : ', age ${s.age} at the meet'}.',
+          '${s.age == null ? '' : ', age ${s.age}${_topTimes ? '' : ' at the meet'}'}.',
     );
     if (form == null || !mounted) return;
     String? id;
@@ -364,6 +367,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           gender: s.gender,
           age: s.age,
           team: s.team,
+          birthDate: s.birthDate,
         ),
       );
     }
@@ -394,7 +398,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       club: widget.club,
       candidates: _candidates(side),
       groups: side.groups,
-      meetDate: _date,
+      // A Top Times report prints each swimmer's age today.
+      meetDate: _topTimes ? DateTime.now() : _date,
     );
     if (added.isEmpty || !mounted) return;
     setState(() {
@@ -417,12 +422,17 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
 
   String _courseOf(HytekSwim s) => s.course ?? _course ?? '';
 
+  /// A Top Times report: every time has its own meet and date.
+  bool get _topTimes => widget.meet.isTopTimes;
+
   Future<void> _save(_ClubSide side) async {
     final messenger = ScaffoldMessenger.of(context);
     String? problem;
     final chosen = _people.where((p) => p.swimmerId != null).toList();
     final relays = _relays.where((r) => r.include).toList();
-    if (_meetName.text.trim().isEmpty) {
+    if (_topTimes) {
+      if (chosen.isEmpty) problem = 'There are no swimmers to save times for.';
+    } else if (_meetName.text.trim().isEmpty) {
       problem = 'Type the meet name.';
     } else if (_date == null) {
       problem = 'Pick the date of the meet.';
@@ -446,8 +456,26 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             'stroke': s.stroke,
             'distance': s.distance,
             'time_cs': s.timeCs,
+            if (s.meetName != null) 'meet_name': s.meetName,
+            if (s.date != null) 'swim_date': dbDate(s.date!),
           },
     ];
+    // For a Top Times report the upload is listed under the report's
+    // name, from the oldest to the newest swim saved.
+    var from = _date;
+    var to = _endDate;
+    if (_topTimes) {
+      from = null;
+      to = null;
+      for (final p in chosen) {
+        for (final s in p.swims) {
+          final d = s.date!;
+          if (from == null || d.isBefore(from)) from = d;
+          if (to == null || d.isAfter(to)) to = d;
+        }
+      }
+      if (to == from) to = null;
+    }
     final aliases = [
       for (final p in chosen)
         if (p.linked) {'name_key': p.key, 'swimmer_id': p.swimmerId},
@@ -491,13 +519,15 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         'import_swim_results',
         params: {
           'p_club_id': widget.club.clubId,
-          'p_meet_name': _meetName.text.trim(),
-          'p_swim_date': dbDate(_date!),
+          'p_meet_name': _topTimes
+              ? widget.meet.meetName
+              : _meetName.text.trim(),
+          'p_swim_date': dbDate(from!),
           'p_rows': rows,
           'p_aliases': aliases,
           'p_file_name': widget.fileName,
           'p_relays': relayRows,
-          'p_end_date': _endDate == null ? null : dbDate(_endDate!),
+          'p_end_date': to == null ? null : dbDate(to),
         },
       );
       result = Map<String, dynamic>.from(r as Map);
@@ -531,7 +561,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   'already saved.',
             if (skipped > 0)
               '$skipped not kept (events the app doesn\'t track, like '
-                  '100 IM long course, or a date before the swimmer was born).',
+                  '100 IM long course, or a date before the swimmer was born '
+                  'or in the future).',
             if (added + relaysAdded > 0)
               'If something looks wrong, you can undo this upload from '
                   'the Times tab.',
@@ -592,38 +623,50 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   'From ${widget.fileName}. Check the details, then save.',
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: TextField(
-                  controller: _meetName,
-                  decoration: const InputDecoration(labelText: 'Meet name'),
+              if (_topTimes)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(
+                    'This is a Top Times report: each swimmer\'s best times, '
+                    'each saved with its own meet and date'
+                    '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
+                    'Times already in the app are not saved twice.',
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _pickDate,
-                      icon: const Icon(Icons.event),
-                      label: Text(
-                        _date == null
-                            ? 'Pick the dates'
-                            : formatDateRange(_date!, _endDate),
-                      ),
-                    ),
-                    if (widget.meet.dateIsGuess)
-                      Text(
-                        'Check the dates: the PDF could mean other days.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
+              if (!_topTimes)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: TextField(
+                    controller: _meetName,
+                    decoration: const InputDecoration(labelText: 'Meet name'),
+                  ),
+                ),
+              if (!_topTimes)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _pickDate,
+                        icon: const Icon(Icons.event),
+                        label: Text(
+                          _date == null
+                              ? 'Pick the dates'
+                              : formatDateRange(_date!, _endDate),
                         ),
                       ),
-                  ],
+                      if (widget.meet.dateIsGuess)
+                        Text(
+                          'Check the dates: the PDF could mean other days.',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
               if (widget.meet.needsCourse) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -656,12 +699,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  side.teamNames.isEmpty
-                      ? 'Tick your club. The head coach can save your team '
-                            'names (like XSSJ) in the Club tab so they are '
-                            'ticked by themselves next time.'
-                      : 'Saved team names: ${side.teamNames.join(', ')}. '
-                            'Tick any others that are your club.',
+                  'Your club in results: ${side.teamNames.join(', ')}. '
+                  'Tick any others that are your club. The head coach can '
+                  'add team abbreviations (like XSSC) in the Club tab.',
                   style: text.bodySmall,
                 ),
               ),
@@ -733,8 +773,13 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Text(
-                    'Left out: ${widget.meet.skippedEvents.length} diving, '
-                    'yards or other events the app doesn\'t keep.',
+                    _topTimes
+                        ? 'Left out: ${widget.meet.skippedEvents.length} '
+                              '${widget.meet.skippedEvents.length == 1 ? 'time' : 'times'} '
+                              'in events the app doesn\'t keep '
+                              '(${widget.meet.skippedEvents.toSet().take(4).join(', ')}).'
+                        : 'Left out: ${widget.meet.skippedEvents.length} diving, '
+                              'yards or other events the app doesn\'t keep.',
                     style: text.bodySmall,
                   ),
                 ),

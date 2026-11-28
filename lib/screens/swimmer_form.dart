@@ -23,7 +23,7 @@ class SwimmerFormResult {
 
 /// Opens the "Add swimmer" form, or "Edit details" when [swimmer] is given.
 /// [groups] are the groups a new swimmer can start in. When adding,
-/// [firstName], [lastName] and [gender] fill the form in, and [note] is
+/// [firstName], [lastName], [gender] and [birthDate] fill the form in, and [note] is
 /// shown at the top (e.g. "Age 12 at the meet").
 Future<SwimmerFormResult?> showSwimmerForm(
   BuildContext context, {
@@ -33,6 +33,7 @@ Future<SwimmerFormResult?> showSwimmerForm(
   String? firstName,
   String? lastName,
   String? gender,
+  DateTime? birthDate,
   String? note,
 }) {
   return showDialog<SwimmerFormResult>(
@@ -44,6 +45,7 @@ Future<SwimmerFormResult?> showSwimmerForm(
       firstName: firstName,
       lastName: lastName,
       gender: gender,
+      birthDate: birthDate,
       note: note,
     ),
   );
@@ -57,6 +59,7 @@ class _SwimmerForm extends StatefulWidget {
     this.firstName,
     this.lastName,
     this.gender,
+    this.birthDate,
     this.note,
   });
   final Swimmer? swimmer;
@@ -65,6 +68,7 @@ class _SwimmerForm extends StatefulWidget {
   final String? firstName;
   final String? lastName;
   final String? gender;
+  final DateTime? birthDate;
   final String? note;
 
   @override
@@ -78,7 +82,7 @@ class _SwimmerFormState extends State<_SwimmerForm> {
   late final _last = TextEditingController(
     text: widget.swimmer?.lastName ?? widget.lastName ?? '',
   );
-  late DateTime? _birth = widget.swimmer?.birthDate;
+  late DateTime? _birth = widget.swimmer?.birthDate ?? widget.birthDate;
   late String? _gender = widget.swimmer?.gender ?? widget.gender;
   late String? _groupId = widget.startGroupId;
   String? _error;

@@ -198,6 +198,55 @@ select tests.eq('a date changed by hand drops the last day', (select count(*) fr
 select public.undo_result_import(tests.v('imp3'));
 reset role;
 
+-- ===== Top Times reports: each time has its own meet and date =====
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
+-- A meet's results first (two days ago to yesterday)...
+delete from up;
+insert into up select public.import_swim_results(
+  p_club_id => tests.v('clubA'), p_meet_name => 'Club Champs', p_swim_date => tests.today() - 2,
+  p_end_date => tests.today() - 1,
+  p_rows => jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'scm', 'stroke', 'fly', 'distance', 100, 'time_cs', 9100)));
+select tests.set_v('imp4', (select (r->>'import_id')::uuid from up));
+select tests.eq('meet results saved', (select (r->>'added')::int from up), 1);
+-- ...then a Top Times report with that swim (on its second day) and two older ones.
+reset role;
+create temp table notes_before as select count(*) n from public.result_notifications;
+grant select on notes_before to authenticated;
+set role authenticated;
+delete from up;
+insert into up select public.import_swim_results(
+  p_club_id => tests.v('clubA'), p_meet_name => 'Top times report (short course)',
+  p_swim_date => tests.today() - 400, p_end_date => tests.today() - 1,
+  p_rows => jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'scm', 'stroke', 'fly', 'distance', 100,
+      'time_cs', 9100, 'meet_name', 'Club Champs', 'swim_date', tests.today() - 1),
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'scm', 'stroke', 'back', 'distance', 100,
+      'time_cs', 9500, 'meet_name', 'Spring  Open', 'swim_date', tests.today() - 400),
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'scm', 'stroke', 'breast', 'distance', 50,
+      'time_cs', 4700, 'meet_name', 'Summer Sprint', 'swim_date', tests.today() - 30),
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'scm', 'stroke', 'free', 'distance', 50,
+      'time_cs', 3300, 'meet_name', 'Future Meet', 'swim_date', tests.today() + 3)));
+select tests.set_v('imp5', (select (r->>'import_id')::uuid from up));
+select tests.eq('top times: the same swim from the meet results is not saved twice',
+  (select (r->>'already_saved')::int from up), 1);
+select tests.eq('top times: older times are saved', (select (r->>'added')::int from up), 2);
+select tests.eq('top times: a date in the future is not kept', (select (r->>'skipped')::int from up), 1);
+select tests.eq('each time keeps its own meet and date', (select count(*) from public.swim_results
+  where import_id = tests.v('imp5') and ((meet_name = 'Spring Open' and swim_date = tests.today() - 400)
+    or (meet_name = 'Summer Sprint' and swim_date = tests.today() - 30)) and end_date is null), 2);
+reset role;
+select tests.eq('old best times send no alerts',
+  (select count(*) from public.result_notifications) - (select n from notes_before), 0);
+set role authenticated;
+select tests.eq('the upload is listed from the oldest to the newest swim', (select count(*) from public.result_imports
+  where id = tests.v('imp5') and swim_date = tests.today() - 400 and end_date = tests.today() - 1), 1);
+select tests.eq('undo removes the report''s times', public.undo_result_import(tests.v('imp5')), 2);
+select public.undo_result_import(tests.v('imp4'));
+reset role;
+drop table notes_before;
+
 -- ===== Registering a club with its team names =====
 select set_config('request.jwt.claim.sub', tests.who('stranger')::text, false);
 set role authenticated;

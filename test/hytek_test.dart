@@ -277,4 +277,91 @@ Event 5 Girls 13-14 200 SC Meter Freestyle Relay
       expect(likely.map((s) => s.id), ['d']);
     });
   });
+  group('Top Times reports', () {
+    // Made-up Team Manager report (names invented).
+    const report = '''
+Licensed To: Sample Swim School                                        HY-TEK's TEAM MANAGER 8.0 11/29/2026 Page 1
+Individual Top Times
+Show Short Course Only
+Time        P/F/S               Event
+Lia Mae Dela Cruz (10) 11/5/2014 W                                        XSSC
+18.68  S                F               25  Free                       4/26/2025   Spring Meet 2025
+32.22  S                F               50  Free                        9/5/2026   City  Open
+1:24.07  S                F              100  IM                        10/2/2026   National Short Course Champs
+x44.63  S L              F               50  Back                      5/23/2026   Ultra Meet 2026
+9:15.17  S S              F              800  Free                       3/17/2026   Seniors Meet
+Carlo Von Benito Tan (13) 3/28/2012 M                                        XSSC
+2:56.31  S                P              200  Free                       7/25/2026   Gators Invitational
+Licensed To: Sample Swim School                                        HY-TEK's TEAM MANAGER 8.0 11/29/2026 Page 2
+Individual Top Times
+Show Short Course Only
+Time        P/F/S               Event
+Carlo Von Benito Tan (13) 3/28/2012 M                                        XSSC
+1:43.07  S                F              100  Back                      7/25/2026   Gators Invitational
+''';
+
+    test('reads each best time with its own meet and date', () {
+      final meet = parseHytekResults(report);
+      expect(meet.isTopTimes, isTrue);
+      expect(meet.meetName, 'Top times report (short course)');
+      expect(meet.swims, hasLength(5));
+      final lia = meet.swims.first;
+      expect(lia.firstName, 'Lia Mae');
+      expect(lia.lastName, 'Dela Cruz');
+      expect(lia.birthDate, DateTime(2014, 11, 5));
+      expect(lia.gender, 'female');
+      expect(lia.team, 'XSSC');
+      expect(lia.course, 'scm');
+      expect(lia.stroke, 'free');
+      expect(lia.distance, 50);
+      expect(lia.timeCs, 3222);
+      expect(lia.meetName, 'City Open');
+      expect(lia.date, DateTime(2026, 9, 5));
+      expect(meet.swims[1].stroke, 'im');
+      // A lead-off swim counts; an exhibition swim is kept like in results.
+      expect(meet.swims[2].timeCs, 4463);
+      final carlo = meet.swims.where((s) => s.lastName == 'Tan').toList();
+      expect(carlo, hasLength(2));
+      expect(carlo.first.firstName, 'Carlo Von Benito');
+      expect(carlo.first.gender, 'male');
+      expect(meet.startDate, DateTime(2026, 5, 23));
+      expect(meet.endDate, DateTime(2026, 10, 2));
+    });
+
+    test('leaves out 25s and splits', () {
+      final meet = parseHytekResults(report);
+      expect(meet.skippedEvents, ['25 Free SCM', '800 Free (split)']);
+    });
+
+    test('reads day-first dates', () {
+      final meet = parseTopTimes('''
+Individual Top Times
+Show Long Course Only
+Ana Reyes (9) 21/06/2016 W   XSSC
+40.80  L   F   50  Free   21/05/2026   Best Times Editor
+''');
+      expect(meet.swims.single.birthDate, DateTime(2016, 6, 21));
+      expect(meet.swims.single.date, DateTime(2026, 5, 21));
+      expect(meet.swims.single.course, 'lcm');
+    });
+
+    test('finds a swimmer by birthday when the app has a shorter name', () {
+      final meet = parseHytekResults(report);
+      final carlo = meet.swims.last;
+      final swimmers = [
+        NamedSwimmer('c', 'Carlo', 'Tan', DateTime(2012, 3, 28)),
+        NamedSwimmer('l', 'Lia', 'Cruz', DateTime(2014, 11, 5)),
+      ];
+      expect(matchSwimmer(carlo, swimmers, const {}), 'c');
+      // Same birthday and surname: found even with a different first name.
+      expect(matchSwimmer(meet.swims.first, swimmers, const {}), 'l');
+      // A different birthday is not enough on its own.
+      expect(
+        matchSwimmer(meet.swims.first, [
+          NamedSwimmer('l', 'Lia', 'Cruz', DateTime(2014, 10, 18)),
+        ], const {}),
+        isNull,
+      );
+    });
+  });
 }

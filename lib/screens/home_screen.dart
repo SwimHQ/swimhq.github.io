@@ -160,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> {
               TextField(
                 controller: name,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Club name'),
+                decoration: const InputDecoration(labelText: 'Club Name'),
               ),
               const SizedBox(height: 12),
               TeamNamesField(controller: teams),

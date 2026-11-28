@@ -13,6 +13,7 @@ class NewSwimmerCandidate {
     required this.gender,
     required this.age,
     required this.team,
+    this.birthDate,
   });
 
   /// The printed name's key (see nameKeyOf), to link the new swimmer back.
@@ -24,6 +25,9 @@ class NewSwimmerCandidate {
   /// Age at the meet, as printed.
   final int? age;
   final String team;
+
+  /// When the report prints it (Top Times reports do).
+  final DateTime? birthDate;
 }
 
 /// Opens the "Add swimmers from the results" list. Returns the swimmers
@@ -74,7 +78,13 @@ class _Row {
   final NewSwimmerCandidate c;
   final TextEditingController first;
   final TextEditingController last;
-  final TextEditingController birthday = TextEditingController();
+  late final TextEditingController birthday = TextEditingController(
+    text: c.birthDate == null
+        ? ''
+        : '${c.birthDate!.day.toString().padLeft(2, '0')}/'
+              '${c.birthDate!.month.toString().padLeft(2, '0')}/'
+              '${c.birthDate!.year}',
+  );
   String? gender;
   bool include = true;
 
@@ -206,8 +216,9 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
                   padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Text(
                     'The names and male/female come from the results. Type '
-                    'each birthday (day/month/year), then add them. Untick '
-                    'anyone who isn\'t in your club.',
+                    'each birthday that is still empty (day/month/year), '
+                    'check the rest, then add them. Untick anyone who '
+                    'isn\'t in your club.',
                   ),
                 ),
                 Padding(
@@ -289,7 +300,10 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
               subtitle: Text(
                 [
                   r.c.team,
-                  if (r.c.age != null) 'age ${r.c.age} at the meet',
+                  if (r.c.age != null)
+                    r.c.birthDate == null
+                        ? 'age ${r.c.age} at the meet'
+                        : 'age ${r.c.age}',
                 ].join('  ·  '),
               ),
             ),

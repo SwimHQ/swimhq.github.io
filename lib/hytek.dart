@@ -21,6 +21,9 @@ class HytekSwim {
     required this.distance,
     required this.timeCs,
     required this.eventTitle,
+    this.birthDate,
+    this.meetName,
+    this.date,
   });
 
   /// As printed: "Dela Cruz, Maria Luisa" gives lastName "Dela Cruz" and
@@ -43,6 +46,14 @@ class HytekSwim {
   /// The event line as printed, e.g. "Event 12 Girls 11-12 100 LC Meter
   /// Butterfly", for showing the coach.
   final String eventTitle;
+
+  /// Only in a Top Times report: the birthday it prints.
+  final DateTime? birthDate;
+
+  /// Only in a Top Times report, where every time comes from its own
+  /// meet: that meet and the day of the swim.
+  final String? meetName;
+  final DateTime? date;
 
   /// "Maria Luisa Dela Cruz".
   String get displayName => '$firstName $lastName'.trim();
@@ -124,6 +135,7 @@ class HytekMeet {
     required this.swims,
     this.relays = const [],
     required this.skippedEvents,
+    this.isTopTimes = false,
   });
 
   final String? meetName;
@@ -141,6 +153,11 @@ class HytekMeet {
 
   /// Event titles that were left out (yards, diving, ...).
   final List<String> skippedEvents;
+
+  /// True for a Team Manager "Individual Top Times" report: each swimmer's
+  /// best times, each from its own meet and date (see HytekSwim.meetName).
+  /// [startDate] and [endDate] are then the oldest and newest swim.
+  final bool isTopTimes;
 
   /// True when at least one swim has no course and the coach has to pick.
   bool get needsCourse =>
@@ -560,6 +577,16 @@ DateTime? _date(int a, int b, int y, {required bool dayFirst}) {
 HytekMeet parseHytekResults(String text, {DateTime? today}) {
   final now = today ?? DateTime.now();
   final lines = text.split(RegExp(r'\r?\n'));
+  if (lines
+      .take(40)
+      .any(
+        (l) => RegExp(
+          r'^\s*Individual Top Times',
+          caseSensitive: false,
+        ).hasMatch(l),
+      )) {
+    return parseTopTimes(text);
+  }
   String? meetName;
   DateTime? date;
   DateTime? endDate;
@@ -685,14 +712,224 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   );
 }
 
+// ---- Top Times reports (Team Manager) -----------------------------------
+
+/// True for the events the app keeps (the same list as is_swim_event in
+/// the database): no 25s, no 100 IM in a long course pool, ...
+bool isKeptEvent(String stroke, int distance, String course) =>
+    switch (stroke) {
+      'free' => const [50, 100, 200, 400, 800, 1500].contains(distance),
+      'im' =>
+        distance == 200 ||
+            distance == 400 ||
+            (distance == 100 && course == 'scm'),
+      'back' || 'breast' || 'fly' => const [50, 100, 200].contains(distance),
+      _ => false,
+    };
+
+// "Lia Mae Dela Cruz (10) 5/14/2015 W   XSSC"
+final _ttSwimmerRe = RegExp(
+  r'^(.+?)\s+\((\d{1,3})\)\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})'
+  r'(?:\s+([MWFmwf]))?(?:\s+(\S.*))?$',
+);
+
+// "1:16.21 L F 100 Free 11/21/2026 10ft Swim Challenge". After the course
+// letter Team Manager may print L (relay lead-off) or S (a split).
+final _ttSwimRe = RegExp(
+  r'^([xX*]?)((?:\d{1,2}:)?\d{1,2}\.\d{2})\s+([LSY])(?:\s+([LS]))?'
+  r'(?:\s+([PFS]))?\s+(\d{2,4})\s+(Free|Back|Breast|Fly|IM)\s+'
+  r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s*(.*)$',
+  caseSensitive: false,
+);
+
+final _ttDateRe = RegExp(r'\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b');
+
+/// "Carlo Von Benito Tan" -> ("Tan", "Carlo Von Benito"). The last
+/// word is the last name, together with a "Dela", "De", "San", ... before
+/// it, or a "Jr" / "III" after it.
+(String, String)? _splitFullName(String name) {
+  final parts = name.replaceAll(',', ' ').trim().split(RegExp(r'\s+'));
+  if (parts.length < 2) return null;
+  var start = parts.length - 1;
+  final suffix = RegExp(r'^(jr|sr|ii|iii|iv|v)\.?$', caseSensitive: false);
+  if (suffix.hasMatch(parts[start]) && start > 1) start--;
+  const particles = {
+    'de',
+    'dela',
+    'del',
+    'delos',
+    'los',
+    'la',
+    'las',
+    'san',
+    'sta',
+    'sto',
+    'santa',
+    'santo',
+    'di',
+    'da',
+    'du',
+    'le',
+    'mac',
+    'mc',
+    'st',
+  };
+  while (start > 1 &&
+      particles.contains(parts[start - 1].toLowerCase().replaceAll('.', ''))) {
+    start--;
+  }
+  return (
+    _tidy(parts.sublist(start).join(' ')),
+    _tidy(parts.sublist(0, start).join(' ')),
+  );
+}
+
+/// Reads a Team Manager "Individual Top Times" report: for each swimmer
+/// (name, age, birthday, team) their best time in each event, each with
+/// its own meet and date.
+HytekMeet parseTopTimes(String text) {
+  final lines = [for (final l in text.split(RegExp(r'\r?\n'))) l.trim()]
+    ..removeWhere((l) => l.isEmpty);
+
+  // Team Manager prints dates the way the computer is set up. Look at
+  // every date in the report: a first number over 12 means day first,
+  // a second number over 12 means month first (the usual).
+  var dayFirstVotes = 0;
+  var monthFirstVotes = 0;
+  for (final l in lines) {
+    for (final m in _ttDateRe.allMatches(l)) {
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(2)!);
+      if (a > 12 && b <= 12) dayFirstVotes++;
+      if (b > 12 && a <= 12) monthFirstVotes++;
+    }
+  }
+  final dayFirst = dayFirstVotes > monthFirstVotes;
+
+  String? course;
+  final swims = <HytekSwim>[];
+  final skipped = <String>[];
+  String? name;
+  (String, String)? split;
+  int? age;
+  DateTime? birthDate;
+  String? gender;
+  var team = '';
+
+  for (final line in lines) {
+    if (course == null) {
+      if (RegExp(r'Long Course Only', caseSensitive: false).hasMatch(line)) {
+        course = 'lcm';
+      } else if (RegExp(
+        r'Short Course Only',
+        caseSensitive: false,
+      ).hasMatch(line)) {
+        course = 'scm';
+      }
+    }
+    final h = _ttSwimmerRe.firstMatch(line);
+    if (h != null && !_ttSwimRe.hasMatch(line)) {
+      name = h.group(1)!.trim();
+      split = _splitFullName(name);
+      age = int.tryParse(h.group(2)!);
+      birthDate = _date(
+        int.parse(h.group(3)!),
+        int.parse(h.group(4)!),
+        int.parse(h.group(5)!),
+        dayFirst: dayFirst,
+      );
+      gender = switch ((h.group(6) ?? '').toUpperCase()) {
+        'M' => 'male',
+        'W' || 'F' => 'female',
+        _ => null,
+      };
+      team = (h.group(7) ?? '').trim();
+      if (team.isEmpty) team = 'No team';
+      continue;
+    }
+    final m = _ttSwimRe.firstMatch(line);
+    if (m == null || split == null) continue;
+    final marker = (m.group(4) ?? '').toUpperCase();
+    final letter = m.group(3)!.toUpperCase();
+    final distance = int.parse(m.group(6)!);
+    final stroke = switch (m.group(7)!.toLowerCase()) {
+      'free' => 'free',
+      'back' => 'back',
+      'breast' => 'breast',
+      'fly' => 'fly',
+      _ => 'im',
+    };
+    final swimCourse = letter == 'L' ? 'lcm' : 'scm';
+    final label = '$distance ${m.group(7)}';
+    // Yards, splits taken from inside a longer race, and events the app
+    // doesn't keep (25s, 75s, ...) are left out.
+    if (letter == 'Y' || marker == 'S') {
+      skipped.add(letter == 'Y' ? '$label (yards)' : '$label (split)');
+      continue;
+    }
+    if (!isKeptEvent(stroke, distance, swimCourse)) {
+      skipped.add('$label ${swimCourse == 'lcm' ? 'LCM' : 'SCM'}');
+      continue;
+    }
+    final time = _readTime(m.group(2)!);
+    final date = _date(
+      int.parse(m.group(8)!),
+      int.parse(m.group(9)!),
+      int.parse(m.group(10)!),
+      dayFirst: dayFirst,
+    );
+    if (time == null || time <= 0 || date == null) continue;
+    final meet = m.group(11)!.trim().replaceAll(RegExp(r'\s+'), ' ');
+    swims.add(
+      HytekSwim(
+        lastName: split.$1,
+        firstName: split.$2,
+        age: age,
+        team: team,
+        gender: gender,
+        course: swimCourse,
+        stroke: stroke,
+        distance: distance,
+        timeCs: time,
+        eventTitle: label,
+        birthDate: birthDate,
+        meetName: meet.isEmpty ? 'Meet not named' : meet,
+        date: date,
+      ),
+    );
+  }
+
+  DateTime? first;
+  DateTime? last;
+  for (final s in swims) {
+    final d = s.date!;
+    if (first == null || d.isBefore(first)) first = d;
+    if (last == null || d.isAfter(last)) last = d;
+  }
+  return HytekMeet(
+    meetName: switch (course) {
+      'lcm' => 'Top times report (long course)',
+      'scm' => 'Top times report (short course)',
+      _ => 'Top times report',
+    },
+    startDate: first,
+    endDate: last == first ? null : last,
+    dateIsGuess: false,
+    swims: swims,
+    skippedEvents: skipped,
+    isTopTimes: true,
+  );
+}
+
 // ---- Matching names to the club's swimmers ----------------------------
 
 /// A club swimmer, as far as matching names goes.
 class NamedSwimmer {
-  const NamedSwimmer(this.id, this.firstName, this.lastName);
+  const NamedSwimmer(this.id, this.firstName, this.lastName, [this.birthDate]);
   final String id;
   final String firstName;
   final String lastName;
+  final DateTime? birthDate;
 }
 
 /// Finds the club swimmer a printed name belongs to, or null when there
@@ -702,15 +939,22 @@ String? matchSwimmer(
   HytekSwim swim,
   List<NamedSwimmer> swimmers,
   Map<String, String> aliases,
-) => matchName(swim.firstName, swim.lastName, swimmers, aliases);
+) => matchName(
+  swim.firstName,
+  swim.lastName,
+  swimmers,
+  aliases,
+  birthDate: swim.birthDate,
+);
 
 /// [matchSwimmer] for a name in parts (also used for relay swimmers).
 String? matchName(
   String firstName,
   String lastName,
   List<NamedSwimmer> swimmers,
-  Map<String, String> aliases,
-) {
+  Map<String, String> aliases, {
+  DateTime? birthDate,
+}) {
   final key = nameKeyOf(firstName, lastName);
   final ids = {for (final s in swimmers) s.id};
   final alias = aliases[key];
@@ -731,13 +975,36 @@ String? matchName(
   final last = normalizeName(lastName);
   final firstWord = _firstWord(firstName);
   if (firstWord.isEmpty) return null;
-  return only(
+  final byName = only(
     swimmers.where(
       (s) =>
           normalizeName(s.lastName) == last &&
           _firstWord(s.firstName) == firstWord,
     ),
   );
+  if (byName != null || birthDate == null) return byName;
+
+  // A Top Times report prints the birthday: the same birthday and the
+  // same first name or surname is the same swimmer ("Carlo Tan" in
+  // the app, "Carlo Von Benito Tan" in the report).
+  final lastWord = _lastWord(lastName);
+  return only(
+    swimmers.where(
+      (s) =>
+          s.birthDate != null &&
+          _sameDay(s.birthDate!, birthDate) &&
+          (_firstWord(s.firstName) == firstWord ||
+              _lastWord(s.lastName) == lastWord),
+    ),
+  );
+}
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _lastWord(String s) {
+  final n = normalizeName(s);
+  return n.substring(n.lastIndexOf(' ') + 1);
 }
 
 /// Swimmers who might be the same person as [swim], best first, for the
