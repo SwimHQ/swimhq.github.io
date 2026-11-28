@@ -5,6 +5,7 @@ import '../import/pdf_picker.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'bulk_add_swimmers.dart';
 import 'swimmer_form.dart';
 
 /// Lets the coach pick a Hy-Tek results PDF, then opens the check screen.
@@ -338,6 +339,72 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     p.added = false;
   });
 
+  /// Names not found yet (in events or relays), once each.
+  List<NewSwimmerCandidate> _candidates(_ClubSide side) {
+    final seen = <String>{};
+    final list = <NewSwimmerCandidate>[];
+    for (final p in _people) {
+      if (p.swimmerId != null || !seen.add(p.key)) continue;
+      final s = p.first;
+      list.add(
+        NewSwimmerCandidate(
+          key: p.key,
+          firstName: s.firstName,
+          lastName: s.lastName,
+          gender: s.gender,
+          age: s.age,
+          team: s.team,
+        ),
+      );
+    }
+    final keys = {for (final p in _people) p.key};
+    for (final r in _relays.where((r) => r.include)) {
+      for (final l in r.relay.legs) {
+        if (keys.contains(l.nameKey) || !seen.add(l.nameKey)) continue;
+        if (_legSwimmer(side, r, l.leg) != null) continue;
+        if (r.picked[l.leg] == '') continue; // marked "not in the app"
+        list.add(
+          NewSwimmerCandidate(
+            key: l.nameKey,
+            firstName: l.firstName,
+            lastName: l.lastName,
+            gender: r.relay.gender == 'mixed' ? null : r.relay.gender,
+            age: l.age,
+            team: r.relay.team,
+          ),
+        );
+      }
+    }
+    return list;
+  }
+
+  Future<void> _addAll(_ClubSide side) async {
+    final added = await addSwimmersFromResults(
+      context,
+      club: widget.club,
+      candidates: _candidates(side),
+      groups: side.groups,
+      meetDate: _date,
+    );
+    if (added.isEmpty || !mounted) return;
+    setState(() {
+      side.swimmers.addAll(added.values);
+      for (final p in _people) {
+        final s = added[p.key];
+        if (s == null) continue;
+        p.swimmerId = s.id;
+        p.added = true;
+        p.linked = false;
+      }
+      for (final r in _relays) {
+        for (final l in r.relay.legs) {
+          final s = added[l.nameKey];
+          if (s != null) r.picked[l.leg] = s.id;
+        }
+      }
+    });
+  }
+
   String _courseOf(HytekSwim s) => s.course ?? _course ?? '';
 
   Future<void> _save(_ClubSide side) async {
@@ -625,6 +692,18 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 ),
                 for (final p in others) _personTile(side, p),
               ],
+              if (_candidates(side).isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => _addAll(side),
+                    icon: const Icon(Icons.group_add),
+                    label: Text(
+                      'Add swimmers from the results '
+                      '(${_candidates(side).length} not in the app)',
+                    ),
+                  ),
+                ),
               if (_relays.isNotEmpty) ...[
                 _heading(context, 'Relays (${_relays.length})'),
                 Padding(
