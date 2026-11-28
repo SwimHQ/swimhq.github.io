@@ -81,6 +81,7 @@ class Swimmer {
     required this.gender,
     this.currentGroupId,
     this.hasLogin = false,
+    this.active = true,
   });
 
   factory Swimmer.fromRow(Map<String, dynamic> row) => Swimmer(
@@ -91,6 +92,7 @@ class Swimmer {
     gender: row['gender'] as String? ?? 'female',
     currentGroupId: row['current_group_id'] as String?,
     hasLogin: row['user_id'] != null,
+    active: row['status'] != 'left',
   );
 
   final String id;
@@ -100,6 +102,10 @@ class Swimmer {
   final String gender;
   final String? currentGroupId;
   final bool hasLogin;
+
+  /// False once the swimmer has left the club. Only filled in where the
+  /// screen also reads the status column.
+  final bool active;
 
   String get fullName => '$firstName $lastName';
 }
