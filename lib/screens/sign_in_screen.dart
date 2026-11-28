@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../brand/swimhq_logo.dart';
 import '../config.dart';
 import 'password_screens.dart';
 
@@ -78,13 +79,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.pool, size: 56),
-                  const SizedBox(height: 8),
-                  Text(
-                    'SwimHQ',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
+                  const Center(child: SwimHQLogo(height: 48)),
                   const SizedBox(height: 24),
                   if (_creating) ...[
                     TextField(

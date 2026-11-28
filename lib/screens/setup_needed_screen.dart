@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/swimhq_logo.dart';
+
 /// Shown when the app was built without the Supabase settings.
 class SetupNeededScreen extends StatelessWidget {
   const SetupNeededScreen({super.key});
@@ -15,10 +17,12 @@ class SetupNeededScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.pool, size: 64),
+                const SwimHQMark(size: 64),
                 const SizedBox(height: 16),
-                Text('Almost there',
-                    style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  'Almost there',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 const SizedBox(height: 8),
                 const Text(
                   'The app is running, but it is not connected to the database '
