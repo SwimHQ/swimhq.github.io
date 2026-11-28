@@ -301,13 +301,18 @@ class _GroupScreenState extends State<GroupScreen> {
                       'coaches' => _assignCoaches(group!),
                       _ => _archive(group!),
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit group')),
-                      PopupMenuItem(
-                        value: 'coaches',
-                        child: Text('Assign coaches'),
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit group'),
                       ),
-                      PopupMenuItem(
+                      // Only the head coach picks the coaches in charge.
+                      if (club.isHeadCoach)
+                        const PopupMenuItem(
+                          value: 'coaches',
+                          child: Text('Assign coaches'),
+                        ),
+                      const PopupMenuItem(
                         value: 'archive',
                         child: Text('Archive group'),
                       ),
@@ -397,7 +402,7 @@ class _GroupScreenState extends State<GroupScreen> {
             GroupCoachesTile(
               key: ValueKey('coaches-${group.id}-$_coachesVersion'),
               groupId: group.id,
-              onEdit: club.canManageGroups
+              onEdit: club.isHeadCoach
                   ? () => _assignCoaches(group)
                   : null,
             ),
