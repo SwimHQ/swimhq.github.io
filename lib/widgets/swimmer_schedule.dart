@@ -6,22 +6,19 @@ import 'common.dart';
 
 /// One swimmer's training for the next [days] days. It follows the group
 /// the swimmer is in on each date, so after a move (or a planned move) it
-/// shows the new group's sessions from the move date. With [limit], shows
-/// only the next few days' rows and a "See all" button.
+/// shows the new group's sessions from the move date. With [nextOnly],
+/// shows just the next training session and a "Show all" button that opens
+/// the full list in place.
 class SwimmerSchedule extends StatefulWidget {
   const SwimmerSchedule({
     super.key,
     required this.swimmerId,
     this.days = 14,
-    this.limit,
-    this.title = 'Training',
+    this.nextOnly = false,
   });
   final String swimmerId;
   final int days;
-  final int? limit;
-
-  /// The heading of the "See all" page.
-  final String title;
+  final bool nextOnly;
 
   @override
   State<SwimmerSchedule> createState() => _SwimmerScheduleState();
@@ -29,6 +26,21 @@ class SwimmerSchedule extends StatefulWidget {
 
 class _SwimmerScheduleState extends State<SwimmerSchedule> {
   late Future<List<ScheduleEntry>> _entries = _load();
+  bool _showAll = false;
+
+  /// The first session that is going ahead and hasn't finished yet.
+  ScheduleEntry? _next(List<ScheduleEntry> entries) {
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final nowMinutes = now.hour * 60 + now.minute;
+    for (final e in entries) {
+      if (e.isRest || e.isCancelled) continue;
+      if (e.date.isBefore(today)) continue;
+      if (e.date == today && e.end != null && e.end! <= nowMinutes) continue;
+      return e;
+    }
+    return null;
+  }
 
   Future<List<ScheduleEntry>> _load() async {
     final from = dateOnly();
@@ -70,11 +82,21 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
         final scheme = Theme.of(context).colorScheme;
         // Show the group name only when it changes inside the range.
         final manyGroups = entries.map((e) => e.groupId).toSet().length > 1;
-        final limit = widget.limit;
-        final shown = limit == null ? entries : entries.take(limit);
+        final collapsed = widget.nextOnly && !_showAll;
+        final next = collapsed ? _next(entries) : null;
+        final shown = !collapsed
+            ? entries
+            : next == null
+            ? const <ScheduleEntry>[]
+            : [next];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (collapsed && next == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Text('No training coming up in the next 2 weeks.'),
+              ),
             for (final e in shown)
               ListTile(
                 dense: true,
@@ -113,13 +135,17 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
                   return parts.isEmpty ? null : Text(parts.join('  ·  '));
                 }(),
               ),
-            if (limit != null && entries.length > limit)
-              SeeAllButton(
-                count: entries.length,
-                title: widget.title,
-                page: SwimmerSchedule(
-                  swimmerId: widget.swimmerId,
-                  days: widget.days,
+            if (widget.nextOnly && (entries.length > 1 || next == null))
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showAll = !_showAll),
+                  icon: Icon(_showAll ? Icons.expand_less : Icons.expand_more),
+                  label: Text(
+                    _showAll
+                        ? 'Show less'
+                        : 'Show all, next 2 weeks (${entries.length})',
+                  ),
                 ),
               ),
           ],

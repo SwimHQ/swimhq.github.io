@@ -180,8 +180,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   SwimmerSchedule(
                     key: ValueKey('${chosen.id}-$_version'),
                     swimmerId: chosen.id,
-                    limit: 4,
-                    title: '${chosen.firstName}\'s training, next 2 weeks',
+                    nextOnly: true,
                   ),
                   const Divider(height: 32),
                   Padding(
