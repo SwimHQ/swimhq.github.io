@@ -77,4 +77,38 @@ void main() {
     expect(form.isBreak, isTrue);
     expect(form.wholeClub, isTrue);
   });
+
+  testWidgets('edit form starts with the session and returns the notes', (
+    tester,
+  ) async {
+    Object? got;
+    await open(
+      tester,
+      (c) => showSessionEditForm(
+        c,
+        title: 'Edit Monday session',
+        hint: 'Changes every Monday from today.',
+        start: 16 * 60,
+        end: 18 * 60,
+        venue: 'Main pool',
+      ),
+      (r) => got = r,
+    );
+    expect(find.text('Main pool'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(
+        TextField,
+        'Notes for swimmers and parents (optional)',
+      ),
+      '  Bring fins  ',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final form = got as SessionEdit;
+    expect(form.start, 16 * 60);
+    expect(form.end, 18 * 60);
+    expect(form.label, isNull);
+    expect(form.venue, 'Main pool');
+    expect(form.notes, 'Bring fins');
+  });
 }

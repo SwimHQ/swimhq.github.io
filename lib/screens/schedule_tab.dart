@@ -126,6 +126,31 @@ class _ScheduleTabState extends State<ScheduleTab> {
     }, 'Removed from the weekly schedule.');
   }
 
+  Future<void> _editWeekly(WeeklySession w) async {
+    final day = weekdayNames[w.weekday - 1];
+    final form = await showSessionEditForm(
+      context,
+      title: 'Edit $day session',
+      hint:
+          'Changes every $day from today. Past sessions, and days you '
+          'changed one by one, stay as they were.',
+      start: w.start,
+      end: w.end,
+      label: w.label,
+      venue: w.venue,
+      notes: w.notes,
+    );
+    if (form == null || !mounted) return;
+    await _rpc('edit_weekly_session', {
+      'p_weekly_session_id': w.id,
+      'p_start_time': dbTime(form.start),
+      'p_end_time': dbTime(form.end),
+      'p_label': form.label,
+      'p_venue': form.venue,
+      'p_notes': form.notes,
+    }, '$day session updated.');
+  }
+
   Future<void> _copyFrom() async {
     final others = [
       for (final g in widget.allGroups)
@@ -222,9 +247,10 @@ class _ScheduleTabState extends State<ScheduleTab> {
             ),
             if (!s.cancelled) ...[
               ListTile(
-                leading: const Icon(Icons.schedule),
-                title: const Text('Change the time for this day'),
-                onTap: () => Navigator.pop(context, 'time'),
+                leading: const Icon(Icons.edit),
+                title: const Text('Edit this day'),
+                subtitle: const Text('Time, name, pool or notes'),
+                onTap: () => Navigator.pop(context, 'edit'),
               ),
               ListTile(
                 leading: const Icon(Icons.event_busy),
@@ -251,14 +277,26 @@ class _ScheduleTabState extends State<ScheduleTab> {
     );
     if (!mounted || choice == null) return;
     switch (choice) {
-      case 'time':
-        final t = await showTimeChangeForm(context, s);
-        if (t == null || !mounted) return;
-        await _rpc('change_session_time', {
+      case 'edit':
+        final form = await showSessionEditForm(
+          context,
+          title: 'Edit ${formatDayShort(s.date)}',
+          hint: 'Only this day changes. The weekly schedule stays.',
+          start: s.start,
+          end: s.end,
+          label: s.label,
+          venue: s.venue,
+          notes: s.notes,
+        );
+        if (form == null || !mounted) return;
+        await _rpc('edit_session', {
           'p_session_id': s.id,
-          'p_start_time': dbTime(t.start),
-          'p_end_time': dbTime(t.end),
-        }, 'Time changed for ${formatDayShort(s.date)}.');
+          'p_start_time': dbTime(form.start),
+          'p_end_time': dbTime(form.end),
+          'p_label': form.label,
+          'p_venue': form.venue,
+          'p_notes': form.notes,
+        }, '${formatDayShort(s.date)} updated.');
       case 'cancel':
         final reason = await askCancelReason(
           context,
@@ -419,6 +457,11 @@ class _ScheduleTabState extends State<ScheduleTab> {
                     children: [
                       for (final w in lines)
                         InputChip(
+                          avatar: w.notes == null
+                              ? null
+                              : const Icon(Icons.sticky_note_2_outlined),
+                          tooltip: w.notes ?? (edit ? 'Tap to edit' : null),
+                          onPressed: edit ? () => _editWeekly(w) : null,
                           label: Text(
                             [
                               timeRange(w.start, w.end),
@@ -451,6 +494,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
       if (s.label != null) s.label!,
       if (s.venue != null) s.venue!,
       if (s.oneOff) 'one-off',
+      if (s.notes != null) s.notes!,
       if (s.cancelled)
         'Cancelled${s.cancelReason != null
             ? ': ${s.cancelReason}'
