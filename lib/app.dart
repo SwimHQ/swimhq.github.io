@@ -9,6 +9,7 @@ import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'screens/setup_needed_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'update/update_banner.dart';
 
 /// The whole app. Change the name or colour here.
 class SwimBaseApp extends StatelessWidget {
@@ -29,6 +30,9 @@ class SwimBaseApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0077B6)),
         useMaterial3: true,
       ),
+      // On the website, offers a Reload when a new version is published.
+      builder: (context, child) =>
+          UpdateBanner(child: child ?? const SizedBox.shrink()),
       home: isConfigured ? const AuthGate() : const SetupNeededScreen(),
     );
   }

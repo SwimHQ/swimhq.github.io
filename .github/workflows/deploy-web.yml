@@ -37,7 +37,11 @@ jobs:
           flutter build web --release \
             --base-href "/${{ github.event.repository.name }}/" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
+            --dart-define=BUILD_ID="${{ github.sha }}" \
+            --web-content-hash
+          # Open copies of the app read this to know a new version is out.
+          echo "${{ github.sha }}" > build/web/build-id.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
