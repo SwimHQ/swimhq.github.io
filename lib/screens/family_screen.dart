@@ -8,6 +8,7 @@ import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
 import 'team_bests_screen.dart';
+import 'team_records_screen.dart';
 
 /// What a swimmer or parent sees when they open their club: their group
 /// and its coaches in charge, upcoming events, personal bests, the training schedule and attendance.
@@ -153,22 +154,37 @@ class _FamilyScreenState extends State<FamilyScreen> {
                     swimmer: chosen,
                     club: widget.club,
                   ),
-                  if (widget.club.role == 'swimmer')
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton.icon(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Team bests: swimmers only. Team Records: parents too.
+                        if (widget.club.role == 'swimmer')
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    TeamBestsScreen(club: widget.club),
+                              ),
+                            ),
+                            icon: const Icon(Icons.leaderboard_outlined),
+                            label: const Text('Team bests'),
+                          ),
+                        OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => TeamBestsScreen(club: widget.club),
+                              builder: (_) =>
+                                  TeamRecordsScreen(club: widget.club),
                             ),
                           ),
-                          icon: const Icon(Icons.leaderboard_outlined),
-                          label: const Text('Team bests'),
+                          icon: const Icon(Icons.emoji_events_outlined),
+                          label: const Text('Team Records'),
                         ),
-                      ),
+                      ],
                     ),
+                  ),
                   const Divider(height: 32),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),

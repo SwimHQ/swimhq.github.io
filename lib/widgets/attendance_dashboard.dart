@@ -212,15 +212,15 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   /// circle so it isn't mistaken for their group's level.
   Widget _swimmerTile(AttendanceRate s, ColorScheme scheme, int rank) =>
       _RateTile(
-    rate: s,
-    rank: rank,
-    subtitle: [
-      if (s.groupName != null) s.groupName!,
-      _marks(s.summary),
-    ].join('  ·  '),
-    colour: _colour(s.summary.percent, scheme),
-    onTap: () => _openSwimmer(s),
-  );
+        rate: s,
+        rank: rank,
+        subtitle: [
+          if (s.groupName != null) s.groupName!,
+          _marks(s.summary),
+        ].join('  ·  '),
+        colour: _colour(s.summary.percent, scheme),
+        onTap: () => _openSwimmer(s),
+      );
 
   /// "12 sessions: 9 present, 2 late, 1 absent".
   static String _marks(AttendanceSummary s) {
@@ -265,8 +265,9 @@ class _RateTile extends StatelessWidget {
           ? LevelBadge(level: rate.level, colour: rate.colour)
           : CircleAvatar(
               radius: 16,
-              backgroundColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest,
               child: Text('$rank'),
             ),
       title: Text(rate.name),

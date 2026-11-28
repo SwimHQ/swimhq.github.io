@@ -11,13 +11,14 @@ $PSQL -d "$DB" -f supabase/tests/supabase_stub.sql
 for f in supabase/migrations/*.sql; do
   $PSQL -d "$DB" -f "$f"
 done
-# The Hy-Tek updates are meant to be safe to run twice.
+# The Hy-Tek and later updates are meant to be safe to run twice.
 $PSQL -d "$DB" -f supabase/migrations/20261128000017_hytek_import.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000018_meet_date_range.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000019_top_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000020_duplicate_swimmers.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000021_groups_left_out_of_attendance.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000022_competition_attendance.sql
+$PSQL -d "$DB" -f supabase/migrations/20261128000023_team_records.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -30,4 +31,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/left_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/session_edit_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/hytek_import_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/duplicate_swimmers_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/team_records_test.sql
 dropdb "$DB"

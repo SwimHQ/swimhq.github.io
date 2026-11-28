@@ -33,8 +33,7 @@ class _DeleteSwimmerDialogState extends State<DeleteSwimmerDialog> {
   final _typed = TextEditingController();
 
   bool get _matches =>
-      _typed.text.trim().toLowerCase() ==
-      widget.firstName.trim().toLowerCase();
+      _typed.text.trim().toLowerCase() == widget.firstName.trim().toLowerCase();
 
   @override
   void dispose() {
