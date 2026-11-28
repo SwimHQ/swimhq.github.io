@@ -161,8 +161,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         child: OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) =>
-                                  TeamBestsScreen(club: widget.club),
+                              builder: (_) => TeamBestsScreen(club: widget.club),
                             ),
                           ),
                           icon: const Icon(Icons.leaderboard_outlined),
