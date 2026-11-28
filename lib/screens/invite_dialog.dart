@@ -41,7 +41,7 @@ Future<void> showInviteCode(
     _ => 'as a parent of $forWhom',
   };
   final message =
-      'Join our swim club on SwimBase $joinsAs.\n'
+      'Join our swim club on SwimHQ $joinsAs.\n'
       '1. Open $appAddress\n'
       '2. Create an account (or sign in)\n'
       '3. Tap "Enter an invite code" and type: $code\n'

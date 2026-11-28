@@ -84,7 +84,7 @@ class _UpdateBannerState extends State<UpdateBanner> {
                 children: [
                   Expanded(
                     child: Text(
-                      'A new version of SwimBase is ready.',
+                      'A new version of SwimHQ is ready.',
                       style: TextStyle(color: scheme.onInverseSurface),
                     ),
                   ),
