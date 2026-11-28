@@ -1,6 +1,8 @@
 // Small rules used by the screens, kept here (away from the screens) so the
 // automatic tests in test/logic_test.dart can check them.
 
+import 'dart:math';
+
 import 'models.dart';
 
 /// Age in whole years on [on] (today if left out).
@@ -341,6 +343,17 @@ class AttendanceDashboardData {
 
   /// Swimmers still in the club with marks that count, lowest first.
   late final List<AttendanceRate> swimmers;
+
+  /// The [n] swimmers with the lowest attendance, lowest first. With
+  /// only a few swimmers the list is split so nobody is in both lists.
+  List<AttendanceRate> lowest([int n = 3]) =>
+      swimmers.take(min(n, (swimmers.length + 1) ~/ 2)).toList();
+
+  /// The [n] swimmers with the highest attendance, highest first. Never
+  /// includes anyone already in [lowest].
+  List<AttendanceRate> highest([int n = 3]) => swimmers.reversed
+      .take(min(n, swimmers.length - lowest(n).length))
+      .toList();
 
   bool get isEmpty => club.counts.isEmpty;
 

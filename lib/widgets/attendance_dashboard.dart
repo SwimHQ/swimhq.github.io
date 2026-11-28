@@ -7,7 +7,7 @@ import 'common.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
 /// attendance rate for this week, month or season, each group's rate, and
-/// the swimmers with the lowest attendance.
+/// the 3 swimmers with the highest and the 3 with the lowest attendance.
 class AttendanceDashboard extends StatefulWidget {
   const AttendanceDashboard({
     super.key,
@@ -124,7 +124,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
       );
     }
     final club = data.club;
-    final lowest = data.swimmers.take(5).toList();
+    final highest = data.highest();
+    final lowest = data.lowest();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -163,6 +164,16 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text('Highest attendance', style: text.titleSmall),
+        ),
+        if (highest.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text('Nobody yet.'),
+          ),
+        for (final s in highest) _swimmerTile(s, scheme),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text('Lowest attendance', style: text.titleSmall),
         ),
         if (lowest.isEmpty)
@@ -171,13 +182,14 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             child: Text('Nobody yet.'),
           ),
         for (final s in lowest) _swimmerTile(s, scheme),
-        if (data.swimmers.length > lowest.length)
+        if (data.swimmers.length > highest.length + lowest.length)
           SeeAllButton(
             count: data.swimmers.length,
             title: 'Attendance, ${dashboardPeriodLabel(_period).toLowerCase()}',
             page: Column(
               children: [
-                for (final s in data.swimmers) _swimmerTile(s, scheme),
+                // Highest first, like the list above.
+                for (final s in data.swimmers.reversed) _swimmerTile(s, scheme),
               ],
             ),
           ),
