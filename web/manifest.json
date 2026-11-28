@@ -1,11 +1,11 @@
 {
-    "name": "SwimBase",
-    "short_name": "SwimBase",
+    "name": "SwimHQ",
+    "short_name": "SwimHQ",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "SwimBase: swim team app",
+    "description": "SwimHQ: swim team app",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

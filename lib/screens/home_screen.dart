@@ -206,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = _db.auth.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('SwimBase'),
+        title: const Text('SwimHQ'),
         actions: [
           IconButton(
             tooltip: 'Sign out',

@@ -12,13 +12,13 @@ import 'screens/sign_in_screen.dart';
 import 'update/update_banner.dart';
 
 /// The whole app. Change the name or colour here.
-class SwimBaseApp extends StatelessWidget {
-  const SwimBaseApp({super.key, this.configured});
+class SwimHQApp extends StatelessWidget {
+  const SwimHQApp({super.key, this.configured});
 
   /// Only used by tests. Normally this comes from [AppConfig].
   final bool? configured;
 
-  static const appName = 'SwimBase';
+  static const appName = 'SwimHQ';
 
   @override
   Widget build(BuildContext context) {

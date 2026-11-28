@@ -81,7 +81,7 @@ class _SignInScreenState extends State<SignInScreen> {
                   const Icon(Icons.pool, size: 56),
                   const SizedBox(height: 8),
                   Text(
-                    'SwimBase',
+                    'SwimHQ',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),

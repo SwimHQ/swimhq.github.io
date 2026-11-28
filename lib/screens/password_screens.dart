@@ -70,7 +70,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       const Icon(Icons.mark_email_read_outlined, size: 56),
                       const SizedBox(height: 16),
                       Text(
-                        'If ${_email.text.trim()} has a SwimBase account, '
+                        'If ${_email.text.trim()} has a SwimHQ account, '
                         "we've sent it a link to set a new password.\n\n"
                         'It can take a few minutes. Check your spam folder '
                         'too. The link works once.',
