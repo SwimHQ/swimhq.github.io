@@ -322,8 +322,11 @@ class AttendanceDashboardData {
         ),
       );
       _addCounts(group.summary, r);
-      _addCounts(club, r);
+      // Groups like Alumni / Masters still show under "By group", but
+      // don't count in the club % and their swimmers aren't ranked.
+      if (!r.groupLeftOut) _addCounts(club, r);
       if (!r.active) continue; // swimmers who left aren't listed
+      if (r.currentGroupLeftOut) continue;
       final swimmer = swimmerById.putIfAbsent(
         r.swimmerId,
         () => AttendanceRate(
@@ -388,7 +391,7 @@ class AttendanceDashboardData {
         .toList();
   }
 
-  bool get isEmpty => club.counts.isEmpty;
+  bool get isEmpty => groups.isEmpty;
 
   static double _rate(AttendanceRate r) => r.summary.points / r.summary.counted;
 

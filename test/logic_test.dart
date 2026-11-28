@@ -191,6 +191,53 @@ void main() {
     },
   );
 
+  test('groups left out of attendance are not ranked or in the club %', () {
+    final data = AttendanceDashboardData([
+      AttendanceCountRow(
+        swimmerId: 'ana',
+        swimmerName: 'Ana',
+        groupId: 'gold',
+        groupName: 'Gold',
+        counts: {'present': 1, 'absent': 1},
+      ),
+      AttendanceCountRow(
+        swimmerId: 'old',
+        swimmerName: 'Old Timer',
+        groupId: 'masters',
+        groupName: 'Alumni / Masters',
+        groupLeftOut: true,
+        currentGroupLeftOut: true,
+        counts: {'present': 4},
+      ),
+      // Moved to Masters after swimming with Gold: Gold marks still count
+      // for the club, but they aren't ranked any more.
+      AttendanceCountRow(
+        swimmerId: 'ben',
+        swimmerName: 'Ben',
+        groupId: 'gold',
+        groupName: 'Gold',
+        currentGroupLeftOut: true,
+        counts: {'absent': 2},
+      ),
+    ]);
+    expect(data.swimmers.map((s) => s.name), ['Ana']);
+    expect(data.club.percent, 25);
+    expect(data.groups.map((g) => g.name), ['Alumni / Masters', 'Gold']);
+    final onlyMasters = AttendanceDashboardData([
+      AttendanceCountRow(
+        swimmerId: 'old',
+        swimmerName: 'Old Timer',
+        groupId: 'masters',
+        groupName: 'Alumni / Masters',
+        groupLeftOut: true,
+        currentGroupLeftOut: true,
+        counts: {'present': 4},
+      ),
+    ]);
+    expect(onlyMasters.isEmpty, isFalse);
+    expect(onlyMasters.club.percent, isNull);
+  });
+
   test('dashboard ties go to whoever has more sessions marked', () {
     AttendanceCountRow row(String name, int present, int absent) =>
         AttendanceCountRow(

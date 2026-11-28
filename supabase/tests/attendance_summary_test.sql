@@ -25,6 +25,25 @@ select tests.eq('only sessions inside the dates count',
   (select coalesce(sum(present + late + early_up + dnf + absent + excused), 0)
      from public.club_attendance_summary(tests.v('clubA'), tests.today() - 5, tests.today())
     where swimmer_id = tests.v('dan')), 2);
+select tests.eq('nothing is left out by default',
+  (select count(*) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 30, tests.today())
+    where group_left_out or current_group_left_out), 0);
+-- hc1 handed over head coach earlier and can't create groups any more.
+update public.groups set left_out_of_attendance = true where id = tests.v('gold');
+select tests.eq('a coach who can''t edit groups can''t leave one out',
+  (select count(*) from public.groups where left_out_of_attendance), 0);
+reset role;
+-- asst1 is now the head coach.
+select set_config('request.jwt.claim.sub', tests.who('asst1')::text, false);
+set role authenticated;
+update public.groups set left_out_of_attendance = true where id = tests.v('gold');
+select tests.eq('the head coach can leave a group out; its swimmers are flagged',
+  (select count(*) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 30, tests.today())
+    where swimmer_id = tests.v('eva') and current_group_left_out and not group_left_out), 1);
+update public.groups set left_out_of_attendance = false where id = tests.v('gold');
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
 select tests.fails('at most one year',
   format('select * from public.club_attendance_summary(%L, %L, %L)', tests.v('clubA'), tests.today() - 400, tests.today()));
 reset role;
