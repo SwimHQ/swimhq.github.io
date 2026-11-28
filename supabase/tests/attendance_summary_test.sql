@@ -44,6 +44,11 @@ update public.groups set left_out_of_attendance = false where id = tests.v('gold
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
 set role authenticated;
+select tests.eq('competition counts as 1, like present',
+  (select (public.attendance_points('competition') * 10)::bigint), 10);
+select tests.eq('the summary has a competition count',
+  (select count(*) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 30, tests.today())
+    where competition = 0), (select count(*) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 30, tests.today())));
 select tests.fails('at most one year',
   format('select * from public.club_attendance_summary(%L, %L, %L)', tests.v('clubA'), tests.today() - 400, tests.today()));
 reset role;

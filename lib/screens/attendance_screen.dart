@@ -341,7 +341,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       : attendanceLabel(choice);
 
   Color _choiceColour(String status, ColorScheme scheme) => switch (status) {
-    'present' => Colors.green.shade700,
+    'present' || 'competition' => Colors.green.shade700,
     'absent' => scheme.error,
     'excused' => Colors.blueGrey,
     _ => Colors.orange.shade800,

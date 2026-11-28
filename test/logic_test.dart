@@ -110,6 +110,8 @@ void main() {
       expect(s.count('excused'), 1);
       expect(AttendanceSummary(['excused']).percent, isNull);
       expect(AttendanceSummary(['present', 'late']).percent, 75);
+      expect(AttendanceSummary(['competition', 'absent']).percent, 50);
+      expect(attendancePoints('competition'), 1);
     },
   );
 
@@ -309,7 +311,8 @@ void main() {
   );
 
   test('attendance letters and names', () {
-    expect(attendanceStatuses.map(attendanceLetter).join(), 'PALUDE');
+    expect(attendanceStatuses.map(attendanceLetter).join(), 'PCALUDE');
+    expect(attendanceLabel('competition'), 'Competition');
     expect(attendanceLabel('early_up'), 'Early-Up');
     expect(excuseReasons.map(excuseLabel), ['Medical', 'School', 'Family']);
   });

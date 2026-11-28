@@ -197,7 +197,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
-            'Late, Early-Up and Did not finish count as half. Excused '
+            'Competition counts as present. Late, Early-Up and Did not '
+            'finish count as half. Excused '
             'sessions are not counted. Below $lowAttendancePercent% is '
             'shown in red.',
             style: text.bodySmall,
