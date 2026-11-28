@@ -303,13 +303,14 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
-                  'Training, next 2 weeks',
+                  'Next training',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               SwimmerSchedule(
                 key: ValueKey('schedule-$_version'),
                 swimmerId: swimmer.id,
+                nextOnly: true,
               ),
               const Divider(),
               Padding(
