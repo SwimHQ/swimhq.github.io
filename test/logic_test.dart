@@ -110,6 +110,8 @@ void main() {
       expect(s.count('excused'), 1);
       expect(AttendanceSummary(['excused']).percent, isNull);
       expect(AttendanceSummary(['present', 'late']).percent, 75);
+      expect(AttendanceSummary(['competition', 'absent']).percent, 50);
+      expect(attendancePoints('competition'), 1);
     },
   );
 

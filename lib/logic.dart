@@ -153,6 +153,7 @@ DateTime dateOnly([DateTime? d]) {
 /// the one-letter button and the full name.
 const attendanceStatuses = [
   'present',
+  'competition',
   'absent',
   'late',
   'early_up',
@@ -160,9 +161,10 @@ const attendanceStatuses = [
   'excused',
 ];
 
-/// "P", "A", "L", "U", "D", "E" for the coach's buttons.
+/// "P", "C", "A", "L", "U", "D", "E" for the coach's buttons.
 String attendanceLetter(String status) => switch (status) {
   'present' => 'P',
+  'competition' => 'C',
   'absent' => 'A',
   'late' => 'L',
   'early_up' => 'U',
@@ -174,6 +176,7 @@ String attendanceLetter(String status) => switch (status) {
 /// "Present", "Early-Up"... for people.
 String attendanceLabel(String status) => switch (status) {
   'present' => 'Present',
+  'competition' => 'Competition',
   'absent' => 'Absent',
   'late' => 'Late',
   'early_up' => 'Early-Up',
@@ -193,10 +196,10 @@ String excuseLabel(String reason) => switch (reason) {
   _ => reason,
 };
 
-/// Points for one mark: Present 1, Late / Early-Up / DNF half, Absent 0.
-/// Null for Excused, which is left out of the percentage.
+/// Points for one mark: Present and Competition 1, Late / Early-Up / DNF
+/// half, Absent 0. Null for Excused, which is left out of the percentage.
 double? attendancePoints(String status) => switch (status) {
-  'present' => 1,
+  'present' || 'competition' => 1,
   'late' || 'early_up' || 'dnf' => 0.5,
   'absent' => 0,
   _ => null,

@@ -105,7 +105,8 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
               child: Text(
-                'Late, Early-Up and Did not finish count as half. '
+                'Competition counts as present. Late, Early-Up and Did '
+                'not finish count as half. '
                 'Excused sessions are not counted.',
               ),
             ),
@@ -146,7 +147,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
   }
 
   Color _colour(String status, ColorScheme scheme) => switch (status) {
-    'present' => Colors.green.shade700,
+    'present' || 'competition' => Colors.green.shade700,
     'absent' => scheme.error,
     'excused' => Colors.blueGrey,
     _ => Colors.orange.shade800,

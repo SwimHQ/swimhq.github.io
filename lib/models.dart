@@ -428,6 +428,7 @@ class AttendanceCountRow {
         counts: {
           for (final s in const [
             'present',
+            'competition',
             'late',
             'early_up',
             'dnf',
