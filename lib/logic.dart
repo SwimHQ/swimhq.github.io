@@ -558,3 +558,18 @@ List<TeamBest> teamRanking(
     });
   return list;
 }
+
+/// The coaches in charge of a group, written for people:
+/// "Coach Miguel and Coach Jhazee", or "Coach Ana, Coach Ben and Coach Cy".
+/// Uses each coach's first name; a coach with no name shows as "Coach".
+/// Empty when no coach is assigned.
+String coachesInCharge(List<String> fullNames) {
+  final names = [
+    for (final n in fullNames)
+      n.trim().isEmpty
+          ? 'Coach'
+          : 'Coach ${n.trim().split(RegExp(r'\s+')).first}',
+  ];
+  if (names.length <= 1) return names.join();
+  return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+}

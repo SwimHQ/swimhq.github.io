@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/group_coaches.dart';
 import '../widgets/move_history.dart';
 import 'group_form.dart';
 import 'groups_screen.dart';
@@ -27,12 +28,14 @@ class _GroupScreenState extends State<GroupScreen> {
   bool _selecting = false;
   final Set<String> _selected = {};
   int _historyVersion = 0;
+  int _coachesVersion = 0;
 
   void _refresh() => setState(() {
     _data = ClubData.load(widget.club.clubId);
     _selected.clear();
     _selecting = false;
     _historyVersion++;
+    _coachesVersion++;
   });
 
   Future<void> _edit(Group group) async {
@@ -81,24 +84,26 @@ class _GroupScreenState extends State<GroupScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: Text('Coaches for ${group.name}'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final c in coaches)
-                  CheckboxListTile(
-                    value: ticked.contains(c['id']),
-                    title: Text(
-                      (c['full_name'] as String?)?.isNotEmpty == true
-                          ? c['full_name'] as String
-                          : 'Coach',
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final c in coaches)
+                    CheckboxListTile(
+                      value: ticked.contains(c['id']),
+                      title: Text(
+                        (c['full_name'] as String?)?.isNotEmpty == true
+                            ? c['full_name'] as String
+                            : 'Coach',
+                      ),
+                      onChanged: (v) => setDialogState(
+                        () => v == true
+                            ? ticked.add(c['id'] as String)
+                            : ticked.remove(c['id']),
+                      ),
                     ),
-                    onChanged: (v) => setDialogState(
-                      () => v == true
-                          ? ticked.add(c['id'] as String)
-                          : ticked.remove(c['id']),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -117,7 +122,7 @@ class _GroupScreenState extends State<GroupScreen> {
     if (chosen == null || !mounted) return;
     final add = chosen.difference(assigned);
     final remove = assigned.difference(chosen);
-    await runAction(context, () async {
+    final ok = await runAction(context, () async {
       if (add.isNotEmpty) {
         await db.from('group_coaches').insert([
           for (final id in add)
@@ -132,6 +137,7 @@ class _GroupScreenState extends State<GroupScreen> {
             .inFilter('user_id', remove.toList());
       }
     }, done: 'Coaches saved.');
+    if (ok && mounted) setState(() => _coachesVersion++);
   }
 
   Future<void> _archive(Group group) async {
@@ -387,6 +393,14 @@ class _GroupScreenState extends State<GroupScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          if (group != null)
+            GroupCoachesTile(
+              key: ValueKey('coaches-${group.id}-$_coachesVersion'),
+              groupId: group.id,
+              onEdit: club.canManageGroups
+                  ? () => _assignCoaches(group)
+                  : null,
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Row(
