@@ -301,6 +301,29 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           '${s.age == null ? '' : ', age ${s.age}${_topTimes ? '' : ' at the meet'}'}.',
     );
     if (form == null || !mounted) return;
+    // Same name and birthday = the swimmer already in the club.
+    for (final x in side.swimmers) {
+      if (nameKeyOf(x.firstName, x.lastName) ==
+              nameKeyOf(form.firstName, form.lastName) &&
+          dbDate(x.birthDate) == dbDate(form.birthDate)) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '${x.fullName} is already in the club, so these times go '
+                'to them.',
+              ),
+            ),
+          );
+        setState(() {
+          p.swimmerId = x.id;
+          p.linked = true;
+          p.added = false;
+        });
+        return;
+      }
+    }
     String? id;
     final ok = await runAction(context, () async {
       final row = await db
@@ -400,10 +423,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       groups: side.groups,
       // A Top Times report prints each swimmer's age today.
       meetDate: _topTimes ? DateTime.now() : _date,
+      existing: side.swimmers,
     );
     if (added.isEmpty || !mounted) return;
     setState(() {
-      side.swimmers.addAll(added.values);
+      final have = {for (final x in side.swimmers) x.id};
+      for (final x in added.values) {
+        if (have.add(x.id)) side.swimmers.add(x);
+      }
       for (final p in _people) {
         final s = added[p.key];
         if (s == null) continue;
