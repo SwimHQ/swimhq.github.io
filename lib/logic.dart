@@ -341,12 +341,24 @@ class AttendanceDashboardData {
         final byLevel = (b.level ?? 0).compareTo(a.level ?? 0);
         return byLevel != 0 ? byLevel : a.name.compareTo(b.name);
       });
-    swimmers =
-        swimmerById.values.where((s) => s.summary.percent != null).toList()
-          ..sort((a, b) {
-            final byRate = _rate(a).compareTo(_rate(b));
-            return byRate != 0 ? byRate : a.name.compareTo(b.name);
-          });
+    final listed = swimmerById.values.where((s) => s.summary.percent != null);
+    // Ties on the percentage go to whoever has more sessions marked, as
+    // that's more proof: 4 of 4 beats 1 of 1, and 0 of 4 is lower than
+    // 0 of 1. Then by name.
+    swimmers = listed.toList()
+      ..sort((a, b) {
+        final byRate = _rate(a).compareTo(_rate(b));
+        if (byRate != 0) return byRate;
+        final byMarks = b.summary.counted.compareTo(a.summary.counted);
+        return byMarks != 0 ? byMarks : a.name.compareTo(b.name);
+      });
+    highestFirst = listed.toList()
+      ..sort((a, b) {
+        final byRate = _rate(b).compareTo(_rate(a));
+        if (byRate != 0) return byRate;
+        final byMarks = b.summary.counted.compareTo(a.summary.counted);
+        return byMarks != 0 ? byMarks : a.name.compareTo(b.name);
+      });
   }
 
   /// The whole club together.
@@ -358,6 +370,9 @@ class AttendanceDashboardData {
   /// Swimmers still in the club with marks that count, lowest first.
   late final List<AttendanceRate> swimmers;
 
+  /// The same swimmers, highest first.
+  late final List<AttendanceRate> highestFirst;
+
   /// The [n] swimmers with the lowest attendance, lowest first. With
   /// only a few swimmers the list is split so nobody is in both lists.
   List<AttendanceRate> lowest([int n = 3]) =>
@@ -365,9 +380,13 @@ class AttendanceDashboardData {
 
   /// The [n] swimmers with the highest attendance, highest first. Never
   /// includes anyone already in [lowest].
-  List<AttendanceRate> highest([int n = 3]) => swimmers.reversed
-      .take(min(n, swimmers.length - lowest(n).length))
-      .toList();
+  List<AttendanceRate> highest([int n = 3]) {
+    final low = lowest(n).toSet();
+    return highestFirst
+        .where((s) => !low.contains(s))
+        .take(min(n, swimmers.length - low.length))
+        .toList();
+  }
 
   bool get isEmpty => club.counts.isEmpty;
 

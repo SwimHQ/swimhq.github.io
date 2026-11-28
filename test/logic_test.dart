@@ -191,6 +191,30 @@ void main() {
     },
   );
 
+  test('dashboard ties go to whoever has more sessions marked', () {
+    AttendanceCountRow row(String name, int present, int absent) =>
+        AttendanceCountRow(
+          swimmerId: name,
+          swimmerName: name,
+          groupId: 'g',
+          groupName: 'g',
+          counts: {'present': present, 'absent': absent},
+        );
+    List<String> names(List<AttendanceRate> list) => [
+      for (final r in list) r.name,
+    ];
+    final data = AttendanceDashboardData([
+      row('Yanni', 1, 0),
+      row('Marco', 4, 0),
+      row('Sofia', 1, 0),
+      row('Ana', 0, 1),
+      row('Ben', 0, 4),
+      row('Cy', 0, 1),
+    ]);
+    expect(names(data.highest()), ['Marco', 'Sofia', 'Yanni']);
+    expect(names(data.lowest()), ['Ben', 'Ana', 'Cy']);
+  });
+
   test('coaches can mark for 7 days, then only the head coach', () {
     final today = DateTime(2026, 11, 26);
     bool can(DateTime d, {bool head = false}) =>
