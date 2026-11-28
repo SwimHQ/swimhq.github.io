@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../brand/swimhq_logo.dart';
 import '../models.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
@@ -206,7 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = _db.auth.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('SwimHQ'),
+        title: const SwimHQLogo(height: 28),
         actions: [
           IconButton(
             tooltip: 'Sign out',

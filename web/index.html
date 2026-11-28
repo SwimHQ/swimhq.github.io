@@ -38,13 +38,31 @@
   <meta name="apple-mobile-web-app-title" content="SwimHQ">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
+  <!-- Favicon: the SwimHQ mark (sharp SVG, with a PNG for older browsers) -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <link rel="icon" type="image/png" href="favicon.png"/>
+  <meta name="theme-color" content="#071B35">
 
   <title>SwimHQ</title>
   <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; background: #F5FAFF; }
+    #splash {
+      position: fixed; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+    }
+    #splash img { width: 72px; height: 72px; }
+  </style>
 </head>
 <body>
+  <!-- The SwimHQ logo while the app loads; removed once the app appears. -->
+  <div id="splash"><img src="favicon.svg" alt="SwimHQ"></div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var splash = document.getElementById('splash');
+      if (splash) splash.remove();
+    });
+  </script>
   <!-- Reads Hy-Tek results PDFs for the "Upload results" screen. -->
   <script src="pdf_text.js" defer></script>
   <!--
