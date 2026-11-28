@@ -61,6 +61,19 @@ select tests.eq('another club can''t see who is in charge',
   (select count(*) from public.group_coaches where club_id = tests.v('clubA')), 0);
 reset role;
 
+-- ===== Only the head coach chooses, not assistants with "create groups" =====
+update public.club_members set can_create_groups = true
+where club_id = tests.v('clubA') and user_id = tests.who('hc1');
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
+select tests.fails('an assistant with "create groups" can''t assign coaches',
+  format('insert into public.group_coaches (group_id, club_id, user_id) values (%L, %L, %L)',
+    tests.v('gold'), tests.v('clubA'), tests.who('hc1')));
+delete from public.group_coaches where group_id = tests.v('silver');
+reset role;
+select tests.eq('an assistant with "create groups" can''t unassign coaches',
+  (select count(*) from public.group_coaches where group_id = tests.v('silver')), 2);
+
 -- ===== A coach who leaves comes off the group =====
 select set_config('request.jwt.claim.sub', tests.who('coachx')::text, false);
 set role authenticated;
