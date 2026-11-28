@@ -30,15 +30,16 @@ grant update (team_names) on public.clubs to authenticated;
 -- Tidies a list of team names: trims, drops blanks and repeats.
 create function public.clean_team_names(p_names text[])
 returns text[] language sql immutable as $$
+  -- Keeps the first spelling of each name (XSSJ, not a later xssj).
   select coalesce(array_agg(n order by first_at), '{}')
   from (
-    select min(ord) as first_at, min(trimmed) as n
+    select distinct on (lower(trimmed)) ord as first_at, trimmed as n
     from (
       select regexp_replace(trim(x), '\s+', ' ', 'g') as trimmed, ord
       from unnest(coalesce(p_names, '{}')) with ordinality as t(x, ord)
     ) s
     where trimmed <> ''
-    group by lower(trimmed)
+    order by lower(trimmed), ord
   ) d
 $$;
 
