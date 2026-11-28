@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models.dart';
 import 'club_screen.dart';
+import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'family_screen.dart';
 
 /// A simple first home screen: shows your clubs and lets you register a
@@ -146,10 +147,47 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _registerClub() async {
-    final name = await _ask('Register a club', 'Club name');
-    if (name == null || name.isEmpty) return;
+    final name = TextEditingController();
+    final teams = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Register a club'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Club name'),
+              ),
+              const SizedBox(height: 12),
+              TeamNamesField(controller: teams),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Register'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || name.text.trim().isEmpty) return;
     await _run(
-      () => _db.rpc('register_club', params: {'p_name': name}),
+      () => _db.rpc(
+        'register_club',
+        params: {
+          'p_name': name.text.trim(),
+          'p_team_names': splitTeamNames(teams.text),
+        },
+      ),
       'Club registered. It will go live once it is approved.',
     );
   }
@@ -226,12 +264,15 @@ class _HomeScreenState extends State<HomeScreen> {
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   final error = snapshot.error;
-                  final detail =
-                      error is PostgrestException ? error.message : '$error';
+                  final detail = error is PostgrestException
+                      ? error.message
+                      : '$error';
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Could not load your clubs. Pull to retry.\n'
-                        'Details: $detail'),
+                    child: Text(
+                      'Could not load your clubs. Pull to retry.\n'
+                      'Details: $detail',
+                    ),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -287,11 +328,14 @@ class _HomeScreenState extends State<HomeScreen> {
               future: _clubs,
               builder: (context, snapshot) {
                 final rows = snapshot.data;
-                final show = rows != null &&
+                final show =
+                    rows != null &&
                     (rows.isEmpty ||
-                        rows.any((r) =>
-                            r['role'] == 'head_coach' ||
-                            r['role'] == 'assistant_coach'));
+                        rows.any(
+                          (r) =>
+                              r['role'] == 'head_coach' ||
+                              r['role'] == 'assistant_coach',
+                        ));
                 if (!show) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),

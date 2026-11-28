@@ -1,0 +1,253 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swimbase/hytek.dart';
+
+// Made-up results in the two Hy-Tek layouts seen so far (names invented).
+const _classic = '''
+Sample Aquatics                                HY-TEK's MEET MANAGER 8.0 - 4:03 PM 21/11/2026 Page 1
+Sample Swim Challenge - 21/11/2026
+Results - Afternoon Session
+Event 201 Boys 12-13 200 LC Meter Backstroke Top 20 QTS
+3:01.09 12-13 A Class A
+-- 12-13 C Class C
+Name                            Age Team                            Seed Time         Finals Time             Points
+A - Division
+1  Santos, Paolo Miguel             12 Sample Sharks Swim Club          2:57.00           2:56.11   A         25
+42.07                              2:13.51 ( )      2:56.11 (42.60)
+2  DE Leon, Maria Luisa             13 XS Swim Club                     3:01.00           3:03.27   B         23
+r:+0.63 41.11      1:27.81 (46.70)     3:03.27 (1:35.46)
+---  Reyes, Juan                    13 XS Swim Club                       NT              DQ DQ
+---  Cruz, Ben                      12 XS Swim Club                     54.70           DQ 49.68
+Event 203 Girls 6-7 50 LC Meter Butterfly
+Name                            Age Team                            Seed Time         Finals Time             Points
+1  Uy, II, Mateo Luis                7 Nueva Ecija Baby Sharks Swimmi       55.00             52.68   A         25
+Sample Aquatics                                HY-TEK's MEET MANAGER 8.0 - 4:03 PM 21/11/2026 Page 2
+Sample Swim Challenge - 21/11/2026
+(Event 203 Girls 6-7 50 LC Meter Butterfly)
+2  Ng, Ana                           6 XS Swim Club                      49.93           1:01.03   A         18
+Event 239 Mixed 11 & Under 4x50 LC Meter Backstroke Relay
+Team                                 Relay                            Seed Time         Finals Time             Points
+1  XS Swim Club                          A                                 NT           2:49.28             50
+41.20                              2:11.42 ( )      2:49.28 (37.86)
+(Event 239 Mixed 11 & Under 4x50 LC Meter Backstroke Relay)
+2  Sample Sharks Swim Club               A                                 NT           2:51.65             36
+---  Other Swim Club                     A                                 NT                NS
+''';
+
+const _columns = '''
+Sample Federation                                        HY-TEK's MEET MANAGER 7.0 - 3:52 PM 10/3/2026 Page 1
+SCHOOLS MEET at SAMPLE - 10/3/2026
+Results
+#1 Boys 400 Meter IM
+Name                 Age  Team       Finals Time
+1  Garcia, Lorenzo Emmanuel 17  XSSJ            5:35.32
+2  Lim, Marco           15  XSSJ            6:07.37
+#3 Boys 50 Meter Fly
+Name                 Age  Team       Finals Time
+1  Tan, Andre              15  XSSJ             J29.98
+---  Uy, Bea              16  FA                  NS
+2  Villanueva, Fernando Rafael
+17  XSSJ                 33.45
+#13 Boys 200 Meter Medley 4 X 50m Relay
+Team                   Relay          Finals Time
+1  XSSJ                        A              2:08.93
+Lim, Marco 15           Garcia, Lorenzo Emmanuel 17
+Tan, Andre 15          Reyes, Paolo 16
+---  FA                          B             X2:05.36
+Uy, Bea 16          Sy, Tia 15
+''';
+
+void main() {
+  group('classic layout', () {
+    final meet = parseHytekResults(_classic, today: DateTime(2026, 11, 28));
+
+    test('meet name and day-first date', () {
+      expect(meet.meetName, 'Sample Swim Challenge');
+      expect(meet.startDate, DateTime(2026, 11, 21));
+      expect(meet.dateIsGuess, isFalse);
+    });
+
+    test('reads swims with times, skips DQs, standards and splits', () {
+      expect(meet.swims.map((s) => s.displayName).toList(), [
+        'Paolo Miguel Santos',
+        'Maria Luisa De Leon',
+        'Mateo Luis Uy II',
+        'Ana Ng',
+      ]);
+      final first = meet.swims.first;
+      expect(first.lastName, 'Santos');
+      expect(first.age, 12);
+      expect(first.team, 'Sample Sharks Swim Club');
+      expect(first.gender, 'male');
+      expect(first.course, 'lcm');
+      expect(first.stroke, 'back');
+      expect(first.distance, 200);
+      expect(first.timeCs, 17611);
+      expect(meet.swims[3].timeCs, 6103);
+      expect(meet.swims[3].gender, 'female');
+      expect(meet.swims[3].stroke, 'fly');
+    });
+
+    test('nothing left out, course known', () {
+      expect(meet.skippedEvents, isEmpty);
+      expect(meet.needsCourse, isFalse);
+    });
+
+    test('teams with counts', () {
+      expect(meet.teams.first.key, 'XS Swim Club');
+      expect(meet.teams.first.value, 3); // 2 swims and a relay
+    });
+  });
+
+  group('side-by-side columns layout', () {
+    final meet = parseHytekResults(_columns, today: DateTime(2026, 11, 28));
+
+    test('date that reads both ways takes the latest past one', () {
+      expect(meet.meetName, 'SCHOOLS MEET at SAMPLE');
+      expect(meet.startDate, DateTime(2026, 10, 3));
+      expect(meet.dateIsGuess, isTrue);
+    });
+
+    test('reads #-events, J times and wrapped names; no course given', () {
+      expect(meet.swims.map((s) => '${s.displayName} ${s.timeCs}').toList(), [
+        'Lorenzo Emmanuel Garcia 33532',
+        'Marco Lim 36737',
+        'Andre Tan 2998',
+        'Fernando Rafael Villanueva 3345',
+      ]);
+      expect(meet.swims.first.stroke, 'im');
+      expect(meet.swims.first.distance, 400);
+      expect(meet.needsCourse, isTrue);
+    });
+
+    test('a date in the future is not picked when the other way is past', () {
+      final m = parseHytekResults(
+        'A Meet - 3/10/2026\n',
+        today: DateTime(2026, 5, 1),
+      );
+      expect(m.startDate, DateTime(2026, 3, 10));
+    });
+  });
+
+  group('relays', () {
+    test('reads relay team, time and the swimmers in order', () {
+      final meet = parseHytekResults(_columns, today: DateTime(2026, 11, 28));
+      expect(meet.relays, hasLength(1));
+      final r = meet.relays.single;
+      expect(r.team, 'XSSJ');
+      expect(r.letter, 'A');
+      expect(r.gender, 'male');
+      expect(r.stroke, 'medley');
+      expect(r.distance, 200);
+      expect(r.legDistance, 50);
+      expect(r.timeCs, 12893);
+      expect(r.course, isNull);
+      expect(r.legs.map((l) => '${l.leg} ${l.displayName} ${l.age}'), [
+        '1 Marco Lim 15',
+        '2 Lorenzo Emmanuel Garcia 17',
+        '3 Andre Tan 15',
+        '4 Paolo Reyes 16',
+      ]);
+      expect(meet.skippedEvents, isEmpty);
+    });
+
+    test('relays without swimmer names, age groups, NS and exhibition', () {
+      final meet = parseHytekResults(_classic, today: DateTime(2026, 11, 28));
+      expect(meet.relays.map((r) => '${r.team} ${r.letter} ${r.timeCs}'), [
+        'XS Swim Club A 16928',
+        'Sample Sharks Swim Club A 17165',
+      ]);
+      final r = meet.relays.first;
+      expect(r.gender, 'mixed');
+      expect(r.ageGroup, '11 & Under');
+      expect(r.stroke, 'back');
+      expect(r.course, 'lcm');
+      expect(r.legs, isEmpty);
+    });
+
+    test('numbered relay swimmers', () {
+      final meet = parseHytekResults('''
+Event 5 Girls 13-14 200 SC Meter Freestyle Relay
+1  XSSJ  B   2:01.00   1:59.50
+1) Cruz, Ana 13    2) Lim, Bea 14
+3) Uy, Cara 14     4) Go, Dee 13
+''');
+      final r = meet.relays.single;
+      expect(r.letter, 'B');
+      expect(r.ageGroup, '13-14');
+      expect(r.course, 'scm');
+      expect(r.timeCs, 11950);
+      expect(r.legs.map((l) => l.displayName), [
+        'Ana Cruz',
+        'Bea Lim',
+        'Cara Uy',
+        'Dee Go',
+      ]);
+    });
+  });
+
+  group('names and teams', () {
+    test('normalizeName ignores accents, capitals and dots', () {
+      expect(normalizeName('  Niño  DE-León Jr. '), 'nino de leon jr');
+    });
+
+    test('isOurTeam takes exact names and cut-off long names', () {
+      expect(isOurTeam('xssj', ['XSSJ', 'XSSC']), isTrue);
+      expect(isOurTeam('XS Swim Club', ['XSSJ']), isFalse);
+      expect(
+        isOurTeam('Nueva Ecija Baby Sharks Swimmi', [
+          'Nueva Ecija Baby Sharks Swimming Club',
+        ]),
+        isTrue,
+      );
+      expect(isOurTeam('XS', ['XS Swim Club']), isFalse);
+    });
+
+    HytekSwim swim(String first, String last) => HytekSwim(
+      lastName: last,
+      firstName: first,
+      age: 12,
+      team: 'XSSJ',
+      gender: null,
+      course: 'lcm',
+      stroke: 'free',
+      distance: 50,
+      timeCs: 3000,
+      eventTitle: '',
+    );
+
+    const swimmers = [
+      NamedSwimmer('a', 'Maria', 'Dela Cruz'),
+      NamedSwimmer('b', 'Jose', 'Santos'),
+      NamedSwimmer('c', 'Jose Mari', 'Santos'),
+      NamedSwimmer('d', 'Ana', 'Lim'),
+    ];
+
+    test('matches exact names, then first name + last name', () {
+      expect(matchSwimmer(swim('Maria', 'DELA CRUZ'), swimmers, {}), 'a');
+      expect(
+        matchSwimmer(swim('Maria Luisa C', 'Dela Cruz'), swimmers, {}),
+        'a',
+      );
+      expect(matchSwimmer(swim('Jose Mari', 'Santos'), swimmers, {}), 'c');
+      // Two Jose Santos could be meant: no guess.
+      expect(matchSwimmer(swim('Jose P', 'Santos'), swimmers, {}), isNull);
+      expect(matchSwimmer(swim('Bea', 'Reyes'), swimmers, {}), isNull);
+    });
+
+    test('remembered names win', () {
+      expect(
+        matchSwimmer(swim('Annie', 'Lim'), swimmers, {'annie lim': 'd'}),
+        'd',
+      );
+      expect(
+        matchSwimmer(swim('Annie', 'Lim'), swimmers, {'annie lim': 'gone'}),
+        isNull,
+      );
+    });
+
+    test('likely swimmers: same last name first', () {
+      final likely = likelySwimmers("Annie", "Lim", swimmers);
+      expect(likely.map((s) => s.id), ['d']);
+    });
+  });
+}
