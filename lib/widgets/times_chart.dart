@@ -80,9 +80,7 @@ class _TimesPainter extends CustomPainter {
     final fastLabel = _text(formatSwimTime(fastest));
     final slowLabel = _text(formatSwimTime(slowest));
     final left =
-        (fastLabel.width > slowLabel.width
-            ? fastLabel.width
-            : slowLabel.width) +
+        (fastLabel.width > slowLabel.width ? fastLabel.width : slowLabel.width) +
         8;
     const top = 8.0;
     final bottom = size.height - fastLabel.height - 8;

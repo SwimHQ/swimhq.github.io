@@ -140,9 +140,9 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                                     ),
                                     child: Text(
                                       courseShort(c),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.titleSmall,
                                     ),
                                   ),
                                   const Divider(height: 1),
