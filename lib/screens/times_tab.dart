@@ -3,12 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'import_results_screen.dart';
 import 'team_bests_screen.dart';
 import 'time_form.dart';
 
 /// The coach's Times tab: add a time for any swimmer, open Team bests,
-/// and see (and fix) the times added most recently. Reading Hy-Tek PDFs
-/// and Team Records come in later updates.
+/// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
+/// the times added most recently. Team Records come in a later update.
 class TimesTab extends StatefulWidget {
   const TimesTab({super.key, required this.club});
   final Membership club;
@@ -18,9 +19,10 @@ class TimesTab extends StatefulWidget {
 }
 
 class _TimesData {
-  _TimesData(this.swimmers, this.recent);
+  _TimesData(this.swimmers, this.recent, this.uploads);
   final List<Swimmer> swimmers; // active swimmers, by name
   final List<SwimResult> recent; // newest first
+  final List<Map<String, dynamic>> uploads; // newest first
 
   Swimmer? swimmer(String id) {
     for (final s in swimmers) {
@@ -49,11 +51,45 @@ class _TimesTabState extends State<TimesTab> {
           .eq('club_id', clubId)
           .order('created_at', ascending: false)
           .limit(30),
+      db
+          .from('result_imports')
+          .select(
+            'id, meet_name, swim_date, file_name, added_count, created_at',
+          )
+          .eq('club_id', clubId)
+          .order('created_at', ascending: false)
+          .limit(5),
     ]);
     return _TimesData(
       [for (final r in results[0]) Swimmer.fromRow(r)],
       [for (final r in results[1]) SwimResult.fromRow(r)],
+      results[2],
     );
+  }
+
+  Future<void> _upload() async {
+    if (await uploadHytekResults(context, widget.club) && mounted) {
+      _refresh();
+    }
+  }
+
+  Future<void> _undo(Map<String, dynamic> upload) async {
+    final count = upload['added_count'] as int? ?? 0;
+    final sure = await confirm(
+      context,
+      title: 'Undo this upload?',
+      message:
+          'This removes the $count ${count == 1 ? 'time' : 'times'} saved '
+          'from ${upload['meet_name']}. Times typed in by hand stay.',
+      yes: 'Undo upload',
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc('undo_result_import', params: {'p_import_id': upload['id']}),
+      done: 'Upload undone.',
+    );
+    if (ok && mounted) _refresh();
   }
 
   void _refresh() => setState(() => _data = _load());
@@ -94,6 +130,11 @@ class _TimesTabState extends State<TimesTab> {
                   runSpacing: 8,
                   children: [
                     FilledButton.icon(
+                      onPressed: _upload,
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Upload Hy-Tek results'),
+                    ),
+                    FilledButton.tonalIcon(
                       onPressed: data.swimmers.isEmpty
                           ? null
                           : () => _open(data),
@@ -115,11 +156,32 @@ class _TimesTabState extends State<TimesTab> {
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'To see or fix all of one swimmer\'s times, open them '
-                  'from Groups. Reading Hy-Tek results PDFs comes in a '
-                  'later update.',
+                  'Upload a Hy-Tek Meet Manager results PDF to save a whole '
+                  'meet at once. To see or fix all of one swimmer\'s times, '
+                  'open them from Groups.',
                 ),
               ),
+              if (data.uploads.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: Text('Recent uploads', style: text.titleMedium),
+                ),
+                for (final u in data.uploads)
+                  ListTile(
+                    dense: true,
+                    leading: const Icon(Icons.picture_as_pdf_outlined),
+                    title: Text(u['meet_name'] as String),
+                    subtitle: Text(
+                      '${formatDate(DateTime.parse(u['swim_date'] as String))}'
+                      '  ·  ${u['added_count']} times'
+                      '${u['file_name'] == null ? '' : '  ·  ${u['file_name']}'}',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => _undo(u),
+                      child: const Text('Undo'),
+                    ),
+                  ),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
                 child: Text('Recently added', style: text.titleMedium),

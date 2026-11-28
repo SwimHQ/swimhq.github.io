@@ -21,4 +21,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_swimmer_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/group_coaches_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/left_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/session_edit_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/hytek_import_test.sql
 dropdb "$DB"

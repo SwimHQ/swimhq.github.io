@@ -22,12 +22,18 @@ class SwimmerFormResult {
 }
 
 /// Opens the "Add swimmer" form, or "Edit details" when [swimmer] is given.
-/// [groups] are the groups a new swimmer can start in.
+/// [groups] are the groups a new swimmer can start in. When adding,
+/// [firstName], [lastName] and [gender] fill the form in, and [note] is
+/// shown at the top (e.g. "Age 12 at the meet").
 Future<SwimmerFormResult?> showSwimmerForm(
   BuildContext context, {
   Swimmer? swimmer,
   List<Group> groups = const [],
   String? startGroupId,
+  String? firstName,
+  String? lastName,
+  String? gender,
+  String? note,
 }) {
   return showDialog<SwimmerFormResult>(
     context: context,
@@ -35,6 +41,10 @@ Future<SwimmerFormResult?> showSwimmerForm(
       swimmer: swimmer,
       groups: groups,
       startGroupId: startGroupId,
+      firstName: firstName,
+      lastName: lastName,
+      gender: gender,
+      note: note,
     ),
   );
 }
@@ -44,10 +54,18 @@ class _SwimmerForm extends StatefulWidget {
     this.swimmer,
     required this.groups,
     required this.startGroupId,
+    this.firstName,
+    this.lastName,
+    this.gender,
+    this.note,
   });
   final Swimmer? swimmer;
   final List<Group> groups;
   final String? startGroupId;
+  final String? firstName;
+  final String? lastName;
+  final String? gender;
+  final String? note;
 
   @override
   State<_SwimmerForm> createState() => _SwimmerFormState();
@@ -55,13 +73,13 @@ class _SwimmerForm extends StatefulWidget {
 
 class _SwimmerFormState extends State<_SwimmerForm> {
   late final _first = TextEditingController(
-    text: widget.swimmer?.firstName ?? '',
+    text: widget.swimmer?.firstName ?? widget.firstName ?? '',
   );
   late final _last = TextEditingController(
-    text: widget.swimmer?.lastName ?? '',
+    text: widget.swimmer?.lastName ?? widget.lastName ?? '',
   );
   late DateTime? _birth = widget.swimmer?.birthDate;
-  late String? _gender = widget.swimmer?.gender;
+  late String? _gender = widget.swimmer?.gender ?? widget.gender;
   late String? _groupId = widget.startGroupId;
   String? _error;
 
@@ -117,6 +135,10 @@ class _SwimmerFormState extends State<_SwimmerForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (widget.note != null) ...[
+              Text(widget.note!),
+              const SizedBox(height: 8),
+            ],
             TextField(
               controller: _first,
               autofocus: _adding,

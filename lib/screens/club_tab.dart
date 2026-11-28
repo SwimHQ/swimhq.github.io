@@ -6,7 +6,8 @@ import '../widgets/common.dart';
 import 'invite_dialog.dart';
 
 /// The Club tab: the club's coaches with their permission switches, coach
-/// invites, the list of every invite code, and the head coach handover.
+/// invites, the list of every invite code, the head coach handover, and
+/// the team names the club goes by in meet results.
 class ClubTab extends StatefulWidget {
   const ClubTab({super.key, required this.club, required this.onRoleChanged});
   final Membership club;
@@ -41,9 +42,37 @@ class _Coach {
 }
 
 class _ClubInfo {
-  _ClubInfo(this.coaches, this.invites);
+  _ClubInfo(this.coaches, this.invites, this.teamNames);
   final List<_Coach> coaches;
   final List<Map<String, dynamic>> invites;
+  final List<String> teamNames;
+}
+
+/// Turns "XSSJ, XSSC" (commas or new lines) into a list of names.
+List<String> splitTeamNames(String text) => [
+  for (final t in text.split(RegExp(r'[,\n]')))
+    if (t.trim().isNotEmpty) t.trim().replaceAll(RegExp(r'\s+'), ' '),
+];
+
+/// The field where a head coach types the club's names in meet results.
+class TeamNamesField extends StatelessWidget {
+  const TeamNamesField({super.key, required this.controller});
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      decoration: const InputDecoration(
+        labelText: 'Team names in meet results',
+        hintText: 'e.g. XSSJ, XSSC, XS Swim Club',
+        helperText:
+            'The short names (and full name) your club has in Hy-Tek '
+            'results. Separate them with commas.',
+        helperMaxLines: 3,
+      ),
+    );
+  }
 }
 
 class _ClubTabState extends State<ClubTab> {
@@ -72,6 +101,7 @@ class _ClubTabState extends State<ClubTab> {
           .eq('club_id', _clubId)
           .order('created_at', ascending: false)
           .limit(100),
+      db.from('clubs').select('team_names').eq('id', _clubId),
     ]);
     final members = results[0];
     final ids = [for (final m in members) m['user_id'] as String];
@@ -111,7 +141,48 @@ class _ClubTabState extends State<ClubTab> {
               ? (a.isHead ? -1 : 1)
               : a.name.toLowerCase().compareTo(b.name.toLowerCase()),
         );
-    return _ClubInfo(coaches, List<Map<String, dynamic>>.from(results[2]));
+    final club = results[3];
+    return _ClubInfo(
+      coaches,
+      List<Map<String, dynamic>>.from(results[2]),
+      club.isEmpty
+          ? const []
+          : [
+              for (final t in (club.first['team_names'] as List?) ?? [])
+                t as String,
+            ],
+    );
+  }
+
+  Future<void> _editTeamNames(List<String> current) async {
+    final controller = TextEditingController(text: current.join(', '));
+    final text = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Team names in meet results'),
+        content: TeamNamesField(controller: controller),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (text == null || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_club_team_names',
+        params: {'p_club_id': _clubId, 'p_names': splitTeamNames(text)},
+      ),
+      done: 'Team names saved.',
+    );
+    if (ok) _refresh();
   }
 
   void _refresh() => setState(() => _info = _load());
@@ -272,6 +343,28 @@ class _ClubTabState extends State<ClubTab> {
                   child: Text('No invite codes yet.'),
                 ),
               for (final inv in info.invites) _inviteTile(inv),
+              const SizedBox(height: 16),
+              _header(
+                context,
+                'Team names in meet results',
+                action: _isHead
+                    ? OutlinedButton.icon(
+                        onPressed: () => _editTeamNames(info.teamNames),
+                        icon: const Icon(Icons.edit),
+                        label: const Text('Edit'),
+                      )
+                    : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  info.teamNames.isEmpty
+                      ? 'None yet. These help find your swimmers when a '
+                            'coach uploads Hy-Tek results'
+                            '${_isHead ? '' : ' (the head coach sets them)'}.'
+                      : info.teamNames.join(', '),
+                ),
+              ),
             ],
           ),
         );
