@@ -565,6 +565,10 @@ class TeamBest {
   TeamBest(this.swimmer, this.best);
   final Swimmer swimmer;
   final SwimResult best;
+
+  /// 1 for the fastest. Swimmers on the same time share a place and the
+  /// next place is skipped, like at a meet: 1, 2, 2, 4.
+  int place = 1;
 }
 
 /// Each swimmer's best in one event, fastest first. Only swimmers in
@@ -587,8 +591,17 @@ List<TeamBest> teamRanking(
   final list = [for (final e in best.entries) TeamBest(byId[e.key]!, e.value)]
     ..sort((a, b) {
       final byTime = a.best.timeCs.compareTo(b.best.timeCs);
-      return byTime != 0 ? byTime : a.best.date.compareTo(b.best.date);
+      if (byTime != 0) return byTime;
+      final byDate = a.best.date.compareTo(b.best.date);
+      return byDate != 0
+          ? byDate
+          : a.swimmer.fullName.compareTo(b.swimmer.fullName);
     });
+  for (var i = 0; i < list.length; i++) {
+    list[i].place = i > 0 && list[i].best.timeCs == list[i - 1].best.timeCs
+        ? list[i - 1].place
+        : i + 1;
+  }
   return list;
 }
 
