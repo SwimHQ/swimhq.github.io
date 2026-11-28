@@ -567,7 +567,7 @@ class TeamBest {
   final SwimResult best;
 
   /// 1 for the fastest. Swimmers on the same time share a place and the
-  /// next place is skipped, like at a meet: 1, 2, 2, 4.
+  /// next swimmer takes the next place: 1, 2, 2, 3.
   int place = 1;
 }
 
@@ -600,7 +600,7 @@ List<TeamBest> teamRanking(
   for (var i = 0; i < list.length; i++) {
     list[i].place = i > 0 && list[i].best.timeCs == list[i - 1].best.timeCs
         ? list[i - 1].place
-        : i + 1;
+        : (i == 0 ? 1 : list[i - 1].place + 1);
   }
   return list;
 }

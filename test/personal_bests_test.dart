@@ -123,6 +123,6 @@ void main() {
     final ranking = teamRanking(results, [
       for (final id in ['ana', 'bea', 'cy', 'dee']) swimmer(id),
     ]);
-    expect(ranking.map((t) => t.place), [1, 2, 2, 4]);
+    expect(ranking.map((t) => t.place), [1, 2, 2, 3]);
   });
 }
