@@ -4,6 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../screens/time_form.dart';
 import 'common.dart';
+import 'times_chart.dart';
 
 /// One swimmer's personal bests, with an LCM / SCM toggle: one line per
 /// event with the best Time, Meet and Date, and a NEW tag for PBs from
@@ -290,6 +291,15 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
                 padding: EdgeInsets.all(16),
                 child: Text('No times in this event any more.'),
               ),
+            if (_swims.isNotEmpty)
+              Align(
+                alignment: Alignment.topLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 600),
+                  child: TimesChart(swims: _swims),
+                ),
+              ),
+            if (_swims.isNotEmpty) const Divider(height: 24),
             for (final (i, r) in _swims.indexed)
               ListTile(
                 leading: i == 0
