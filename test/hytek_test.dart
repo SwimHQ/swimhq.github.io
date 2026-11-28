@@ -333,6 +333,26 @@ Carlo Von Benito Tan (13) 3/28/2012 M                                        XSS
       expect(meet.skippedEvents, ['25 Free SCM', '800 Free (split)']);
     });
 
+    test('reads the "all times" report too', () {
+      final meet = parseHytekResults('''
+Licensed To: Sample Swim School                                        HY-TEK's TEAM MANAGER 8.0 11/29/2026 Page 1
+Individual Top Times
+Times since: 29-Nov-20
+Number of Top Times: All Show Long Course Only
+Time        P/F/S               Event
+Lia Mae Dela Cruz (10) 11/5/2014 W                                        XSSC
+33.84  L                F               50  Free                      11/21/2026   Swim Challenge
+35.27  L                F               50  Free                        5/1/2026   Long Course Championship 2026
+1:16.21  L                F              100  Free                      11/21/2026   Swim Challenge
+''');
+      expect(meet.isTopTimes, isTrue);
+      expect(meet.meetName, 'Top times report (long course)');
+      expect(meet.swims, hasLength(3));
+      expect(meet.swims[1].timeCs, 3527);
+      expect(meet.swims[1].date, DateTime(2026, 5, 1));
+      expect(meet.swims.every((s) => s.course == 'lcm'), isTrue);
+    });
+
     test('reads day-first dates', () {
       final meet = parseTopTimes('''
 Individual Top Times

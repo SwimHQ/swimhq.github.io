@@ -941,9 +941,13 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         : p.linked
         ? 'Linked to ${swimmer.fullName}'
         : swimmer.fullName;
+    // A report with every time ever swum can list dozens: show the first
+    // few and how many more.
+    const shown = 8;
     final events = [
-      for (final w in p.swims)
+      for (final w in p.swims.take(shown))
         '${SwimEvent(w.stroke, w.distance).label} ${formatSwimTime(w.timeCs)}',
+      if (p.swims.length > shown) 'and ${p.swims.length - shown} more',
     ].join(', ');
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
