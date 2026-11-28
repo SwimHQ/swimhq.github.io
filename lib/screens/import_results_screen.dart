@@ -119,6 +119,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     text: widget.meet.meetName ?? '',
   );
   late DateTime? _date = widget.meet.startDate;
+  late DateTime? _endDate = widget.meet.endDate; // null = one day
   String? _course;
   late Future<_ClubSide> _side = _load();
   Set<String>? _teams; // the club's teams in this file
@@ -263,16 +264,25 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     return null;
   }
 
+  /// Picks the meet's days: tap the first day and the last day (tap the
+  /// same day twice for a one-day meet).
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final today = DateTime(now.year, now.month, now.day);
+    final start = _date ?? today;
+    final picked = await showDateRangePicker(
       context: context,
-      initialDate: _date ?? now,
+      initialDateRange: DateTimeRange(start: start, end: _endDate ?? start),
       firstDate: DateTime(now.year - 30),
-      lastDate: now,
-      helpText: 'First day of the meet',
+      lastDate: today,
+      helpText: 'Days of the meet',
+      saveText: 'Done',
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked == null) return;
+    setState(() {
+      _date = picked.start;
+      _endDate = picked.end.isAfter(picked.start) ? picked.end : null;
+    });
   }
 
   Future<void> _addSwimmer(_ClubSide side, _Person p) async {
@@ -487,6 +497,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           'p_aliases': aliases,
           'p_file_name': widget.fileName,
           'p_relays': relayRows,
+          'p_end_date': _endDate == null ? null : dbDate(_endDate!),
         },
       );
       result = Map<String, dynamic>.from(r as Map);
@@ -598,12 +609,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                       onPressed: _pickDate,
                       icon: const Icon(Icons.event),
                       label: Text(
-                        _date == null ? 'Pick the date' : formatDate(_date!),
+                        _date == null
+                            ? 'Pick the dates'
+                            : formatDateRange(_date!, _endDate),
                       ),
                     ),
                     if (widget.meet.dateIsGuess)
                       Text(
-                        'Check the date: the PDF could mean another day.',
+                        'Check the dates: the PDF could mean other days.',
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),

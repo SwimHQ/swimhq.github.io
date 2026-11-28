@@ -54,8 +54,8 @@ class _TimesTabState extends State<TimesTab> {
       db
           .from('result_imports')
           .select(
-            'id, meet_name, swim_date, file_name, added_count, relay_count, '
-            'created_at',
+            'id, meet_name, swim_date, end_date, file_name, added_count, '
+            'relay_count, created_at',
           )
           .eq('club_id', clubId)
           .order('created_at', ascending: false)
@@ -174,7 +174,7 @@ class _TimesTabState extends State<TimesTab> {
                     leading: const Icon(Icons.picture_as_pdf_outlined),
                     title: Text(u['meet_name'] as String),
                     subtitle: Text(
-                      '${formatDate(DateTime.parse(u['swim_date'] as String))}'
+                      '${formatDateRange(DateTime.parse(u['swim_date'] as String), u['end_date'] == null ? null : DateTime.parse(u['end_date'] as String))}'
                       '  ·  ${u['added_count']} times'
                       '${(u['relay_count'] as int? ?? 0) > 0 ? ', ${u['relay_count']} relays' : ''}'
                       '${u['file_name'] == null ? '' : '  ·  ${u['file_name']}'}',
@@ -201,7 +201,9 @@ class _TimesTabState extends State<TimesTab> {
                     '${data.swimmer(r.swimmerId)?.fullName ?? 'Swimmer who left'}'
                     '  ·  ${r.event.label} ${r.course.toUpperCase()}',
                   ),
-                  subtitle: Text('${r.meetName}  ·  ${formatDate(r.date)}'),
+                  subtitle: Text(
+                    '${r.meetName}  ·  ${formatDateRange(r.date, r.endDate)}',
+                  ),
                   trailing: Text(
                     formatSwimTime(r.timeCs),
                     style: const TextStyle(

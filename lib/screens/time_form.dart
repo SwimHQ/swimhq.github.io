@@ -258,7 +258,7 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
         final pb = others.first;
         final lines = [
           'Current PB  ${formatSwimTime(pb.timeCs)}  '
-              '(${pb.meetName}, ${formatDate(pb.date)})',
+              '(${pb.meetName}, ${formatDateRange(pb.date, pb.endDate)})',
         ];
         if (cs != null) {
           final diff = cs - pb.timeCs;

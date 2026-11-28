@@ -33,6 +33,20 @@ const _months = [
 /// A date written like "26 Nov 2026".
 String formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
+/// A meet's days: "21 Nov 2026", "2-4 Oct 2026", "30 Sep - 2 Oct 2026"
+/// or "30 Dec 2026 - 1 Jan 2027". [end] is null (or the same day) for a
+/// one-day meet.
+String formatDateRange(DateTime start, DateTime? end) {
+  if (end == null || !end.isAfter(start)) return formatDate(start);
+  if (start.year != end.year) {
+    return '${formatDate(start)} - ${formatDate(end)}';
+  }
+  if (start.month != end.month) {
+    return '${start.day} ${_months[start.month - 1]} - ${formatDate(end)}';
+  }
+  return '${start.day}-${formatDate(end)}';
+}
+
 /// A date the way the database wants it: "2026-11-26".
 String dbDate(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}'

@@ -6,6 +6,26 @@ Group g(String name, int level, {bool archived = false}) =>
     Group(id: name, name: name, level: level, archived: archived);
 
 void main() {
+  test('formatDateRange', () {
+    expect(formatDateRange(DateTime(2026, 10, 2), null), '2 Oct 2026');
+    expect(
+      formatDateRange(DateTime(2026, 10, 2), DateTime(2026, 10, 2)),
+      '2 Oct 2026',
+    );
+    expect(
+      formatDateRange(DateTime(2026, 10, 2), DateTime(2026, 10, 4)),
+      '2-4 Oct 2026',
+    );
+    expect(
+      formatDateRange(DateTime(2026, 9, 30), DateTime(2026, 10, 2)),
+      '30 Sep - 2 Oct 2026',
+    );
+    expect(
+      formatDateRange(DateTime(2026, 12, 30), DateTime(2027, 1, 1)),
+      '30 Dec 2026 - 1 Jan 2027',
+    );
+  });
+
   test('age counts whole years and waits for the birthday', () {
     final birth = DateTime(2014, 6, 15);
     expect(ageOn(birth, DateTime(2026, 6, 14)), 11);
