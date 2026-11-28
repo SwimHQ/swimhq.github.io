@@ -557,6 +557,7 @@ class SwimResult {
     required this.timeCs,
     required this.meetName,
     required this.date,
+    this.endDate,
     this.eventId,
     this.createdAt,
   });
@@ -570,6 +571,7 @@ class SwimResult {
     timeCs: (row['time_cs'] as num).toInt(),
     meetName: row['meet_name'] as String? ?? '',
     date: _date(row['swim_date'])!,
+    endDate: _date(row['end_date']),
     eventId: row['event_id'] as String?,
     createdAt: row['created_at'] == null
         ? null
@@ -584,6 +586,9 @@ class SwimResult {
   final int timeCs; // hundredths of a second: 1:05.42 = 6542
   final String meetName;
   final DateTime date;
+
+  /// The meet's last day, for a meet over several days (from a PDF).
+  final DateTime? endDate;
   final String? eventId; // the meet in Events, if one was picked
   final DateTime? createdAt;
 
@@ -594,7 +599,7 @@ class SwimResult {
 /// The columns the screens read for swim times.
 const swimResultColumns =
     'id, swimmer_id, course, stroke, distance, time_cs, meet_name, '
-    'swim_date, event_id, created_at';
+    'swim_date, end_date, event_id, created_at';
 
 /// A swimming event like 100 Free (stroke and distance, any course).
 class SwimEvent {

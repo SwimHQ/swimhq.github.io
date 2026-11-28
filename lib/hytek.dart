@@ -119,6 +119,7 @@ class HytekMeet {
   HytekMeet({
     required this.meetName,
     required this.startDate,
+    this.endDate,
     required this.dateIsGuess,
     required this.swims,
     this.relays = const [],
@@ -127,6 +128,10 @@ class HytekMeet {
 
   final String? meetName;
   final DateTime? startDate;
+
+  /// The last day, for a meet over several days ("11/15/2026 to
+  /// 11/17/2026"). Null for a one-day meet.
+  final DateTime? endDate;
 
   /// True when the date could be read two ways (3/10/2026 is 10 March or
   /// 3 October), so the coach should check it.
@@ -237,7 +242,8 @@ final _statusRe = RegExp(
 final _placeRe = RegExp(r'^(\*?\d{1,3}|-{1,3})$');
 final _ageRe = RegExp(r'^\d{1,2}$');
 final _meetRe = RegExp(
-  r'^(.*\S)\s+-\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})(?:\s+to\s+.*)?$',
+  r'^(.*\S)\s+-\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})'
+  r'(?:\s+to\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4}))?\s*$',
   caseSensitive: false,
 );
 
@@ -556,6 +562,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   final lines = text.split(RegExp(r'\r?\n'));
   String? meetName;
   DateTime? date;
+  DateTime? endDate;
   var dateIsGuess = false;
   final swims = <HytekSwim>[];
   final relays = <HytekRelay>[];
@@ -577,23 +584,32 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
         final a = int.parse(m.group(2)!);
         final b = int.parse(m.group(3)!);
         final y = int.parse(m.group(4)!);
+        final hasEnd = m.group(5) != null;
+        final a2 = hasEnd ? int.parse(m.group(5)!) : a;
+        final b2 = hasEnd ? int.parse(m.group(6)!) : b;
+        final y2 = hasEnd ? int.parse(m.group(7)!) : y;
         // Hy-Tek prints dates the way the computer is set up: 21/11/2026
-        // (day first) or 11/21/2026 (month first).
-        if (a > 12) {
-          date = _date(a, b, y, dayFirst: true);
-        } else if (b > 12) {
-          date = _date(a, b, y, dayFirst: false);
-        } else {
-          // Both ways are possible: take the most recent one that isn't
-          // in the future, and ask the coach to check.
-          final options = [
-            _date(a, b, y, dayFirst: true),
-            _date(a, b, y, dayFirst: false),
-          ].whereType<DateTime>().toList();
-          final past = options.where((d) => !d.isAfter(now)).toList()
-            ..sort((x, z) => z.compareTo(x));
-          date = past.isNotEmpty ? past.first : options.firstOrNull;
-          dateIsGuess = a != b;
+        // (day first) or 11/21/2026 (month first). Try both and keep the
+        // ones that make sense (a real date, a meet of two weeks at most).
+        final options = <(DateTime, DateTime)>[];
+        for (final dayFirst in [true, false]) {
+          final from = _date(a, b, y, dayFirst: dayFirst);
+          final to = _date(a2, b2, y2, dayFirst: dayFirst);
+          if (from == null || to == null) continue;
+          final days = to.difference(from).inDays;
+          if (days < 0 || days > 14) continue;
+          if (options.any((o) => o.$1 == from && o.$2 == to)) continue;
+          options.add((from, to));
+        }
+        if (options.isNotEmpty) {
+          // Two readings possible: take the most recent one that isn't in
+          // the future, and ask the coach to check.
+          final past = options.where((o) => !o.$1.isAfter(now)).toList()
+            ..sort((x, z) => z.$1.compareTo(x.$1));
+          final pick = past.isNotEmpty ? past.first : options.first;
+          date = pick.$1;
+          endDate = pick.$2 == pick.$1 ? null : pick.$2;
+          dateIsGuess = options.length > 1;
         }
         continue;
       }
@@ -661,6 +677,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   return HytekMeet(
     meetName: meetName,
     startDate: date,
+    endDate: endDate,
     dateIsGuess: dateIsGuess,
     swims: swims,
     relays: relays,

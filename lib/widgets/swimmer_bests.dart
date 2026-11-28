@@ -161,7 +161,9 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                     ),
                   ],
                 ),
-                subtitle: Text('${b.meetName}  ·  ${formatDate(b.date)}'),
+                subtitle: Text(
+                  '${b.meetName}  ·  ${formatDateRange(b.date, b.endDate)}',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openEvent(all, b.event),
               ),
@@ -280,7 +282,9 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
                           ? '  (PB)'
                           : '  ${formatTimeDiff(r.timeCs - _swims.first.timeCs)}'),
                 ),
-                subtitle: Text('${r.meetName}  ·  ${formatDate(r.date)}'),
+                subtitle: Text(
+                  '${r.meetName}  ·  ${formatDateRange(r.date, r.endDate)}',
+                ),
                 trailing: isCoach ? const Icon(Icons.edit_outlined) : null,
                 onTap: isCoach ? () => _open(result: r) : null,
               ),

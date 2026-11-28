@@ -128,6 +128,33 @@ void main() {
     });
   });
 
+  group('meet days', () {
+    DateTime? start(String line) =>
+        parseHytekResults(line, today: DateTime(2026, 11, 28)).startDate;
+    HytekMeet read(String line) =>
+        parseHytekResults(line, today: DateTime(2026, 11, 28));
+
+    test('a range "to" gives the first and last day', () {
+      final m = read('Big Meet - 10/2/2026 to 10/4/2026');
+      expect(m.startDate, DateTime(2026, 10, 2));
+      expect(m.endDate, DateTime(2026, 10, 4));
+      // Day first would be 10 Feb to 10 Apr: too long for a meet.
+      expect(m.dateIsGuess, isFalse);
+    });
+
+    test('day-first range', () {
+      final m = read('Big Meet - 15/11/2026 to 17/11/2026');
+      expect(m.startDate, DateTime(2026, 11, 15));
+      expect(m.endDate, DateTime(2026, 11, 17));
+    });
+
+    test('one-day meet has no last day', () {
+      final m = read('Small Meet - 21/11/2026');
+      expect(m.endDate, isNull);
+      expect(start('Small Meet - 21/11/2026'), DateTime(2026, 11, 21));
+    });
+  });
+
   group('relays', () {
     test('reads relay team, time and the swimmers in order', () {
       final meet = parseHytekResults(_columns, today: DateTime(2026, 11, 28));

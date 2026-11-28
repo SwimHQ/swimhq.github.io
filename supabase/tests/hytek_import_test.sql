@@ -165,6 +165,39 @@ select tests.eq('...and keeps a copy in the history', (select count(*) from publ
 select tests.fails('undo twice says so', format('select public.undo_result_import(%L)', tests.v('imp1')));
 reset role;
 
+-- ===== Meets over several days =====
+select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
+set role authenticated;
+delete from up;
+insert into up select public.import_swim_results(
+  p_club_id => tests.v('clubA'), p_meet_name => 'Long Meet', p_swim_date => tests.today() - 6,
+  p_end_date => tests.today() - 4,
+  p_rows => jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('eva'), 'course', 'lcm', 'stroke', 'back', 'distance', 50, 'time_cs', 4000)),
+  p_relays => jsonb_build_array(
+    jsonb_build_object('course', 'lcm', 'stroke', 'free', 'distance', 200, 'leg_distance', 50,
+      'gender', 'female', 'time_cs', 15000)));
+select tests.set_v('imp3', (select (r->>'import_id')::uuid from up));
+select tests.eq('times keep the first and last day', (select count(*) from public.swim_results
+  where import_id = tests.v('imp3') and swim_date = tests.today() - 6 and end_date = tests.today() - 4), 1);
+select tests.eq('relays keep the first and last day', (select count(*) from public.relay_results
+  where import_id = tests.v('imp3') and end_date = tests.today() - 4), 1);
+select tests.eq('the upload keeps the last day', (select count(*) from public.result_imports
+  where id = tests.v('imp3') and end_date = tests.today() - 4), 1);
+select tests.fails('last day cannot be before the first',
+  format('select public.import_swim_results(p_club_id => %L, p_meet_name => ''X'', p_swim_date => %L, p_end_date => %L, p_rows => ''[{"swimmer_id":"%s","course":"lcm","stroke":"free","distance":50,"time_cs":3000}]'')',
+         tests.v('clubA'), tests.today() - 2, tests.today() - 3, tests.v('eva')));
+select tests.fails('last day cannot be in the future',
+  format('select public.import_swim_results(p_club_id => %L, p_meet_name => ''X'', p_swim_date => %L, p_end_date => %L, p_rows => ''[{"swimmer_id":"%s","course":"lcm","stroke":"free","distance":50,"time_cs":3000}]'')',
+         tests.v('clubA'), tests.today() - 1, tests.today() + 1, tests.v('eva')));
+-- Changing the date by hand makes it a one-day date again.
+select public.save_swim_result(r.id, r.swimmer_id, r.course, r.stroke, r.distance, r.time_cs, r.meet_name, tests.today() - 5)
+  from public.swim_results r where r.import_id = tests.v('imp3');
+select tests.eq('a date changed by hand drops the last day', (select count(*) from public.swim_results
+  where import_id = tests.v('imp3') and swim_date = tests.today() - 5 and end_date is null), 1);
+select public.undo_result_import(tests.v('imp3'));
+reset role;
+
 -- ===== Registering a club with its team names =====
 select set_config('request.jwt.claim.sub', tests.who('stranger')::text, false);
 set role authenticated;
