@@ -28,20 +28,6 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
   late Future<List<ScheduleEntry>> _entries = _load();
   bool _showAll = false;
 
-  /// The first session that is going ahead and hasn't finished yet.
-  ScheduleEntry? _next(List<ScheduleEntry> entries) {
-    final now = DateTime.now();
-    final today = dateOnly(now);
-    final nowMinutes = now.hour * 60 + now.minute;
-    for (final e in entries) {
-      if (e.isRest || e.isCancelled) continue;
-      if (e.date.isBefore(today)) continue;
-      if (e.date == today && e.end != null && e.end! <= nowMinutes) continue;
-      return e;
-    }
-    return null;
-  }
-
   Future<List<ScheduleEntry>> _load() async {
     final from = dateOnly();
     final rows = await db.rpc(
@@ -83,7 +69,7 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
         // Show the group name only when it changes inside the range.
         final manyGroups = entries.map((e) => e.groupId).toSet().length > 1;
         final collapsed = widget.nextOnly && !_showAll;
-        final next = collapsed ? _next(entries) : null;
+        final next = collapsed ? nextSession(entries) : null;
         final shown = !collapsed
             ? entries
             : next == null
