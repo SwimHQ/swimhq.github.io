@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../password_reset.dart';
+import '../widgets/password_field.dart';
 
 /// Asks for an email address and sends a "reset your password" email.
 class ForgotPasswordScreen extends StatefulWidget {
@@ -192,7 +193,7 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen> {
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 24),
-                  TextField(
+                  PasswordField(
                     controller: _password,
                     decoration: const InputDecoration(
                       labelText: 'New password',
@@ -201,7 +202,7 @@ class _SetNewPasswordScreenState extends State<SetNewPasswordScreen> {
                     autofillHints: const [AutofillHints.newPassword],
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  PasswordField(
                     controller: _repeat,
                     decoration: const InputDecoration(
                       labelText: 'Type the new password again',
