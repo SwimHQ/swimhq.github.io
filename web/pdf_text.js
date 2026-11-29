@@ -122,7 +122,7 @@
   }
 
   function readPdf(pdfjsLib, bytes) {
-    return pdfjsLib.getDocument({ data: bytes }).promise.then(function (doc) {
+    return pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise.then(function (doc) {
       var jobs = [];
       for (var p = 1; p <= doc.numPages; p++) {
         jobs.push(doc.getPage(p).then(function (page) {

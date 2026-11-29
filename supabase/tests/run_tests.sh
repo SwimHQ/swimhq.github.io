@@ -22,6 +22,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000024_fix_relay_type.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000030_notifications.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
+$PSQL -d "$DB" -f supabase/migrations/20261129000037_security_tightening.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -38,4 +39,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/team_records_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/notifications_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swimmer_schedules_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/security_test.sql
 dropdb "$DB"
