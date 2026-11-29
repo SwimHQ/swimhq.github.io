@@ -806,3 +806,22 @@ List<(String, List<RelayRecord>)> relaysByEvent(
   }
   return groups;
 }
+
+/// Club records (all-time 1st places) set in the last [days] days,
+/// newest first. Shown on the coaches' Team Dashboard.
+List<TeamRecord> newTeamRecords(
+  Iterable<TeamRecord> records, {
+  int days = 30,
+  DateTime? today,
+}) {
+  final since = dateOnly(today).subtract(Duration(days: days));
+  return records
+      .where((r) => r.age == null && r.place == 1 && !r.date.isBefore(since))
+      .toList()
+    ..sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0
+          ? byDate
+          : a.event.distance.compareTo(b.event.distance);
+    });
+}

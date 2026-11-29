@@ -4,6 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_dashboard.dart';
 import '../widgets/common.dart';
+import '../widgets/team_records_summary.dart';
 import 'attendance_screen.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
@@ -208,6 +209,11 @@ class _TodayTabState extends State<TodayTab> {
                     label: const Text('Attendance for another day'),
                   ),
                 ),
+              ),
+              const Divider(height: 32),
+              TeamRecordsSummary(
+                club: widget.club,
+                refreshCount: _refreshCount,
               ),
             ],
           ),
