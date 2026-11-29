@@ -30,9 +30,12 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
 
   /// Which month the Month view shows: 0 = this month, 1 = last month...
   int _monthsBack = 0;
-  late Future<AttendanceDashboardData> _data = _load();
+  late Future<List<AttendanceCountRow>> _data = _load();
 
-  Future<AttendanceDashboardData> _load() async {
+  /// "All who trained" (false) or "On time only" (true, for awards).
+  bool _onTimeOnly = false;
+
+  Future<List<AttendanceCountRow>> _load() async {
     final today = dateOnly();
     final (from, to) = _period == 'month'
         ? dashboardMonth(_monthsBack, today)
@@ -45,9 +48,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         'p_to': dbDate(to),
       },
     );
-    return AttendanceDashboardData([
-      for (final r in rows as List) AttendanceCountRow.fromRow(r),
-    ]);
+    return [for (final r in rows as List) AttendanceCountRow.fromRow(r)];
   }
 
   void _reload() => setState(() => _data = _load());
@@ -147,15 +148,33 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                   ],
                 ),
               ),
-            FutureBuilder<AttendanceDashboardData>(
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('All who trained')),
+                  ButtonSegment(value: true, label: Text('On time only')),
+                ],
+                selected: {_onTimeOnly},
+                // Same numbers from the database, counted another way:
+                // no need to load again.
+                onSelectionChanged: (s) =>
+                    setState(() => _onTimeOnly = s.first),
+              ),
+            ),
+            FutureBuilder<List<AttendanceCountRow>>(
               future: _data,
               builder: (context, snapshot) {
-                final data = snapshot.data;
-                if (data == null ||
+                final rows = snapshot.data;
+                if (rows == null ||
                     snapshot.connectionState == ConnectionState.waiting) {
                   return LoadState(error: snapshot.error, onRetry: _reload);
                 }
-                return _body(context, data);
+                return _body(
+                  context,
+                  AttendanceDashboardData(rows, onTimeOnly: _onTimeOnly),
+                );
               },
             ),
           ],
@@ -285,8 +304,12 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
-            'Competition counts as present. Late, Early-Up and Did not '
-            'finish count as present but only as half. Excused '
+            '${_onTimeOnly ? 'On time only: only Present and Competition '
+                      'count. Late, Early-Up and Did not finish count as '
+                      'missed (use this for end-of-year awards).' : 'All who '
+                      'trained: Competition counts as present. Late, '
+                      'Early-Up and Did not finish count as present but '
+                      'only as half.'} Excused '
             'sessions are not counted. Below $lowAttendancePercent% is '
             'shown in red. Highest and Lowest only include swimmers with '
             'at least ${data.minMarksToRank} '

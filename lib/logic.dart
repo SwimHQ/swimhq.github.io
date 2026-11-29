@@ -207,7 +207,10 @@ double? attendancePoints(String status) => switch (status) {
 
 /// Totals for a list of marks.
 class AttendanceSummary {
-  AttendanceSummary([Iterable<String> statuses = const []]) {
+  AttendanceSummary([
+    Iterable<String> statuses = const [],
+    this.onTimeOnly = false,
+  ]) {
     for (final s in statuses) {
       add(s);
     }
@@ -217,12 +220,18 @@ class AttendanceSummary {
   void add(String status, [int times = 1]) {
     if (times <= 0) return;
     counts[status] = (counts[status] ?? 0) + times;
-    final p = attendancePoints(status);
+    var p = attendancePoints(status);
+    // On time only: Late, Early-Up and Did not finish count as 0, not half.
+    if (onTimeOnly && p != null && p < 1) p = 0;
     if (p != null) {
       points += p * times;
       counted += times;
     }
   }
+
+  /// Count only Present and Competition (for end-of-year awards). The
+  /// counts are the same, only [points] and [percent] change.
+  final bool onTimeOnly;
 
   final Map<String, int> counts = {};
   double points = 0;
@@ -263,10 +272,15 @@ String marksBreakdown(AttendanceSummary s) => [
     if (s.count(st) > 0) '${attendanceLabel(st)} ${s.count(st)}',
 ].join(' · ');
 
-/// "Trained 24 of 26 · Late / Early-Up count as half". The second part only
-/// shows when there are Late, Early-Up or Did not finish marks.
+/// "Trained 24 of 26 · Late / Early-Up count as half" (the second part only
+/// when there are Late, Early-Up or Did not finish marks). On time only:
+/// "On time 20 of 26 · Trained 24".
 String trainedLine(AttendanceSummary s) {
   final half = s.count('late') + s.count('early_up') + s.count('dnf');
+  if (s.onTimeOnly) {
+    final onTime = s.count('present') + s.count('competition');
+    return 'On time $onTime of ${s.counted} · Trained ${trainedCount(s)}';
+  }
   return 'Trained ${trainedCount(s)} of ${s.counted}'
       '${half > 0 ? ' · Late / Early-Up count as half' : ''}';
 }
@@ -363,19 +377,25 @@ class AttendanceRate {
     this.level,
     this.colour,
     this.groupName,
-  });
+    bool onTimeOnly = false,
+  }) : summary = AttendanceSummary(const [], onTimeOnly);
   final String id;
   final String name;
   final int? level; // groups: their level; swimmers: their current group's
   final String? colour;
   final String? groupName; // swimmers: their current group
-  final summary = AttendanceSummary();
+  final AttendanceSummary summary;
 }
 
 /// The coach dashboard's numbers, worked out from the rows of
 /// club_attendance_summary.
 class AttendanceDashboardData {
-  AttendanceDashboardData(Iterable<AttendanceCountRow> rows) {
+  /// With [onTimeOnly], Late / Early-Up / Did not finish count as 0
+  /// instead of half, for "On time only" (end-of-year awards).
+  AttendanceDashboardData(
+    Iterable<AttendanceCountRow> rows, {
+    this.onTimeOnly = false,
+  }) : club = AttendanceSummary(const [], onTimeOnly) {
     final groupById = <String, AttendanceRate>{};
     final swimmerById = <String, AttendanceRate>{};
     for (final r in rows) {
@@ -386,6 +406,7 @@ class AttendanceDashboardData {
           name: r.groupName,
           level: r.groupLevel,
           colour: r.groupColour,
+          onTimeOnly: onTimeOnly,
         ),
       );
       _addCounts(group.summary, r);
@@ -402,6 +423,7 @@ class AttendanceDashboardData {
           level: r.currentGroupLevel,
           colour: r.currentGroupColour,
           groupName: r.currentGroupName,
+          onTimeOnly: onTimeOnly,
         ),
       );
       _addCounts(swimmer.summary, r);
@@ -437,8 +459,11 @@ class AttendanceDashboardData {
       });
   }
 
+  /// Whether only Present and Competition count (see the constructor).
+  final bool onTimeOnly;
+
   /// The whole club together.
-  final club = AttendanceSummary();
+  final AttendanceSummary club;
 
   /// Every group with marks in the period, top level first.
   late final List<AttendanceRate> groups;

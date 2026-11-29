@@ -311,6 +311,33 @@ void main() {
     expect(trainedLine(dee), 'Trained 10 of 10');
   });
 
+  test('On time only: Late / Early-Up count as missed, counts unchanged', () {
+    AttendanceCountRow row(String name, Map<String, int> counts) =>
+        AttendanceCountRow(
+          swimmerId: name,
+          swimmerName: name,
+          groupId: 'g',
+          groupName: 'g',
+          counts: counts,
+        );
+    final rows = [
+      row('Ana', {'present': 6, 'late': 4}), // 80% all, 60% on time
+      row('Ben', {'present': 7, 'absent': 3}), // 70% both ways
+      row('Cy', {'present': 9, 'excused': 2, 'absent': 1}), // 90% both
+    ];
+    final all = AttendanceDashboardData(rows);
+    final onTime = AttendanceDashboardData(rows, onTimeOnly: true);
+    expect(all.highestFirst.map((s) => s.name), ['Cy', 'Ana', 'Ben']);
+    expect(onTime.highestFirst.map((s) => s.name), ['Cy', 'Ben', 'Ana']);
+    final ana = onTime.highestFirst.last.summary;
+    expect(ana.percent, 60);
+    expect(ana.count('late'), 4);
+    expect(trainedLine(ana), 'On time 6 of 10 · Trained 10');
+    expect(all.club.percent, 80); // 24 of 30
+    expect(onTime.club.percent, 73); // 22 of 30
+    expect(onTime.lateOrEarlyUp().map((s) => s.name), ['Ana']);
+  });
+
   test('dashboard ties go to whoever has more sessions marked', () {
     AttendanceCountRow row(String name, int present, int absent) =>
         AttendanceCountRow(
