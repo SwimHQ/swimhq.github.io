@@ -23,6 +23,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000030_notifications.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000037_security_tightening.sql
+$PSQL -d "$DB" -f supabase/migrations/20261129000039_hide_move_history_from_families.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

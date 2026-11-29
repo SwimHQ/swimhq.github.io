@@ -343,6 +343,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
               SwimmerAttendance(
                 key: ValueKey('attendance-$_version'),
                 swimmerId: swimmer.id,
+                showGroup: true,
               ),
               const Divider(),
               Padding(
