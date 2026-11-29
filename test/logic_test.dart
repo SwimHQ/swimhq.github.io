@@ -417,4 +417,35 @@ void main() {
       'Coach Ana, Coach Cy and Coach',
     );
   });
+
+  test('attendanceByPeriod splits the season into weeks and months', () {
+    final today = DateTime(2026, 11, 29); // a Sunday
+    final marks = [
+      (DateTime(2026, 1, 1), 'present'), // Thu, first (short) week
+      (DateTime(2026, 1, 5), 'late'), // Mon, second week
+      (DateTime(2026, 1, 6), 'absent'),
+      (DateTime(2026, 11, 24), 'competition'),
+      (DateTime(2026, 11, 25), 'excused'),
+    ];
+
+    final weeks = attendanceByPeriod(marks, 'week', today);
+    expect(weeks.first.start, DateTime(2026, 1, 1));
+    expect(weeks.first.end, DateTime(2026, 1, 4));
+    expect(weeks.first.summary.percent, 100);
+    expect(weeks[1].start, DateTime(2026, 1, 5));
+    expect(weeks[1].summary.percent, 25); // late 0.5 + absent 0 of 2
+    expect(weeks[2].summary.percent, isNull); // no marks: a gap
+    expect(weeks.last.start, DateTime(2026, 11, 23));
+    expect(weeks.last.end, today);
+    expect(weeks.last.summary.percent, 100); // excused not counted
+    expect(weeks.last.longLabel('week'), 'Week of 23 Nov');
+
+    final months = attendanceByPeriod(marks, 'month', today);
+    expect(months.length, 11);
+    expect(months.first.summary.percent, 50); // 1.5 of 3
+    expect(months[5].summary.percent, isNull);
+    expect(months.last.end, today);
+    expect(months.last.shortLabel('month'), 'Nov');
+    expect(months.last.longLabel('month'), 'November 2026');
+  });
 }

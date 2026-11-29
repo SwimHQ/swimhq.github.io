@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
-import '../screens/swimmer_screen.dart';
+import '../screens/athlete_attendance_screen.dart';
 import 'common.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
@@ -56,7 +56,11 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   void _openSwimmer(AttendanceRate s) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => SwimmerScreen(club: widget.club, swimmerId: s.id),
+        builder: (_) => AthleteAttendanceScreen(
+          club: widget.club,
+          swimmerId: s.id,
+          name: s.name,
+        ),
       ),
     );
   }
@@ -212,15 +216,15 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   /// circle so it isn't mistaken for their group's level.
   Widget _swimmerTile(AttendanceRate s, ColorScheme scheme, int rank) =>
       _RateTile(
-    rate: s,
-    rank: rank,
-    subtitle: [
-      if (s.groupName != null) s.groupName!,
-      _marks(s.summary),
-    ].join('  ·  '),
-    colour: _colour(s.summary.percent, scheme),
-    onTap: () => _openSwimmer(s),
-  );
+        rate: s,
+        rank: rank,
+        subtitle: [
+          if (s.groupName != null) s.groupName!,
+          _marks(s.summary),
+        ].join('  ·  '),
+        colour: _colour(s.summary.percent, scheme),
+        onTap: () => _openSwimmer(s),
+      );
 
   /// "12 sessions: 9 present, 2 late, 1 absent".
   static String _marks(AttendanceSummary s) {
@@ -265,8 +269,9 @@ class _RateTile extends StatelessWidget {
           ? LevelBadge(level: rate.level, colour: rate.colour)
           : CircleAvatar(
               radius: 16,
-              backgroundColor:
-                  Theme.of(context).colorScheme.surfaceContainerHighest,
+              backgroundColor: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest,
               child: Text('$rank'),
             ),
       title: Text(rate.name),
