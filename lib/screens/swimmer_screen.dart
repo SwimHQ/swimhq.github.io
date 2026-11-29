@@ -47,7 +47,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
     if (links.isEmpty) return links;
     final people = await db
         .from('profiles')
-        .select('id, full_name, email')
+        .select('id, full_name, email, phone')
         .inFilter('id', [for (final l in links) l['parent_user_id']]);
     final byId = {for (final p in people) p['id']: p};
     for (final l in links) {
@@ -122,7 +122,17 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                         ? l['profile']['full_name'] as String
                         : 'Parent',
                   ),
-                  subtitle: Text('Parent  ·  ${l['profile']?['email'] ?? ''}'),
+                  subtitle: Text(
+                    [
+                      'Parent',
+                      if ((l['profile']?['email'] as String?)?.isNotEmpty ==
+                          true)
+                        l['profile']['email'] as String,
+                      if ((l['profile']?['phone'] as String?)?.isNotEmpty ==
+                          true)
+                        l['profile']['phone'] as String,
+                    ].join('  ·  '),
+                  ),
                   trailing: club.isCoach
                       ? IconButton(
                           tooltip: 'Unlink parent',
@@ -278,6 +288,13 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                   'Born ${formatDate(swimmer.birthDate)}  ·  '
                   '${swimmer.gender == 'male' ? 'Male' : 'Female'}',
                 ),
+                trailing: club.isCoach
+                    ? OutlinedButton.icon(
+                        onPressed: () => _edit(swimmer),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit'),
+                      )
+                    : null,
               ),
               ..._family(swimmer),
               if (club.canMove)
