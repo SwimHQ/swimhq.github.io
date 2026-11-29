@@ -171,7 +171,7 @@ class _AttendancePainter extends CustomPainter {
     final plotH = bottom - _top;
     double yOf(int pct) => bottom - plotH * pct / 100;
 
-    // Grid lines at 0%, 50% and 100%, and a dashed line at 75%.
+    // Grid lines at 0%, 50% and 100%, and a dashed line at the red threshold (70%).
     final gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
@@ -229,7 +229,7 @@ class _AttendancePainter extends CustomPainter {
       prev = p;
     }
 
-    // The dots: green, or red below 75%. The tapped one is bigger.
+    // The dots: green, or red below 70%. The tapped one is bigger.
     for (var i = 0; i < periods.length; i++) {
       final pct = periods[i].summary.percent;
       if (pct == null) continue;

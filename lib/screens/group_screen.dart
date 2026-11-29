@@ -402,9 +402,7 @@ class _GroupScreenState extends State<GroupScreen> {
             GroupCoachesTile(
               key: ValueKey('coaches-${group.id}-$_coachesVersion'),
               groupId: group.id,
-              onEdit: club.isHeadCoach
-                  ? () => _assignCoaches(group)
-                  : null,
+              onEdit: club.isHeadCoach ? () => _assignCoaches(group) : null,
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
