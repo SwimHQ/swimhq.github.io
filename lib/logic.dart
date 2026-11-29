@@ -234,6 +234,32 @@ class AttendanceSummary {
   int? get percent => counted == 0 ? null : (points * 100 / counted).round();
 }
 
+/// "5 / 10 training days attended" (half marks show as .5, e.g. "4.5 / 10").
+/// Training days are the marked sessions that count, so Excused is left out.
+String attendedLine(AttendanceSummary s) {
+  final p = s.points;
+  final attended = p == p.roundToDouble()
+      ? p.toInt().toString()
+      : p.toStringAsFixed(1);
+  return '$attended / ${s.counted} training '
+      '${s.counted == 1 ? 'day' : 'days'} attended';
+}
+
+/// The first session in [entries] that is going ahead and hasn't finished
+/// by [now] (rest days and cancelled sessions are skipped).
+ScheduleEntry? nextSession(List<ScheduleEntry> entries, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  final today = dateOnly(n);
+  final nowMinutes = n.hour * 60 + n.minute;
+  for (final e in entries) {
+    if (e.isRest || e.isCancelled) continue;
+    if (e.date.isBefore(today)) continue;
+    if (e.date == today && e.end != null && e.end! <= nowMinutes) continue;
+    return e;
+  }
+  return null;
+}
+
 /// Can a coach mark (or change) a session on [sessionDate] today?
 /// Only on or after the day, and for 7 days after it unless head coach.
 bool canMarkAttendance(
