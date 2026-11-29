@@ -105,6 +105,18 @@ const weekdayNames = [
   'Sunday',
 ];
 
+/// Orders things by day, then by start time (minutes after midnight), so
+/// each day reads morning to evening. Items with no start time (rest days)
+/// come first in their day.
+int Function(T, T) byDayThenStart<T>(
+  int Function(T) day,
+  int? Function(T) start,
+) => (a, b) {
+  final byDay = day(a).compareTo(day(b));
+  if (byDay != 0) return byDay;
+  return (start(a) ?? -1).compareTo(start(b) ?? -1);
+};
+
 /// "Mon", "Tue"... for weekday 1 to 7.
 String weekdayShort(int weekday) => weekdayNames[weekday - 1].substring(0, 3);
 

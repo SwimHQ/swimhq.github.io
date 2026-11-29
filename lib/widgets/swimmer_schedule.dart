@@ -38,7 +38,9 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
         'p_to': dbDate(from.add(Duration(days: widget.days - 1))),
       },
     );
-    return [for (final r in rows as List) ScheduleEntry.fromRow(r)];
+    return [for (final r in rows as List) ScheduleEntry.fromRow(r)]..sort(
+      byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start),
+    );
   }
 
   @override

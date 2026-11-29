@@ -209,11 +209,12 @@ class _ChildCardState extends State<ChildCard> {
     ]);
     final schedule = [
       for (final r in results[0] as List) ScheduleEntry.fromRow(r),
-    ];
+    ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));
     final marks = [
       for (final r in results[1] as List) AttendanceRecord.fromRow(r),
     ];
-    final meets = [for (final r in results[2] as List) ClubEvent.fromRow(r)]
+    final meets = ([for (final r in results[2] as List) ClubEvent.fromRow(r)]
+          ..sort(byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start)))
         .where((e) => e.kind == 'meet');
     return _CardData(
       nextSession(schedule),
