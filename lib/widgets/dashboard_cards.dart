@@ -233,7 +233,7 @@ Widget _switches({
   ),
 );
 
-/// Team Records on the dashboard: course, gender and age on top, then
+/// Hall of Fame on the dashboard: course, gender and age on top, then
 /// swipe through the events, each with its top 3.
 class TeamRecordsCard extends StatefulWidget {
   const TeamRecordsCard({super.key, required this.club, this.refreshCount = 0});
@@ -273,7 +273,7 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
       children: [
         _heading(
           context,
-          'Team Records',
+          'Hall of Fame',
           () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => TeamRecordsScreen(club: widget.club),
@@ -356,7 +356,7 @@ class _BestsData {
   final List<Swimmer> swimmers; // active swimmers
 }
 
-/// Team bests on the dashboard, in the same style as Team Records: the
+/// Team Rankings on the dashboard, in the same style as Hall of Fame: the
 /// fastest 3 swimmers in the club now, per event.
 class TeamBestsCard extends StatefulWidget {
   const TeamBestsCard({super.key, required this.club, this.refreshCount = 0});
@@ -406,7 +406,7 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
       children: [
         _heading(
           context,
-          'Team bests',
+          'Team Rankings',
           () => Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => TeamBestsScreen(club: widget.club),

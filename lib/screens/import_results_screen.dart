@@ -789,7 +789,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
-                    'Kept for Team Records. Tap a swimmer to change who it '
+                    'Kept for the Hall of Fame. Tap a swimmer to change who it '
                     'is.',
                     style: text.bodySmall,
                   ),

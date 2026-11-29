@@ -4,7 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 
-/// Team bests: the club's swimmers ranked by their best time in one
+/// Team Rankings: the club's swimmers ranked by their best time in one
 /// event, filtered by group, gender and age. Shows name and time only.
 /// For coaches and swimmers; parents don't get this view.
 class TeamBestsScreen extends StatefulWidget {
@@ -76,7 +76,7 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
   Widget build(BuildContext context) {
     const compact = VisualDensity(horizontal: -2, vertical: -3);
     return Scaffold(
-      appBar: AppBar(title: const Text('Team bests')),
+      appBar: AppBar(title: const Text('Team Rankings')),
       body: FutureBuilder<_TeamData>(
         future: _team,
         builder: (context, teamSnap) {

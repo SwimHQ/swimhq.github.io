@@ -47,7 +47,7 @@ SessionOverview session(
 void main() {
   final today = DateTime(2026, 11, 29);
 
-  test('Team bests cards: top 3 per event, by gender and age group', () {
+  test('Team Rankings cards: top 3 per event, by gender and age group', () {
     final swimmers = [
       swimmer('ana', 'female', DateTime(2014, 1, 1)), // 12
       swimmer('bea', 'female', DateTime(2014, 5, 1)), // 12

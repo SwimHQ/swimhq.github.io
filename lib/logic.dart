@@ -661,7 +661,7 @@ bool isNewPb(SwimResult r, {DateTime? today}) =>
     !dateOnly(r.date)
         .isBefore(dateOnly(today).subtract(const Duration(days: 30)));
 
-/// The age groups the Team bests filter offers: label and ages (to is
+/// The age groups the Team Rankings filter offers: label and ages (to is
 /// null for "and over").
 const ageGroups = <(String, int, int?)>[
   ('10 & under', 0, 10),
@@ -671,7 +671,7 @@ const ageGroups = <(String, int, int?)>[
   ('18 & over', 18, null),
 ];
 
-/// One line of the Team bests ranking.
+/// One line of the Team Rankings.
 class TeamBest {
   TeamBest(this.swimmer, this.best);
   final Swimmer swimmer;
@@ -749,15 +749,15 @@ String timeAgo(DateTime when, [DateTime? now]) {
   return formatDate(when);
 }
 
-// ---------- Team Records ----------
+// ---------- Hall of Fame ----------
 
-/// The ages that have Team Records for [gender], youngest first.
+/// The ages that have Hall of Fame records for [gender], youngest first.
 List<int> recordAges(Iterable<TeamRecord> records, String gender) => {
   for (final r in records)
     if (r.gender == gender && r.age != null) r.age!,
 }.toList()..sort();
 
-/// The Team Records for one list (course, gender, and an age or null for
+/// The Hall of Fame for one list (course, gender, and an age or null for
 /// all-time), grouped by event in the usual event order. Each event's
 /// records are fastest first.
 List<(SwimEvent, List<TeamRecord>)> recordsByEvent(
@@ -821,7 +821,7 @@ List<(String, List<RelayRecord>)> relaysByEvent(
 
 // ---------- Coaches' Team Dashboard ----------
 
-/// The top 3 places of Team bests for each event in [course], for the
+/// The top 3 places of Team Rankings for each event in [course], for the
 /// dashboard's swipe cards: only swimmers of [gender], and of the age
 /// group at [ageGroup] (an index into [ageGroups]; null = all ages) by
 /// their age today. Events nobody has swum are left out.

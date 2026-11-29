@@ -99,7 +99,7 @@ void main() {
     );
   });
 
-  test('team bests rank each swimmer once, by their best time', () {
+  test('team rankings rank each swimmer once, by their best time', () {
     final results = [
       swim('a1', 'free', 100, 6610, swimmer: 'ana'),
       swim('a2', 'free', 100, 6400, swimmer: 'ana'),
@@ -113,7 +113,7 @@ void main() {
     ]);
   });
 
-  test('team bests: swimmers on the same time share a place', () {
+  test('team rankings: swimmers on the same time share a place', () {
     final results = [
       swim('a', 'free', 50, 2650, swimmer: 'ana'),
       swim('b', 'free', 50, 2750, swimmer: 'bea'),

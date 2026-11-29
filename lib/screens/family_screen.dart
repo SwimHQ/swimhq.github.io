@@ -353,9 +353,9 @@ class _InfoRow extends StatelessWidget {
 }
 
 /// Everything about one swimmer: group and coaches, upcoming events,
-/// personal bests, Team Records, next training and attendance. A swimmer
+/// personal bests, Hall of Fame, next training and attendance. A swimmer
 /// sees this as their home page ([ownPage]); a parent sees it after
-/// tapping a child. Swimmers can also open Team bests; parents can't.
+/// tapping a child. Swimmers can also open Team Rankings; parents can't.
 class SwimmerDetails extends StatelessWidget {
   const SwimmerDetails({
     super.key,
@@ -411,7 +411,7 @@ class SwimmerDetails extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                // Team bests: swimmers only. Team Records: parents too.
+                // Team Rankings: swimmers only. Hall of Fame: parents too.
                 if (club.role == 'swimmer')
                   OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push(
@@ -420,7 +420,7 @@ class SwimmerDetails extends StatelessWidget {
                       ),
                     ),
                     icon: const Icon(Icons.leaderboard_outlined),
-                    label: const Text('Team bests'),
+                    label: const Text('Team Rankings'),
                   ),
                 OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(
@@ -429,7 +429,7 @@ class SwimmerDetails extends StatelessWidget {
                     ),
                   ),
                   icon: const Icon(Icons.emoji_events_outlined),
-                  label: const Text('Team Records'),
+                  label: const Text('Hall of Fame'),
                 ),
               ],
             ),
