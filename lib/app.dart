@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'brand/brand_colors.dart';
+import 'brand/brand_theme.dart';
+
+export 'brand/brand_theme.dart' show brandTheme;
 import 'config.dart';
 import 'password_reset.dart';
 import 'screens/home_screen.dart';
@@ -34,21 +36,6 @@ class SwimHQApp extends StatelessWidget {
       home: isConfigured ? const AuthGate() : const SetupNeededScreen(),
     );
   }
-}
-
-/// The app's look: the usual Material style, tinted with the SwimHQ
-/// brand. Navy for buttons and links, cyan-tinted highlights (selected
-/// tab, chips), the light brand background, and grey-blue for secondary
-/// text. Everything else comes from Material as before.
-ThemeData brandTheme() {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: BrandColors.cyan,
-    primary: BrandColors.navy,
-    onPrimary: BrandColors.white,
-    surface: BrandColors.lightBackground,
-    onSurfaceVariant: BrandColors.secondaryText,
-  );
-  return ThemeData(colorScheme: scheme, useMaterial3: true);
 }
 
 /// Shows the sign-in screen or the home screen, depending on whether

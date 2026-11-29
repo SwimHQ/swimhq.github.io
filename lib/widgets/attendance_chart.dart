@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../logic.dart';
 
 /// A line graph of one swimmer's attendance %, one point per week or month,
@@ -47,7 +48,7 @@ class _AttendanceChartState extends State<AttendanceChart> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final selected = _selected ?? _latestWithMarks;
-    final good = Colors.green.shade700;
+    final good = BrandColors.success;
     final low = scheme.error;
     final painter = _AttendancePainter(
       periods: widget.periods,

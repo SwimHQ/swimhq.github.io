@@ -17,7 +17,7 @@ class SetupNeededScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SwimHQMark(size: 64),
+                const SwimHQLogo.stacked(height: 96),
                 const SizedBox(height: 16),
                 Text(
                   'Almost there',

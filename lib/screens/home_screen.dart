@@ -209,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = _db.auth.currentUser;
     return Scaffold(
       appBar: AppBar(
-        title: const SwimHQLogo(height: 28),
+        title: const SwimHQLogo.horizontal(height: 30),
         actions: [
           const NotificationBell(),
           IconButton(
