@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
@@ -11,10 +12,12 @@ import '../widgets/swimmer_schedule.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
 
-/// What a swimmer or parent sees when they open their club: their group
-/// and its coaches in charge, upcoming events, personal bests, the training schedule and attendance.
-/// Swimmers can also open Team bests; parents can't.
-/// A parent with several children picks a child at the top.
+/// What a swimmer or parent sees when they open their club.
+///
+/// A swimmer sees their own page straight away ([SwimmerDetails]).
+/// A parent sees one short card per child (next training, attendance and
+/// next meet) and taps a card to open that child's full page, where the
+/// best times are.
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key, required this.club});
   final Membership club;
@@ -25,15 +28,16 @@ class FamilyScreen extends StatefulWidget {
 
 class _FamilyScreenState extends State<FamilyScreen> {
   late Future<List<Swimmer>> _swimmers = _load();
-  String? _chosenId;
   int _version = 0;
+
+  bool get _isSwimmer => widget.club.role == 'swimmer';
 
   /// The swimmer's own record, or a parent's linked children.
   Future<List<Swimmer>> _load() async {
     final me = db.auth.currentUser!.id;
     final clubId = widget.club.clubId;
     List<dynamic> rows;
-    if (widget.club.role == 'swimmer') {
+    if (_isSwimmer) {
       rows = await db
           .from('swimmers')
           .select('$swimmerColumns, status')
@@ -50,7 +54,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
           ? []
           : await db
                 .from('swimmers')
-                .select(swimmerColumns)
+                .select('$swimmerColumns, status')
                 .inFilter('id', ids)
                 .order('first_name');
     }
@@ -82,141 +86,33 @@ class _FamilyScreenState extends State<FamilyScreen> {
               child: Text('No swimmer is linked to your account yet.'),
             );
           }
-          final chosen = swimmers.firstWhere(
-            (s) => s.id == _chosenId,
-            orElse: () => swimmers.first,
-          );
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                if (swimmers.length > 1)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final s in swimmers)
-                          ChoiceChip(
-                            label: Text(s.firstName),
-                            selected: s.id == chosen.id,
-                            onSelected: (_) => setState(() => _chosenId = s.id),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (!chosen.active) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Text(
-                      'You have left this club. You can still see your own '
-                      'times and personal bests here.',
-                    ),
-                  ),
-                  const Divider(height: 32),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                    child: Text(
-                      'Your personal bests',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  SwimmerBests(
-                    key: ValueKey('bests-${chosen.id}-$_version'),
-                    swimmer: chosen,
+            child: _isSwimmer
+                ? SwimmerDetails(
+                    key: ValueKey('me-$_version'),
+                    swimmer: swimmers.first,
                     club: widget.club,
-                  ),
-                ] else ...[
-                  _GroupCard(
-                    key: ValueKey('group-${chosen.id}-$_version'),
-                    clubId: widget.club.clubId,
-                    groupId: chosen.currentGroupId,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                    child: Text(
-                      'Upcoming events',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  SwimmerEvents(
-                    key: ValueKey('events-${chosen.id}-$_version'),
-                    swimmerId: chosen.id,
-                    limit: 3,
-                  ),
-                  const Divider(height: 32),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-                    child: Text(
-                      '${chosen.firstName}\'s personal bests',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  SwimmerBests(
-                    key: ValueKey('bests-${chosen.id}-$_version'),
-                    swimmer: chosen,
-                    club: widget.club,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        // Team bests: swimmers only. Team Records: parents too.
-                        if (widget.club.role == 'swimmer')
-                          OutlinedButton.icon(
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    TeamBestsScreen(club: widget.club),
+                    ownPage: true,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.only(top: 8, bottom: 24),
+                    children: [
+                      for (final s in swimmers)
+                        ChildCard(
+                          key: ValueKey('card-${s.id}-$_version'),
+                          swimmer: s,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ChildProfileScreen(
+                                club: widget.club,
+                                swimmer: s,
                               ),
                             ),
-                            icon: const Icon(Icons.leaderboard_outlined),
-                            label: const Text('Team bests'),
                           ),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  TeamRecordsScreen(club: widget.club),
-                            ),
-                          ),
-                          icon: const Icon(Icons.emoji_events_outlined),
-                          label: const Text('Team Records'),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                  const Divider(height: 32),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    child: Text(
-                      '${chosen.firstName}\'s next training',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  SwimmerSchedule(
-                    key: ValueKey('${chosen.id}-$_version'),
-                    swimmerId: chosen.id,
-                    nextOnly: true,
-                  ),
-                  const Divider(height: 32),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    child: Text(
-                      '${chosen.firstName}\'s attendance',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  SwimmerAttendance(
-                    key: ValueKey('attendance-${chosen.id}-$_version'),
-                    swimmerId: chosen.id,
-                  ),
-                ],
-              ],
-            ),
           );
         },
       ),
@@ -224,10 +120,342 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 }
 
+/// A parent's view of one child: everything about them, including their
+/// best times. Opened by tapping the child's card on the home screen.
+class ChildProfileScreen extends StatefulWidget {
+  const ChildProfileScreen({
+    super.key,
+    required this.club,
+    required this.swimmer,
+  });
+  final Membership club;
+  final Swimmer swimmer;
+
+  @override
+  State<ChildProfileScreen> createState() => _ChildProfileScreenState();
+}
+
+class _ChildProfileScreenState extends State<ChildProfileScreen> {
+  int _version = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.swimmer.fullName)),
+      body: RefreshIndicator(
+        onRefresh: () async => setState(() => _version++),
+        child: SwimmerDetails(
+          key: ValueKey('child-$_version'),
+          swimmer: widget.swimmer,
+          club: widget.club,
+          ownPage: false,
+        ),
+      ),
+    );
+  }
+}
+
+/// What the child's card loads: the next session, this season's marks and
+/// the next meet.
+class _CardData {
+  _CardData(this.next, this.attendance, this.meet);
+  final ScheduleEntry? next;
+  final AttendanceSummary attendance;
+  final ClubEvent? meet;
+}
+
+/// One child on a parent's home screen: name, next training, attendance
+/// this season ("84%  ·  5 / 6 training days attended") and the next meet.
+class ChildCard extends StatefulWidget {
+  const ChildCard({super.key, required this.swimmer, required this.onTap});
+  final Swimmer swimmer;
+  final VoidCallback onTap;
+
+  @override
+  State<ChildCard> createState() => _ChildCardState();
+}
+
+class _ChildCardState extends State<ChildCard> {
+  late Future<_CardData>? _data = widget.swimmer.active ? _load() : null;
+
+  Future<_CardData> _load() async {
+    final id = widget.swimmer.id;
+    final today = dateOnly();
+    final results = await Future.wait([
+      db.rpc(
+        'swimmer_schedule',
+        params: {
+          'p_swimmer_id': id,
+          'p_from': dbDate(today),
+          'p_to': dbDate(today.add(const Duration(days: 13))),
+        },
+      ),
+      db.rpc(
+        'swimmer_attendance',
+        params: {
+          'p_swimmer_id': id,
+          'p_from': dbDate(DateTime(today.year, 1, 1)),
+          'p_to': dbDate(today),
+        },
+      ),
+      db.rpc(
+        'swimmer_events',
+        params: {
+          'p_swimmer_id': id,
+          'p_from': dbDate(today),
+          'p_to': dbDate(today.add(const Duration(days: 183))),
+        },
+      ),
+    ]);
+    final schedule = [
+      for (final r in results[0] as List) ScheduleEntry.fromRow(r),
+    ];
+    final marks = [
+      for (final r in results[1] as List) AttendanceRecord.fromRow(r),
+    ];
+    final meets = [for (final r in results[2] as List) ClubEvent.fromRow(r)]
+        .where((e) => e.kind == 'meet');
+    return _CardData(
+      nextSession(schedule),
+      AttendanceSummary(marks.map((m) => m.status)),
+      meets.isEmpty ? null : meets.first,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.swimmer.fullName,
+                      style: text.titleLarge,
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (_data == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4, right: 8),
+                  child: Text(
+                    'Has left the club. Tap to see their best times.',
+                  ),
+                )
+              else
+                FutureBuilder<_CardData>(
+                  future: _data,
+                  builder: (context, snapshot) {
+                    final d = snapshot.data;
+                    if (d == null) {
+                      return LoadState(
+                        error: snapshot.error,
+                        onRetry: () => setState(() => _data = _load()),
+                      );
+                    }
+                    return _details(context, d);
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _details(BuildContext context, _CardData d) {
+    final next = d.next;
+    final meet = d.meet;
+    final a = d.attendance;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _InfoRow(
+          icon: Icons.pool,
+          label: 'Next training',
+          value: next == null
+              ? 'None in the next 2 weeks'
+              : [
+                  formatDayShort(next.date),
+                  timeRange(next.start!, next.end!),
+                  if (next.label != null) next.label!,
+                ].join('  ·  '),
+        ),
+        _InfoRow(
+          icon: Icons.fact_check_outlined,
+          label: 'Attendance this season',
+          value: a.percent == null
+              ? 'No attendance taken yet'
+              : '${a.percent}%  ·  ${attendedLine(a)}',
+        ),
+        _InfoRow(
+          icon: Icons.emoji_events_outlined,
+          label: 'Upcoming meet',
+          value: meet == null
+              ? 'No meet coming up'
+              : [
+                  meet.title,
+                  eventWhen(meet),
+                  if (meet.venue != null) meet.venue!,
+                ].join('  ·  '),
+        ),
+      ],
+    );
+  }
+}
+
+/// A small icon, a grey label and the value under it.
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, right: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: theme.textTheme.labelMedium),
+                Text(value, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Everything about one swimmer: group and coaches, upcoming events,
+/// personal bests, Team Records, next training and attendance. A swimmer
+/// sees this as their home page ([ownPage]); a parent sees it after
+/// tapping a child. Swimmers can also open Team bests; parents can't.
+class SwimmerDetails extends StatelessWidget {
+  const SwimmerDetails({
+    super.key,
+    required this.swimmer,
+    required this.club,
+    required this.ownPage,
+  });
+  final Swimmer swimmer;
+  final Membership club;
+  final bool ownPage;
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = swimmer;
+    final title = Theme.of(context).textTheme.titleMedium;
+    final whose = ownPage ? 'Your' : '${chosen.firstName}\'s';
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        if (!chosen.active) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Text(
+              ownPage
+                  ? 'You have left this club. You can still see your own '
+                        'times and personal bests here.'
+                  : '${chosen.firstName} has left this club. You can still '
+                        'see their times and personal bests here.',
+            ),
+          ),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Text('$whose personal bests', style: title),
+          ),
+          SwimmerBests(swimmer: chosen, club: club),
+        ] else ...[
+          _GroupCard(clubId: club.clubId, groupId: chosen.currentGroupId),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text('Upcoming events', style: title),
+          ),
+          SwimmerEvents(swimmerId: chosen.id, limit: 3),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Text('$whose personal bests', style: title),
+          ),
+          SwimmerBests(swimmer: chosen, club: club),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                // Team bests: swimmers only. Team Records: parents too.
+                if (club.role == 'swimmer')
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => TeamBestsScreen(club: club),
+                      ),
+                    ),
+                    icon: const Icon(Icons.leaderboard_outlined),
+                    label: const Text('Team bests'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TeamRecordsScreen(club: club),
+                    ),
+                  ),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  label: const Text('Team Records'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('$whose next training', style: title),
+          ),
+          SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('$whose attendance', style: title),
+          ),
+          SwimmerAttendance(swimmerId: chosen.id),
+        ],
+      ],
+    );
+  }
+}
+
 /// The swimmer's current group and who is in charge of it, like
 /// "Seniors" / "Coaches in charge: Coach Miguel and Coach Jhazee".
 class _GroupCard extends StatefulWidget {
-  const _GroupCard({super.key, required this.clubId, required this.groupId});
+  const _GroupCard({required this.clubId, required this.groupId});
   final String clubId;
   final String? groupId;
 
