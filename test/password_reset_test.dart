@@ -43,8 +43,11 @@ void main() {
 
   test('checks the new password', () {
     expect(checkNewPassword('abc', 'abc'), isNotNull);
-    expect(checkNewPassword('abcdef', 'abcdeg'), isNotNull);
-    expect(checkNewPassword('abcdef', 'abcdef'), isNull);
+    expect(checkNewPassword('abcdef', 'abcdef'), isNotNull); // too short
+    expect(checkNewPassword('abcdefgh', 'abcdefgi'), isNotNull);
+    expect(checkNewPassword('abcdefgh', 'abcdefgh'), isNull);
+    expect(checkPasswordStrength('1234567'), isNotNull);
+    expect(checkPasswordStrength('12345678'), isNull);
   });
 
   testWidgets('forgot password asks for an email before sending', (

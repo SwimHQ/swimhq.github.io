@@ -32,4 +32,23 @@ select tests.ok('invite codes look right',
 select tests.eq('invite codes are all different',
   (select count(distinct public.generate_code()) from generate_series(1, 500)), 500::bigint);
 
+-- Guards for every later update: these catch a new table or action that
+-- forgot the usual protections.
+select tests.eq('every table has row level security turned on',
+  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p') and not c.relrowsecurity), 0);
+
+select tests.eq('every action that runs with extra rights has a fixed search path',
+  (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prosecdef
+      and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')), 0);
+
+select tests.eq('signed-out visitors can read no tables or views',
+  (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm')
+      and has_table_privilege('anon', c.oid, 'select')), 0);
+
+select tests.ok('the private push key stays unreadable for users',
+  not has_table_privilege('authenticated', 'public.push_keys', 'select'));
+
 \echo All security tests passed.
