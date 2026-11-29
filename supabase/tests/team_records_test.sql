@@ -120,4 +120,33 @@ select tests.fails('another club''s coach can''t see them',
   format('select * from public.team_records(%L)', tests.v('clubR')));
 reset role;
 
+-- ===== A coach fixes a relay the PDF named wrongly =====
+select tests.set_v('relay3', (select id from public.relay_results where meet_name = 'Relay 3'));
+select set_config('request.jwt.claim.sub', tests.who('rbea')::text, false);
+set role authenticated;
+select tests.fails('a swimmer can''t change a relay',
+  format('select public.update_relay_type(%L, ''medley'', ''mixed'')', tests.v('relay3')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, false);
+set role authenticated;
+select tests.fails('another club''s coach can''t change a relay',
+  format('select public.update_relay_type(%L, ''medley'', ''mixed'')', tests.v('relay3')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('rcoach')::text, false);
+set role authenticated;
+select tests.fails('only real relay strokes are allowed',
+  format('select public.update_relay_type(%L, ''im'', ''mixed'')', tests.v('relay3')));
+select tests.fails('only Female, Male or Mixed are allowed',
+  format('select public.update_relay_type(%L, ''medley'', ''x'')', tests.v('relay3')));
+select public.update_relay_type(tests.v('relay3'), 'medley', 'mixed');
+select tests.ok('the relay moves to Mixed Medley in Team Records',
+  exists (select 1 from public.team_relay_records(tests.v('clubR'))
+           where relay_id = tests.v('relay3') and stroke = 'medley' and gender = 'mixed' and place = 1));
+select tests.ok('the other free relays move up',
+  (select array_agg(place order by place, swim_date) from public.team_relay_records(tests.v('clubR'))
+    where stroke = 'free' and gender = 'female') = array[1, 1, 2, 3]);
+reset role;
+select tests.ok('the change is in the club''s log',
+  exists (select 1 from public.audit_log where club_id = tests.v('clubR') and action = 'relay_changed'));
+
 \echo 'All Team Records tests passed.'

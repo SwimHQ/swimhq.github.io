@@ -18,7 +18,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261128000019_top_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000020_duplicate_swimmers.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000021_groups_left_out_of_attendance.sql
 $PSQL -d "$DB" -f supabase/migrations/20261128000022_competition_attendance.sql
-$PSQL -d "$DB" -f supabase/migrations/20261128000023_team_records.sql
+$PSQL -d "$DB" -f supabase/migrations/20261129000024_fix_relay_type.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000030_notifications.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql

@@ -130,7 +130,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                       child: Text(
                         _relays
                             ? 'Relays swum for the club. Tied times share '
-                                  'a place.'
+                                  'a place.${widget.club.isCoach ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
                             : 'Each swimmer\'s best time, swum while in '
                                   'the club. Ages are as of Dec 31 of the '
                                   'year the time was swum. Tied times '
@@ -202,6 +202,97 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     );
   }
 
+  /// Coaches: change a relay's stroke or gender, for when the meet's
+  /// results named it wrongly.
+  Future<void> _fixRelay(RelayRecord r) async {
+    var stroke = r.stroke;
+    var gender = r.gender;
+    const strokes = [
+      ('free', 'Free'),
+      ('medley', 'Medley'),
+      ('back', 'Back'),
+      ('breast', 'Breast'),
+      ('fly', 'Fly'),
+    ];
+    const genders = [
+      ('female', 'Female'),
+      ('male', 'Male'),
+      ('mixed', 'Mixed'),
+    ];
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: const Text('Fix this relay'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${r.label}, ${formatSwimTime(r.timeCs)} at ${r.meetName}. '
+                'Change it if the results named it wrongly.',
+              ),
+              const SizedBox(height: 16),
+              const Text('Stroke'),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (value, label) in strokes)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: stroke == value,
+                      onSelected: (_) => setDialog(() => stroke = value),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text('Swum by'),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final (value, label) in genders)
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: gender == value,
+                      onSelected: (_) => setDialog(() => gender = value),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (save != true || !mounted) return;
+    if (stroke == r.stroke && gender == r.gender) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'update_relay_type',
+        params: {'p_relay_id': r.id, 'p_stroke': stroke, 'p_gender': gender},
+      ),
+      done: 'Relay updated.',
+    );
+    if (ok && mounted) {
+      setState(() {
+        _gender = gender;
+        _records = _load();
+      });
+    }
+  }
+
   /// The records of one course: a heading per event, then its top 3.
   List<Widget> _table(_Records data, String course) {
     final theme = Theme.of(context);
@@ -238,6 +329,9 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               date: r.date,
               endDate: r.endDate,
               wrapName: true,
+              onTap: widget.club.isCoach && r.id.isNotEmpty
+                  ? () => _fixRelay(r)
+                  : null,
             ),
         ],
       ];
@@ -275,8 +369,11 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     required DateTime date,
     DateTime? endDate,
     bool wrapName = false,
+    VoidCallback? onTap,
   }) {
     return ListTile(
+      onTap: onTap,
+      trailing: onTap == null ? null : const Icon(Icons.edit_outlined),
       dense: true,
       visualDensity: const VisualDensity(vertical: -3),
       leading: CircleAvatar(radius: 12, child: Text('$place')),

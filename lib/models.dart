@@ -693,6 +693,7 @@ class TeamRecord {
 /// One relay in the Team Records.
 class RelayRecord {
   RelayRecord({
+    this.id = '',
     required this.course,
     required this.stroke,
     required this.distance,
@@ -707,6 +708,7 @@ class RelayRecord {
   });
 
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
+    id: row['relay_id'] as String? ?? '',
     course: row['course'] as String,
     stroke: row['stroke'] as String,
     distance: (row['distance'] as num).toInt(),
@@ -720,6 +722,7 @@ class RelayRecord {
     swimmers: [for (final s in (row['swimmers'] as List?) ?? []) s as String],
   );
 
+  final String id; // the relay's id, for coaches fixing its type
   final String course; // lcm or scm
   final String stroke; // free, medley, back, breast or fly
   final int distance; // the whole relay: 200 for 4 x 50
