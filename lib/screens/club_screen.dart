@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../notifications/notification_bell.dart';
 import 'club_tab.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
@@ -24,7 +25,10 @@ class _ClubScreenState extends State<ClubScreen> {
   Widget build(BuildContext context) {
     final club = widget.club;
     return Scaffold(
-      appBar: AppBar(title: Text(club.clubName)),
+      appBar: AppBar(
+        title: Text(club.clubName),
+        actions: const [NotificationBell()],
+      ),
       body: IndexedStack(
         index: _tab,
         children: [
