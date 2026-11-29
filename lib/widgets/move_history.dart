@@ -136,7 +136,10 @@ class _MoveHistoryState extends State<MoveHistory> {
     };
     final lines = <String>[
       if (widget.swimmerId == null && swimmer != null)
-        '${swimmer['first_name']} ${swimmer['last_name']}',
+        listNameOf(
+          swimmer['first_name'] as String? ?? '',
+          swimmer['last_name'] as String? ?? '',
+        ),
       switch (status) {
         'scheduled' => 'Scheduled for $date',
         'cancelled' => 'Cancelled (was for $date)',

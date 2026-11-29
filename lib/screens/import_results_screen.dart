@@ -152,7 +152,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     ]);
     final clubRows = results[2];
     final side = _ClubSide(
-      [for (final r in results[0]) Swimmer.fromRow(r)],
+      [for (final r in results[0]) Swimmer.fromRow(r)]..sort(compareSwimmers),
       sortGroups([for (final r in results[1]) Group.fromRow(r)]),
       [
         if (clubRows.isNotEmpty)
@@ -1042,7 +1042,9 @@ class _PickSwimmerDialogState extends State<_PickSwimmerDialog> {
       for (final id in widget.likelyIds)
         ...widget.swimmers.where((s) => s.id == id),
     ];
-    final rest = widget.swimmers.where((s) => !widget.likelyIds.contains(s.id));
+    final rest =
+        widget.swimmers.where((s) => !widget.likelyIds.contains(s.id)).toList()
+          ..sort(compareSwimmers);
     final list = [...likely, ...rest]
         .where(
           (s) => q.isEmpty || nameKeyOf(s.firstName, s.lastName).contains(q),
@@ -1072,7 +1074,7 @@ class _PickSwimmerDialogState extends State<_PickSwimmerDialog> {
                         for (final s in list)
                           ListTile(
                             dense: true,
-                            title: Text(s.fullName),
+                            title: Text(s.listName),
                             subtitle: Text('Age ${ageOn(s.birthDate)}'),
                             trailing: widget.likelyIds.contains(s.id)
                                 ? const Text('Likely')
