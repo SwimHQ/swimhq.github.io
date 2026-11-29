@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
-import '../password_reset.dart';
 import 'password_screens.dart';
 
 /// Email and password sign-in, with a switch to create an account.
@@ -35,13 +34,6 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Future<void> _submit() async {
-    if (_creating) {
-      final weak = checkPasswordStrength(_password.text);
-      if (weak != null) {
-        setState(() => _message = weak);
-        return;
-      }
-    }
     setState(() {
       _busy = true;
       _message = null;

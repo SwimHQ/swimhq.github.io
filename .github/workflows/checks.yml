@@ -7,8 +7,6 @@ on:
   push:
     branches: [main]
 
-# Each "uses:" step is locked to an exact, checked version (the long code),
-# so nobody can swap in different code under the same version name.
 permissions:
   contents: read
 
@@ -17,10 +15,8 @@ jobs:
     name: App code checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -45,7 +41,5 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
+      - uses: actions/checkout@v4
       - run: supabase/tests/run_tests.sh

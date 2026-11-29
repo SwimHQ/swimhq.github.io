@@ -7,8 +7,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Each "uses:" step is locked to an exact, checked version (the long code),
-# so nobody can swap in different code under the same version name.
 permissions:
   contents: read
   pages: write
@@ -22,10 +20,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
@@ -53,7 +49,7 @@ jobs:
             --web-content-hash
           # Open copies of the app read this to know a new version is out.
           echo "${{ github.sha }}" > build/web/build-id.txt
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
@@ -65,4 +61,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        uses: actions/deploy-pages@v4
