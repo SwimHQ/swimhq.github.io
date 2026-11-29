@@ -207,7 +207,10 @@ double? attendancePoints(String status) => switch (status) {
 
 /// Totals for a list of marks.
 class AttendanceSummary {
-  AttendanceSummary([Iterable<String> statuses = const []]) {
+  AttendanceSummary([
+    Iterable<String> statuses = const [],
+    this.onTimeOnly = false,
+  ]) {
     for (final s in statuses) {
       add(s);
     }
@@ -217,12 +220,18 @@ class AttendanceSummary {
   void add(String status, [int times = 1]) {
     if (times <= 0) return;
     counts[status] = (counts[status] ?? 0) + times;
-    final p = attendancePoints(status);
+    var p = attendancePoints(status);
+    // On time only: Late, Early-Up and Did not finish count as 0, not half.
+    if (onTimeOnly && p != null && p < 1) p = 0;
     if (p != null) {
       points += p * times;
       counted += times;
     }
   }
+
+  /// Count only Present and Competition (for end-of-year awards). The
+  /// counts are the same, only [points] and [percent] change.
+  final bool onTimeOnly;
 
   final Map<String, int> counts = {};
   double points = 0;
@@ -243,6 +252,37 @@ String attendedLine(AttendanceSummary s) {
       : p.toStringAsFixed(1);
   return '$attended / ${s.counted} training '
       '${s.counted == 1 ? 'day' : 'days'} attended';
+}
+
+/// Sessions the swimmer came to (Present, Competition, Late, Early-Up or
+/// Did not finish): the marks that count, less Absent.
+int trainedCount(AttendanceSummary s) => s.counted - s.count('absent');
+
+/// "Present 20 · Late 3 · Early-Up 1 · Absent 2" (only the marks there are).
+String marksBreakdown(AttendanceSummary s) => [
+  for (final st in const [
+    'present',
+    'competition',
+    'late',
+    'early_up',
+    'dnf',
+    'absent',
+    'excused',
+  ])
+    if (s.count(st) > 0) '${attendanceLabel(st)} ${s.count(st)}',
+].join(' · ');
+
+/// "Trained 24 of 26 · Late / Early-Up count as half" (the second part only
+/// when there are Late, Early-Up or Did not finish marks). On time only:
+/// "On time 20 of 26 · Trained 24".
+String trainedLine(AttendanceSummary s) {
+  final half = s.count('late') + s.count('early_up') + s.count('dnf');
+  if (s.onTimeOnly) {
+    final onTime = s.count('present') + s.count('competition');
+    return 'On time $onTime of ${s.counted} · Trained ${trainedCount(s)}';
+  }
+  return 'Trained ${trainedCount(s)} of ${s.counted}'
+      '${half > 0 ? ' · Late / Early-Up count as half' : ''}';
 }
 
 /// The first session in [entries] that is going ahead and hasn't finished
@@ -337,22 +377,36 @@ class AttendanceRate {
     this.level,
     this.colour,
     this.groupName,
-  });
+    bool onTimeOnly = false,
+  }) : summary = AttendanceSummary(const [], onTimeOnly);
   final String id;
   final String name;
   final int? level; // groups: their level; swimmers: their current group's
   final String? colour;
   final String? groupName; // swimmers: their current group
-  final summary = AttendanceSummary();
+  final AttendanceSummary summary;
 }
 
 /// The coach dashboard's numbers, worked out from the rows of
 /// club_attendance_summary.
 class AttendanceDashboardData {
-  AttendanceDashboardData(Iterable<AttendanceCountRow> rows) {
+  /// With [onTimeOnly], Late / Early-Up / Did not finish count as 0
+  /// instead of half, for "On time only" (end-of-year awards).
+  ///
+  /// With [groupIds], only those groups' sessions count, combined as one
+  /// result (e.g. Seniors + Juniors 2): [club] is then their total, and
+  /// swimmers are ranked on their marks at those sessions. Null or empty
+  /// means every group.
+  AttendanceDashboardData(
+    Iterable<AttendanceCountRow> rows, {
+    this.onTimeOnly = false,
+    Set<String>? groupIds,
+  }) : club = AttendanceSummary(const [], onTimeOnly) {
+    final combine = groupIds != null && groupIds.isNotEmpty;
     final groupById = <String, AttendanceRate>{};
     final swimmerById = <String, AttendanceRate>{};
     for (final r in rows) {
+      if (combine && !groupIds.contains(r.groupId)) continue;
       final group = groupById.putIfAbsent(
         r.groupId,
         () => AttendanceRate(
@@ -360,12 +414,14 @@ class AttendanceDashboardData {
           name: r.groupName,
           level: r.groupLevel,
           colour: r.groupColour,
+          onTimeOnly: onTimeOnly,
         ),
       );
       _addCounts(group.summary, r);
       // Groups like Alumni / Masters still show under "By group", but
       // don't count in the club % and their swimmers aren't ranked.
-      if (!r.groupLeftOut) _addCounts(club, r);
+      // A left-out group the coach picked on purpose does count.
+      if (combine || !r.groupLeftOut) _addCounts(club, r);
       if (!r.active) continue; // swimmers who left aren't listed
       if (r.currentGroupLeftOut) continue;
       final swimmer = swimmerById.putIfAbsent(
@@ -376,6 +432,7 @@ class AttendanceDashboardData {
           level: r.currentGroupLevel,
           colour: r.currentGroupColour,
           groupName: r.currentGroupName,
+          onTimeOnly: onTimeOnly,
         ),
       );
       _addCounts(swimmer.summary, r);
@@ -385,7 +442,13 @@ class AttendanceDashboardData {
         final byLevel = (b.level ?? 0).compareTo(a.level ?? 0);
         return byLevel != 0 ? byLevel : a.name.compareTo(b.name);
       });
-    final listed = swimmerById.values.where((s) => s.summary.percent != null);
+    final listed = swimmerById.values
+        .where((s) => s.summary.percent != null)
+        .toList();
+    // Swimmers with only a few marks (e.g. 1 of 1 = 100%) aren't ranked in
+    // Highest / Lowest: they need at least half the marks most swimmers have.
+    final marks = [for (final s in listed) s.summary.counted]..sort();
+    minMarksToRank = marks.isEmpty ? 1 : max(1, marks[marks.length ~/ 2] ~/ 2);
     // Ties on the percentage go to whoever has more sessions marked, as
     // that's more proof: 4 of 4 beats 1 of 1, and 0 of 4 is lower than
     // 0 of 1. Then by name.
@@ -405,8 +468,11 @@ class AttendanceDashboardData {
       });
   }
 
+  /// Whether only Present and Competition count (see the constructor).
+  final bool onTimeOnly;
+
   /// The whole club together.
-  final club = AttendanceSummary();
+  final AttendanceSummary club;
 
   /// Every group with marks in the period, top level first.
   late final List<AttendanceRate> groups;
@@ -417,19 +483,43 @@ class AttendanceDashboardData {
   /// The same swimmers, highest first.
   late final List<AttendanceRate> highestFirst;
 
+  /// Fewest marks (that count) a swimmer needs to be in Highest / Lowest:
+  /// half of what the middle swimmer has, at least 1.
+  late final int minMarksToRank;
+
+  /// Whether [s] has enough marks to be ranked.
+  bool ranked(AttendanceRate s) => s.summary.counted >= minMarksToRank;
+
   /// The [n] swimmers with the lowest attendance, lowest first. With
   /// only a few swimmers the list is split so nobody is in both lists.
-  List<AttendanceRate> lowest([int n = 3]) =>
-      swimmers.take(min(n, (swimmers.length + 1) ~/ 2)).toList();
+  List<AttendanceRate> lowest([int n = 3]) {
+    final pool = swimmers.where(ranked).toList();
+    return pool.take(min(n, (pool.length + 1) ~/ 2)).toList();
+  }
 
   /// The [n] swimmers with the highest attendance, highest first. Never
   /// includes anyone already in [lowest].
   List<AttendanceRate> highest([int n = 3]) {
+    final pool = highestFirst.where(ranked).toList();
     final low = lowest(n).toSet();
-    return highestFirst
+    return pool
         .where((s) => !low.contains(s))
-        .take(min(n, swimmers.length - low.length))
+        .take(min(n, pool.length - low.length))
         .toList();
+  }
+
+  /// Swimmers who were Late and/or Early-Up. [which] is 'both' (either),
+  /// 'late' or 'early_up'. Most times first, then by name.
+  List<AttendanceRate> lateOrEarlyUp([String which = 'both']) {
+    int times(AttendanceRate s) => switch (which) {
+      'late' => s.summary.count('late'),
+      'early_up' => s.summary.count('early_up'),
+      _ => s.summary.count('late') + s.summary.count('early_up'),
+    };
+    return highestFirst.where((s) => times(s) > 0).toList()..sort((a, b) {
+      final byTimes = times(b).compareTo(times(a));
+      return byTimes != 0 ? byTimes : a.name.compareTo(b.name);
+    });
   }
 
   bool get isEmpty => groups.isEmpty;
