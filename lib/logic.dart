@@ -807,21 +807,73 @@ List<(String, List<RelayRecord>)> relaysByEvent(
   return groups;
 }
 
-/// Club records (all-time 1st places) set in the last [days] days,
-/// newest first. Shown on the coaches' Team Dashboard.
-List<TeamRecord> newTeamRecords(
-  Iterable<TeamRecord> records, {
-  int days = 30,
+// ---------- Coaches' Team Dashboard ----------
+
+/// The top 3 places of Team bests for each event in [course], for the
+/// dashboard's swipe cards: only swimmers of [gender], and of the age
+/// group at [ageGroup] (an index into [ageGroups]; null = all ages) by
+/// their age today. Events nobody has swum are left out.
+List<(SwimEvent, List<TeamBest>)> teamBestsByEvent(
+  Iterable<SwimResult> results,
+  Iterable<Swimmer> swimmers, {
+  required String course,
+  required String gender,
+  int? ageGroup,
   DateTime? today,
 }) {
-  final since = dateOnly(today).subtract(Duration(days: days));
-  return records
-      .where((r) => r.age == null && r.place == 1 && !r.date.isBefore(since))
-      .toList()
+  final kept = swimmers.where((s) {
+    if (s.gender != gender) return false;
+    if (ageGroup == null) return true;
+    final (_, from, to) = ageGroups[ageGroup];
+    final age = ageOn(s.birthDate, today);
+    return age >= from && (to == null || age <= to);
+  }).toList();
+  final byEvent = <SwimEvent, List<SwimResult>>{};
+  for (final r in results) {
+    if (r.course == course) byEvent.putIfAbsent(r.event, () => []).add(r);
+  }
+  return [
+    for (final e in swimEvents(course))
+      if (byEvent[e] != null)
+        (e, teamRanking(byEvent[e]!, kept).where((t) => t.place <= 3).toList()),
+  ].where((p) => p.$2.isNotEmpty).toList();
+}
+
+/// The next [count] training sessions after today (not cancelled),
+/// soonest first.
+List<SessionOverview> upcomingSessions(
+  Iterable<SessionOverview> sessions, {
+  int count = 2,
+  DateTime? today,
+}) {
+  final day = dateOnly(today);
+  return (sessions
+          .where((s) => !s.cancelled && dateOnly(s.date).isAfter(day))
+          .toList()
+        ..sort((a, b) {
+          final byDate = a.date.compareTo(b.date);
+          return byDate != 0 ? byDate : a.start.compareTo(b.start);
+        }))
+      .take(count)
+      .toList();
+}
+
+/// Sessions that still need attendance, grouped by training group (highest
+/// group first, then by name). Each group's sessions are newest first.
+List<(String, List<SessionOverview>)> needsAttendanceByGroup(
+  Iterable<SessionOverview> sessions, {
+  DateTime? now,
+}) {
+  final byGroup = <String, List<SessionOverview>>{};
+  for (final s in needsAttendance(sessions, now: now)) {
+    byGroup.putIfAbsent(s.groupId, () => []).add(s);
+  }
+  final groups = byGroup.values.toList()
     ..sort((a, b) {
-      final byDate = b.date.compareTo(a.date);
-      return byDate != 0
-          ? byDate
-          : a.event.distance.compareTo(b.event.distance);
+      final byLevel = b.first.groupLevel.compareTo(a.first.groupLevel);
+      return byLevel != 0
+          ? byLevel
+          : a.first.groupName.compareTo(b.first.groupName);
     });
+  return [for (final g in groups) (g.first.groupName, g)];
 }
