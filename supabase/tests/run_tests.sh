@@ -22,6 +22,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000024_fix_relay_type.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000030_notifications.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000032_swimmer_schedules.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000032_swimmer_schedules.sql
+$PSQL -d "$DB" -f supabase/migrations/20261129000033_dated_ticks.sql
+$PSQL -d "$DB" -f supabase/migrations/20261129000033_dated_ticks.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

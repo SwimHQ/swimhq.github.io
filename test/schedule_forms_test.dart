@@ -88,6 +88,25 @@ void main() {
     expect((got as WeeklyForm).swimmerIds, {'v'});
   });
 
+  testWidgets('from-date question returns the picked day', (tester) async {
+    Object? got;
+    final day = DateTime(2026, 11, 3);
+    await open(
+      tester,
+      (c) => askFromDate(
+        c,
+        title: 'Starting from which day?',
+        message: 'x',
+        initial: day,
+      ),
+      (r) => got = r,
+    );
+    expect(find.textContaining('From'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(got, day);
+  });
+
   testWidgets('one-off form can be for several groups', (tester) async {
     Object? got;
     final groups = [
