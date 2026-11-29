@@ -6,6 +6,7 @@ import '../widgets/common.dart';
 import '../widgets/move_history.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
+import '../widgets/swimmer_extra_sessions.dart';
 import '../widgets/swimmer_schedule.dart';
 import 'delete_swimmer_dialog.dart';
 import 'groups_screen.dart';
@@ -312,6 +313,12 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                 swimmerId: swimmer.id,
                 nextOnly: true,
               ),
+              if (club.isCoach)
+                SwimmerExtraSessions(
+                  key: ValueKey('extra-$_version'),
+                  swimmerId: swimmer.id,
+                  onChanged: () => setState(() => _version++),
+                ),
               const Divider(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
