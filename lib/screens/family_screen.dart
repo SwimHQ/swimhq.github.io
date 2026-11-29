@@ -10,6 +10,7 @@ import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
 import 'team_bests_screen.dart';
+import 'leaderboards_screen.dart';
 import 'team_records_screen.dart';
 
 /// What a swimmer or parent sees when they open their club.
@@ -430,6 +431,15 @@ class SwimmerDetails extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.emoji_events_outlined),
                   label: const Text('Hall of Fame'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => LeaderboardsScreen(club: club),
+                    ),
+                  ),
+                  icon: const Icon(Icons.military_tech_outlined),
+                  label: const Text('Leaderboards'),
                 ),
               ],
             ),

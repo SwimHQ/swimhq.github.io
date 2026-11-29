@@ -5,6 +5,7 @@ import '../models.dart';
 import '../widgets/common.dart';
 import 'import_results_screen.dart';
 import 'team_bests_screen.dart';
+import 'leaderboards_screen.dart';
 import 'team_records_screen.dart';
 import 'time_form.dart';
 
@@ -175,6 +176,15 @@ class _TimesTabState extends State<TimesTab> {
                       ),
                       icon: const Icon(Icons.emoji_events_outlined),
                       label: const Text('Hall of Fame'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => LeaderboardsScreen(club: widget.club),
+                        ),
+                      ),
+                      icon: const Icon(Icons.military_tech_outlined),
+                      label: const Text('Leaderboards'),
                     ),
                   ],
                 ),

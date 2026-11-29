@@ -889,3 +889,24 @@ List<(String, List<SessionOverview>)> needsAttendanceByGroup(
     });
   return [for (final g in groups) (g.first.groupName, g)];
 }
+
+// ---------- Season leaderboards ----------------------------------------
+
+/// "92.5%" (no ".0" for whole numbers: "100%").
+String formatPercent(double p) =>
+    p == p.roundToDouble() ? '${p.round()}%' : '${p.toStringAsFixed(1)}%';
+
+/// "12.34 pts" / "1 pt".
+String formatPoints(double p) {
+  final text = p == p.roundToDouble() ? '${p.round()}' : p.toStringAsFixed(2);
+  return '$text ${p == 1 ? 'pt' : 'pts'}';
+}
+
+/// "On time 37 of 40".
+String attendanceBoardLine(LeaderboardRow r) =>
+    'On time ${r.onTime} of ${r.counted}';
+
+/// "3 meets · 5 faster swims".
+String improvementBoardLine(LeaderboardRow r) =>
+    '${r.meets} ${r.meets == 1 ? 'meet' : 'meets'} · '
+    '${r.improvedSwims} faster ${r.improvedSwims == 1 ? 'swim' : 'swims'}';
