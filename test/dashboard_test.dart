@@ -1,0 +1,160 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:swimbase/logic.dart';
+import 'package:swimbase/models.dart';
+import 'package:swimbase/widgets/dashboard_cards.dart';
+
+Swimmer swimmer(String id, String gender, DateTime birth) => Swimmer(
+  id: id,
+  firstName: id,
+  lastName: 'X',
+  birthDate: birth,
+  gender: gender,
+);
+
+SwimResult swim(String id, String swimmer, String stroke, int d, int cs) =>
+    SwimResult(
+      id: id,
+      swimmerId: swimmer,
+      course: 'lcm',
+      stroke: stroke,
+      distance: d,
+      timeCs: cs,
+      meetName: 'Meet',
+      date: DateTime(2026, 6, 1),
+    );
+
+SessionOverview session(
+  String group,
+  int level,
+  DateTime date,
+  int start, {
+  bool cancelled = false,
+  int marked = 0,
+}) => SessionOverview(
+  sessionId: '$group-$date-$start',
+  groupId: group,
+  groupName: group,
+  groupLevel: level,
+  date: date,
+  start: start,
+  end: start + 60,
+  marked: marked,
+  swimmers: 5,
+  cancelled: cancelled,
+);
+
+void main() {
+  final today = DateTime(2026, 11, 29);
+
+  test('Team bests cards: top 3 per event, by gender and age group', () {
+    final swimmers = [
+      swimmer('ana', 'female', DateTime(2014, 1, 1)), // 12
+      swimmer('bea', 'female', DateTime(2014, 5, 1)), // 12
+      swimmer('cy', 'female', DateTime(2010, 1, 1)), // 16
+      swimmer('dee', 'female', DateTime(2014, 2, 1)), // 12
+      swimmer('eva', 'female', DateTime(2014, 3, 1)), // 12
+      swimmer('eli', 'male', DateTime(2014, 1, 1)),
+    ];
+    final results = [
+      swim('1', 'ana', 'free', 50, 3000),
+      swim('2', 'bea', 'free', 50, 3100),
+      swim('3', 'cy', 'free', 50, 2900),
+      swim('4', 'dee', 'free', 50, 3100),
+      swim('5', 'eva', 'free', 50, 3300),
+      swim('6', 'eli', 'free', 50, 2800),
+      swim('7', 'eli', 'back', 50, 3500),
+    ];
+    final all = teamBestsByEvent(
+      results,
+      swimmers,
+      course: 'lcm',
+      gender: 'female',
+      today: today,
+    );
+    expect(all.single.$1.label, '50 Free');
+    expect(all.single.$2.map((t) => '${t.place} ${t.swimmer.id}'), [
+      '1 cy',
+      '2 ana',
+      '3 bea',
+      '3 dee',
+    ]);
+    final elevenTwelve = teamBestsByEvent(
+      results,
+      swimmers,
+      course: 'lcm',
+      gender: 'female',
+      ageGroup: 1, // 11-12
+      today: today,
+    );
+    expect(elevenTwelve.single.$2.first.swimmer.id, 'ana');
+    expect(
+      teamBestsByEvent(
+        results,
+        swimmers,
+        course: 'lcm',
+        gender: 'male',
+      ).map((p) => p.$1.label),
+      ['50 Free', '50 Back'],
+    );
+  });
+
+  test('upcoming training: the next 2 after today, not cancelled', () {
+    final list = upcomingSessions([
+      session('Gold', 3, today, 1000),
+      session('Gold', 3, DateTime(2026, 12, 2), 300),
+      session('Silver', 2, DateTime(2026, 11, 30), 900),
+      session('Gold', 3, DateTime(2026, 11, 30), 300, cancelled: true),
+      session('Silver', 2, DateTime(2026, 12, 1), 300),
+    ], today: today);
+    expect(list.map((s) => '${s.groupName} ${s.date.day}'), [
+      'Silver 30',
+      'Silver 1',
+    ]);
+  });
+
+  test('attendance reminder is grouped by group, highest group first', () {
+    final now = DateTime(2026, 11, 29, 20);
+    final groups = needsAttendanceByGroup([
+      session('Bronze', 1, DateTime(2026, 11, 27), 300),
+      session('Gold', 3, DateTime(2026, 11, 28), 300),
+      session('Gold', 3, DateTime(2026, 11, 26), 300),
+      session('Gold', 3, DateTime(2026, 11, 25), 300, marked: 5),
+      session('Silver', 2, DateTime(2026, 12, 1), 300), // not yet
+    ], now: now);
+    expect(groups.map((g) => '${g.$1} ${g.$2.length}'), ['Gold 2', 'Bronze 1']);
+    expect(groups.first.$2.first.date.day, 28);
+  });
+
+  testWidgets('swipe cards fit ties and move with the arrows', (tester) async {
+    Widget line(int place) => placeLine(
+      place: place,
+      timeCs: 3000 + place,
+      name: 'Swimmer with a long name number $place',
+      meet: 'A meet with a very long name indeed',
+      date: DateTime(2026, 6, 1),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: SwipeEvents(
+              empty: 'none',
+              pages: [
+                ('50 Free', [line(1), line(2), line(2), line(3)]),
+                ('100 Free', [line(1)]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('50 Free'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+    expect(find.text('100 Free'), findsOneWidget);
+  });
+}

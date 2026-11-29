@@ -4,7 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_dashboard.dart';
 import '../widgets/common.dart';
-import '../widgets/team_records_summary.dart';
+import '../widgets/dashboard_cards.dart';
 import 'attendance_screen.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
@@ -93,8 +93,10 @@ class SessionAttendanceTile extends StatelessWidget {
   }
 }
 
-/// The coach's home tab: the attendance summary, which sessions still
-/// need attendance, and today's sessions for every group.
+/// The coach's home tab (Team Dashboard), in this order: today's
+/// training, Team Records and Team bests (swipe through the events), the
+/// next training sessions, sessions still needing attendance (by group),
+/// and the attendance summary.
 class TodayTab extends StatefulWidget {
   const TodayTab({super.key, required this.club});
   final Membership club;
@@ -112,7 +114,8 @@ class _TodayTabState extends State<TodayTab> {
     return loadOverview(
       widget.club.clubId,
       today.subtract(const Duration(days: 7)),
-      today,
+      // Two weeks ahead, for the next training sessions.
+      today.add(const Duration(days: 14)),
     );
   }
 
@@ -154,53 +157,65 @@ class _TodayTabState extends State<TodayTab> {
         }
         final text = Theme.of(context).textTheme;
         final today = dateOnly();
-        final needs = needsAttendance(sessions);
+        final needs = needsAttendanceByGroup(sessions);
+        final needCount = needs.fold(0, (n, g) => n + g.$2.length);
         final todays = sessions.where((s) => dateOnly(s.date) == today);
+        final upcoming = upcomingSessions(sessions);
+        Widget heading(String title) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Text(title, style: text.titleMedium),
+        );
+        Widget note(String message) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Text(message),
+        );
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.only(top: 16, bottom: 24),
             children: [
-              AttendanceDashboard(
-                club: widget.club,
-                refreshCount: _refreshCount,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-                child: Text(
-                  'Needs attendance (${needs.length})',
-                  style: text.titleMedium,
-                ),
-              ),
-              if (needs.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('All caught up for the last 7 days.'),
-                ),
-              for (final s in needs)
+              // 1. Today
+              heading('Today, ${formatDayShort(today)}'),
+              if (todays.isEmpty) note('No training today.'),
+              for (final s in todays)
+                SessionAttendanceTile(session: s, onTap: () => _open(s)),
+              const Divider(height: 32),
+              // 2. Team Records
+              TeamRecordsCard(club: widget.club, refreshCount: _refreshCount),
+              const Divider(height: 32),
+              // 3. Team bests
+              TeamBestsCard(club: widget.club, refreshCount: _refreshCount),
+              const Divider(height: 32),
+              // 4. Upcoming training
+              heading('Upcoming training'),
+              if (upcoming.isEmpty) note('No training in the next two weeks.'),
+              for (final s in upcoming)
                 SessionAttendanceTile(
                   session: s,
                   showDate: true,
                   onTap: () => _open(s),
                 ),
               const Divider(height: 32),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text(
-                  'Today, ${formatDayShort(today)}',
-                  style: text.titleMedium,
+              // 5. Attendance reminder, by group
+              heading('Attendance reminder ($needCount)'),
+              if (needs.isEmpty) note('All caught up for the last 7 days.'),
+              for (final (group, list) in needs) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    '$group (${list.length})',
+                    style: text.titleSmall,
+                  ),
                 ),
-              ),
-              if (todays.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Text('No training today.'),
-                ),
-              for (final s in todays)
-                SessionAttendanceTile(session: s, onTap: () => _open(s)),
-              const Divider(height: 32),
+                for (final s in list)
+                  SessionAttendanceTile(
+                    session: s,
+                    showDate: true,
+                    onTap: () => _open(s),
+                  ),
+              ],
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: OutlinedButton.icon(
@@ -211,7 +226,8 @@ class _TodayTabState extends State<TodayTab> {
                 ),
               ),
               const Divider(height: 32),
-              TeamRecordsSummary(
+              // 6. Attendance summary
+              AttendanceDashboard(
                 club: widget.club,
                 refreshCount: _refreshCount,
               ),

@@ -114,39 +114,4 @@ void main() {
     expect(groups.first.$2.first.swimmers, ['Ana', 'Bea']);
     expect(relaysByEvent(relays, course: 'lcm', gender: 'mixed').length, 1);
   });
-
-  test('new club records: all-time 1st places from the last 30 days', () {
-    final today = DateTime(2026, 11, 29);
-    final list = [
-      rec(
-        'lcm',
-        'free',
-        100,
-        'female',
-        null,
-        1,
-        'Ana',
-        6400,
-        date: '2026-11-20',
-      ),
-      rec(
-        'lcm',
-        'free',
-        50,
-        'female',
-        null,
-        1,
-        'Bea',
-        3000,
-        date: '2026-11-25',
-      ),
-      rec('lcm', 'free', 50, 'male', null, 2, 'Cy', 2900, date: '2026-11-25'),
-      rec('lcm', 'free', 50, 'male', 12, 1, 'Dan', 3100, date: '2026-11-25'),
-      rec('scm', 'back', 50, 'male', null, 1, 'Eli', 3300, date: '2026-10-01'),
-    ];
-    expect(newTeamRecords(list, today: today).map((r) => r.swimmerName), [
-      'Bea',
-      'Ana',
-    ]);
-  });
 }
