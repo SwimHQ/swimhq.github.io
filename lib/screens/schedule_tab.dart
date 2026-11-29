@@ -41,7 +41,9 @@ class _ScheduleData {
           .gte('end_date', today)
           .order('start_date'),
     ]);
-    final weekly = [for (final r in results[1]) WeeklySession.fromRow(r)];
+    // Each day in time order, morning first.
+    final weekly = [for (final r in results[1]) WeeklySession.fromRow(r)]
+      ..sort(byDayThenStart((w) => w.weekday, (w) => w.start));
     // Who each "some swimmers only" session is for (coaches can read it).
     final selected = [
       for (final w in weekly)
@@ -64,7 +66,9 @@ class _ScheduleData {
     return _ScheduleData(
       results[0] == true,
       weekly,
-      [for (final r in results[2]) TrainingSession.fromRow(r)],
+      [for (final r in results[2]) TrainingSession.fromRow(r)]..sort(
+        byDayThenStart((s) => s.date.millisecondsSinceEpoch, (s) => s.start),
+      ),
       [for (final r in results[3]) RestDay.fromRow(r)],
     );
   }
@@ -689,57 +693,88 @@ class _ScheduleTabState extends State<ScheduleTab> {
     child: Text(title, style: text.titleMedium),
   );
 
+  /// One day of the weekly pattern: the day name at the top left, and that
+  /// day's sessions stacked under each other, earliest first. A line
+  /// between days keeps each session clearly under its own day.
   Widget _weekdayRow(int weekday, _ScheduleData data, bool edit) {
-    final lines = data.weekly.where((w) => w.weekday == weekday).toList();
+    final lines = data.weekly.where((w) => w.weekday == weekday).toList()
+      ..sort((a, b) => a.start.compareTo(b.start));
     final today = dateOnly();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(width: 48, child: Text(weekdayShort(weekday))),
-          Expanded(
-            child: lines.isEmpty
-                ? Text(
-                    'rest',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                : Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final w in lines)
-                        InputChip(
-                          avatar: w.forSelected
-                              ? const Icon(Icons.people_outline)
-                              : w.notes == null
-                              ? null
-                              : const Icon(Icons.sticky_note_2_outlined),
-                          tooltip: w.notes ?? (edit ? 'Tap to edit' : null),
-                          onPressed: edit ? () => _weeklyActions(w) : null,
-                          label: Text(
-                            [
-                              timeRange(w.start, w.end),
-                              if (w.label != null) w.label!,
-                              if (w.forSelected && edit) _whoFor(w),
-                              if (w.startsOn.isAfter(today))
-                                'from ${formatDayShort(w.startsOn)}',
-                              if (w.endsOn != null)
-                                'until ${formatDayShort(w.endsOn!)}',
-                            ].join('  ·  '),
-                          ),
-                          onDeleted: edit ? () => _removeWeekly(w) : null,
-                          deleteButtonTooltipMessage: 'Remove',
-                        ),
-                    ],
-                  ),
+    final scheme = Theme.of(context).colorScheme;
+    final isToday = today.weekday == weekday;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (weekday > 1)
+          Divider(
+            height: 1,
+            indent: 16,
+            endIndent: 16,
+            color: scheme.outlineVariant,
           ),
-        ],
-      ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 56,
+                child: Padding(
+                  // Lines the day up with the first session, not the middle.
+                  padding: EdgeInsets.only(top: lines.isEmpty ? 0 : 10),
+                  child: Text(
+                    weekdayShort(weekday),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: isToday ? scheme.primary : null,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: lines.isEmpty
+                    ? Text(
+                        'Rest',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var i = 0; i < lines.length; i++)
+                            Padding(
+                              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                              child: _weeklyChip(lines[i], today, edit),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
+
+  Widget _weeklyChip(WeeklySession w, DateTime today, bool edit) => InputChip(
+    avatar: w.forSelected
+        ? const Icon(Icons.people_outline)
+        : w.notes == null
+        ? null
+        : const Icon(Icons.sticky_note_2_outlined),
+    tooltip: w.notes ?? (edit ? 'Tap to edit' : null),
+    onPressed: edit ? () => _weeklyActions(w) : null,
+    label: Text(
+      [
+        timeRange(w.start, w.end),
+        if (w.label != null) w.label!,
+        if (w.forSelected && edit) _whoFor(w),
+        if (w.startsOn.isAfter(today)) 'from ${formatDayShort(w.startsOn)}',
+        if (w.endsOn != null) 'until ${formatDayShort(w.endsOn!)}',
+      ].join('  ·  '),
+    ),
+    onDeleted: edit ? () => _removeWeekly(w) : null,
+    deleteButtonTooltipMessage: 'Remove',
+  );
 
   Widget _sessionTile(TrainingSession s, _ScheduleData data, bool edit) {
     String? restName;
