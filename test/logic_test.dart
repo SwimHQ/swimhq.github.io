@@ -338,6 +338,51 @@ void main() {
     expect(onTime.lateOrEarlyUp().map((s) => s.name), ['Ana']);
   });
 
+  test('combine groups into one result', () {
+    AttendanceCountRow row(
+      String name,
+      String group,
+      Map<String, int> counts, {
+      bool leftOut = false,
+    }) => AttendanceCountRow(
+      swimmerId: name,
+      swimmerName: name,
+      groupId: group,
+      groupName: group,
+      groupLeftOut: leftOut,
+      counts: counts,
+    );
+    final rows = [
+      row('Ana', 'Seniors', {'present': 8, 'absent': 2}),
+      row('Ben', 'Juniors 2', {'present': 4, 'late': 2, 'absent': 4}),
+      row('Cy', 'Devs 1', {'present': 10}),
+      row('Old', 'Masters', {'present': 1, 'absent': 1}, leftOut: true),
+    ];
+    final both = AttendanceDashboardData(
+      rows,
+      groupIds: {'Seniors', 'Juniors 2'},
+    );
+    expect(both.club.percent, 65); // 13 of 20
+    expect(both.groups.map((g) => g.name), ['Juniors 2', 'Seniors']);
+    expect(both.highestFirst.map((s) => s.name), ['Ana', 'Ben']);
+    final onTime = AttendanceDashboardData(
+      rows,
+      onTimeOnly: true,
+      groupIds: {'Seniors', 'Juniors 2'},
+    );
+    expect(onTime.club.percent, 60); // 12 of 20
+    // A left-out group counts when picked on purpose.
+    expect(
+      AttendanceDashboardData(rows, groupIds: {'Masters'}).club.percent,
+      50,
+    );
+    // Empty = whole club (Masters left out).
+    expect(
+      AttendanceDashboardData(rows, groupIds: {}).club.percent,
+      77,
+    ); // 23 of 30
+  });
+
   test('dashboard ties go to whoever has more sessions marked', () {
     AttendanceCountRow row(String name, int present, int absent) =>
         AttendanceCountRow(

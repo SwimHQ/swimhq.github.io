@@ -35,6 +35,9 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   /// "All who trained" (false) or "On time only" (true, for awards).
   bool _onTimeOnly = false;
 
+  /// Groups combined into one result. Empty = the whole club.
+  final Set<String> _groups = {};
+
   Future<List<AttendanceCountRow>> _load() async {
     final today = dateOnly();
     final (from, to) = _period == 'month'
@@ -171,9 +174,31 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                     snapshot.connectionState == ConnectionState.waiting) {
                   return LoadState(error: snapshot.error, onRetry: _reload);
                 }
-                return _body(
-                  context,
-                  AttendanceDashboardData(rows, onTimeOnly: _onTimeOnly),
+                // Every group with marks in this period, for the picker.
+                final allGroups = AttendanceDashboardData(rows).groups;
+                final picked = {
+                  for (final g in allGroups)
+                    if (_groups.contains(g.id)) g.id,
+                };
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (allGroups.length > 1) _groupPicker(allGroups, picked),
+                    _body(
+                      context,
+                      AttendanceDashboardData(
+                        rows,
+                        onTimeOnly: _onTimeOnly,
+                        groupIds: picked,
+                      ),
+                      picked.isEmpty
+                          ? 'whole club'
+                          : [
+                              for (final g in allGroups)
+                                if (picked.contains(g.id)) g.name,
+                            ].join(' + '),
+                    ),
+                  ],
                 );
               },
             ),
@@ -183,7 +208,46 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
     );
   }
 
-  Widget _body(BuildContext context, AttendanceDashboardData data) {
+  /// Chips to pick groups to combine: "Whole club" or any mix of groups.
+  Widget _groupPicker(List<AttendanceRate> groups, Set<String> picked) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Combine groups (tap to pick one or more)',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              FilterChip(
+                label: const Text('Whole club'),
+                selected: picked.isEmpty,
+                onSelected: (_) => setState(_groups.clear),
+              ),
+              for (final g in groups)
+                FilterChip(
+                  label: Text(g.name),
+                  selected: picked.contains(g.id),
+                  onSelected: (on) => setState(() {
+                    // Forget groups not shown in this period.
+                    _groups.retainAll(picked);
+                    on ? _groups.add(g.id) : _groups.remove(g.id);
+                  }),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [who] is "whole club" or the combined groups, e.g. "Seniors + Juniors 2".
+  Widget _body(BuildContext context, AttendanceDashboardData data, String who) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     if (data.isEmpty) {
@@ -217,7 +281,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'whole club, $_when\n'
+                  '$who, $_when\n'
                   '${_marks(club)}',
                   style: text.bodySmall,
                 ),
