@@ -643,3 +643,105 @@ class SwimEvent {
   @override
   String toString() => label;
 }
+
+/// One line of the Team Records: a swimmer's best time in one event,
+/// ranked against the rest of the club. [age] is empty for the all-time
+/// list; otherwise it is the swimmer's age on Dec 31 of the year of the
+/// swim.
+class TeamRecord {
+  TeamRecord({
+    required this.course,
+    required this.event,
+    required this.gender,
+    required this.age,
+    required this.place,
+    required this.swimmerId,
+    required this.swimmerName,
+    required this.timeCs,
+    required this.meetName,
+    required this.date,
+    this.endDate,
+  });
+
+  factory TeamRecord.fromRow(Map<String, dynamic> row) => TeamRecord(
+    course: row['course'] as String,
+    event: SwimEvent(row['stroke'] as String, (row['distance'] as num).toInt()),
+    gender: row['gender'] as String,
+    age: (row['age'] as num?)?.toInt(),
+    place: (row['place'] as num).toInt(),
+    swimmerId: row['swimmer_id'] as String,
+    swimmerName: row['swimmer_name'] as String? ?? '',
+    timeCs: (row['time_cs'] as num).toInt(),
+    meetName: row['meet_name'] as String? ?? '',
+    date: _date(row['swim_date'])!,
+    endDate: _date(row['end_date']),
+  );
+
+  final String course; // lcm or scm
+  final SwimEvent event;
+  final String gender; // male or female
+  final int? age;
+  final int place; // 1, 2, 2, 3: tied times share a place
+  final String swimmerId;
+  final String swimmerName;
+  final int timeCs;
+  final String meetName;
+  final DateTime date;
+  final DateTime? endDate;
+}
+
+/// One relay in the Team Records.
+class RelayRecord {
+  RelayRecord({
+    required this.course,
+    required this.stroke,
+    required this.distance,
+    required this.legDistance,
+    required this.gender,
+    required this.place,
+    required this.timeCs,
+    required this.meetName,
+    required this.date,
+    this.endDate,
+    this.swimmers = const [],
+  });
+
+  factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
+    course: row['course'] as String,
+    stroke: row['stroke'] as String,
+    distance: (row['distance'] as num).toInt(),
+    legDistance: (row['leg_distance'] as num).toInt(),
+    gender: row['gender'] as String,
+    place: (row['place'] as num).toInt(),
+    timeCs: (row['time_cs'] as num).toInt(),
+    meetName: row['meet_name'] as String? ?? '',
+    date: _date(row['swim_date'])!,
+    endDate: _date(row['end_date']),
+    swimmers: [for (final s in (row['swimmers'] as List?) ?? []) s as String],
+  );
+
+  final String course; // lcm or scm
+  final String stroke; // free, medley, back, breast or fly
+  final int distance; // the whole relay: 200 for 4 x 50
+  final int legDistance;
+  final String gender; // male, female or mixed
+  final int place;
+  final int timeCs;
+  final String meetName;
+  final DateTime date;
+  final DateTime? endDate;
+
+  /// The relay swimmers in order. Empty when the results didn't list them.
+  final List<String> swimmers;
+
+  /// "200 Free Relay", "200 Medley Relay".
+  String get label =>
+      '$distance ${switch (stroke) {
+        'free' => 'Free',
+        'medley' => 'Medley',
+        'back' => 'Back',
+        'breast' => 'Breast',
+        'fly' => 'Fly',
+        _ => stroke,
+      }} Relay';
+}

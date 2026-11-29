@@ -643,3 +643,73 @@ String timeAgo(DateTime when, [DateTime? now]) {
   if (days < 7) return '$days days ago';
   return formatDate(when);
 }
+
+// ---------- Team Records ----------
+
+/// The ages that have Team Records for [gender], youngest first.
+List<int> recordAges(Iterable<TeamRecord> records, String gender) => {
+  for (final r in records)
+    if (r.gender == gender && r.age != null) r.age!,
+}.toList()..sort();
+
+/// The Team Records for one list (course, gender, and an age or null for
+/// all-time), grouped by event in the usual event order. Each event's
+/// records are fastest first.
+List<(SwimEvent, List<TeamRecord>)> recordsByEvent(
+  Iterable<TeamRecord> records, {
+  required String course,
+  required String gender,
+  int? age,
+}) {
+  final byEvent = <SwimEvent, List<TeamRecord>>{};
+  for (final r in records) {
+    if (r.course != course || r.gender != gender || r.age != age) continue;
+    byEvent.putIfAbsent(r.event, () => []).add(r);
+  }
+  return [
+    for (final e in swimEvents(course))
+      if (byEvent[e] != null)
+        (
+          e,
+          byEvent[e]!..sort((a, b) {
+            final byPlace = a.place.compareTo(b.place);
+            if (byPlace != 0) return byPlace;
+            final byDate = a.date.compareTo(b.date);
+            return byDate != 0
+                ? byDate
+                : a.swimmerName.compareTo(b.swimmerName);
+          }),
+        ),
+  ];
+}
+
+/// The relay records for one course and gender, grouped by relay event
+/// (Free relays first, then Medley, shortest first). Fastest first.
+List<(String, List<RelayRecord>)> relaysByEvent(
+  Iterable<RelayRecord> relays, {
+  required String course,
+  required String gender,
+}) {
+  const strokeOrder = ['free', 'medley', 'back', 'breast', 'fly'];
+  final list =
+      relays.where((r) => r.course == course && r.gender == gender).toList()
+        ..sort((a, b) {
+          final byStroke = strokeOrder
+              .indexOf(a.stroke)
+              .compareTo(strokeOrder.indexOf(b.stroke));
+          if (byStroke != 0) return byStroke;
+          final byDistance = a.distance.compareTo(b.distance);
+          if (byDistance != 0) return byDistance;
+          final byPlace = a.place.compareTo(b.place);
+          return byPlace != 0 ? byPlace : a.date.compareTo(b.date);
+        });
+  final groups = <(String, List<RelayRecord>)>[];
+  for (final r in list) {
+    if (groups.isEmpty || groups.last.$1 != r.label) {
+      groups.add((r.label, [r]));
+    } else {
+      groups.last.$2.add(r);
+    }
+  }
+  return groups;
+}
