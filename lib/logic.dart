@@ -430,7 +430,74 @@ class AttendanceDashboardData {
 }
 
 /// Attendance below this percentage is shown in red on the dashboard.
-const lowAttendancePercent = 75;
+const lowAttendancePercent = 70;
+
+/// One point on a swimmer's attendance graph: one week (Monday to Sunday)
+/// or one calendar month, and the marks in it.
+class AttendancePeriod {
+  AttendancePeriod(this.start, this.end) : summary = AttendanceSummary();
+  final DateTime start;
+  final DateTime end; // last day, inclusive
+  final AttendanceSummary summary;
+
+  /// Weeks: "24 Nov". Months: "Nov".
+  String shortLabel(String period) => period == 'week'
+      ? '${start.day} ${_months[start.month - 1]}'
+      : _months[start.month - 1];
+
+  /// Weeks: "Week of 24 Nov". Months: "November 2026".
+  String longLabel(String period) => period == 'week'
+      ? 'Week of ${start.day} ${_months[start.month - 1]}'
+      : '${_monthNames[start.month - 1]} ${start.year}';
+}
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// Splits one swimmer's marks into weeks or months ([period] is 'week' or
+/// 'month') from 1 Jan of [today]'s year to [today], oldest first. Weeks
+/// start on Monday; the first week starts on 1 Jan. Periods with no marks
+/// are kept (their percent is null) so gaps show on the graph.
+List<AttendancePeriod> attendanceByPeriod(
+  Iterable<(DateTime, String)> marks,
+  String period, [
+  DateTime? today,
+]) {
+  final t = dateOnly(today);
+  final seasonStart = DateTime(t.year, 1, 1);
+  final periods = <AttendancePeriod>[];
+  var start = seasonStart;
+  while (!start.isAfter(t)) {
+    final DateTime next = period == 'week'
+        ? DateTime(start.year, start.month, start.day + 8 - start.weekday)
+        : DateTime(start.year, start.month + 1, 1);
+    final last = DateTime(next.year, next.month, next.day - 1);
+    periods.add(AttendancePeriod(start, last.isAfter(t) ? t : last));
+    start = next;
+  }
+  for (final (date, status) in marks) {
+    final d = dateOnly(date);
+    for (final p in periods) {
+      if (!d.isBefore(p.start) && !d.isAfter(p.end)) {
+        p.summary.add(status);
+        break;
+      }
+    }
+  }
+  return periods;
+}
 
 // ---------- Events ----------
 
