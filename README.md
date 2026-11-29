@@ -67,7 +67,7 @@ group history with the coach's private notes hidden.
 1. In Supabase, click **Authentication** in the left menu, then
    **URL Configuration**.
 2. Set **Site URL** to
-   `https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/`
+   `https://swimhq.github.io/`
 3. Under **Redirect URLs**, click **Add URL** and add the same address, then
    also add `http://localhost:*` (for testing on your own computer). Save.
 
@@ -93,7 +93,7 @@ This makes the "confirm your email" link take people back to the app.
    the site automatically (watch it under the **Actions** tab, it takes about
    3 to 5 minutes). Your app will be at:
 
-   **https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/**
+   **https://swimhq.github.io/**
 
    If you added the secrets after the first build, open **Actions**, click
    **Publish web app**, then **Run workflow** to rebuild.

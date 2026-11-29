@@ -1,10 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../password_reset.dart';
 import '../widgets/common.dart';
-
-/// The web address people open to join. Shown next to each invite code.
-const appAddress = 'https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/';
 
 /// Makes a one-time invite code and shows it, ready to copy and send.
 /// [role] is 'assistant_coach', 'swimmer' or 'parent'; swimmer and parent
@@ -42,7 +40,7 @@ Future<void> showInviteCode(
   };
   final message =
       'Join our swim club on SwimHQ $joinsAs.\n'
-      '1. Open $appAddress\n'
+      '1. Open ${appAddress(Uri.base)}\n'
       '2. Create an account (or sign in)\n'
       '3. Tap "Enter an invite code" and type: $code\n'
       'The code works once and expires in 7 days.';

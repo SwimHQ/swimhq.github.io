@@ -4,7 +4,7 @@ import 'package:swimbase/password_reset.dart';
 import 'package:swimbase/screens/password_screens.dart';
 
 void main() {
-  const site = 'https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/';
+  const site = 'https://swimhq.github.io/';
 
   test('reset emails link back to the app address, without extras', () {
     expect(appAddress(Uri.parse('$site?code=abc#/')), site);

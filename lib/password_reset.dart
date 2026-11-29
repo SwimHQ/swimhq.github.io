@@ -3,7 +3,7 @@
 library;
 
 /// The address of the app itself (for example
-/// `https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/`), without anything
+/// `https://swimhq.github.io/`), without anything
 /// after a `?` or `#`. Reset emails link back here.
 String appAddress(Uri current) => Uri(
   scheme: current.scheme,

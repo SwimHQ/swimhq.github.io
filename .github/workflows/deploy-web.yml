@@ -33,9 +33,16 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
+          # A repository named <org>.github.io is served from the root
+          # (https://swimhq.github.io/); any other name lives under /<name>/.
+          case "$REPO_NAME" in
+            *.github.io) BASE_HREF="/" ;;
+            *) BASE_HREF="/$REPO_NAME/" ;;
+          esac
           flutter build web --release \
-            --base-href "/${{ github.event.repository.name }}/" \
+            --base-href "$BASE_HREF" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=BUILD_ID="${{ github.sha }}" \

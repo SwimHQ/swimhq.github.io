@@ -15,7 +15,7 @@ import webpush from "npm:web-push@3.6.7";
 
 // Where tapping a notification takes you. Also tells the push services
 // who is sending.
-const APP_URL = "https://maibazeta-tsmc.github.io/SwimHQ-SwimBase/";
+const APP_URL = "https://swimhq.github.io/";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
