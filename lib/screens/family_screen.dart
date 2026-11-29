@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
 import '../widgets/group_coaches.dart';
 import '../widgets/swimmer_attendance.dart';
@@ -64,7 +65,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.club.clubName)),
+      appBar: AppBar(
+        title: Text(widget.club.clubName),
+        actions: const [NotificationBell()],
+      ),
       body: FutureBuilder<List<Swimmer>>(
         future: _swimmers,
         builder: (context, snapshot) {
