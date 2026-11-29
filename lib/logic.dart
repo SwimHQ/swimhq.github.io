@@ -245,6 +245,32 @@ String attendedLine(AttendanceSummary s) {
       '${s.counted == 1 ? 'day' : 'days'} attended';
 }
 
+/// Sessions the swimmer came to (Present, Competition, Late, Early-Up or
+/// Did not finish): the marks that count, less Absent.
+int trainedCount(AttendanceSummary s) => s.counted - s.count('absent');
+
+/// "Present 20 · Late 3 · Early-Up 1 · Absent 2" (only the marks there are).
+String marksBreakdown(AttendanceSummary s) => [
+  for (final st in const [
+    'present',
+    'competition',
+    'late',
+    'early_up',
+    'dnf',
+    'absent',
+    'excused',
+  ])
+    if (s.count(st) > 0) '${attendanceLabel(st)} ${s.count(st)}',
+].join(' · ');
+
+/// "Trained 24 of 26 · Late / Early-Up count as half". The second part only
+/// shows when there are Late, Early-Up or Did not finish marks.
+String trainedLine(AttendanceSummary s) {
+  final half = s.count('late') + s.count('early_up') + s.count('dnf');
+  return 'Trained ${trainedCount(s)} of ${s.counted}'
+      '${half > 0 ? ' · Late / Early-Up count as half' : ''}';
+}
+
 /// The first session in [entries] that is going ahead and hasn't finished
 /// by [now] (rest days and cancelled sessions are skipped).
 ScheduleEntry? nextSession(List<ScheduleEntry> entries, [DateTime? now]) {
@@ -385,7 +411,13 @@ class AttendanceDashboardData {
         final byLevel = (b.level ?? 0).compareTo(a.level ?? 0);
         return byLevel != 0 ? byLevel : a.name.compareTo(b.name);
       });
-    final listed = swimmerById.values.where((s) => s.summary.percent != null);
+    final listed = swimmerById.values
+        .where((s) => s.summary.percent != null)
+        .toList();
+    // Swimmers with only a few marks (e.g. 1 of 1 = 100%) aren't ranked in
+    // Highest / Lowest: they need at least half the marks most swimmers have.
+    final marks = [for (final s in listed) s.summary.counted]..sort();
+    minMarksToRank = marks.isEmpty ? 1 : max(1, marks[marks.length ~/ 2] ~/ 2);
     // Ties on the percentage go to whoever has more sessions marked, as
     // that's more proof: 4 of 4 beats 1 of 1, and 0 of 4 is lower than
     // 0 of 1. Then by name.
@@ -417,19 +449,43 @@ class AttendanceDashboardData {
   /// The same swimmers, highest first.
   late final List<AttendanceRate> highestFirst;
 
+  /// Fewest marks (that count) a swimmer needs to be in Highest / Lowest:
+  /// half of what the middle swimmer has, at least 1.
+  late final int minMarksToRank;
+
+  /// Whether [s] has enough marks to be ranked.
+  bool ranked(AttendanceRate s) => s.summary.counted >= minMarksToRank;
+
   /// The [n] swimmers with the lowest attendance, lowest first. With
   /// only a few swimmers the list is split so nobody is in both lists.
-  List<AttendanceRate> lowest([int n = 3]) =>
-      swimmers.take(min(n, (swimmers.length + 1) ~/ 2)).toList();
+  List<AttendanceRate> lowest([int n = 3]) {
+    final pool = swimmers.where(ranked).toList();
+    return pool.take(min(n, (pool.length + 1) ~/ 2)).toList();
+  }
 
   /// The [n] swimmers with the highest attendance, highest first. Never
   /// includes anyone already in [lowest].
   List<AttendanceRate> highest([int n = 3]) {
+    final pool = highestFirst.where(ranked).toList();
     final low = lowest(n).toSet();
-    return highestFirst
+    return pool
         .where((s) => !low.contains(s))
-        .take(min(n, swimmers.length - low.length))
+        .take(min(n, pool.length - low.length))
         .toList();
+  }
+
+  /// Swimmers who were Late and/or Early-Up. [which] is 'both' (either),
+  /// 'late' or 'early_up'. Most times first, then by name.
+  List<AttendanceRate> lateOrEarlyUp([String which = 'both']) {
+    int times(AttendanceRate s) => switch (which) {
+      'late' => s.summary.count('late'),
+      'early_up' => s.summary.count('early_up'),
+      _ => s.summary.count('late') + s.summary.count('early_up'),
+    };
+    return highestFirst.where((s) => times(s) > 0).toList()..sort((a, b) {
+      final byTimes = times(b).compareTo(times(a));
+      return byTimes != 0 ? byTimes : a.name.compareTo(b.name);
+    });
   }
 
   bool get isEmpty => groups.isEmpty;

@@ -180,6 +180,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
     final club = data.club;
     final highest = data.highest();
     final lowest = data.lowest();
+    final lateEarly = data.lateOrEarlyUp();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -236,6 +237,39 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             child: Text('Nobody yet.'),
           ),
         for (final (i, s) in lowest.indexed) _swimmerTile(s, scheme, i + 1),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text('Late / Early-Up', style: text.titleSmall),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            lateEarly.isEmpty
+                ? 'Nobody was Late or Early-Up $_when.'
+                : '${lateEarly.length} '
+                      '${lateEarly.length == 1 ? 'swimmer was' : 'swimmers were'} '
+                      'Late or Early-Up $_when: '
+                      'Late ${club.count('late')} · '
+                      'Early-Up ${club.count('early_up')}',
+          ),
+        ),
+        if (lateEarly.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: TextButton.icon(
+              icon: const Icon(Icons.filter_list),
+              label: const Text('See who was Late / Early-Up'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => _LateEarlyUpPage(
+                    data: data,
+                    when: _when,
+                    tile: (s, i) => _swimmerTile(s, scheme, i),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (data.swimmers.length > highest.length + lowest.length)
           SeeAllButton(
             count: data.swimmers.length,
@@ -252,9 +286,13 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Text(
             'Competition counts as present. Late, Early-Up and Did not '
-            'finish count as half. Excused '
+            'finish count as present but only as half. Excused '
             'sessions are not counted. Below $lowAttendancePercent% is '
-            'shown in red.',
+            'shown in red. Highest and Lowest only include swimmers with '
+            'at least ${data.minMarksToRank} '
+            '${data.minMarksToRank == 1 ? 'mark' : 'marks'} $_when '
+            '(half of what most swimmers have), so someone with 1 mark '
+            "can't top the list.",
             style: text.bodySmall,
           ),
         ),
@@ -264,28 +302,24 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
 
   /// [rank] is the swimmer's place in the list (1, 2, 3...), shown in the
   /// circle so it isn't mistaken for their group's level.
-  Widget _swimmerTile(AttendanceRate s, ColorScheme scheme, int rank) =>
-      _RateTile(
-        rate: s,
-        rank: rank,
-        subtitle: [
-          if (s.groupName != null) s.groupName!,
-          _marks(s.summary),
-        ].join('  ·  '),
-        colour: _colour(s.summary.percent, scheme),
-        onTap: () => _openSwimmer(s),
-      );
+  Widget _swimmerTile(
+    AttendanceRate s,
+    ColorScheme scheme,
+    int rank,
+  ) => _RateTile(
+    rate: s,
+    rank: rank,
+    subtitle:
+        '${[if (s.groupName != null) s.groupName!, marksBreakdown(s.summary)].join('  ·  ')}\n'
+        '${trainedLine(s.summary)}',
+    colour: _colour(s.summary.percent, scheme),
+    onTap: () => _openSwimmer(s),
+  );
 
-  /// "12 sessions: 9 present, 2 late, 1 absent".
-  static String _marks(AttendanceSummary s) {
-    final total = s.counts.values.fold(0, (a, b) => a + b);
-    final parts = [
-      for (final st in attendanceStatuses)
-        if (s.count(st) > 0)
-          '${s.count(st)} ${attendanceLabel(st).toLowerCase()}',
-    ];
-    return '$total ${total == 1 ? 'mark' : 'marks'}: ${parts.join(', ')}';
-  }
+  /// "Present 20 · Late 3 · Early-Up 1 · Absent 2"
+  /// "Trained 24 of 26 · Late / Early-Up count as half".
+  static String _marks(AttendanceSummary s) =>
+      '${marksBreakdown(s)}\n${trainedLine(s)}';
 
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
@@ -342,6 +376,71 @@ class _RateTile extends StatelessWidget {
         style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colour),
       ),
       onTap: onTap,
+    );
+  }
+}
+
+/// Swimmers who were Late and/or Early-Up in the period, with a filter.
+class _LateEarlyUpPage extends StatefulWidget {
+  const _LateEarlyUpPage({
+    required this.data,
+    required this.when,
+    required this.tile,
+  });
+  final AttendanceDashboardData data;
+  final String when;
+  final Widget Function(AttendanceRate swimmer, int place) tile;
+
+  @override
+  State<_LateEarlyUpPage> createState() => _LateEarlyUpPageState();
+}
+
+class _LateEarlyUpPageState extends State<_LateEarlyUpPage> {
+  String _which = 'both';
+
+  static const _filters = {
+    'both': 'Late or Early-Up',
+    'late': 'Late',
+    'early_up': 'Early-Up',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.data.lateOrEarlyUp(_which);
+    return Scaffold(
+      appBar: AppBar(title: Text('Late / Early-Up, ${widget.when}')),
+      body: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in _filters.entries)
+                  ChoiceChip(
+                    label: Text(f.value),
+                    selected: _which == f.key,
+                    onSelected: (_) => setState(() => _which = f.key),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Text(
+              list.isEmpty
+                  ? 'Nobody.'
+                  : '${list.length} '
+                        '${list.length == 1 ? 'swimmer' : 'swimmers'}, '
+                        'most times first. They still count as present, '
+                        'but only as half.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          for (final (i, s) in list.indexed) widget.tile(s, i + 1),
+        ],
+      ),
     );
   }
 }
