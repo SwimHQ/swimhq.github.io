@@ -317,6 +317,18 @@ DateTime dashboardPeriodStart(String period, [DateTime? today]) {
   };
 }
 
+/// The month [monthsBack] months before [today]'s month (0 = this month),
+/// as its first day and its last day. This month stops at [today].
+(DateTime, DateTime) dashboardMonth(int monthsBack, [DateTime? today]) {
+  final t = dateOnly(today);
+  final start = DateTime(t.year, t.month - monthsBack, 1);
+  final end = DateTime(start.year, start.month + 1, 0); // last day
+  return (start, end.isAfter(t) ? t : end);
+}
+
+/// "November 2026".
+String monthLabel(DateTime d) => '${_monthNames[d.month - 1]} ${d.year}';
+
 /// One group's (or one swimmer's) attendance for the dashboard.
 class AttendanceRate {
   AttendanceRate({

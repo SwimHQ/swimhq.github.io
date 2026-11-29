@@ -6,7 +6,8 @@ import '../screens/athlete_attendance_screen.dart';
 import 'common.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
-/// attendance rate for this week, month or season, each group's rate, and
+/// attendance rate for this week, any month (arrows to go back) or this
+/// season, each group's rate, and
 /// the 3 swimmers with the highest and the 3 with the lowest attendance.
 class AttendanceDashboard extends StatefulWidget {
   const AttendanceDashboard({
@@ -25,16 +26,22 @@ class AttendanceDashboard extends StatefulWidget {
 
 class _AttendanceDashboardState extends State<AttendanceDashboard> {
   String _period = 'month';
+
+  /// Which month the Month view shows: 0 = this month, 1 = last month...
+  int _monthsBack = 0;
   late Future<AttendanceDashboardData> _data = _load();
 
   Future<AttendanceDashboardData> _load() async {
     final today = dateOnly();
+    final (from, to) = _period == 'month'
+        ? dashboardMonth(_monthsBack, today)
+        : (dashboardPeriodStart(_period, today), today);
     final rows = await db.rpc(
       'club_attendance_summary',
       params: {
         'p_club_id': widget.club.clubId,
-        'p_from': dbDate(dashboardPeriodStart(_period, today)),
-        'p_to': dbDate(today),
+        'p_from': dbDate(from),
+        'p_to': dbDate(to),
       },
     );
     return AttendanceDashboardData([
@@ -43,6 +50,19 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   }
 
   void _reload() => setState(() => _data = _load());
+
+  /// Whether an earlier month is showing (not this month).
+  bool get _pastMonth => _period == 'month' && _monthsBack > 0;
+
+  /// "this week", "this month", "this season" or "October 2026".
+  String get _when => _pastMonth
+      ? monthLabel(dashboardMonth(_monthsBack).$1)
+      : dashboardPeriodLabel(_period).toLowerCase();
+
+  void _changeMonth(int by) {
+    _monthsBack += by;
+    _reload();
+  }
 
   @override
   void didUpdateWidget(AttendanceDashboard old) {
@@ -98,6 +118,34 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                 },
               ),
             ),
+            if (_period == 'month')
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                child: Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Earlier month',
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () => _changeMonth(1),
+                    ),
+                    Expanded(
+                      child: Text(
+                        monthLabel(dashboardMonth(_monthsBack).$1),
+                        textAlign: TextAlign.center,
+                        style: text.titleSmall,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Later month',
+                      icon: const Icon(Icons.chevron_right),
+                      // Can't go past this month.
+                      onPressed: _monthsBack == 0
+                          ? null
+                          : () => _changeMonth(-1),
+                    ),
+                  ],
+                ),
+              ),
             FutureBuilder<AttendanceDashboardData>(
               future: _data,
               builder: (context, snapshot) {
@@ -122,8 +170,9 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Text(
-          'No attendance taken ${dashboardPeriodLabel(_period).toLowerCase()} '
-          'yet.',
+          _pastMonth
+              ? 'No attendance taken in $_when.'
+              : 'No attendance taken $_when yet.',
         ),
       );
     }
@@ -147,7 +196,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'whole club, ${dashboardPeriodLabel(_period).toLowerCase()}\n'
+                  'whole club, $_when\n'
                   '${_marks(club)}',
                   style: text.bodySmall,
                 ),
@@ -189,7 +238,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         if (data.swimmers.length > highest.length + lowest.length)
           SeeAllButton(
             count: data.swimmers.length,
-            title: 'Attendance, ${dashboardPeriodLabel(_period).toLowerCase()}',
+            title: 'Attendance, $_when',
             page: Column(
               children: [
                 // Highest first, like the list above.
