@@ -79,7 +79,7 @@ class _SignInScreenState extends State<SignInScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: SwimHQLogo(height: 48)),
+                  const Center(child: SwimHQLogo.stacked(height: 112)),
                   const SizedBox(height: 24),
                   if (_creating) ...[
                     TextField(

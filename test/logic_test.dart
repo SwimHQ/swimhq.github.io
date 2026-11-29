@@ -129,18 +129,18 @@ void main() {
   test('dashboard months go back a month at a time', () {
     final today = DateTime(2026, 11, 29);
     expect(dashboardMonth(0, today), (DateTime(2026, 11, 1), today));
-    expect(
-      dashboardMonth(1, today),
-      (DateTime(2026, 10, 1), DateTime(2026, 10, 31)),
-    );
-    expect(
-      dashboardMonth(9, today),
-      (DateTime(2026, 2, 1), DateTime(2026, 2, 28)),
-    );
-    expect(
-      dashboardMonth(11, today),
-      (DateTime(2025, 12, 1), DateTime(2025, 12, 31)),
-    );
+    expect(dashboardMonth(1, today), (
+      DateTime(2026, 10, 1),
+      DateTime(2026, 10, 31),
+    ));
+    expect(dashboardMonth(9, today), (
+      DateTime(2026, 2, 1),
+      DateTime(2026, 2, 28),
+    ));
+    expect(dashboardMonth(11, today), (
+      DateTime(2025, 12, 1),
+      DateTime(2025, 12, 31),
+    ));
     expect(monthLabel(DateTime(2026, 10, 1)), 'October 2026');
   });
 

@@ -25,9 +25,8 @@ void main() {
     return () => got;
   }
 
-  FilledButton deleteButton(WidgetTester tester) => tester.widget<FilledButton>(
-    find.widgetWithText(FilledButton, 'Delete'),
-  );
+  FilledButton deleteButton(WidgetTester tester) =>
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Delete'));
 
   testWidgets('Delete only works after typing the first name', (tester) async {
     final result = await open(tester);

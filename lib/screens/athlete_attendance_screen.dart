@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_chart.dart';
@@ -189,8 +190,6 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
 
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
-    return percent < lowAttendancePercent
-        ? scheme.error
-        : Colors.green.shade700;
+    return percent < lowAttendancePercent ? scheme.error : BrandColors.success;
   }
 }

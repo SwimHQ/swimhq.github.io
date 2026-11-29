@@ -62,13 +62,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # The "SwimHQ" letters of the logo: Roboto ExtraBold, cut down to just
-  # those six letters (under 3 KB). Licence: assets/fonts/OFL.txt.
+  # The app's typeface: Inter (https://rsms.me/inter), cut down to the
+  # letters used in Western languages to keep it small. Its numbers all
+  # have the same width, so swim times line up. Licence:
+  # assets/fonts/OFL.txt. The logo itself is drawn as shapes, so it needs
+  # no font (see branding/make_logo.py).
   fonts:
-    - family: SwimHQWordmark
+    - family: Inter
       fonts:
-        - asset: assets/fonts/SwimHQWordmark.ttf
-          weight: 800
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

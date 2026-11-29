@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -341,10 +342,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       : attendanceLabel(choice);
 
   Color _choiceColour(String status, ColorScheme scheme) => switch (status) {
-    'present' || 'competition' => Colors.green.shade700,
+    'present' || 'competition' => BrandColors.success,
     'absent' => scheme.error,
-    'excused' => Colors.blueGrey,
-    _ => Colors.orange.shade800,
+    'excused' => BrandColors.secondaryText,
+    _ => BrandColors.warning,
   };
 
   /// One line per swimmer: name, note button and a dropdown with the mark.

@@ -79,14 +79,22 @@ class CoachTabBar extends StatelessWidget {
     // On very small phones (under 360 wide) shrink the text a little so
     // "Management" still fits on one line.
     final narrow = MediaQuery.sizeOf(context).width < 360;
+    // Keeps the app's bar style (white, blue for the selected tab) and
+    // only makes it taller with smaller two-line labels.
     return NavigationBarTheme(
-      data: NavigationBarThemeData(
+      data: NavigationBarTheme.of(context).copyWith(
         height: 88,
-        labelTextStyle: WidgetStatePropertyAll(
-          Theme.of(context).textTheme.labelSmall?.copyWith(
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => Theme.of(context).textTheme.labelSmall?.copyWith(
             height: 1.15,
             letterSpacing: 0,
             fontSize: narrow ? 10 : null,
+            color: states.contains(WidgetState.selected)
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w500,
           ),
         ),
       ),

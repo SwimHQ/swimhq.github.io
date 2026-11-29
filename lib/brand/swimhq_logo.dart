@@ -1,50 +1,109 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'brand_colors.dart';
+import 'swimhq_artwork.dart';
+import 'swimhq_artwork_types.dart';
 
-/// The SwimHQ logo, drawn in code so it stays sharp at any size and needs
-/// no image files. The same shape is saved as SVG files in `branding/`.
+/// The SwimHQ logo: the MI symbol (an M and I made of folded ribbons
+/// over two waves) and the name "SwimHQ". Drawn from the same shapes as
+/// the SVG files in `branding/logo/`, so it stays sharp at any size and
+/// looks identical everywhere. Use these widgets instead of images.
 ///
-/// * [SwimHQMark]: the icon on its own (an "S" made of two waves).
-/// * [SwimHQLogo]: the icon followed by the word "SwimHQ".
+/// * [SwimHQLogo.horizontal]: symbol beside the name (top bars).
+/// * [SwimHQLogo.stacked]: symbol above the name (sign-in, loading).
+/// * [SwimHQLogo.mark]: the symbol on its own (very small spaces).
+/// * [SwimHQLogo.wordmark]: the name on its own.
+/// * [SwimHQAppIcon]: the rounded navy app icon, with the full name.
 ///
-/// Both pick light or dark colours to suit what they sit on. They follow
-/// the app's light or dark theme; pass `onDark` to choose yourself.
+/// Every one takes a [LogoTone]: for light backgrounds, dark
+/// backgrounds, or one colour (monochrome).
 
-/// The icon on its own: an abstract "S" made of two flowing wave shapes,
-/// the top one cyan and the bottom one navy (white on dark backgrounds).
-class SwimHQMark extends StatelessWidget {
-  const SwimHQMark({
+/// Which colours the logo uses.
+enum LogoTone {
+  /// Picks [onLight] or [onDark] from the app's theme.
+  auto,
+
+  /// For white and light grey backgrounds: navy "Swim", cyan "HQ".
+  onLight,
+
+  /// For navy and other dark backgrounds: white "Swim", cyan "HQ".
+  onDark,
+
+  /// The whole logo in one colour (see [SwimHQLogo.monoColor]).
+  monochrome,
+}
+
+/// The colour of each logo piece for a tone.
+Color logoColor(LogoRole role, LogoTone tone, {Color mono = BrandColors.navy}) {
+  if (tone == LogoTone.monochrome) return mono;
+  final dark = tone == LogoTone.onDark;
+  return switch (role) {
+    LogoRole.ink => dark ? BrandColors.white : BrandColors.navy,
+    LogoRole.down || LogoRole.wave2 => BrandColors.blue,
+    LogoRole.up ||
+    LogoRole.hq ||
+    LogoRole.wave1 => dark ? BrandColors.cyan : BrandColors.cyanOnLight,
+  };
+}
+
+class SwimHQLogo extends StatelessWidget {
+  /// Symbol beside the name. [height] is the symbol's height.
+  const SwimHQLogo.horizontal({
     super.key,
-    this.size = 32,
-    this.onDark,
-    this.semanticLabel,
-  });
+    this.height = 32,
+    this.tone = LogoTone.auto,
+    this.monoColor = BrandColors.navy,
+  }) : artwork = horizontalArtwork;
 
-  /// Width and height in logical pixels.
-  final double size;
+  /// Symbol above the name: the main logo. [height] is the whole height.
+  const SwimHQLogo.stacked({
+    super.key,
+    this.height = 120,
+    this.tone = LogoTone.auto,
+    this.monoColor = BrandColors.navy,
+  }) : artwork = stackedArtwork;
 
-  /// True on a dark background, false on a light one. Left out, it
-  /// follows the theme.
-  final bool? onDark;
+  /// The MI symbol on its own.
+  const SwimHQLogo.mark({
+    super.key,
+    this.height = 32,
+    this.tone = LogoTone.auto,
+    this.monoColor = BrandColors.navy,
+  }) : artwork = markArtwork;
 
-  /// What screen readers say. Left out, they say "SwimHQ".
-  final String? semanticLabel;
+  /// The name "SwimHQ" on its own. [height] is about the capital height.
+  const SwimHQLogo.wordmark({
+    super.key,
+    this.height = 24,
+    this.tone = LogoTone.auto,
+    this.monoColor = BrandColors.navy,
+  }) : artwork = wordmarkArtwork;
+
+  final LogoArtwork artwork;
+  final double height;
+  final LogoTone tone;
+
+  /// The colour for [LogoTone.monochrome].
+  final Color monoColor;
 
   @override
   Widget build(BuildContext context) {
-    final dark = onDark ?? Theme.of(context).brightness == Brightness.dark;
+    final resolved = tone == LogoTone.auto
+        ? (Theme.of(context).brightness == Brightness.dark
+              ? LogoTone.onDark
+              : LogoTone.onLight)
+        : tone;
     return Semantics(
-      label: semanticLabel ?? 'SwimHQ',
+      label: 'SwimHQ',
       image: true,
-      child: SizedBox.square(
-        dimension: size,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: height,
+        width: height * artwork.aspectRatio,
         child: CustomPaint(
-          painter: SwimHQMarkPainter(
-            top: BrandColors.cyan,
-            bottom: dark ? BrandColors.white : BrandColors.navy,
+          painter: SwimHQLogoPainter(
+            artwork: artwork,
+            colorOf: (role) => logoColor(role, resolved, mono: monoColor),
           ),
         ),
       ),
@@ -52,100 +111,76 @@ class SwimHQMark extends StatelessWidget {
   }
 }
 
-/// Paints the two wave shapes. Kept public so the same drawing can be
-/// reused, for example inside a coloured badge.
-class SwimHQMarkPainter extends CustomPainter {
-  const SwimHQMarkPainter({required this.top, required this.bottom});
+/// Paints a [LogoArtwork], scaled to fit and centred.
+class SwimHQLogoPainter extends CustomPainter {
+  const SwimHQLogoPainter({required this.artwork, required this.colorOf});
 
-  final Color top;
-  final Color bottom;
-
-  /// One wave, on a 100 x 100 grid. The second wave is this one turned
-  /// half a circle around the centre. Keep in step with `branding/*.svg`.
-  static Path wave() => Path()
-    ..moveTo(82, 22)
-    ..cubicTo(72, 9, 55, 4, 40, 7)
-    ..cubicTo(21, 11, 10, 27, 17, 41)
-    ..cubicTo(23, 51, 42, 50, 66, 46.5)
-    ..cubicTo(49, 44, 36, 42, 32, 35)
-    ..cubicTo(27, 26, 36, 19, 49, 18)
-    ..cubicTo(61, 17, 73, 19, 82, 22)
-    ..close();
+  final LogoArtwork artwork;
+  final Color Function(LogoRole role) colorOf;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The two waves fill about x 15..85 and y 4..96 of the grid.
-    final scale = math.min(size.width, size.height) / 100;
+    final scale = (size.width / artwork.width) < (size.height / artwork.height)
+        ? size.width / artwork.width
+        : size.height / artwork.height;
     canvas
       ..save()
       ..translate(
-        (size.width - 100 * scale) / 2,
-        (size.height - 100 * scale) / 2,
+        (size.width - artwork.width * scale) / 2,
+        (size.height - artwork.height * scale) / 2,
       )
       ..scale(scale);
-    final shape = wave();
     final paint = Paint()..isAntiAlias = true;
-    canvas.drawPath(shape, paint..color = top);
-    canvas
-      ..translate(100, 100)
-      ..rotate(math.pi)
-      ..drawPath(shape, paint..color = bottom)
-      ..restore();
+    final paths = artwork.paths;
+    for (var i = 0; i < paths.length; i++) {
+      canvas.drawPath(paths[i], paint..color = colorOf(artwork.pieces[i].role));
+    }
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(SwimHQMarkPainter old) =>
-      old.top != top || old.bottom != bottom;
+  bool shouldRepaint(SwimHQLogoPainter old) =>
+      old.artwork != artwork ||
+      LogoRole.values.any((r) => old.colorOf(r) != colorOf(r));
 }
 
-/// The full logo: the icon followed by the word "SwimHQ", with "HQ" in
-/// cyan. [height] sets the overall size; the text scales with it.
-class SwimHQLogo extends StatelessWidget {
-  const SwimHQLogo({super.key, this.height = 32, this.onDark});
+/// The app icon: a rounded navy tile with the MI symbol and the full
+/// SwimHQ name. Matches `branding/logo/swimhq-app-icon.svg`.
+class SwimHQAppIcon extends StatelessWidget {
+  const SwimHQAppIcon({super.key, this.size = 64});
 
-  final double height;
-
-  /// True on a dark background, false on a light one. Left out, it
-  /// follows the theme.
-  final bool? onDark;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final dark = onDark ?? Theme.of(context).brightness == Brightness.dark;
-    // Roboto (the app's own font) in ExtraBold, slightly tight. The font
-    // file holds only the letters of "SwimHQ".
-    final style = TextStyle(
-      fontFamily: 'SwimHQWordmark',
-      fontSize: height * 0.72,
-      height: 1,
-      fontWeight: FontWeight.w800,
-      letterSpacing: -height * 0.02,
-      color: dark ? BrandColors.white : BrandColors.navy,
-    );
     return Semantics(
       label: 'SwimHQ',
+      image: true,
       excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SwimHQMark(size: height, onDark: dark),
-          SizedBox(width: height * 0.25),
-          Text.rich(
-            TextSpan(
-              text: 'Swim',
-              children: const [
-                TextSpan(
-                  text: 'HQ',
-                  style: TextStyle(color: BrandColors.cyan),
-                ),
-              ],
-            ),
-            style: style,
-            maxLines: 1,
-            softWrap: false,
-            textScaler: TextScaler.noScaling,
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.225),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF11244A), BrandColors.navy],
           ),
-        ],
+        ),
+        alignment: Alignment.center,
+        child: SizedBox(
+          width: size * 0.8,
+          child: AspectRatio(
+            aspectRatio: stackedArtwork.aspectRatio,
+            child: CustomPaint(
+              painter: SwimHQLogoPainter(
+                artwork: stackedArtwork,
+                colorOf: (role) => logoColor(role, LogoTone.onDark),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
