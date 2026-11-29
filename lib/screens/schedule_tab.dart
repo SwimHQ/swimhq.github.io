@@ -51,7 +51,8 @@ class _ScheduleData {
       final rows = await db
           .from('weekly_session_swimmers')
           .select('weekly_session_id, swimmer_id')
-          .inFilter('weekly_session_id', selected);
+          .inFilter('weekly_session_id', selected)
+          .isFilter('ends_on', null);
       for (final r in rows) {
         for (final w in weekly) {
           if (w.id == r['weekly_session_id']) {
@@ -222,10 +223,20 @@ class _ScheduleTabState extends State<ScheduleTab> {
     if (some == null || !mounted) return;
     if (!some) {
       if (!w.forSelected) return;
+      final from = await askFromDate(
+        context,
+        title: 'Whole group from which day?',
+        message:
+            'Sessions before this day keep counting only the swimmers who '
+            'were ticked then.',
+        initial: dateOnly(),
+      );
+      if (from == null || !mounted) return;
       await _rpc('set_weekly_session_swimmers', {
         'p_weekly_session_id': w.id,
         'p_swimmer_ids': null,
-      }, '$day session is for the whole group again.');
+        'p_from': dbDate(from),
+      }, '$day session is for the whole group from ${formatDayShort(from)}.');
       return;
     }
     final ids = await pickSwimmers(context, widget.swimmers, w.swimmerIds);
@@ -234,10 +245,28 @@ class _ScheduleTabState extends State<ScheduleTab> {
       showMessage('Tick at least one swimmer.');
       return;
     }
+    // The first time, default to the day the session started, so old
+    // Absents of swimmers who were never meant to come stop counting.
+    final from = await askFromDate(
+      context,
+      title: 'Starting from which day?',
+      message: w.forSelected
+          ? 'Changes count from this day. Earlier sessions keep counting '
+                'the swimmers who were ticked then.'
+          : 'From this day, only ticked swimmers are counted. Pick an '
+                'earlier day to fix old attendance too.',
+      initial: w.forSelected ? dateOnly() : w.startsOn,
+    );
+    if (from == null || !mounted) return;
+    final n = ids.length;
     await _rpc(
       'set_weekly_session_swimmers',
-      {'p_weekly_session_id': w.id, 'p_swimmer_ids': ids.toList()},
-      '$day session is for ${ids.length} swimmer${ids.length == 1 ? '' : 's'}.',
+      {
+        'p_weekly_session_id': w.id,
+        'p_swimmer_ids': ids.toList(),
+        'p_from': dbDate(from),
+      },
+      '$day session is for $n swimmer${n == 1 ? '' : 's'} from ${formatDayShort(from)}.',
     );
   }
 

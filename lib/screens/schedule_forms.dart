@@ -309,6 +309,75 @@ class WhoIsItFor extends StatelessWidget {
   }
 }
 
+/// Asks which day a change counts from. Returns null on Cancel.
+Future<DateTime?> askFromDate(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required DateTime initial,
+}) => showDialog<DateTime>(
+  context: context,
+  builder: (_) =>
+      _FromDateDialog(title: title, message: message, initial: initial),
+);
+
+class _FromDateDialog extends StatefulWidget {
+  const _FromDateDialog({
+    required this.title,
+    required this.message,
+    required this.initial,
+  });
+  final String title;
+  final String message;
+  final DateTime initial;
+  @override
+  State<_FromDateDialog> createState() => _FromDateDialogState();
+}
+
+class _FromDateDialogState extends State<_FromDateDialog> {
+  late DateTime _date = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.message),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.calendar_today, size: 18),
+            onPressed: () async {
+              final today = dateOnly();
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: _date,
+                firstDate: DateTime(today.year - 2),
+                lastDate: today.add(const Duration(days: 365)),
+                helpText: 'From',
+              );
+              if (picked != null) setState(() => _date = dateOnly(picked));
+            },
+            label: Text('From  ${formatDate(_date)}'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _date),
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
 /// A list of [swimmers] with tick boxes. Returns the ticked ids, or null
 /// on Cancel.
 Future<Set<String>?> pickSwimmers(

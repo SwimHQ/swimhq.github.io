@@ -32,6 +32,9 @@ select tests.set_v('am', public.add_weekly_session_for_swimmers(
   array[tests.v('vic')], 'AM'));
 select tests.set_v('pm', public.add_weekly_session(
   tests.v('seniors'), extract(isodow from tests.today() + 1)::integer, '16:00', '18:00', null, null));
+-- Ticks count from the line's first day (today); move Vic's back a month
+-- so the past sessions below are covered.
+select public.set_weekly_session_swimmers(tests.v('am'), array[tests.v('vic')], tests.today() - 30);
 select tests.fails('needs at least one swimmer',
   format('select public.set_weekly_session_swimmers(%L, array[]::uuid[])', tests.v('am')));
 reset role;
@@ -90,10 +93,10 @@ select tests.eq('coach summary: Vic has 2 Present',
 -- ===== Swimmer page: tick Nia in, then out =====
 select tests.eq('Nia''s page lists the AM session, not ticked',
   (select count(*) from public.swimmer_extra_sessions(tests.v('nia')) where not included), 1);
-select public.set_swimmer_in_session(tests.v('am'), tests.v('nia'), true);
+select public.set_swimmer_in_session(tests.v('am'), tests.v('nia'), true, tests.today() - 30);
 select tests.eq('Nia now on AM roster',
   (select count(*) from public.session_roster(tests.v('am_past')) where swimmer_id = tests.v('nia')), 1);
-select public.set_swimmer_in_session(tests.v('am'), tests.v('nia'), false);
+select public.set_swimmer_in_session(tests.v('am'), tests.v('nia'), false, tests.today() - 30);
 select tests.fails('PM is for everyone, no ticking',
   format('select public.set_swimmer_in_session(%L, %L, true)', tests.v('pm'), tests.v('nia')));
 reset role;
@@ -116,10 +119,40 @@ select tests.ok('Vic sees the AM sessions',
     where label in ('AM', 'AM past')) >= 1);
 reset role;
 
--- Back to the whole group.
+-- ===== Ticks start from a date =====
 select set_config('request.jwt.claim.sub', tests.who('asst1')::text, false);
 set role authenticated;
+-- Untick Vic from today: yesterday he was still expected.
+select public.set_swimmer_in_session(tests.v('am'), tests.v('vic'), false);
+select tests.ok('Vic still expected yesterday',
+  public.expected_at_session(tests.v('am_past'), tests.v('vic')));
+select tests.eq('Vic''s page shows AM switched off',
+  (select count(*) from public.swimmer_extra_sessions(tests.v('vic')) where not included), 1);
+-- Tick Nia from today: yesterday's Absent still not counted.
+select public.set_weekly_session_swimmers(tests.v('am'), array[tests.v('nia')]);
+select tests.ok('Nia not expected yesterday',
+  not public.expected_at_session(tests.v('am_past'), tests.v('nia')));
+select tests.ok('Vic still expected yesterday after the list changed',
+  public.expected_at_session(tests.v('am_past'), tests.v('vic')));
+select tests.eq('yesterday''s Absent for Nia still left out',
+  (select count(*) from public.swimmer_attendance(tests.v('nia'), tests.today() - 5, tests.today())), 1);
+-- Whole group from today: yesterday keeps the old rule.
 select public.set_weekly_session_swimmers(tests.v('am'), null);
+select tests.ok('whole group from today keeps yesterday as it was',
+  not public.expected_at_session(tests.v('am_past'), tests.v('nia')));
+select tests.fails('some swimmers again must start after the whole-group date',
+  format('select public.set_weekly_session_swimmers(%L, array[%L]::uuid[], %L::date)',
+         tests.v('am'), tests.v('vic'), tests.today() - 10));
+
+reset role;
+
+-- Back to the whole group for good.
+select set_config('request.jwt.claim.sub', tests.who('asst1')::text, false);
+set role authenticated;
+select public.set_weekly_session_swimmers(tests.v('am'), array[tests.v('vic')], tests.today() + 1);
+select public.set_weekly_session_swimmers(tests.v('am'), null, tests.today() - 60);
+select tests.ok('whole group for good: forgets the ticks',
+  not (select for_selected or selected_from is not null from public.weekly_sessions where id = tests.v('am')));
 select tests.eq('whole group again: AM roster lists everyone (plus marks)',
   (select count(*) from public.session_roster(tests.v('am_past'))), 3);
 reset role;

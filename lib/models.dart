@@ -141,6 +141,7 @@ class WeeklySession {
     this.venue,
     this.notes,
     this.forSelected = false,
+    this.selectedFrom,
     Set<String>? swimmerIds,
   }) : swimmerIds = swimmerIds ?? {};
 
@@ -155,6 +156,7 @@ class WeeklySession {
     venue: row['venue'] as String?,
     notes: row['notes'] as String?,
     forSelected: row['for_selected'] == true,
+    selectedFrom: _date(row['selected_from']),
   );
 
   final String id;
@@ -170,7 +172,10 @@ class WeeklySession {
   /// True when only some swimmers in the group are expected (e.g. varsity
   /// AM sessions). [swimmerIds] are those swimmers (coaches only).
   final bool forSelected;
-  final Set<String> swimmerIds;
+  final Set<String> swimmerIds; // ticked now (or from a later date)
+
+  /// The first day the "some swimmers" rule counts.
+  final DateTime? selectedFrom;
 }
 
 /// One real training session on one date.

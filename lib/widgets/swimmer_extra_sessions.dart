@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
+import '../screens/schedule_forms.dart';
 import 'common.dart';
 
 /// On a swimmer's page (coaches only): the sessions in their group that
@@ -31,6 +32,13 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
       );
 
   Future<void> _set(Map<String, dynamic> row, bool on) async {
+    final from = await askFromDate(
+      context,
+      title: on ? 'Add from which day?' : 'Take off from which day?',
+      message: 'Sessions before this day stay as they were for this swimmer.',
+      initial: dateOnly(),
+    );
+    if (from == null || !mounted) return;
     final ok = await runAction(
       context,
       () => db.rpc(
@@ -39,9 +47,12 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
           'p_weekly_session_id': row['weekly_session_id'],
           'p_swimmer_id': widget.swimmerId,
           'p_included': on,
+          'p_from': dbDate(from),
         },
       ),
-      done: on ? 'Added to this session.' : 'Taken off this session.',
+      done: on
+          ? 'Added from ${formatDayShort(from)}.'
+          : 'Taken off from ${formatDayShort(from)}.',
     );
     if (ok && mounted) {
       setState(() => _rows = _load());
