@@ -177,6 +177,97 @@ class _ScheduleTabState extends State<ScheduleTab> {
     }, 'Copied ${from.name}\'s weekly schedule.');
   }
 
+  /// Moves the start of this group's weekly schedule back in time, so
+  /// past sessions exist and attendance can be logged for them.
+  Future<void> _startEarlier() async {
+    final today = dateOnly();
+    final firstAllowed = DateTime(today.year - 1, 1, 1);
+    final seasonStart = DateTime(today.year, 1, 1);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: seasonStart.isBefore(today)
+          ? seasonStart
+          : today.subtract(const Duration(days: 1)),
+      firstDate: firstAllowed,
+      lastDate: today.subtract(const Duration(days: 1)),
+      helpText: 'Schedule starts from',
+    );
+    if (picked == null || !mounted) return;
+    final from = dateOnly(picked);
+    var includeSwimmers = true;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: Text('Start from ${formatDate(from)}?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'The weekly sessions above will also count back to that '
+                'date, and the past training days are added so you can '
+                'log attendance for them. Rest days and breaks you saved '
+                'are skipped. Families get no alerts.',
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: includeSwimmers,
+                onChanged: (v) => setDialog(() => includeSwimmers = v ?? true),
+                title: const Text(
+                  'Count this group\'s swimmers as members from that date',
+                ),
+                subtitle: const Text(
+                  'So they are on the attendance list for those days. '
+                  'Swimmers who moved here from another group are not changed.',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Start earlier'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (yes != true || !mounted) return;
+    Map<String, dynamic>? result;
+    final ok = await runAction(context, () async {
+      result = Map<String, dynamic>.from(
+        await db.rpc(
+          'start_schedule_earlier',
+          params: {
+            'p_group_id': widget.group.id,
+            'p_from': dbDate(from),
+            'p_include_swimmers': includeSwimmers,
+          },
+        ) as Map,
+      );
+    });
+    if (!ok || !mounted) return;
+    final sessions = (result?['sessions'] as num?)?.toInt() ?? 0;
+    final swimmers = (result?['swimmers'] as num?)?.toInt() ?? 0;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 8),
+        content: Text(
+          'Added $sessions past ${sessions == 1 ? 'session' : 'sessions'}'
+          '${swimmers > 0 ? ' and counted $swimmers ${swimmers == 1 ? 'swimmer' : 'swimmers'} from ${formatDate(from)}' : ''}. '
+          'Log attendance from Today > Attendance for another day.',
+        ),
+      ),
+    );
+    _refresh();
+  }
+
   // ----- Rest days -----
 
   Future<void> _addRest() async {
@@ -354,6 +445,12 @@ class _ScheduleTabState extends State<ScheduleTab> {
                           onPressed: _copyFrom,
                           icon: const Icon(Icons.copy),
                           label: const Text('Copy from a group'),
+                        ),
+                      if (data.weekly.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: _startEarlier,
+                          icon: const Icon(Icons.history),
+                          label: const Text('Start from an earlier date'),
                         ),
                     ],
                   ),

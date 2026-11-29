@@ -34,4 +34,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/hytek_import_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/duplicate_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/team_records_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/notifications_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 dropdb "$DB"
