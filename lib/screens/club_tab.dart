@@ -338,7 +338,7 @@ class _ClubTabState extends State<ClubTab> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
                   'Make swimmer and parent codes from a swimmer\'s profile '
-                  '(Groups tab, then tap a swimmer).',
+                  '(Training Groups tab, then tap a swimmer).',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),

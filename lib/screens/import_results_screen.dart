@@ -592,7 +592,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   'or in the future).',
             if (added + relaysAdded > 0)
               'If something looks wrong, you can undo this upload from '
-                  'the Times tab.',
+                  'the Meet Results tab.',
           ].join('\n\n'),
         ),
         actions: [
@@ -728,7 +728,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 child: Text(
                   'Your club in results: ${side.teamNames.join(', ')}. '
                   'Tick any others that are your club. The head coach can '
-                  'add team abbreviations (like XSSC) in the Club tab.',
+                  'add team abbreviations (like XSSC) in the Club Management tab.',
                   style: text.bodySmall,
                 ),
               ),

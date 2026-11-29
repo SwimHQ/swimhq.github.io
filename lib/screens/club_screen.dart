@@ -7,8 +7,8 @@ import 'groups_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
 
-/// A coach's view of one club, with Today, Groups, Events, Times and Club
-/// tabs at the bottom.
+/// A coach's view of one club, with Team Dashboard, Training Groups, Team
+/// Calendar, Meet Results and Club Management tabs at the bottom.
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key, required this.club});
   final Membership club;
@@ -40,15 +40,62 @@ class _ClubScreenState extends State<ClubScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: CoachTabBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.today), label: 'Today'),
-          NavigationDestination(icon: Icon(Icons.groups), label: 'Groups'),
-          NavigationDestination(icon: Icon(Icons.event), label: 'Events'),
-          NavigationDestination(icon: Icon(Icons.timer), label: 'Times'),
-          NavigationDestination(icon: Icon(Icons.badge), label: 'Club'),
+        onSelected: (i) => setState(() => _tab = i),
+      ),
+    );
+  }
+}
+
+/// The five coach tabs at the bottom of a club.
+///
+/// Each label is two words, so it sits on two short lines. That keeps all
+/// five tabs readable side by side on narrow phones.
+class CoachTabBar extends StatelessWidget {
+  const CoachTabBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+  });
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+
+  static const _tabs = [
+    (Icons.today, 'Team\nDashboard'),
+    (Icons.groups, 'Training\nGroups'),
+    (Icons.event, 'Team\nCalendar'),
+    (Icons.timer, 'Meet\nResults'),
+    (Icons.badge, 'Club\nManagement'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    // On very small phones (under 360 wide) shrink the text a little so
+    // "Management" still fits on one line.
+    final narrow = MediaQuery.sizeOf(context).width < 360;
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        height: 88,
+        labelTextStyle: WidgetStatePropertyAll(
+          Theme.of(context).textTheme.labelSmall?.copyWith(
+            height: 1.15,
+            letterSpacing: 0,
+            fontSize: narrow ? 10 : null,
+          ),
+        ),
+      ),
+      child: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: onSelected,
+        destinations: [
+          for (final (icon, label) in _tabs)
+            // Centre the two-line labels under their icons.
+            DefaultTextStyle.merge(
+              textAlign: TextAlign.center,
+              child: NavigationDestination(icon: Icon(icon), label: label),
+            ),
         ],
       ),
     );
