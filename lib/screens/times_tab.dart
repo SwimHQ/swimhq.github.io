@@ -5,6 +5,7 @@ import '../models.dart';
 import '../widgets/common.dart';
 import 'import_results_screen.dart';
 import 'team_bests_screen.dart';
+import 'team_records_screen.dart';
 import 'time_form.dart';
 
 /// The coach's Times tab: add a time for any swimmer, open Team bests,
@@ -165,6 +166,15 @@ class _TimesTabState extends State<TimesTab> {
                       ),
                       icon: const Icon(Icons.leaderboard_outlined),
                       label: const Text('Team bests'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => TeamRecordsScreen(club: widget.club),
+                        ),
+                      ),
+                      icon: const Icon(Icons.emoji_events_outlined),
+                      label: const Text('Team Records'),
                     ),
                   ],
                 ),
