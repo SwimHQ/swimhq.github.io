@@ -40,4 +40,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/notifications_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swimmer_schedules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/security_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/parent_edit_child_test.sql
 dropdb "$DB"
