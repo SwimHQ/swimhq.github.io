@@ -196,7 +196,7 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
                             radius: 14,
                             child: Text('${t.place}'),
                           ),
-                          title: Text(t.swimmer.fullName),
+                          title: Text(t.swimmer.listName),
                           trailing: Text(
                             formatSwimTime(t.best.timeCs),
                             style: const TextStyle(

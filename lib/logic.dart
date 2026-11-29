@@ -808,7 +808,7 @@ List<TeamBest> teamRanking(
       final byDate = a.best.date.compareTo(b.best.date);
       return byDate != 0
           ? byDate
-          : a.swimmer.fullName.compareTo(b.swimmer.fullName);
+          : compareSwimmers(a.swimmer, b.swimmer);
     });
   for (var i = 0; i < list.length; i++) {
     list[i].place = i > 0 && list[i].best.timeCs == list[i - 1].best.timeCs

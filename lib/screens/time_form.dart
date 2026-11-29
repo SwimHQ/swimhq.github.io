@@ -316,7 +316,7 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
               initialSelection: _swimmerId,
               dropdownMenuEntries: [
                 for (final s in widget.swimmers)
-                  DropdownMenuEntry(value: s.id, label: s.fullName),
+                  DropdownMenuEntry(value: s.id, label: s.listName),
               ],
               onSelected: (id) => setState(() {
                 _swimmerId = id;

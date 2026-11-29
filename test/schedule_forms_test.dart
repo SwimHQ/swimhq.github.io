@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.text('Some swimmers'));
     await tester.pumpAndSettle();
     // The tick list opens straight away.
-    await tester.tap(find.text('Vic Varsity'));
+    await tester.tap(find.text('Varsity, Vic'));
     await tester.pump();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
@@ -119,8 +119,8 @@ void main() {
     );
     expect(find.text('Seniors (this group)'), findsOneWidget);
     expect(find.text('Juniors 2'), findsOneWidget);
-    await tester.tap(find.text('Vic Varsity'));
-    await tester.tap(find.text('Jo Guest'));
+    await tester.tap(find.text('Varsity, Vic'));
+    await tester.tap(find.text('Guest, Jo'));
     await tester.pump();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
