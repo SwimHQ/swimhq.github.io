@@ -7,6 +7,10 @@ import '../widgets/common.dart';
 /// Opens the form to add a time (or change or delete [result]).
 /// [swimmers] are the swimmers the coach can pick from; when there is
 /// only one, the swimmer is fixed. Returns true when something changed.
+///
+/// [unofficial] is for a parent adding an unofficial time. When [result]
+/// is an unofficial time, a parent can fix or delete it, and a coach can
+/// make it official (after fixing it if needed) or delete it.
 Future<bool> openTimeForm(
   BuildContext context, {
   required Membership club,
@@ -14,6 +18,7 @@ Future<bool> openTimeForm(
   SwimResult? result,
   String? course,
   SwimEvent? event,
+  bool unofficial = false,
 }) async {
   final changed = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
@@ -23,6 +28,7 @@ Future<bool> openTimeForm(
         result: result,
         course: course,
         event: event,
+        unofficial: unofficial,
       ),
     ),
   );
@@ -39,12 +45,14 @@ class TimeFormScreen extends StatefulWidget {
     this.result,
     this.course,
     this.event,
+    this.unofficial = false,
   });
   final Membership club;
   final List<Swimmer> swimmers;
   final SwimResult? result;
   final String? course;
   final SwimEvent? event;
+  final bool unofficial;
 
   @override
   State<TimeFormScreen> createState() => _TimeFormScreenState();
@@ -74,6 +82,13 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
   late DateTime _date = _old?.date ?? dateOnly();
   late String? _eventId = _old?.eventId;
   bool _saving = false;
+
+  /// A parent's unofficial time (being added, fixed or checked).
+  late final bool _unofficial =
+      widget.unofficial || (_old != null && !_old.official);
+
+  /// A coach checking a parent's unofficial time before making it official.
+  late final bool _review = _unofficial && widget.club.isCoach;
 
   /// The chosen swimmer's times, for the current PB line.
   Future<List<SwimResult>>? _swims;
@@ -183,24 +198,57 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
       return;
     }
     setState(() => _saving = true);
+    final label = '${_event!.label} ${formatSwimTime(cs!)}';
     final ok = await runAction(
       context,
-      () => db.rpc(
-        'save_swim_result',
-        params: {
-          'p_result_id': _old?.id,
-          'p_swimmer_id': _swimmerId,
-          'p_course': _course,
-          'p_stroke': _event!.stroke,
-          'p_distance': _event!.distance,
-          'p_time_cs': cs,
-          'p_meet_name': _meet.text.trim(),
-          'p_swim_date': dbDate(_date),
-          'p_event_id': _eventId,
-        },
-      ),
-      done: _old == null
-          ? 'Time added: ${_event!.label} ${formatSwimTime(cs!)}.'
+      () => _review
+          ? db.rpc(
+              'make_time_official',
+              params: {
+                'p_id': _old!.id,
+                'p_course': _course,
+                'p_stroke': _event!.stroke,
+                'p_distance': _event!.distance,
+                'p_time_cs': cs,
+                'p_meet_name': _meet.text.trim(),
+                'p_swim_date': dbDate(_date),
+                'p_event_id': _eventId,
+              },
+            )
+          : _unofficial
+          ? db.rpc(
+              'save_unofficial_time',
+              params: {
+                'p_id': _old?.id,
+                'p_swimmer_id': _swimmerId,
+                'p_course': _course,
+                'p_stroke': _event!.stroke,
+                'p_distance': _event!.distance,
+                'p_time_cs': cs,
+                'p_meet_name': _meet.text.trim(),
+                'p_swim_date': dbDate(_date),
+              },
+            )
+          : db.rpc(
+              'save_swim_result',
+              params: {
+                'p_result_id': _old?.id,
+                'p_swimmer_id': _swimmerId,
+                'p_course': _course,
+                'p_stroke': _event!.stroke,
+                'p_distance': _event!.distance,
+                'p_time_cs': cs,
+                'p_meet_name': _meet.text.trim(),
+                'p_swim_date': dbDate(_date),
+                'p_event_id': _eventId,
+              },
+            ),
+      done: _review
+          ? 'Made official: $label.'
+          : _unofficial && _old == null
+          ? 'Unofficial time added: $label.'
+          : _old == null
+          ? 'Time added: $label.'
           : 'Time saved.',
     );
     if (!mounted) return;
@@ -213,16 +261,20 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
     final yes = await confirm(
       context,
       title: 'Delete this time?',
-      message:
-          '${r.event.label} ${formatSwimTime(r.timeCs)} at ${r.meetName} '
-          'will be removed. If it was a PB, the next fastest time becomes '
-          'the PB.',
+      message: _unofficial
+          ? '${r.event.label} ${formatSwimTime(r.timeCs)} at ${r.meetName} '
+                '(unofficial) will be removed.'
+          : '${r.event.label} ${formatSwimTime(r.timeCs)} at ${r.meetName} '
+                'will be removed. If it was a PB, the next fastest time '
+                'becomes the PB.',
       yes: 'Delete',
     );
     if (!yes || !mounted) return;
     final ok = await runAction(
       context,
-      () => db.rpc('delete_swim_result', params: {'p_result_id': r.id}),
+      () => _unofficial
+          ? db.rpc('delete_unofficial_time', params: {'p_id': r.id})
+          : db.rpc('delete_swim_result', params: {'p_result_id': r.id}),
       done: 'Time deleted.',
     );
     if (ok && mounted) Navigator.pop(context, true);
@@ -246,10 +298,14 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
         );
         final text = Theme.of(context).textTheme;
         final cs = parseSwimTime(_time.text);
+        // A parent's time is compared with the official PB, but can't
+        // become the PB until a coach makes it official.
+        final parentEntry = _unofficial && !_review;
         if (others.isEmpty) {
           return Text(
-            cs == null
-                ? 'No ${event.label} ${_course.toUpperCase()} time yet.'
+            cs == null || parentEntry
+                ? 'No official ${event.label} ${_course.toUpperCase()} '
+                      'time yet.'
                 : 'First ${event.label} ${_course.toUpperCase()} time: '
                       'this will be the PB.',
             style: text.bodyMedium,
@@ -257,13 +313,17 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
         }
         final pb = others.first;
         final lines = [
-          'Current PB  ${formatSwimTime(pb.timeCs)}  '
+          '${parentEntry ? 'Official PB' : 'Current PB'}  '
+              '${formatSwimTime(pb.timeCs)}  '
               '(${pb.meetName}, ${formatDateRange(pb.date, pb.endDate)})',
         ];
         if (cs != null) {
           final diff = cs - pb.timeCs;
           lines.add(
-            diff < 0
+            parentEntry
+                ? '${diff < 0 ? 'Faster' : 'Not faster'} than the official '
+                      'PB  ${formatTimeDiff(diff)}'
+                : diff < 0
                 ? 'New PB  ${formatTimeDiff(diff)}'
                 : 'Not a PB  ${formatTimeDiff(diff)}',
           );
@@ -281,7 +341,15 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
     final fixedSwimmer = _old != null || widget.swimmers.length == 1;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_old == null ? 'Add a time' : 'Edit time'),
+        title: Text(
+          _review
+              ? 'Parent-entered time'
+              : _unofficial
+              ? (_old == null
+                    ? 'Add an unofficial time'
+                    : 'Edit unofficial time')
+              : (_old == null ? 'Add a time' : 'Edit time'),
+        ),
         actions: [
           if (_old != null)
             IconButton(
@@ -293,7 +361,7 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(
               onPressed: _saving ? null : _save,
-              child: const Text('Save'),
+              child: Text(_review ? 'Make official' : 'Save'),
             ),
           ),
         ],
@@ -301,6 +369,20 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          if (_unofficial) ...[
+            UnofficialNote(
+              text: _review
+                  ? 'Entered by ${_old!.enteredByName ?? 'a parent'}'
+                        '${_old.createdAt == null ? '' : ' on ${formatDate(_old.createdAt!)}'}. '
+                        'Check it (fix it if needed), then tap Make official. '
+                        'It then counts for personal bests, Team Rankings and '
+                        'the Hall of Fame, and the family gets a results alert.'
+                  : 'This time is saved as unofficial. Your coach can see '
+                        'it. It won\'t count for personal bests, Team Rankings '
+                        'or the Hall of Fame unless a coach makes it official.',
+            ),
+            gap,
+          ],
           if (fixedSwimmer)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -458,6 +540,62 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
           const Divider(height: 32),
           _pbLine(context),
         ],
+      ),
+    );
+  }
+}
+
+/// The coloured "Unofficial" note at the top of a parent-entered time.
+class UnofficialNote extends StatelessWidget {
+  const UnofficialNote({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: scheme.onSecondaryContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The small "UNOFFICIAL" tag shown next to a parent-entered time.
+class UnofficialTag extends StatelessWidget {
+  const UnofficialTag({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outline),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        'UNOFFICIAL',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+          color: scheme.onSurfaceVariant,
+        ),
       ),
     );
   }

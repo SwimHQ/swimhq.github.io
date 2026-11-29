@@ -11,6 +11,10 @@ import 'times_chart.dart';
 /// the last 30 days. Tap an event to see every swim in it.
 /// Coaches (when [club] is a coach membership) also get "Add a time",
 /// and can tap a swim to fix or delete it.
+///
+/// Below the bests: unofficial times typed in by a parent. Only coaches,
+/// the swimmer and their parents see these. Parents get "Add an
+/// unofficial time" and can fix their own; coaches can make one official.
 class SwimmerBests extends StatefulWidget {
   const SwimmerBests({super.key, required this.swimmer, required this.club});
   final Swimmer swimmer;
@@ -22,17 +26,29 @@ class SwimmerBests extends StatefulWidget {
 
 class _SwimmerBestsState extends State<SwimmerBests> {
   late Future<List<SwimResult>> _results = _load();
+
+  /// Parent-entered times, newest first (empty for teammates).
+  List<SwimResult> _unofficial = const [];
   String _course = 'lcm';
   bool _courseChosen = false;
 
   bool get _isCoach => widget.club.isCoach;
+  bool get _isParent => widget.club.role == 'parent';
 
   Future<List<SwimResult>> _load() async {
-    final rows = await db
-        .from('swim_results')
-        .select(swimResultColumns)
-        .eq('swimmer_id', widget.swimmer.id);
-    final list = [for (final r in rows) SwimResult.fromRow(r)];
+    final results = await Future.wait([
+      db
+          .from('swim_results')
+          .select(swimResultColumns)
+          .eq('swimmer_id', widget.swimmer.id),
+      db
+          .from('unofficial_times')
+          .select(unofficialTimeColumns)
+          .eq('swimmer_id', widget.swimmer.id)
+          .order('created_at', ascending: false),
+    ]);
+    final list = [for (final r in results[0]) SwimResult.fromRow(r)];
+    _unofficial = [for (final r in results[1]) SwimResult.fromUnofficialRow(r)];
     // Open on the course with times, if only one has any.
     if (!_courseChosen &&
         list.isNotEmpty &&
@@ -60,6 +76,20 @@ class _SwimmerBestsState extends State<SwimmerBests> {
       club: widget.club,
       swimmers: [widget.swimmer],
       course: _course,
+    );
+    if (changed && mounted) _refresh();
+  }
+
+  /// A parent adds an unofficial time, or opens one (parent: fix or
+  /// delete; coach: make official or delete).
+  Future<void> _openUnofficial({SwimResult? result}) async {
+    final changed = await openTimeForm(
+      context,
+      club: widget.club,
+      swimmers: [widget.swimmer],
+      result: result,
+      course: result?.course ?? _course,
+      unofficial: true,
     );
     if (changed && mounted) _refresh();
   }
@@ -113,6 +143,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                     label: const Text('Add a time'),
                   ),
                 ),
+              ..._unofficialSection(),
             ];
             if (wide) {
               // Two tables side by side: LCM on the left, SCM on the right.
@@ -191,6 +222,79 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         );
       },
     );
+  }
+
+  /// Parent-entered times: a heading, one line each with an UNOFFICIAL
+  /// tag, and (for parents) the "Add an unofficial time" button.
+  List<Widget> _unofficialSection() {
+    if (_unofficial.isEmpty && !_isParent) return const [];
+    final canOpen = _isParent || _isCoach;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Text(
+          'Unofficial times',
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+        child: Text(
+          _isCoach
+              ? 'Typed in by a parent. They don\'t count for personal '
+                    'bests, Team Rankings or the Hall of Fame until a coach '
+                    'makes them official. Tap one to check it.'
+              : 'Typed in by a parent. Only coaches can make a time '
+                    'official; until then it doesn\'t count for personal '
+                    'bests, Team Rankings or the Hall of Fame.',
+        ),
+      ),
+      for (final r in _unofficial)
+        ListTile(
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -3),
+          title: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${r.event.label} ${r.course.toUpperCase()} - '),
+                TextSpan(
+                  text: formatSwimTime(r.timeCs),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: UnofficialTag(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          subtitle: Text(
+            '(${r.meetName} - ${formatDate(r.date)})'
+            '${r.enteredByName == null || r.enteredByName!.isEmpty ? '' : '  ·  by ${r.enteredByName}'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: canOpen
+              ? Icon(_isCoach ? Icons.fact_check_outlined : Icons.edit_outlined)
+              : null,
+          onTap: canOpen ? () => _openUnofficial(result: r) : null,
+        ),
+      if (_isParent)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: OutlinedButton.icon(
+            onPressed: () => _openUnofficial(),
+            icon: const Icon(Icons.add),
+            label: const Text('Add an unofficial time'),
+          ),
+        ),
+    ];
   }
 
   /// One row per event for [course]: "50 Free - 29.90" with the meet and
