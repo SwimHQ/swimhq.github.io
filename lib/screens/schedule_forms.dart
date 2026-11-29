@@ -93,19 +93,29 @@ class WeeklyForm {
   final Set<String>? swimmerIds;
 }
 
-/// [swimmers] are the group's swimmers, to pick from when the session is
-/// only for some of them.
+/// [swimmers] are the swimmers to pick from when the session is only for
+/// some of them (the whole club; [groups] name their groups and
+/// [homeGroupId]'s swimmers are listed first).
 Future<WeeklyForm?> showWeeklyForm(
   BuildContext context, {
   required List<Swimmer> swimmers,
+  List<Group> groups = const [],
+  String? homeGroupId,
 }) => showDialog<WeeklyForm>(
   context: context,
-  builder: (_) => _Weekly(swimmers: swimmers),
+  builder: (_) =>
+      _Weekly(swimmers: swimmers, groups: groups, homeGroupId: homeGroupId),
 );
 
 class _Weekly extends StatefulWidget {
-  const _Weekly({required this.swimmers});
+  const _Weekly({
+    required this.swimmers,
+    required this.groups,
+    required this.homeGroupId,
+  });
   final List<Swimmer> swimmers;
+  final List<Group> groups;
+  final String? homeGroupId;
   @override
   State<_Weekly> createState() => _WeeklyState();
 }
@@ -213,6 +223,8 @@ class _WeeklyState extends State<_Weekly> {
             const SizedBox(height: 16),
             WhoIsItFor(
               swimmers: widget.swimmers,
+              groups: widget.groups,
+              homeGroupId: widget.homeGroupId,
               someOnly: _someOnly,
               picked: _picked,
               onChanged: (some) => setState(() => _someOnly = some),
@@ -251,12 +263,16 @@ class WhoIsItFor extends StatelessWidget {
   const WhoIsItFor({
     super.key,
     required this.swimmers,
+    this.groups = const [],
+    this.homeGroupId,
     required this.someOnly,
     required this.picked,
     required this.onChanged,
     required this.onPicked,
   });
   final List<Swimmer> swimmers;
+  final List<Group> groups;
+  final String? homeGroupId;
   final bool someOnly;
   final Set<String> picked;
   final ValueChanged<bool> onChanged;
@@ -278,7 +294,13 @@ class WhoIsItFor extends StatelessWidget {
           onSelectionChanged: (v) async {
             onChanged(v.first);
             if (v.first && picked.isEmpty) {
-              final ids = await pickSwimmers(context, swimmers, picked);
+              final ids = await pickSwimmers(
+                context,
+                swimmers,
+                picked,
+                groups: groups,
+                homeGroupId: homeGroupId,
+              );
               if (ids != null) onPicked(ids);
             }
           },
@@ -288,7 +310,13 @@ class WhoIsItFor extends StatelessWidget {
           OutlinedButton.icon(
             icon: const Icon(Icons.people_outline, size: 18),
             onPressed: () async {
-              final ids = await pickSwimmers(context, swimmers, picked);
+              final ids = await pickSwimmers(
+                context,
+                swimmers,
+                picked,
+                groups: groups,
+                homeGroupId: homeGroupId,
+              );
               if (ids != null) onPicked(ids);
             },
             label: Text(
@@ -378,58 +406,124 @@ class _FromDateDialogState extends State<_FromDateDialog> {
   }
 }
 
-/// A list of [swimmers] with tick boxes. Returns the ticked ids, or null
+/// A list of [swimmers] with tick boxes, by group: [homeGroupId]'s
+/// swimmers first, then the other groups. Returns the ticked ids, or null
 /// on Cancel.
 Future<Set<String>?> pickSwimmers(
   BuildContext context,
   List<Swimmer> swimmers,
-  Set<String> initial,
-) => showDialog<Set<String>>(
+  Set<String> initial, {
+  List<Group> groups = const [],
+  String? homeGroupId,
+}) => showDialog<Set<String>>(
   context: context,
-  builder: (_) => _SwimmerPicker(swimmers: swimmers, initial: initial),
+  builder: (_) => _SwimmerPicker(
+    swimmers: swimmers,
+    initial: initial,
+    groups: groups,
+    homeGroupId: homeGroupId,
+  ),
 );
 
 class _SwimmerPicker extends StatefulWidget {
-  const _SwimmerPicker({required this.swimmers, required this.initial});
+  const _SwimmerPicker({
+    required this.swimmers,
+    required this.initial,
+    required this.groups,
+    required this.homeGroupId,
+  });
   final List<Swimmer> swimmers;
   final Set<String> initial;
+  final List<Group> groups;
+  final String? homeGroupId;
   @override
   State<_SwimmerPicker> createState() => _SwimmerPickerState();
 }
 
 class _SwimmerPickerState extends State<_SwimmerPicker> {
   late final Set<String> _ticked = {...widget.initial};
+  String _search = '';
+
+  /// The swimmers in sections: (heading, swimmers). One section with no
+  /// heading when there are no groups to sort by.
+  List<(String?, List<Swimmer>)> _sections() {
+    final q = _search.trim().toLowerCase();
+    final list =
+        widget.swimmers
+            .where((s) => q.isEmpty || s.fullName.toLowerCase().contains(q))
+            .toList()
+          ..sort(
+            (a, b) => a.lastName.toLowerCase() == b.lastName.toLowerCase()
+                ? a.firstName.toLowerCase().compareTo(b.firstName.toLowerCase())
+                : a.lastName.toLowerCase().compareTo(b.lastName.toLowerCase()),
+          );
+    if (widget.groups.isEmpty) return [(null, list)];
+    final order = [
+      ...widget.groups.where((g) => g.id == widget.homeGroupId),
+      ...widget.groups.where((g) => g.id != widget.homeGroupId),
+    ];
+    final known = {for (final g in order) g.id};
+    return [
+      for (final g in order)
+        (
+          g.id == widget.homeGroupId ? '${g.name} (this group)' : g.name,
+          list.where((s) => s.currentGroupId == g.id).toList(),
+        ),
+      (
+        'No group',
+        list.where((s) => !known.contains(s.currentGroupId)).toList(),
+      ),
+    ].where((section) => section.$2.isNotEmpty).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final list = [...widget.swimmers]
-      ..sort(
-        (a, b) => a.lastName.toLowerCase() == b.lastName.toLowerCase()
-            ? a.firstName.toLowerCase().compareTo(b.firstName.toLowerCase())
-            : a.lastName.toLowerCase().compareTo(b.lastName.toLowerCase()),
-      );
+    final sections = _sections();
+    final text = Theme.of(context).textTheme;
     return AlertDialog(
       title: Text('Tick swimmers (${_ticked.length})'),
       content: SizedBox(
         width: 400,
-        child: list.isEmpty
-            ? const Text('No swimmers in this group yet.')
-            : ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final s in list)
-                    CheckboxListTile(
-                      dense: true,
-                      value: _ticked.contains(s.id),
-                      title: Text(s.fullName),
-                      onChanged: (on) => setState(
-                        () => on == true
-                            ? _ticked.add(s.id)
-                            : _ticked.remove(s.id),
-                      ),
-                    ),
-                ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (widget.swimmers.length > 8)
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search a name',
+                ),
+                onChanged: (v) => setState(() => _search = v),
               ),
+            Flexible(
+              child: widget.swimmers.isEmpty
+                  ? const Text('No swimmers yet.')
+                  : ListView(
+                      shrinkWrap: true,
+                      children: [
+                        for (final (heading, people) in sections) ...[
+                          if (heading != null)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                              child: Text(heading, style: text.titleSmall),
+                            ),
+                          for (final s in people)
+                            CheckboxListTile(
+                              dense: true,
+                              value: _ticked.contains(s.id),
+                              title: Text(s.fullName),
+                              onChanged: (on) => setState(
+                                () => on == true
+                                    ? _ticked.add(s.id)
+                                    : _ticked.remove(s.id),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(
