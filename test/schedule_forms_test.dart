@@ -28,7 +28,11 @@ void main() {
     tester,
   ) async {
     Object? got;
-    await open(tester, showWeeklyForm, (r) => got = r);
+    await open(
+      tester,
+      (c) => showWeeklyForm(c, swimmers: const []),
+      (r) => got = r,
+    );
     await tester.tap(find.text('Add'));
     await tester.pump();
     expect(find.text('Tick at least one day.'), findsOneWidget);
@@ -41,6 +45,47 @@ void main() {
     expect(form.weekdays, {2, 4});
     expect(form.start, 16 * 60 + 30);
     expect(form.end, 19 * 60);
+    expect(form.swimmerIds, isNull);
+  });
+
+  testWidgets('weekly form can be for some swimmers only', (tester) async {
+    Object? got;
+    final swimmers = [
+      Swimmer(
+        id: 'v',
+        firstName: 'Vic',
+        lastName: 'Varsity',
+        birthDate: DateTime(2008),
+        gender: 'male',
+      ),
+      Swimmer(
+        id: 'n',
+        firstName: 'Nia',
+        lastName: 'Notvar',
+        birthDate: DateTime(2009),
+        gender: 'female',
+      ),
+    ];
+    await open(
+      tester,
+      (c) => showWeeklyForm(c, swimmers: swimmers),
+      (r) => got = r,
+    );
+    await tester.tap(find.text('Tue'));
+    await tester.ensureVisible(find.text('Some swimmers'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Some swimmers'));
+    await tester.pumpAndSettle();
+    // The tick list opens straight away.
+    await tester.tap(find.text('Vic Varsity'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('1 swimmer ticked'));
+    expect(find.textContaining('1 swimmer ticked'), findsOneWidget);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect((got as WeeklyForm).swimmerIds, {'v'});
   });
 
   testWidgets('one-off form can be for several groups', (tester) async {

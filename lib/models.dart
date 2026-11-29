@@ -140,7 +140,9 @@ class WeeklySession {
     this.label,
     this.venue,
     this.notes,
-  });
+    this.forSelected = false,
+    Set<String>? swimmerIds,
+  }) : swimmerIds = swimmerIds ?? {};
 
   factory WeeklySession.fromRow(Map<String, dynamic> row) => WeeklySession(
     id: row['id'] as String,
@@ -152,6 +154,7 @@ class WeeklySession {
     label: row['label'] as String?,
     venue: row['venue'] as String?,
     notes: row['notes'] as String?,
+    forSelected: row['for_selected'] == true,
   );
 
   final String id;
@@ -163,6 +166,11 @@ class WeeklySession {
   final String? label;
   final String? venue;
   final String? notes; // the coach's notes, seen by families
+
+  /// True when only some swimmers in the group are expected (e.g. varsity
+  /// AM sessions). [swimmerIds] are those swimmers (coaches only).
+  final bool forSelected;
+  final Set<String> swimmerIds;
 }
 
 /// One real training session on one date.

@@ -41,9 +41,28 @@ class _ScheduleData {
           .gte('end_date', today)
           .order('start_date'),
     ]);
+    final weekly = [for (final r in results[1]) WeeklySession.fromRow(r)];
+    // Who each "some swimmers only" session is for (coaches can read it).
+    final selected = [
+      for (final w in weekly)
+        if (w.forSelected) w.id,
+    ];
+    if (selected.isNotEmpty) {
+      final rows = await db
+          .from('weekly_session_swimmers')
+          .select('weekly_session_id, swimmer_id')
+          .inFilter('weekly_session_id', selected);
+      for (final r in rows) {
+        for (final w in weekly) {
+          if (w.id == r['weekly_session_id']) {
+            w.swimmerIds.add(r['swimmer_id'] as String);
+          }
+        }
+      }
+    }
     return _ScheduleData(
       results[0] == true,
-      [for (final r in results[1]) WeeklySession.fromRow(r)],
+      weekly,
       [for (final r in results[2]) TrainingSession.fromRow(r)],
       [for (final r in results[3]) RestDay.fromRow(r)],
     );
@@ -58,10 +77,12 @@ class ScheduleTab extends StatefulWidget {
     required this.club,
     required this.group,
     required this.allGroups,
+    required this.swimmers,
   });
   final Membership club;
   final Group group;
   final List<Group> allGroups; // active groups of the club
+  final List<Swimmer> swimmers; // the group's swimmers now
 
   @override
   State<ScheduleTab> createState() => _ScheduleTabState();
@@ -87,13 +108,16 @@ class _ScheduleTabState extends State<ScheduleTab> {
   // ----- Weekly pattern -----
 
   Future<void> _addWeekly() async {
-    final form = await showWeeklyForm(context);
+    final form = await showWeeklyForm(context, swimmers: widget.swimmers);
     if (form == null || !mounted) return;
     final days = form.weekdays.toList()..sort();
+    final ids = form.swimmerIds;
     final ok = await runAction(context, () async {
       for (final d in days) {
         await db.rpc(
-          'add_weekly_session',
+          ids == null
+              ? 'add_weekly_session'
+              : 'add_weekly_session_for_swimmers',
           params: {
             'p_group_id': widget.group.id,
             'p_weekday': d,
@@ -102,6 +126,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
             'p_label': form.label,
             'p_venue': form.venue,
             'p_starts_on': dbDate(form.startsOn),
+            if (ids != null) 'p_swimmer_ids': ids.toList(),
           },
         );
       }
@@ -125,6 +150,99 @@ class _ScheduleTabState extends State<ScheduleTab> {
       'p_weekly_session_id': w.id,
     }, 'Removed from the weekly schedule.');
   }
+
+  /// Tapping a weekly session: edit its details or who it is for.
+  Future<void> _weeklyActions(WeeklySession w) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: Text(
+                '${weekdayNames[w.weekday - 1]}  ${timeRange(w.start, w.end)}',
+              ),
+              subtitle: Text(_whoFor(w)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Edit time, name, pool or notes'),
+              onTap: () => Navigator.pop(context, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.people_outline),
+              title: const Text('Who is it for?'),
+              subtitle: const Text('Whole group, or tick some swimmers'),
+              onTap: () => Navigator.pop(context, 'who'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'edit') return _editWeekly(w);
+    await _chooseWho(w);
+  }
+
+  String _whoFor(WeeklySession w) {
+    if (!w.forSelected) return 'Whole group';
+    final n = w.swimmerIds.length;
+    return 'Only $n swimmer${n == 1 ? '' : 's'}';
+  }
+
+  Future<void> _chooseWho(WeeklySession w) async {
+    final day = weekdayNames[w.weekday - 1];
+    final some = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Who is the $day ${formatTime(w.start)} session for?'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: const ListTile(
+              leading: Icon(Icons.groups_outlined),
+              title: Text('Whole group'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const ListTile(
+              leading: Icon(Icons.people_outline),
+              title: Text('Some swimmers'),
+              subtitle: Text(
+                'Only ticked swimmers see it and are counted in its '
+                'attendance.',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (some == null || !mounted) return;
+    if (!some) {
+      if (!w.forSelected) return;
+      await _rpc('set_weekly_session_swimmers', {
+        'p_weekly_session_id': w.id,
+        'p_swimmer_ids': null,
+      }, '$day session is for the whole group again.');
+      return;
+    }
+    final ids = await pickSwimmers(context, widget.swimmers, w.swimmerIds);
+    if (ids == null || !mounted) return;
+    if (ids.isEmpty) {
+      showMessage('Tick at least one swimmer.');
+      return;
+    }
+    await _rpc(
+      'set_weekly_session_swimmers',
+      {'p_weekly_session_id': w.id, 'p_swimmer_ids': ids.toList()},
+      '$day session is for ${ids.length} swimmer${ids.length == 1 ? '' : 's'}.',
+    );
+  }
+
+  void showMessage(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _editWeekly(WeeklySession w) async {
     final day = weekdayNames[w.weekday - 1];
@@ -554,15 +672,18 @@ class _ScheduleTabState extends State<ScheduleTab> {
                     children: [
                       for (final w in lines)
                         InputChip(
-                          avatar: w.notes == null
+                          avatar: w.forSelected
+                              ? const Icon(Icons.people_outline)
+                              : w.notes == null
                               ? null
                               : const Icon(Icons.sticky_note_2_outlined),
                           tooltip: w.notes ?? (edit ? 'Tap to edit' : null),
-                          onPressed: edit ? () => _editWeekly(w) : null,
+                          onPressed: edit ? () => _weeklyActions(w) : null,
                           label: Text(
                             [
                               timeRange(w.start, w.end),
                               if (w.label != null) w.label!,
+                              if (w.forSelected && edit) _whoFor(w),
                               if (w.startsOn.isAfter(today))
                                 'from ${formatDayShort(w.startsOn)}',
                               if (w.endsOn != null)

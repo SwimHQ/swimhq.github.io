@@ -80,6 +80,7 @@ class WeeklyForm {
     this.label,
     this.venue,
     this.startsOn,
+    this.swimmerIds,
   );
   final Set<int> weekdays;
   final int start;
@@ -87,13 +88,24 @@ class WeeklyForm {
   final String? label;
   final String? venue;
   final DateTime startsOn;
+
+  /// Null = the whole group. Otherwise only these swimmers are expected.
+  final Set<String>? swimmerIds;
 }
 
-Future<WeeklyForm?> showWeeklyForm(BuildContext context) =>
-    showDialog<WeeklyForm>(context: context, builder: (_) => const _Weekly());
+/// [swimmers] are the group's swimmers, to pick from when the session is
+/// only for some of them.
+Future<WeeklyForm?> showWeeklyForm(
+  BuildContext context, {
+  required List<Swimmer> swimmers,
+}) => showDialog<WeeklyForm>(
+  context: context,
+  builder: (_) => _Weekly(swimmers: swimmers),
+);
 
 class _Weekly extends StatefulWidget {
-  const _Weekly();
+  const _Weekly({required this.swimmers});
+  final List<Swimmer> swimmers;
   @override
   State<_Weekly> createState() => _WeeklyState();
 }
@@ -105,6 +117,8 @@ class _WeeklyState extends State<_Weekly> {
   DateTime _from = dateOnly();
   final _label = TextEditingController();
   final _venue = TextEditingController();
+  bool _someOnly = false;
+  final Set<String> _picked = {};
   String? _error;
 
   @override
@@ -119,10 +133,20 @@ class _WeeklyState extends State<_Weekly> {
       setState(() => _error = 'Tick at least one day.');
     } else if (_end <= _start) {
       setState(() => _error = 'The end time must be after the start time.');
+    } else if (_someOnly && _picked.isEmpty) {
+      setState(() => _error = 'Tick at least one swimmer.');
     } else {
       Navigator.pop(
         context,
-        WeeklyForm(_days, _start, _end, _clean(_label), _clean(_venue), _from),
+        WeeklyForm(
+          _days,
+          _start,
+          _end,
+          _clean(_label),
+          _clean(_venue),
+          _from,
+          _someOnly ? _picked : null,
+        ),
       );
     }
   }
@@ -186,6 +210,18 @@ class _WeeklyState extends State<_Weekly> {
               controller: _venue,
               decoration: const InputDecoration(labelText: 'Pool (optional)'),
             ),
+            const SizedBox(height: 16),
+            WhoIsItFor(
+              swimmers: widget.swimmers,
+              someOnly: _someOnly,
+              picked: _picked,
+              onChanged: (some) => setState(() => _someOnly = some),
+              onPicked: (ids) => setState(
+                () => _picked
+                  ..clear()
+                  ..addAll(ids),
+              ),
+            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -203,6 +239,138 @@ class _WeeklyState extends State<_Weekly> {
           child: const Text('Cancel'),
         ),
         FilledButton(onPressed: _save, child: const Text('Add')),
+      ],
+    );
+  }
+}
+
+// ---------- Who a session is for ----------
+
+/// "Whole group" or "Only some swimmers", with a button to tick them.
+class WhoIsItFor extends StatelessWidget {
+  const WhoIsItFor({
+    super.key,
+    required this.swimmers,
+    required this.someOnly,
+    required this.picked,
+    required this.onChanged,
+    required this.onPicked,
+  });
+  final List<Swimmer> swimmers;
+  final bool someOnly;
+  final Set<String> picked;
+  final ValueChanged<bool> onChanged;
+  final ValueChanged<Set<String>> onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Who is it for?'),
+        const SizedBox(height: 4),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Whole group')),
+            ButtonSegment(value: true, label: Text('Some swimmers')),
+          ],
+          selected: {someOnly},
+          onSelectionChanged: (v) async {
+            onChanged(v.first);
+            if (v.first && picked.isEmpty) {
+              final ids = await pickSwimmers(context, swimmers, picked);
+              if (ids != null) onPicked(ids);
+            }
+          },
+        ),
+        if (someOnly) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.people_outline, size: 18),
+            onPressed: () async {
+              final ids = await pickSwimmers(context, swimmers, picked);
+              if (ids != null) onPicked(ids);
+            },
+            label: Text(
+              picked.isEmpty
+                  ? 'Tick swimmers'
+                  : '${picked.length} swimmer${picked.length == 1 ? '' : 's'} '
+                        'ticked  ·  change',
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Only ticked swimmers see it and are counted in its attendance.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A list of [swimmers] with tick boxes. Returns the ticked ids, or null
+/// on Cancel.
+Future<Set<String>?> pickSwimmers(
+  BuildContext context,
+  List<Swimmer> swimmers,
+  Set<String> initial,
+) => showDialog<Set<String>>(
+  context: context,
+  builder: (_) => _SwimmerPicker(swimmers: swimmers, initial: initial),
+);
+
+class _SwimmerPicker extends StatefulWidget {
+  const _SwimmerPicker({required this.swimmers, required this.initial});
+  final List<Swimmer> swimmers;
+  final Set<String> initial;
+  @override
+  State<_SwimmerPicker> createState() => _SwimmerPickerState();
+}
+
+class _SwimmerPickerState extends State<_SwimmerPicker> {
+  late final Set<String> _ticked = {...widget.initial};
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [...widget.swimmers]
+      ..sort(
+        (a, b) => a.lastName.toLowerCase() == b.lastName.toLowerCase()
+            ? a.firstName.toLowerCase().compareTo(b.firstName.toLowerCase())
+            : a.lastName.toLowerCase().compareTo(b.lastName.toLowerCase()),
+      );
+    return AlertDialog(
+      title: Text('Tick swimmers (${_ticked.length})'),
+      content: SizedBox(
+        width: 400,
+        child: list.isEmpty
+            ? const Text('No swimmers in this group yet.')
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final s in list)
+                    CheckboxListTile(
+                      dense: true,
+                      value: _ticked.contains(s.id),
+                      title: Text(s.fullName),
+                      onChanged: (on) => setState(
+                        () => on == true
+                            ? _ticked.add(s.id)
+                            : _ticked.remove(s.id),
+                      ),
+                    ),
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _ticked),
+          child: const Text('Done'),
+        ),
       ],
     );
   }
