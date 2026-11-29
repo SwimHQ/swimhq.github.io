@@ -118,7 +118,7 @@ class _SwimmerFormState extends State<_SwimmerForm> {
     } else if (_birth == null) {
       problem = 'Choose the date of birth.';
     } else if (_gender == null) {
-      problem = 'Choose male or female (used for Team Records).';
+      problem = 'Choose male or female (used for the Hall of Fame).';
     }
     if (problem != null) {
       setState(() => _error = problem);

@@ -657,7 +657,7 @@ class SwimEvent {
   String toString() => label;
 }
 
-/// One line of the Team Records: a swimmer's best time in one event,
+/// One line of the Hall of Fame: a swimmer's best time in one event,
 /// ranked against the rest of the club. [age] is empty for the all-time
 /// list; otherwise it is the swimmer's age on Dec 31 of the year of the
 /// swim.
@@ -703,7 +703,7 @@ class TeamRecord {
   final DateTime? endDate;
 }
 
-/// One relay in the Team Records.
+/// One relay in the Hall of Fame.
 class RelayRecord {
   RelayRecord({
     this.id = '',

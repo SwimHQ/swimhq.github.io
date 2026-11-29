@@ -4,7 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 
-/// Team Records: the club's fastest times ever. For each event an
+/// Hall of Fame: the club's fastest times ever. For each event an
 /// all-time top 3 and a top 3 for each single age (age on Dec 31 of the
 /// year of the swim), girls and boys apart, plus relay records.
 /// Everyone in the club sees them: coaches, swimmers and parents.
@@ -49,7 +49,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Team Records')),
+      appBar: AppBar(title: const Text('Hall of Fame')),
       body: FutureBuilder<_Records>(
         future: _records,
         builder: (context, snapshot) {

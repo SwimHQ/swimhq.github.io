@@ -8,9 +8,9 @@ import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
 import 'time_form.dart';
 
-/// The coach's Times tab: add a time for any swimmer, open Team bests,
+/// The coach's Times tab: add a time for any swimmer, open Team Rankings,
 /// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
-/// the times added most recently. Team Records come in a later update.
+/// the times added most recently. The Hall of Fame has its own button.
 class TimesTab extends StatefulWidget {
   const TimesTab({super.key, required this.club});
   final Membership club;
@@ -165,7 +165,7 @@ class _TimesTabState extends State<TimesTab> {
                         ),
                       ),
                       icon: const Icon(Icons.leaderboard_outlined),
-                      label: const Text('Team bests'),
+                      label: const Text('Team Rankings'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
@@ -174,7 +174,7 @@ class _TimesTabState extends State<TimesTab> {
                         ),
                       ),
                       icon: const Icon(Icons.emoji_events_outlined),
-                      label: const Text('Team Records'),
+                      label: const Text('Hall of Fame'),
                     ),
                   ],
                 ),

@@ -94,7 +94,7 @@ class SessionAttendanceTile extends StatelessWidget {
 }
 
 /// The coach's home tab (Team Dashboard), in this order: today's
-/// training, Team Records and Team bests (swipe through the events), the
+/// training, Hall of Fame and Team Rankings (swipe through the events), the
 /// next training sessions, sessions still needing attendance (by group),
 /// and the attendance summary.
 class TodayTab extends StatefulWidget {
@@ -180,10 +180,10 @@ class _TodayTabState extends State<TodayTab> {
               for (final s in todays)
                 SessionAttendanceTile(session: s, onTap: () => _open(s)),
               const Divider(height: 32),
-              // 2. Team Records
+              // 2. Hall of Fame
               TeamRecordsCard(club: widget.club, refreshCount: _refreshCount),
               const Divider(height: 32),
-              // 3. Team bests
+              // 3. Team Rankings
               TeamBestsCard(club: widget.club, refreshCount: _refreshCount),
               const Divider(height: 32),
               // 4. Upcoming training
