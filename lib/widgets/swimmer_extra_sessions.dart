@@ -60,6 +60,15 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
     }
   }
 
+  /// The session's name, and its group when it isn't the swimmer's own.
+  Widget? _subtitle(Map<String, dynamic> r) {
+    final parts = [
+      if (r['label'] != null) r['label'] as String,
+      if (r['group_name'] != null) '${r['group_name']} session',
+    ];
+    return parts.isEmpty ? null : Text(parts.join('  ·  '));
+  }
+
   int _minutes(Object? t) {
     final parts = (t as String).split(':');
     return int.parse(parts[0]) * 60 + int.parse(parts[1]);
@@ -86,8 +95,8 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: Text(
-                'Sessions only some swimmers in the group do. Attendance '
-                'only counts the ones switched on.',
+                'Sessions only some swimmers do, including other groups\' '
+                'sessions. Attendance only counts the ones switched on.',
               ),
             ),
             for (final r in rows)
@@ -98,9 +107,7 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
                   '${weekdayNames[(r['weekday'] as num).toInt() - 1]}  '
                   '${timeRange(_minutes(r['start_time']), _minutes(r['end_time']))}',
                 ),
-                subtitle: r['label'] == null
-                    ? null
-                    : Text(r['label'] as String),
+                subtitle: _subtitle(r),
               ),
           ],
         );

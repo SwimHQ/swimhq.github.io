@@ -371,7 +371,7 @@ class _GroupScreenState extends State<GroupScreen> {
                         club: club,
                         group: group!,
                         allGroups: data.activeGroups,
-                        swimmers: swimmers,
+                        swimmers: data.swimmers,
                       ),
                       ListView(
                         children: [

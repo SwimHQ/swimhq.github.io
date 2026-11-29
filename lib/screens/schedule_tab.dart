@@ -83,7 +83,7 @@ class ScheduleTab extends StatefulWidget {
   final Membership club;
   final Group group;
   final List<Group> allGroups; // active groups of the club
-  final List<Swimmer> swimmers; // the group's swimmers now
+  final List<Swimmer> swimmers; // the club's active swimmers, to tick
 
   @override
   State<ScheduleTab> createState() => _ScheduleTabState();
@@ -109,7 +109,12 @@ class _ScheduleTabState extends State<ScheduleTab> {
   // ----- Weekly pattern -----
 
   Future<void> _addWeekly() async {
-    final form = await showWeeklyForm(context, swimmers: widget.swimmers);
+    final form = await showWeeklyForm(
+      context,
+      swimmers: widget.swimmers,
+      groups: widget.allGroups,
+      homeGroupId: widget.group.id,
+    );
     if (form == null || !mounted) return;
     final days = form.weekdays.toList()..sort();
     final ids = form.swimmerIds;
@@ -239,7 +244,13 @@ class _ScheduleTabState extends State<ScheduleTab> {
       }, '$day session is for the whole group from ${formatDayShort(from)}.');
       return;
     }
-    final ids = await pickSwimmers(context, widget.swimmers, w.swimmerIds);
+    final ids = await pickSwimmers(
+      context,
+      widget.swimmers,
+      w.swimmerIds,
+      groups: widget.allGroups,
+      homeGroupId: widget.group.id,
+    );
     if (ids == null || !mounted) return;
     if (ids.isEmpty) {
       showMessage('Tick at least one swimmer.');

@@ -88,6 +88,45 @@ void main() {
     expect((got as WeeklyForm).swimmerIds, {'v'});
   });
 
+  testWidgets('tick list shows other groups too', (tester) async {
+    Object? got;
+    final groups = [
+      Group(id: 'sr', name: 'Seniors', level: 8),
+      Group(id: 'j2', name: 'Juniors 2', level: 7),
+    ];
+    final swimmers = [
+      Swimmer(
+        id: 'v',
+        firstName: 'Vic',
+        lastName: 'Varsity',
+        birthDate: DateTime(2008),
+        gender: 'male',
+        currentGroupId: 'sr',
+      ),
+      Swimmer(
+        id: 'j',
+        firstName: 'Jo',
+        lastName: 'Guest',
+        birthDate: DateTime(2010),
+        gender: 'female',
+        currentGroupId: 'j2',
+      ),
+    ];
+    await open(
+      tester,
+      (c) => pickSwimmers(c, swimmers, {}, groups: groups, homeGroupId: 'sr'),
+      (r) => got = r,
+    );
+    expect(find.text('Seniors (this group)'), findsOneWidget);
+    expect(find.text('Juniors 2'), findsOneWidget);
+    await tester.tap(find.text('Vic Varsity'));
+    await tester.tap(find.text('Jo Guest'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(got, {'v', 'j'});
+  });
+
   testWidgets('from-date question returns the picked day', (tester) async {
     Object? got;
     final day = DateTime(2026, 11, 3);
