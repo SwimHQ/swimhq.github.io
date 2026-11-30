@@ -28,6 +28,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000040_unofficial_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000050_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000041_season_leaderboards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261130000051_coach_birthdays.sql
+$PSQL -d "$DB" -f supabase/migrations/20261130000052_meet_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -50,4 +51,5 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/unofficial_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schools_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/season_leaderboards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
 dropdb "$DB"
