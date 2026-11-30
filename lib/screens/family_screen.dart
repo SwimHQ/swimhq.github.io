@@ -10,6 +10,7 @@ import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
+import '../widgets/upcoming_birthdays.dart';
 import 'swimmer_form.dart';
 
 /// What a swimmer or parent sees when they open their club.
@@ -418,7 +419,8 @@ class _InfoRow extends StatelessWidget {
 }
 
 /// Everything about one swimmer: group and coaches, upcoming events,
-/// personal bests, next training and attendance. A swimmer sees this as
+/// next training, recent attendance, upcoming events (with the club's
+/// birthdays next to them) and personal bests. A swimmer sees this as
 /// their home page ([ownPage]), with the Hall of Fame, Team Rankings and
 /// Leaderboards cards; a parent sees it after tapping a child.
 class SwimmerDetails extends StatelessWidget {
@@ -461,9 +463,27 @@ class SwimmerDetails extends StatelessWidget {
           _GroupCard(clubId: club.clubId, groupId: chosen.currentGroupId),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('Upcoming events', style: title),
+            child: Text('$whose next training', style: title),
           ),
-          SwimmerEvents(swimmerId: chosen.id, limit: 3),
+          SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text('$whose attendance', style: title),
+          ),
+          SwimmerAttendance(swimmerId: chosen.id, recent: 3),
+          const Divider(height: 32),
+          // Upcoming events next to the club's birthdays on wide screens.
+          // Parents only see their own children in the swimmer list, so
+          // birthdays are on the swimmer's own page only.
+          SideBySide(
+            left: _box(
+              context,
+              'Upcoming events',
+              SwimmerEvents(swimmerId: chosen.id, limit: 3),
+            ),
+            right: ownPage ? ClubBirthdays(clubId: club.clubId) : null,
+          ),
           const Divider(height: 32),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
@@ -474,23 +494,29 @@ class SwimmerDetails extends StatelessWidget {
           // cards on their home page. Parents see them on their home
           // screen, under the children's cards.
           if (ownPage) ...[const Divider(height: 32), ClubBoards(club: club)],
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text('$whose next training', style: title),
-          ),
-          SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text('$whose attendance', style: title),
-          ),
-          SwimmerAttendance(swimmerId: chosen.id),
         ],
       ],
     );
   }
 }
+
+/// An outlined card with a heading, matching the birthdays card.
+Widget _box(BuildContext context, String heading, Widget child) => Card(
+  margin: EdgeInsets.zero,
+  child: Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Text(heading, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        child,
+      ],
+    ),
+  ),
+);
 
 /// The swimmer's current group and who is in charge of it, like
 /// "Seniors" / "Coaches in charge: Coach Miguel and Coach Jhazee".

@@ -214,15 +214,12 @@ const sideBySideWidth = 760.0;
 /// A titled row of two dashboard cards: next to each other on wide
 /// screens, one above the other on phones.
 class SideBySide extends StatelessWidget {
-  const SideBySide({
-    super.key,
-    required this.title,
-    required this.left,
-    required this.right,
-  });
-  final String title;
+  const SideBySide({super.key, this.title, required this.left, this.right});
+  final String? title;
   final Widget left;
-  final Widget right;
+
+  /// Nothing on the right: [left] takes the whole width.
+  final Widget? right;
 
   @override
   Widget build(BuildContext context) {
@@ -231,21 +228,27 @@ class SideBySide extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                title!,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
           LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= sideBySideWidth
+            builder: (context, box) => right == null
+                ? left
+                : box.maxWidth >= sideBySideWidth
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: left),
                       const SizedBox(width: 12),
-                      Expanded(child: right),
+                      Expanded(child: right!),
                     ],
                   )
-                : Column(children: [left, const SizedBox(height: 12), right]),
+                : Column(children: [left, const SizedBox(height: 12), right!]),
           ),
         ],
       ),

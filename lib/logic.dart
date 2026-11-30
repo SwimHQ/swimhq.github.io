@@ -783,6 +783,20 @@ List<SwimResult> personalBests(Iterable<SwimResult> results, String course) {
   ];
 }
 
+/// One row of the personal bests table: the event with the LCM and SCM
+/// best (null where there's no time). Only events with a time in either
+/// course, in the usual event order.
+List<(SwimEvent, SwimResult?, SwimResult?)> bestsTable(
+  Iterable<SwimResult> results,
+) {
+  final lcm = {for (final r in personalBests(results, 'lcm')) r.event: r};
+  final scm = {for (final r in personalBests(results, 'scm')) r.event: r};
+  return [
+    for (final e in swimEvents('scm'))
+      if (lcm[e] != null || scm[e] != null) (e, lcm[e], scm[e]),
+  ];
+}
+
 /// Every swim in one event and course, fastest first.
 List<SwimResult> swimsIn(
   Iterable<SwimResult> results,

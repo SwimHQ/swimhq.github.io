@@ -13,8 +13,12 @@ class SwimmerAttendance extends StatefulWidget {
     super.key,
     required this.swimmerId,
     this.showGroup = false,
+    this.recent = 10,
   });
   final String swimmerId;
+
+  /// How many of the latest sessions to list before "Show all".
+  final int recent;
 
   /// Coaches see which group each session was in. Families don't, so
   /// they can't read a swimmer's past group moves from the list.
@@ -71,7 +75,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
         final text = Theme.of(context).textTheme;
         final scheme = Theme.of(context).colorScheme;
         final summary = AttendanceSummary(records.map((r) => r.status));
-        final shown = _showAll ? records : records.take(10).toList();
+        final shown = _showAll ? records : records.take(widget.recent).toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -136,8 +140,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                     r.status == 'excused' && r.excuseReason != null
                         ? 'Excused (${excuseLabel(r.excuseReason!)})'
                         : attendanceLabel(r.status),
-                    if (widget.showGroup && r.groupName.isNotEmpty)
-                      r.groupName,
+                    if (widget.showGroup && r.groupName.isNotEmpty) r.groupName,
                     if (r.note != null) 'Note: ${r.note}',
                   ].join('  ·  '),
                 ),
