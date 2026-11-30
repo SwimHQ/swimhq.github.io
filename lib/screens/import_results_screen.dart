@@ -558,6 +558,35 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         },
       );
       result = Map<String, dynamic>.from(r as Map);
+      // The seed times printed in the PDF, for Most improved. Also fills
+      // them for times saved before. A failure here doesn't undo the
+      // upload: those times then score 0 until the PDF is uploaded again.
+      final seeds = [
+        for (final p in chosen)
+          for (final s in p.swims)
+            if (s.seedCs != null && s.meetName == null)
+              {
+                'swimmer_id': p.swimmerId,
+                'course': _courseOf(s),
+                'stroke': s.stroke,
+                'distance': s.distance,
+                'time_cs': s.timeCs,
+                'seed_cs': s.seedCs,
+              },
+      ];
+      if (seeds.isNotEmpty && !_topTimes) {
+        try {
+          await db.rpc(
+            'set_seed_times',
+            params: {
+              'p_club_id': widget.club.clubId,
+              'p_swim_date': dbDate(from!),
+              'p_end_date': to == null ? null : dbDate(to),
+              'p_rows': seeds,
+            },
+          );
+        } catch (_) {}
+      }
     });
     if (!mounted) return;
     setState(() => _saving = false);

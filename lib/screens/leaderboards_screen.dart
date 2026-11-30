@@ -1,0 +1,280 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../logic.dart';
+import '../models.dart';
+import '../widgets/common.dart';
+
+/// Season leaderboards (Jan 1 to Dec 31): best on-time attendance and
+/// most improved. Coaches, swimmers and parents all see them. Coaches can
+/// hide the names from swimmers and parents before the end-of-season
+/// awards; while hidden, coaches see the names blurred too and tap one to
+/// reveal it.
+class LeaderboardsScreen extends StatefulWidget {
+  const LeaderboardsScreen({super.key, required this.club});
+  final Membership club;
+
+  @override
+  State<LeaderboardsScreen> createState() => _LeaderboardsScreenState();
+}
+
+class _Boards {
+  _Boards(this.attendance, this.improvement, this.namesHidden);
+  final List<LeaderboardRow> attendance;
+  final List<LeaderboardRow> improvement;
+  final bool namesHidden;
+}
+
+class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
+  late final int _thisYear = DateTime.now().year;
+  late int _year = _thisYear;
+  bool _improved = false; // false = attendance board
+  bool _showAll = false;
+  final Set<String> _revealed = {}; // coaches: names tapped open
+  late Future<_Boards> _boards = _load();
+
+  static const _top = 10;
+
+  Future<_Boards> _load() async {
+    final params = {'p_club_id': widget.club.clubId, 'p_year': _year};
+    final results = await Future.wait<dynamic>([
+      db.rpc('season_attendance_leaderboard', params: params),
+      db.rpc('season_improvement_leaderboard', params: params),
+      db
+          .from('clubs')
+          .select('leaderboard_names_hidden')
+          .eq('id', widget.club.clubId)
+          .maybeSingle(),
+    ]);
+    return _Boards(
+      [for (final r in results[0] as List) LeaderboardRow.fromRow(r)],
+      [for (final r in results[1] as List) LeaderboardRow.fromRow(r)],
+      (results[2] as Map?)?['leaderboard_names_hidden'] == true,
+    );
+  }
+
+  void _reload() => setState(() => _boards = _load());
+
+  void _setYear(int year) => setState(() {
+    _year = year;
+    _showAll = false;
+    _boards = _load();
+  });
+
+  Future<void> _setHidden(bool hidden) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_leaderboard_names_hidden',
+        params: {'p_club_id': widget.club.clubId, 'p_hidden': hidden},
+      ),
+      done: hidden
+          ? 'Names hidden from swimmers and parents.'
+          : 'Names showing for everyone again.',
+    );
+    if (ok && mounted) {
+      _revealed.clear();
+      _reload();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Leaderboards')),
+      body: FutureBuilder<_Boards>(
+        future: _boards,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          if (data == null) {
+            return LoadState(error: snapshot.error, onRetry: _reload);
+          }
+          final rows = _improved ? data.improvement : data.attendance;
+          final shown = _showAll ? rows : rows.take(_top).toList();
+          final theme = Theme.of(context);
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: [
+                    _filters(),
+                    if (widget.club.isCoach)
+                      SwitchListTile(
+                        title: const Text('Hide names for the awards'),
+                        subtitle: const Text(
+                          'Swimmers and parents see places and scores but '
+                          'no names. You see names blurred: tap one to '
+                          'reveal it.',
+                        ),
+                        value: data.namesHidden,
+                        onChanged: _setHidden,
+                      )
+                    else if (data.namesHidden)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.visibility_off_outlined),
+                            title: const Text(
+                              'Names are hidden until the awards.',
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    if (rows.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          _improved
+                              ? 'No faster swims at meets in $_year yet.'
+                              : 'No attendance marked in $_year yet.',
+                        ),
+                      )
+                    else
+                      for (final r in shown) _line(r, data.namesHidden),
+                    if (!_showAll && rows.length > _top)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: () => setState(() => _showAll = true),
+                            child: Text('Show all ${rows.length}'),
+                          ),
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Text(
+                        _improved
+                            ? 'Points for every meet this season: in each event, '
+                                  '(seed time - finals time) divided by the '
+                                  'event length (50m = 0.5, 100m = 1, '
+                                  '200m = 2, 400m = 4, 800m = 8, 1500m = 15). '
+                                  'E.g. 32.00 to 31.00 in a 50 = 2 pts. Heats '
+                                  'and finals both count (heats time - '
+                                  'finals time for the final). No seed time, '
+                                  'NT or a slower swim earns 0. Only '
+                                  'official times count.'
+                            : 'Season $_year (Jan 1 to Dec 31). Present and '
+                                  'Competition count as on time; Late, '
+                                  'Early-Up and Did not finish don\'t. '
+                                  'Excused is left out. Swimmers need at '
+                                  'least half as many marked sessions as '
+                                  'most teammates to be ranked.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _filters() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SegmentedButton<bool>(
+            style: const ButtonStyle(
+              visualDensity: VisualDensity(horizontal: -2, vertical: -3),
+            ),
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: false, label: Text('Attendance')),
+              ButtonSegment(value: true, label: Text('Most improved')),
+            ],
+            selected: {_improved},
+            onSelectionChanged: (s) => setState(() {
+              _improved = s.first;
+              _showAll = false;
+            }),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Season before',
+                onPressed: () => _setYear(_year - 1),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text('Season $_year'),
+              IconButton(
+                tooltip: 'Next season',
+                onPressed: _year >= _thisYear
+                    ? null
+                    : () => _setYear(_year + 1),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _line(LeaderboardRow r, bool namesHidden) {
+    final theme = Theme.of(context);
+    final key = r.swimmerId ?? '';
+    // Coaches see names blurred while hidden, until they tap one.
+    final blurred = r.nameHidden || (namesHidden && !_revealed.contains(key));
+    final name = Text(
+      r.swimmerName ?? 'Hidden name',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final medal = switch (r.place) {
+      1 => const Color(0xFFD4A72C),
+      2 => const Color(0xFF9AA4AE),
+      3 => const Color(0xFFB0703C),
+      _ => null,
+    };
+    return ListTile(
+      key: ValueKey('board-${r.place}-$key'),
+      onTap: !r.nameHidden && blurred
+          ? () => setState(() => _revealed.add(key))
+          : null,
+      leading: CircleAvatar(
+        radius: 14,
+        backgroundColor: medal,
+        foregroundColor: medal == null ? null : Colors.white,
+        child: Text('${r.place}'),
+      ),
+      title: blurred
+          ? ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: ExcludeSemantics(child: name),
+            )
+          : name,
+      subtitle: Text(
+        [
+          if (!blurred && r.groupName != null) r.groupName!,
+          _improved ? improvementBoardLine(r) : attendanceBoardLine(r),
+        ].join(' · '),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Text(
+        _improved ? formatPoints(r.points) : formatPercent(r.percent),
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}

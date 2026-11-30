@@ -87,6 +87,15 @@ void main() {
       expect(meet.swims[3].stroke, 'fly');
     });
 
+    test('reads seed times (none for NT or a one-time layout)', () {
+      expect(meet.swims.map((s) => s.seedCs).toList(), [
+        17700,
+        18100,
+        5500,
+        4993,
+      ]);
+    });
+
     test('nothing left out, course known', () {
       expect(meet.skippedEvents, isEmpty);
       expect(meet.needsCourse, isFalse);
@@ -100,6 +109,10 @@ void main() {
 
   group('side-by-side columns layout', () {
     final meet = parseHytekResults(_columns, today: DateTime(2026, 11, 28));
+
+    test('no seed column, no seed times', () {
+      expect(meet.swims.every((s) => s.seedCs == null), isTrue);
+    });
 
     test('date that reads both ways takes the latest past one', () {
       expect(meet.meetName, 'SCHOOLS MEET at SAMPLE');

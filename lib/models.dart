@@ -824,3 +824,51 @@ class RelayRecord {
         _ => stroke,
       }} Relay';
 }
+
+/// One line of a season leaderboard (season_attendance_leaderboard or
+/// season_improvement_leaderboard). While a coach has hidden the names,
+/// swimmers and parents get no [swimmerName], [swimmerId] or [groupName].
+class LeaderboardRow {
+  LeaderboardRow({
+    required this.place,
+    this.swimmerId,
+    this.swimmerName,
+    this.groupName,
+    this.onTime = 0,
+    this.counted = 0,
+    this.percent = 0,
+    this.points = 0,
+    this.meets = 0,
+    this.improvedSwims = 0,
+  });
+
+  factory LeaderboardRow.fromRow(Map<String, dynamic> row) => LeaderboardRow(
+    place: (row['place'] as num).toInt(),
+    swimmerId: row['swimmer_id'] as String?,
+    swimmerName: row['swimmer_name'] as String?,
+    groupName: row['group_name'] as String?,
+    onTime: (row['on_time'] as num?)?.toInt() ?? 0,
+    counted: (row['counted'] as num?)?.toInt() ?? 0,
+    percent: (row['percent'] as num?)?.toDouble() ?? 0,
+    points: (row['points'] as num?)?.toDouble() ?? 0,
+    meets: (row['meets'] as num?)?.toInt() ?? 0,
+    improvedSwims: (row['improved_swims'] as num?)?.toInt() ?? 0,
+  );
+
+  final int place;
+  final String? swimmerId;
+  final String? swimmerName;
+  final String? groupName;
+
+  // Attendance board.
+  final int onTime; // Present + Competition
+  final int counted; // marks that count (all but Excused)
+  final double percent;
+
+  // Most improved board.
+  final double points;
+  final int meets;
+  final int improvedSwims;
+
+  bool get nameHidden => swimmerName == null;
+}
