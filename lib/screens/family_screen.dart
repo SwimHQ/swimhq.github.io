@@ -471,7 +471,7 @@ class SwimmerDetails extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text('$whose attendance', style: title),
           ),
-          SwimmerAttendance(swimmerId: chosen.id, recent: 3),
+          SwimmerAttendance(swimmerId: chosen.id, recentDays: 3),
           const Divider(height: 32),
           // Upcoming events next to the club's birthdays on wide screens.
           // Parents only see their own children in the swimmer list, so

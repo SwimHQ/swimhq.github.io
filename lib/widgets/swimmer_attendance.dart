@@ -13,12 +13,13 @@ class SwimmerAttendance extends StatefulWidget {
     super.key,
     required this.swimmerId,
     this.showGroup = false,
-    this.recent = 10,
+    this.recentDays,
   });
   final String swimmerId;
 
-  /// How many of the latest sessions to list before "Show all".
-  final int recent;
+  /// List only the sessions from the last this many calendar days
+  /// (today counts as one) before "Show all". Null: the latest 10.
+  final int? recentDays;
 
   /// Coaches see which group each session was in. Families don't, so
   /// they can't read a swimmer's past group moves from the list.
@@ -75,7 +76,13 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
         final text = Theme.of(context).textTheme;
         final scheme = Theme.of(context).colorScheme;
         final summary = AttendanceSummary(records.map((r) => r.status));
-        final shown = _showAll ? records : records.take(widget.recent).toList();
+        final days = widget.recentDays;
+        final since = dateOnly().subtract(Duration(days: (days ?? 1) - 1));
+        final shown = _showAll
+            ? records
+            : days == null
+            ? records.take(10).toList()
+            : records.where((r) => !r.date.isBefore(since)).toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -123,6 +130,11 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                 'Excused sessions are not counted.',
               ),
             ),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text('No sessions in the last $days days.'),
+              ),
             for (final r in shown)
               ListTile(
                 dense: true,
