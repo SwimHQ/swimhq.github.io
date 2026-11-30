@@ -25,6 +25,11 @@ class _SignInScreenState extends State<SignInScreen> {
   final _password = TextEditingController();
   bool _creating = false;
   bool _busy = false;
+
+  /// Set after a sign-up that needs email confirmation: the address the
+  /// link went to. While set, the form is hidden and only the
+  /// "check your email" note shows.
+  String? _sentTo;
   late String? _message = widget.initialMessage;
 
   @override
@@ -59,9 +64,8 @@ class _SignInScreenState extends State<SignInScreen> {
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
         if (result.session == null) {
-          _message =
-              'Check your email and tap the link to confirm your '
-              'account, then sign in.';
+          _sentTo = _email.text.trim();
+          _password.clear();
         }
       } else {
         await auth.signInWithPassword(
@@ -77,8 +81,69 @@ class _SignInScreenState extends State<SignInScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  void _backToSignIn() => setState(() {
+    _sentTo = null;
+    _creating = false;
+    _message = null;
+  });
+
+  /// Shown instead of the form once the confirmation email is sent.
+  Widget _checkEmail(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: SwimHQLogo.stacked(height: 112)),
+        const SizedBox(height: 32),
+        Icon(
+          Icons.mark_email_unread_outlined,
+          size: 56,
+          color: theme.colorScheme.primary,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Check your email',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'We sent a link to $_sentTo. Tap it to confirm your account, '
+          'then sign in.',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          "Can't find it? Check your Spam folder.",
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.outline,
+          ),
+        ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: _backToSignIn,
+          child: const Text('Back to sign in'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_sentTo != null) {
+      return Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 380),
+              child: _checkEmail(context),
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
