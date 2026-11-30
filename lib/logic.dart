@@ -159,6 +159,43 @@ DateTime dateOnly([DateTime? d]) {
   return DateTime(x.year, x.month, x.day);
 }
 
+// ---------- Birthdays ----------
+
+/// One swimmer's next birthday: the day it falls on and the age they turn.
+typedef UpcomingBirthday = ({Swimmer swimmer, DateTime date, int turning});
+
+/// The day a birthday falls on in [year]. A 29 Feb birthday is kept on
+/// 28 Feb in years that have no 29 Feb.
+DateTime birthdayIn(DateTime birth, int year) {
+  if (birth.month == 2 && birth.day == 29) {
+    final leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    if (!leap) return DateTime(year, 2, 28);
+  }
+  return DateTime(year, birth.month, birth.day);
+}
+
+/// The next [count] birthdays from [today] (today counts), soonest first.
+/// Swimmers with a birthday on the same day are sorted A to Z by last
+/// name. Once this month runs out it carries on into the next months.
+List<UpcomingBirthday> upcomingBirthdays(
+  Iterable<Swimmer> swimmers, {
+  DateTime? today,
+  int count = 5,
+}) {
+  final day = dateOnly(today);
+  final list = <UpcomingBirthday>[];
+  for (final s in swimmers.where((s) => s.active)) {
+    var next = birthdayIn(s.birthDate, day.year);
+    if (next.isBefore(day)) next = birthdayIn(s.birthDate, day.year + 1);
+    list.add((swimmer: s, date: next, turning: next.year - s.birthDate.year));
+  }
+  list.sort((a, b) {
+    final byDate = a.date.compareTo(b.date);
+    return byDate != 0 ? byDate : compareSwimmers(a.swimmer, b.swimmer);
+  });
+  return list.take(count).toList();
+}
+
 // ---------- Attendance ----------
 
 /// The attendance marks, in the order the coach screen shows them, with

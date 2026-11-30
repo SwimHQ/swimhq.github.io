@@ -4,12 +4,15 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/swimmer_events.dart';
+import '../widgets/upcoming_birthdays.dart';
 
-/// The club's events and its active groups, for the coach screens.
+/// The club's events, its active groups and its active swimmers (for the
+/// birthdays card), for the coach screens.
 class _EventsData {
-  _EventsData(this.events, this.groups);
+  _EventsData(this.events, this.groups, this.swimmers);
   final List<ClubEvent> events;
   final List<Group> groups;
+  final List<Swimmer> swimmers;
 }
 
 /// The coach's Events tab: upcoming events (and recent past ones), with a
@@ -42,10 +45,22 @@ class _EventsTabState extends State<EventsTab> {
           .select()
           .eq('club_id', widget.club.clubId)
           .isFilter('archived_at', null),
+      db
+          .from('swimmers')
+          .select(swimmerColumns)
+          .eq('club_id', widget.club.clubId)
+          .eq('status', 'active'),
     ]);
-    return _EventsData([
-      for (final r in results[0]) ClubEvent.fromRow(r),
-    ]..sort(byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start)), sortGroups([for (final r in results[1]) Group.fromRow(r)]));
+    return _EventsData(
+      [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
+        byDayThenStart(
+          (e) => e.startDate.millisecondsSinceEpoch,
+          (e) => e.start,
+        ),
+      ),
+      sortGroups([for (final r in results[1]) Group.fromRow(r)]),
+      [for (final r in results[2]) Swimmer.fromRow(r)],
+    );
   }
 
   void _refresh() => setState(() => _data = _load());
@@ -106,6 +121,7 @@ class _EventsTabState extends State<EventsTab> {
                   ),
                 ),
               ),
+              UpcomingBirthdaysCard(swimmers: data.swimmers),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Text(
