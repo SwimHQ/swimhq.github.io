@@ -951,6 +951,59 @@ List<(SwimEvent, List<TeamBest>)> teamBestsByEvent(
   ].where((p) => p.$2.isNotEmpty).toList();
 }
 
+/// Team Rankings for relays: the fastest relays that today's team swam,
+/// for one course and gender, top 3 places per relay event. A relay
+/// counts only when every leg is a swimmer in [swimmers] (active swimmers
+/// now in the club), and each line-up of 4 shows once, at its best time.
+/// Tied times share a place: 1, 2, 2, 3. Grouped like [relaysByEvent].
+List<(String, List<RelayRecord>)> teamRelayRankings(
+  Iterable<RelayRecord> relays,
+  Iterable<Swimmer> swimmers, {
+  required String course,
+  required String gender,
+}) {
+  final byId = {for (final s in swimmers) s.id: s};
+  // The best swim of each line-up, per relay event.
+  final best = <String, RelayRecord>{};
+  for (final r in relays) {
+    if (r.course != course || r.gender != gender) continue;
+    if (r.swimmerIds.isEmpty ||
+        r.swimmerIds.any((id) => !byId.containsKey(id))) {
+      continue;
+    }
+    final key =
+        '${r.stroke} ${r.distance} ${([...r.swimmerIds]..sort()).join(',')}';
+    final b = best[key];
+    if (b == null ||
+        r.timeCs < b.timeCs ||
+        (r.timeCs == b.timeCs && r.date.isBefore(b.date))) {
+      best[key] = r;
+    }
+  }
+  final byEvent = <String, List<RelayRecord>>{};
+  for (final r in best.values) {
+    byEvent.putIfAbsent('${r.stroke} ${r.distance}', () => []).add(r);
+  }
+  final ranked = <RelayRecord>[];
+  for (final list in byEvent.values) {
+    list.sort((a, b) {
+      final byTime = a.timeCs.compareTo(b.timeCs);
+      return byTime != 0 ? byTime : a.date.compareTo(b.date);
+    });
+    var place = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (i == 0 || list[i].timeCs != list[i - 1].timeCs) place++;
+      if (place > 3) break;
+      ranked.add(
+        list[i].ranked(place, [
+          for (final id in list[i].swimmerIds) byId[id]!.fullName,
+        ]),
+      );
+    }
+  }
+  return relaysByEvent(ranked, course: course, gender: gender);
+}
+
 /// The next [count] training sessions after today (not cancelled),
 /// soonest first.
 List<SessionOverview> upcomingSessions(

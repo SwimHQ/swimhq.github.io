@@ -219,4 +219,92 @@ void main() {
     expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('100 Free'), findsOneWidget);
   });
+
+  test('relay Team Rankings: only today\'s swimmers, each line-up once', () {
+    final team = [
+      for (final id in ['a', 'b', 'c', 'd', 'e'])
+        swimmer(id, 'female', DateTime(2012, 1, 1)),
+    ];
+    RelayRecord relay(
+      String id,
+      int cs,
+      List<String?> legs, {
+      String stroke = 'free',
+      DateTime? date,
+    }) => RelayRecord.fromRelayRow({
+      'id': id,
+      'course': 'lcm',
+      'stroke': stroke,
+      'distance': 200,
+      'leg_distance': 50,
+      'gender': 'female',
+      'time_cs': cs,
+      'meet_name': 'Meet',
+      'swim_date': (date ?? DateTime(2026, 6, 1)).toIso8601String().substring(
+        0,
+        10,
+      ),
+      'relay_legs': [
+        for (final (i, id) in legs.indexed)
+          {'leg': i + 1, 'swimmer_id': id, 'printed_name': 'P$i'},
+      ],
+    });
+    final groups = teamRelayRankings(
+      [
+        relay('r1', 13000, ['a', 'b', 'c', 'd']),
+        relay('r2', 12500, ['d', 'c', 'b', 'a']), // same line-up, faster
+        relay('r3', 12900, ['a', 'b', 'c', 'e']),
+        relay('r4', 12900, ['e', 'b', 'c', 'd']), // tie
+        relay('r5', 12000, ['a', 'b', 'c', 'gone']), // left the club
+        relay('r6', 11900, ['a', 'b', 'c', null]), // not in the app
+        relay('r7', 13100, ['a', 'e', 'c', 'd']),
+        relay('r8', 13200, ['a', 'e', 'b', 'd']), // 4th place
+        relay('m1', 14000, ['a', 'b', 'c', 'd'], stroke: 'medley'),
+      ],
+      team,
+      course: 'lcm',
+      gender: 'female',
+    );
+    expect(groups.map((g) => g.$1), ['200 Free Relay', '200 Medley Relay']);
+    final free = groups.first.$2;
+    expect(free.map((r) => '${r.place} ${r.id}'), [
+      '1 r2',
+      '2 r3',
+      '2 r4',
+      '3 r7',
+    ]);
+    expect(free.first.swimmers, ['d X', 'c X', 'b X', 'a X']);
+  });
+
+  testWidgets('two cards sit side by side when wide, stacked on phones', (
+    tester,
+  ) async {
+    Future<void> show(double width) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: const SideBySide(
+                title: 'Relay events',
+                left: Text('Left'),
+                right: Text('Right'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(1000);
+    expect(
+      tester.getTopLeft(find.text('Left')).dy,
+      tester.getTopLeft(find.text('Right')).dy,
+    );
+    await show(380);
+    expect(
+      tester.getTopLeft(find.text('Right')).dy,
+      greaterThan(tester.getTopLeft(find.text('Left')).dy),
+    );
+  });
 }

@@ -223,11 +223,40 @@ class _TodayTabState extends State<TodayTab> {
               for (final s in todays)
                 SessionAttendanceTile(session: s, onTap: () => _open(s)),
               const Divider(height: 32),
-              // 2. Hall of Fame
-              TeamRecordsCard(club: widget.club, refreshCount: _refreshCount),
-              const Divider(height: 32),
-              // 3. Team Rankings
-              TeamBestsCard(club: widget.club, refreshCount: _refreshCount),
+              // 2. Hall of Fame and Team Rankings, side by side on wide
+              // screens: individual events, then relays
+              SideBySide(
+                title: 'Individual events',
+                left: TeamRecordsCard(
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+                right: TeamBestsCard(
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SideBySide(
+                title: 'Relay events',
+                left: RelayRecordsCard(
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+                right: RelayRankingsCard(
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+              ),
+              const SizedBox(height: 20),
+              // 3. Season leaderboards
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: LeaderboardsCard(
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+              ),
               const Divider(height: 32),
               // 4. Upcoming training
               heading('Upcoming training'),

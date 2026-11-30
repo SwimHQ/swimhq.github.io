@@ -228,10 +228,44 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   }
 
   Widget _line(LeaderboardRow r, bool namesHidden) {
-    final theme = Theme.of(context);
     final key = r.swimmerId ?? '';
-    // Coaches see names blurred while hidden, until they tap one.
-    final blurred = r.nameHidden || (namesHidden && !_revealed.contains(key));
+    return LeaderboardLine(
+      key: ValueKey('board-${r.place}-$key'),
+      row: r,
+      improved: _improved,
+      blurred: r.nameHidden || (namesHidden && !_revealed.contains(key)),
+      onReveal: () => setState(() => _revealed.add(key)),
+    );
+  }
+}
+
+/// One place on a leaderboard: medal, name (blurred while the names are
+/// hidden, tap to reveal), group, the counts and the score on the right.
+/// Used by the Leaderboards screen and the dashboard card.
+class LeaderboardLine extends StatelessWidget {
+  const LeaderboardLine({
+    super.key,
+    required this.row,
+    required this.improved,
+    required this.blurred,
+    this.onReveal,
+    this.dense = false,
+  });
+  final LeaderboardRow row;
+
+  /// true = most improved board; false = attendance board.
+  final bool improved;
+
+  /// Show the name blurred. Coaches can tap to reveal it with [onReveal];
+  /// swimmers and parents get no name at all while it is hidden.
+  final bool blurred;
+  final VoidCallback? onReveal;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = row;
+    final theme = Theme.of(context);
     final name = Text(
       r.swimmerName ?? 'Hidden name',
       maxLines: 1,
@@ -244,16 +278,16 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       _ => null,
     };
     return ListTile(
-      key: ValueKey('board-${r.place}-$key'),
-      onTap: !r.nameHidden && blurred
-          ? () => setState(() => _revealed.add(key))
-          : null,
+      dense: dense,
+      visualDensity: dense ? const VisualDensity(vertical: -4) : null,
+      onTap: !r.nameHidden && blurred ? onReveal : null,
       leading: CircleAvatar(
-        radius: 14,
+        radius: dense ? 12 : 14,
         backgroundColor: medal,
         foregroundColor: medal == null ? null : Colors.white,
         child: Text('${r.place}'),
       ),
+      minLeadingWidth: dense ? 24 : null,
       title: blurred
           ? ImageFiltered(
               imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
@@ -263,17 +297,19 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       subtitle: Text(
         [
           if (!blurred && r.groupName != null) r.groupName!,
-          _improved ? improvementBoardLine(r) : attendanceBoardLine(r),
+          improved ? improvementBoardLine(r) : attendanceBoardLine(r),
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Text(
-        _improved ? formatPoints(r.points) : formatPercent(r.percent),
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+        improved ? formatPoints(r.points) : formatPercent(r.percent),
+        style:
+            (dense ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)
+                ?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
       ),
     );
   }
