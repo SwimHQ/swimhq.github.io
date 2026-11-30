@@ -560,7 +560,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       result = Map<String, dynamic>.from(r as Map);
       // The seed times printed in the PDF, for Most improved. Also fills
       // them for times saved before. A failure here doesn't undo the
-      // upload: those times then use the swimmer's earlier best.
+      // upload: those times then score 0 until the PDF is uploaded again.
       final seeds = [
         for (final p in chosen)
           for (final s in p.swims)

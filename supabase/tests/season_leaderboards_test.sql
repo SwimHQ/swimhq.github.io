@@ -67,7 +67,9 @@ insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, 
   (tests.v('clubL'), tests.v('lfin'), 'lcm', 'free', 50, 4000, 'Old Meet', '2024-06-01', 'manual'),
   (tests.v('clubL'), tests.v('lfin'), 'lcm', 'free', 50, 3000, 'Meet X', '2025-03-01', 'import');
 
--- The coach's upload gives Cy's Meet X swim its seed time (31.00).
+-- The coach's upload gives the Meet X swims their seed times: Cy seeded
+-- 31.00; Ana's heats seeded 32.50, and her finals line shows her heats
+-- time (31.00) as its seed; Ben seeded 61.00.
 select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
 set role authenticated;
 select tests.eq('the coach saves seed times read from the PDF',
@@ -75,7 +77,13 @@ select tests.eq('the coach saves seed times read from the PDF',
     jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
                        'distance', 50, 'time_cs', 3000, 'seed_cs', 3100),
     jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
-                       'distance', 50, 'time_cs', 2999, 'seed_cs', 3100))), 1);
+                       'distance', 50, 'time_cs', 2999, 'seed_cs', 3100),
+    jsonb_build_object('swimmer_id', tests.v('lana'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3100, 'seed_cs', 3250),
+    jsonb_build_object('swimmer_id', tests.v('lana'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3050, 'seed_cs', 3100),
+    jsonb_build_object('swimmer_id', tests.v('lben'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 100, 'time_cs', 5400, 'seed_cs', 6100))), 4);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
 set role authenticated;
@@ -101,12 +109,12 @@ select tests.eq('1 of 1 isn''t ranked; Alumni (left out) and left swimmers aren'
 select tests.ok('group name shows',
   (select group_name from latt where swimmer_name = 'Ben Lee') = 'LGold');
 
--- Points = (seed - finals) in seconds / (distance / 100).
-select tests.ok('most improved: Ben 6.00 (60.00 to 54.00 in a 100), Ana 3.00 (no seed: her 32.00 best to 30.50 in a 50), Cy 2.00 (seed 31.00 to 30.00 in a 50)',
+-- Points = (seed - time) in seconds / (distance / 100), for every swim.
+select tests.ok('most improved: Ben 7.00 (61.00 to 54.00 in a 100), Ana 4.00 (heats 32.50 to 31.00 = 3, finals 31.00 to 30.50 = 1), Cy 2.00',
   (select array_agg(swimmer_name || ':' || place || ':' || points order by place) from limp)
-  = array['Ben Lee:1:6.00', 'Ana Lee:2:3.00', 'Cy Lee:3:2.00']);
-select tests.ok('Ana: 2 meets, 1 improved swim (heats + finals count once, slower and first swims earn 0)',
-  exists (select 1 from limp where swimmer_name = 'Ana Lee' and meets = 2 and improved_swims = 1));
+  = array['Ben Lee:1:7.00', 'Ana Lee:2:4.00', 'Cy Lee:3:2.00']);
+select tests.ok('Ana: 2 meets, 2 faster swims (no seed / NT and slower swims earn 0)',
+  exists (select 1 from limp where swimmer_name = 'Ana Lee' and meets = 2 and improved_swims = 2));
 select tests.eq('left swimmers not listed',
   (select count(*) from limp where swimmer_name = 'Fin Lee'), 0);
 select tests.eq('another season is empty',

@@ -14,12 +14,14 @@
 --          coefficient, rounded to 2 decimals. The coefficient is the
 --          distance / 100: 50m = 0.5, 100m = 1, 200m = 2, 400m = 4,
 --          800m = 8, 1500m = 15. Times are in seconds.
---          The seed time is read from the Hy-Tek results PDF. When a time
---          has no seed (typed in by hand, or uploaded before this update),
---          the swimmer's best time before that meet is used instead.
---          NT (no earlier time) or a slower swim earns 0. Heats and
---          finals at one meet count once (the faster swim). Only official
---          times (entered or uploaded by coaches) count.
+--          The seed time is read from the Hy-Tek results PDF (the first
+--          time column on the swimmer's line). No seed (NT, typed in by
+--          hand, or uploaded before this update) or a slower swim scores
+--          0; points are never taken away. Heats and finals both count:
+--          the heats swim earns seed - heats time, and the finals swim
+--          earns heats time - finals time (the finals line prints the
+--          heats time where the seed would be). Only official times
+--          (entered or uploaded by coaches) count.
 --   * Only current swimmers are listed. Swimmers in groups that are left
 --     out of attendance rankings (e.g. Alumni) aren't in the attendance
 --     board.
@@ -212,25 +214,9 @@ begin
        and r.source in ('manual', 'import')
        and sw.status = 'active'
   ),
-  -- Each swimmer's best in each event at each meet (heats and finals at
-  -- one meet count once).
-  meet_best as (
-    select swimmer_id, course, stroke, distance, meet_name, swim_date,
-           min(time_cs) as time_cs,
-           -- the seed is the slowest first column (a finals line may show
-           -- the prelim time there instead)
-           max(seed_cs) as seed_cs
-      from swims
-     group by swimmer_id, course, stroke, distance, meet_name, swim_date
-  ),
   season_swims as (
-    select m.*,
-           (select min(o.time_cs) from swims o
-             where o.swimmer_id = m.swimmer_id and o.course = m.course
-               and o.stroke = m.stroke and o.distance = m.distance
-               and o.swim_date < m.swim_date) as old_best
-      from meet_best m
-     where m.swim_date between make_date(p_year, 1, 1) and make_date(p_year, 12, 31)
+    select * from swims
+     where swim_date between make_date(p_year, 1, 1) and make_date(p_year, 12, 31)
   ),
   totals as (
     select swimmer_id,
@@ -238,9 +224,10 @@ begin
            count(distinct (meet_name, swim_date))::integer as meets,
            (count(*) filter (where event_points > 0))::integer as improved_swims
       from (
-        -- (seed - finals) in seconds / (distance / 100) = hundredths / distance
+        -- Every swim (heats and finals each): (seed - time) in seconds /
+        -- (distance / 100) = hundredths / distance. No seed or slower = 0.
         select x.*,
-               round(greatest(0, coalesce(x.seed_cs, x.old_best) - x.time_cs)::numeric
+               round(greatest(0, coalesce(x.seed_cs - x.time_cs, 0))::numeric
                      / x.distance, 2) as event_points
           from season_swims x
       ) p
