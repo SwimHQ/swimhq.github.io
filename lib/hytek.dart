@@ -24,6 +24,7 @@ class HytekSwim {
     this.birthDate,
     this.meetName,
     this.date,
+    this.seedCs,
   });
 
   /// As printed: "Dela Cruz, Maria Luisa" gives lastName "Dela Cruz" and
@@ -42,6 +43,10 @@ class HytekSwim {
   final String stroke; // free, back, breast, fly, im
   final int distance;
   final int timeCs;
+
+  /// The seed (entry) time printed before the time swum, when there is
+  /// one in the same course. Null for NT or when the report has none.
+  final int? seedCs;
 
   /// The event line as printed, e.g. "Event 12 Girls 11-12 100 LC Meter
   /// Butterfly", for showing the coach.
@@ -432,15 +437,33 @@ HytekSwim? _readRow(String line, _Event event) {
   // the entry/seed and prelim times).
   int? time;
   String? timeCourse;
+  // The first time-or-NT column, when there's more than one: the seed.
+  int? seed;
+  String? seedCourse;
+  var columns = 0;
   for (final t in rest) {
     String? c;
     final v = _readTime(t, (x) => c = x);
     if (v != null) {
+      if (columns == 0) {
+        seed = v;
+        seedCourse = c;
+      }
+      columns++;
       time = v;
       timeCourse = c;
+    } else if (t.toUpperCase() == 'NT') {
+      columns++;
     }
   }
   if (time == null || time <= 0) return null;
+  final course = event.course ?? timeCourse;
+  if (columns < 2 ||
+      seed == null ||
+      seed <= 0 ||
+      (seedCourse != null && course != null && seedCourse != course)) {
+    seed = null;
+  }
 
   final split = _splitName(name);
   if (split == null) return null;
@@ -450,11 +473,12 @@ HytekSwim? _readRow(String line, _Event event) {
     age: age,
     team: team,
     gender: event.gender,
-    course: event.course ?? timeCourse,
+    course: course,
     stroke: event.stroke,
     distance: event.distance,
     timeCs: time,
     eventTitle: event.title,
+    seedCs: seed,
   );
 }
 

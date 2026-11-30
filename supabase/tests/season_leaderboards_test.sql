@@ -67,6 +67,22 @@ insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, 
   (tests.v('clubL'), tests.v('lfin'), 'lcm', 'free', 50, 4000, 'Old Meet', '2024-06-01', 'manual'),
   (tests.v('clubL'), tests.v('lfin'), 'lcm', 'free', 50, 3000, 'Meet X', '2025-03-01', 'import');
 
+-- The coach's upload gives Cy's Meet X swim its seed time (31.00).
+select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
+set role authenticated;
+select tests.eq('the coach saves seed times read from the PDF',
+  public.set_seed_times(tests.v('clubL'), '2025-03-01', null, jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3000, 'seed_cs', 3100),
+    jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 2999, 'seed_cs', 3100))), 1);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
+set role authenticated;
+select tests.fails('a parent can''t save seed times',
+  format('select public.set_seed_times(%L, %L, null, %L)', tests.v('clubL'), '2025-03-01', '[]'));
+reset role;
+
 -- ===== A parent, names showing =====
 select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
 set role authenticated;
@@ -85,13 +101,14 @@ select tests.eq('1 of 1 isn''t ranked; Alumni (left out) and left swimmers aren'
 select tests.ok('group name shows',
   (select group_name from latt where swimmer_name = 'Ben Lee') = 'LGold');
 
-select tests.ok('most improved: Ben 10.00, then Ana 4.69 (Meet X final vs her 2024 best)',
+-- Points = (seed - finals) in seconds / (distance / 100).
+select tests.ok('most improved: Ben 6.00 (60.00 to 54.00 in a 100), Ana 3.00 (no seed: her 32.00 best to 30.50 in a 50), Cy 2.00 (seed 31.00 to 30.00 in a 50)',
   (select array_agg(swimmer_name || ':' || place || ':' || points order by place) from limp)
-  = array['Ben Lee:1:10.00', 'Ana Lee:2:4.69']);
+  = array['Ben Lee:1:6.00', 'Ana Lee:2:3.00', 'Cy Lee:3:2.00']);
 select tests.ok('Ana: 2 meets, 1 improved swim (heats + finals count once, slower and first swims earn 0)',
   exists (select 1 from limp where swimmer_name = 'Ana Lee' and meets = 2 and improved_swims = 1));
-select tests.eq('no improvement = not listed; left swimmers not listed',
-  (select count(*) from limp where swimmer_name in ('Cy Lee', 'Fin Lee')), 0);
+select tests.eq('left swimmers not listed',
+  (select count(*) from limp where swimmer_name = 'Fin Lee'), 0);
 select tests.eq('another season is empty',
   (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2023)), 0);
 
@@ -118,7 +135,7 @@ select tests.eq('swimmers get places and scores but no names, ids or groups',
     where swimmer_name is null and swimmer_id is null and group_name is null and percent is not null), 3);
 select tests.eq('same for most improved',
   (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2025)
-    where swimmer_name is null and swimmer_id is null), 2);
+    where swimmer_name is null and swimmer_id is null), 3);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
 set role authenticated;

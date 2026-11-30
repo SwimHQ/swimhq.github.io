@@ -9,11 +9,17 @@
 --          are left out. A swimmer needs at least half as many marked
 --          sessions as the middle swimmer to be ranked, so 1 of 1 = 100%
 --          doesn't top the list.
---       2. Most improved: improvement points from every meet swum this
---          season. At each meet, each event earns the percent of time
---          dropped from the swimmer's best before that meet. A slower
---          swim or a first swim of an event earns 0. Only official times
---          (entered or uploaded by coaches) count.
+--       2. Most improved (Miguel's rule): at every meet this season,
+--          each event earns (seed time - finals time) / event length
+--          coefficient, rounded to 2 decimals. The coefficient is the
+--          distance / 100: 50m = 0.5, 100m = 1, 200m = 2, 400m = 4,
+--          800m = 8, 1500m = 15. Times are in seconds.
+--          The seed time is read from the Hy-Tek results PDF. When a time
+--          has no seed (typed in by hand, or uploaded before this update),
+--          the swimmer's best time before that meet is used instead.
+--          NT (no earlier time) or a slower swim earns 0. Heats and
+--          finals at one meet count once (the faster swim). Only official
+--          times (entered or uploaded by coaches) count.
 --   * Only current swimmers are listed. Swimmers in groups that are left
 --     out of attendance rankings (e.g. Alumni) aren't in the attendance
 --     board.
@@ -24,6 +30,54 @@
 --
 -- Run this once in the Supabase SQL Editor. Running it again is safe.
 -- =====================================================================
+
+-- The seed (entry) time printed in the results, in hundredths. Empty when
+-- the results had none (NT) or the time was typed in by hand.
+alter table public.swim_results add column if not exists seed_cs integer
+  check (seed_cs is null or (seed_cs > 0 and seed_cs < 360000));
+
+-- After a Hy-Tek upload, the app saves the seed times it read. It also
+-- fills seeds for times saved before (uploading an old PDF again gives
+-- its seeds to the times already in the app). Seeds already saved stay.
+create or replace function public.set_seed_times(
+  p_club_id   uuid,
+  p_swim_date date,
+  p_end_date  date,
+  p_rows      jsonb
+)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  v_row jsonb;
+  v_count integer := 0;
+  v_n integer;
+begin
+  perform public.require_signed_in();
+  if not public.is_coach(p_club_id) then
+    raise exception 'Only coaches of this club can upload results.' using errcode = '42501';
+  end if;
+  if jsonb_typeof(coalesce(p_rows, '[]')) is distinct from 'array' then
+    return 0;
+  end if;
+  for v_row in select * from jsonb_array_elements(p_rows) loop
+    continue when coalesce((v_row->>'seed_cs')::integer, 0) <= 0
+              or (v_row->>'seed_cs')::integer >= 360000;
+    update public.swim_results r
+       set seed_cs = (v_row->>'seed_cs')::integer
+     where r.club_id = p_club_id
+       and r.swimmer_id = (v_row->>'swimmer_id')::uuid
+       and r.course::text = v_row->>'course'
+       and r.stroke::text = v_row->>'stroke'
+       and r.distance = (v_row->>'distance')::integer
+       and r.time_cs = (v_row->>'time_cs')::integer
+       and r.swim_date <= coalesce(p_end_date, p_swim_date)
+       and coalesce(r.end_date, r.swim_date) >= p_swim_date
+       and r.seed_cs is null;
+    get diagnostics v_n = row_count;
+    v_count := v_count + v_n;
+  end loop;
+  return v_count;
+end;
+$$;
 
 -- Whether names are hidden on the leaderboards. Only changed through
 -- set_leaderboard_names_hidden below.
@@ -131,7 +185,7 @@ returns table (
   swimmer_id    uuid,    -- empty while names are hidden (families only)
   swimmer_name  text,    -- empty while names are hidden (families only)
   group_name    text,    -- empty while names are hidden (families only)
-  points        numeric, -- total % dropped, 2 decimals
+  points        numeric, -- total improvement points, 2 decimals
   meets         integer, -- meets swum this season
   improved_swims integer -- events where they beat their old best
 )
@@ -150,7 +204,7 @@ begin
   with swims as (
     -- Official times only: swim_results holds only coach-entered and
     -- uploaded times (parents' unofficial times are kept elsewhere).
-    select r.swimmer_id, r.course, r.stroke, r.distance, r.time_cs,
+    select r.swimmer_id, r.course, r.stroke, r.distance, r.time_cs, r.seed_cs,
            r.meet_name, r.swim_date
       from public.swim_results r
       join public.swimmers sw on sw.id = r.swimmer_id and sw.club_id = r.club_id
@@ -161,7 +215,11 @@ begin
   -- Each swimmer's best in each event at each meet (heats and finals at
   -- one meet count once).
   meet_best as (
-    select swimmer_id, course, stroke, distance, meet_name, swim_date, min(time_cs) as time_cs
+    select swimmer_id, course, stroke, distance, meet_name, swim_date,
+           min(time_cs) as time_cs,
+           -- the seed is the slowest first column (a finals line may show
+           -- the prelim time there instead)
+           max(seed_cs) as seed_cs
       from swims
      group by swimmer_id, course, stroke, distance, meet_name, swim_date
   ),
@@ -176,11 +234,16 @@ begin
   ),
   totals as (
     select swimmer_id,
-           round(coalesce(sum(greatest(0, (old_best - time_cs) * 100.0 / old_best))
-                            filter (where old_best is not null), 0), 2) as points,
+           coalesce(sum(event_points), 0) as points,
            count(distinct (meet_name, swim_date))::integer as meets,
-           (count(*) filter (where time_cs < old_best))::integer as improved_swims
-      from season_swims
+           (count(*) filter (where event_points > 0))::integer as improved_swims
+      from (
+        -- (seed - finals) in seconds / (distance / 100) = hundredths / distance
+        select x.*,
+               round(greatest(0, coalesce(x.seed_cs, x.old_best) - x.time_cs)::numeric
+                     / x.distance, 2) as event_points
+          from season_swims x
+      ) p
      group by swimmer_id
   ),
   ranked as (
@@ -205,6 +268,8 @@ $$;
 -- ---------- Who may call what -----------------------------------------
 
 revoke execute on function public.leaderboard_shows_names(uuid) from public, anon, authenticated;
+revoke execute on function public.set_seed_times(uuid, date, date, jsonb) from public, anon;
+grant execute on function public.set_seed_times(uuid, date, date, jsonb) to authenticated;
 revoke execute on function public.set_leaderboard_names_hidden(uuid, boolean) from public, anon;
 revoke execute on function public.season_attendance_leaderboard(uuid, integer) from public, anon;
 revoke execute on function public.season_improvement_leaderboard(uuid, integer) from public, anon;

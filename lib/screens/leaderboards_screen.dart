@@ -153,12 +153,14 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                       child: Text(
                         _improved
-                            ? 'Points for every meet this season: in each '
-                                  'event, the percent of time dropped from '
-                                  'the swimmer\'s best before that meet '
-                                  '(e.g. 32.00 to 31.36 = 2 pts). Slower '
-                                  'swims and first swims of an event earn 0. '
-                                  'Only official times count.'
+                            ? 'Points for every meet this season: in each event, '
+                                  '(seed time - finals time) divided by the '
+                                  'event length (50m = 0.5, 100m = 1, '
+                                  '200m = 2, 400m = 4, 800m = 8, 1500m = 15). '
+                                  'E.g. 32.00 to 31.00 in a 50 = 2 pts. When '
+                                  'a time has no seed, the swimmer\'s best '
+                                  'before that meet is used. NT and slower '
+                                  'swims earn 0. Only official times count.'
                             : 'Season $_year (Jan 1 to Dec 31). Present and '
                                   'Competition count as on time; Late, '
                                   'Early-Up and Did not finish don\'t. '
