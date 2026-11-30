@@ -9,8 +9,11 @@ import '../widgets/common.dart';
 /// year of the swim), girls and boys apart, plus relay records.
 /// Everyone in the club sees them: coaches, swimmers and parents.
 class TeamRecordsScreen extends StatefulWidget {
-  const TeamRecordsScreen({super.key, required this.club});
+  const TeamRecordsScreen({super.key, required this.club, this.relays = false});
   final Membership club;
+
+  /// Open on the relays instead of the individual events.
+  final bool relays;
 
   @override
   State<TeamRecordsScreen> createState() => _TeamRecordsScreenState();
@@ -24,7 +27,7 @@ class _Records {
 
 class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   late Future<_Records> _records = _load();
-  bool _relays = false;
+  late bool _relays = widget.relays;
   String _gender = 'female';
   int? _age; // null = all-time
   String _course = 'lcm'; // phones only; wide screens show both

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../screens/leaderboards_screen.dart';
 import '../screens/team_bests_screen.dart';
 import '../screens/team_records_screen.dart';
 import 'common.dart';
@@ -97,8 +98,8 @@ class _SwipeEventsState extends State<SwipeEvents> {
                 _index = i;
                 _title = pages[i].$1;
               }),
-              itemBuilder: (context, i) => Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
+              itemBuilder: (context, i) => Card.filled(
+                margin: const EdgeInsets.symmetric(horizontal: 12),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Column(
@@ -178,29 +179,94 @@ Widget placeLine({
   ),
 );
 
-/// The section heading with a button to the full screen on the right.
-Widget _heading(BuildContext context, String title, VoidCallback onOpen) =>
+/// The card's heading, with a "See all" button to the full screen on the
+/// right when there is one.
+Widget _heading(BuildContext context, String title, VoidCallback? onOpen) =>
     Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+      padding: EdgeInsets.fromLTRB(16, onOpen == null ? 12 : 4, 8, 0),
       child: Row(
         children: [
           Expanded(
             child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
-          TextButton(onPressed: onOpen, child: const Text('See all')),
+          if (onOpen != null)
+            TextButton(onPressed: onOpen, child: const Text('See all')),
         ],
       ),
     );
 
+/// One dashboard card: an outlined box around a section.
+Widget _panel(List<Widget> children) => Card.outlined(
+  margin: EdgeInsets.zero,
+  clipBehavior: Clip.antiAlias,
+  child: Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  ),
+);
+
+/// Screens at least this wide show two cards next to each other.
+const sideBySideWidth = 760.0;
+
+/// A titled row of two dashboard cards: next to each other on wide
+/// screens, one above the other on phones.
+class SideBySide extends StatelessWidget {
+  const SideBySide({
+    super.key,
+    required this.title,
+    required this.left,
+    required this.right,
+  });
+  final String title;
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          LayoutBuilder(
+            builder: (context, box) => box.maxWidth >= sideBySideWidth
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: left),
+                      const SizedBox(width: 12),
+                      Expanded(child: right),
+                    ],
+                  )
+                : Column(children: [left, const SizedBox(height: 12), right]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 const _compact = VisualDensity(horizontal: -2, vertical: -3);
 
-/// LCM / SCM and Female / Male switches for the swipe cards.
+const _bothGenders = [('female', 'Female'), ('male', 'Male')];
+const _relayGenders = [..._bothGenders, ('mixed', 'Mixed')];
+
+/// LCM / SCM and Female / Male (/ Mixed) switches for the swipe cards,
+/// plus the age menu when there is one.
 Widget _switches({
   required String course,
   required ValueChanged<String> onCourse,
   required String gender,
   required ValueChanged<String> onGender,
-  required Widget age,
+  List<(String, String)> genders = _bothGenders,
+  Widget? age,
 }) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
   child: Wrap(
@@ -221,17 +287,21 @@ Widget _switches({
       SegmentedButton<String>(
         style: const ButtonStyle(visualDensity: _compact),
         showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: 'female', label: Text('Female')),
-          ButtonSegment(value: 'male', label: Text('Male')),
+        segments: [
+          for (final (value, label) in genders)
+            ButtonSegment(value: value, label: Text(label)),
         ],
         selected: {gender},
         onSelectionChanged: (s) => onGender(s.first),
       ),
-      age,
+      ?age,
     ],
   ),
 );
+
+/// A relay's swimmers for a swipe card line: "Ana Lee, Bea Cruz, ...".
+String _relayNames(RelayRecord r) =>
+    r.swimmers.isEmpty ? 'Relay team' : r.swimmers.join(', ');
 
 /// Hall of Fame on the dashboard: course, gender and age on top, then
 /// swipe through the events, each with its top 3.
@@ -268,85 +338,82 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _heading(
-          context,
-          'Hall of Fame',
-          () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => TeamRecordsScreen(club: widget.club),
-            ),
+    return _panel([
+      _heading(
+        context,
+        'Hall of Fame',
+        () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TeamRecordsScreen(club: widget.club),
           ),
         ),
-        FutureBuilder<List<TeamRecord>>(
-          future: _records,
-          builder: (context, snapshot) {
-            final records = snapshot.data;
-            if (records == null) {
-              return LoadState(
-                error: snapshot.error,
-                onRetry: () => setState(() => _records = _load()),
-              );
-            }
-            final ages = recordAges(records, _gender);
-            if (_age != null && !ages.contains(_age)) _age = null;
-            final pages = [
-              for (final (event, list) in recordsByEvent(
-                records,
-                course: _course,
-                gender: _gender,
-                age: _age,
-              ))
-                (
-                  event.label,
-                  [
-                    for (final r in list)
-                      placeLine(
-                        place: r.place,
-                        timeCs: r.timeCs,
-                        name: r.swimmerName,
-                        meet: r.meetName,
-                        date: r.date,
-                        endDate: r.endDate,
-                      ),
-                  ],
-                ),
-            ];
-            return Column(
-              children: [
-                _switches(
-                  course: _course,
-                  onCourse: (c) => setState(() => _course = c),
-                  gender: _gender,
-                  onGender: (g) => setState(() => _gender = g),
-                  age: DropdownMenu<int?>(
-                    key: ValueKey('age-$_gender-${ages.join(',')}'),
-                    width: 140,
-                    inputDecorationTheme: const InputDecorationTheme(
-                      isDense: true,
-                    ),
-                    label: const Text('Age'),
-                    initialSelection: _age,
-                    dropdownMenuEntries: [
-                      const DropdownMenuEntry(value: null, label: 'All-time'),
-                      for (final a in ages)
-                        DropdownMenuEntry(value: a, label: 'Age $a'),
-                    ],
-                    onSelected: (v) => setState(() => _age = v),
-                  ),
-                ),
-                SwipeEvents(
-                  pages: pages,
-                  empty: 'No ${_course.toUpperCase()} records here yet.',
-                ),
-              ],
+      ),
+      FutureBuilder<List<TeamRecord>>(
+        future: _records,
+        builder: (context, snapshot) {
+          final records = snapshot.data;
+          if (records == null) {
+            return LoadState(
+              error: snapshot.error,
+              onRetry: () => setState(() => _records = _load()),
             );
-          },
-        ),
-      ],
-    );
+          }
+          final ages = recordAges(records, _gender);
+          if (_age != null && !ages.contains(_age)) _age = null;
+          final pages = [
+            for (final (event, list) in recordsByEvent(
+              records,
+              course: _course,
+              gender: _gender,
+              age: _age,
+            ))
+              (
+                event.label,
+                [
+                  for (final r in list)
+                    placeLine(
+                      place: r.place,
+                      timeCs: r.timeCs,
+                      name: r.swimmerName,
+                      meet: r.meetName,
+                      date: r.date,
+                      endDate: r.endDate,
+                    ),
+                ],
+              ),
+          ];
+          return Column(
+            children: [
+              _switches(
+                course: _course,
+                onCourse: (c) => setState(() => _course = c),
+                gender: _gender,
+                onGender: (g) => setState(() => _gender = g),
+                age: DropdownMenu<int?>(
+                  key: ValueKey('age-$_gender-${ages.join(',')}'),
+                  width: 140,
+                  inputDecorationTheme: const InputDecorationTheme(
+                    isDense: true,
+                  ),
+                  label: const Text('Age'),
+                  initialSelection: _age,
+                  dropdownMenuEntries: [
+                    const DropdownMenuEntry(value: null, label: 'All-time'),
+                    for (final a in ages)
+                      DropdownMenuEntry(value: a, label: 'Age $a'),
+                  ],
+                  onSelected: (v) => setState(() => _age = v),
+                ),
+              ),
+              SwipeEvents(
+                pages: pages,
+                empty: 'No ${_course.toUpperCase()} records here yet.',
+              ),
+            ],
+          );
+        },
+      ),
+    ]);
   }
 }
 
@@ -401,84 +468,422 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _heading(
-          context,
-          'Team Rankings',
-          () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => TeamBestsScreen(club: widget.club),
-            ),
+    return _panel([
+      _heading(
+        context,
+        'Team Rankings',
+        () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => TeamBestsScreen(club: widget.club)),
+        ),
+      ),
+      FutureBuilder<_BestsData>(
+        future: _data,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          if (data == null) {
+            return LoadState(
+              error: snapshot.error,
+              onRetry: () => setState(() => _data = _load()),
+            );
+          }
+          final pages = [
+            for (final (event, list) in teamBestsByEvent(
+              data.results,
+              data.swimmers,
+              course: _course,
+              gender: _gender,
+              ageGroup: _ageGroup,
+            ))
+              (
+                event.label,
+                [
+                  for (final t in list)
+                    placeLine(
+                      place: t.place,
+                      timeCs: t.best.timeCs,
+                      name: t.swimmer.listName,
+                      meet: t.best.meetName,
+                      date: t.best.date,
+                      endDate: t.best.endDate,
+                    ),
+                ],
+              ),
+          ];
+          return Column(
+            children: [
+              _switches(
+                course: _course,
+                onCourse: (c) => setState(() => _course = c),
+                gender: _gender,
+                onGender: (g) => setState(() => _gender = g),
+                age: DropdownMenu<int?>(
+                  width: 140,
+                  inputDecorationTheme: const InputDecorationTheme(
+                    isDense: true,
+                  ),
+                  label: const Text('Age'),
+                  initialSelection: _ageGroup,
+                  dropdownMenuEntries: [
+                    const DropdownMenuEntry(value: null, label: 'All ages'),
+                    for (final (i, a) in ageGroups.indexed)
+                      DropdownMenuEntry(value: i, label: a.$1),
+                  ],
+                  onSelected: (v) => setState(() => _ageGroup = v),
+                ),
+              ),
+              SwipeEvents(
+                pages: pages,
+                empty:
+                    'No ${_course.toUpperCase()} times for these swimmers '
+                    'yet.',
+              ),
+            ],
+          );
+        },
+      ),
+    ]);
+  }
+}
+
+/// Hall of Fame relays on the dashboard: the club's 3 fastest relays ever
+/// in each relay event, for one course and Female / Male / Mixed.
+class RelayRecordsCard extends StatefulWidget {
+  const RelayRecordsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+  });
+  final Membership club;
+
+  /// Goes up when the dashboard is pulled down to refresh.
+  final int refreshCount;
+
+  @override
+  State<RelayRecordsCard> createState() => _RelayRecordsCardState();
+}
+
+class _RelayRecordsCardState extends State<RelayRecordsCard> {
+  late Future<List<RelayRecord>> _relays = _load();
+  String _course = 'lcm';
+  String _gender = 'female';
+
+  Future<List<RelayRecord>> _load() async {
+    final rows = await db.rpc(
+      'team_relay_records',
+      params: {'p_club_id': widget.club.clubId},
+    );
+    return [for (final r in rows as List) RelayRecord.fromRow(r)];
+  }
+
+  @override
+  void didUpdateWidget(RelayRecordsCard old) {
+    super.didUpdateWidget(old);
+    if (old.refreshCount != widget.refreshCount) _relays = _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _panel([
+      _heading(
+        context,
+        'Hall of Fame',
+        () => Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TeamRecordsScreen(club: widget.club, relays: true),
           ),
         ),
-        FutureBuilder<_BestsData>(
-          future: _data,
-          builder: (context, snapshot) {
-            final data = snapshot.data;
-            if (data == null) {
-              return LoadState(
-                error: snapshot.error,
-                onRetry: () => setState(() => _data = _load()),
-              );
-            }
-            final pages = [
-              for (final (event, list) in teamBestsByEvent(
-                data.results,
-                data.swimmers,
+      ),
+      FutureBuilder<List<RelayRecord>>(
+        future: _relays,
+        builder: (context, snapshot) {
+          final relays = snapshot.data;
+          if (relays == null) {
+            return LoadState(
+              error: snapshot.error,
+              onRetry: () => setState(() => _relays = _load()),
+            );
+          }
+          return Column(
+            children: [
+              _switches(
                 course: _course,
+                onCourse: (c) => setState(() => _course = c),
                 gender: _gender,
-                ageGroup: _ageGroup,
-              ))
-                (
-                  event.label,
-                  [
-                    for (final t in list)
-                      placeLine(
-                        place: t.place,
-                        timeCs: t.best.timeCs,
-                        name: t.swimmer.listName,
-                        meet: t.best.meetName,
-                        date: t.best.date,
-                        endDate: t.best.endDate,
-                      ),
-                  ],
+                onGender: (g) => setState(() => _gender = g),
+                genders: _relayGenders,
+              ),
+              SwipeEvents(
+                pages: _relayPages(
+                  relaysByEvent(relays, course: _course, gender: _gender),
                 ),
-            ];
-            return Column(
-              children: [
-                _switches(
-                  course: _course,
-                  onCourse: (c) => setState(() => _course = c),
-                  gender: _gender,
-                  onGender: (g) => setState(() => _gender = g),
-                  age: DropdownMenu<int?>(
-                    width: 140,
-                    inputDecorationTheme: const InputDecorationTheme(
-                      isDense: true,
-                    ),
-                    label: const Text('Age'),
-                    initialSelection: _ageGroup,
-                    dropdownMenuEntries: [
-                      const DropdownMenuEntry(value: null, label: 'All ages'),
-                      for (final (i, a) in ageGroups.indexed)
-                        DropdownMenuEntry(value: i, label: a.$1),
-                    ],
-                    onSelected: (v) => setState(() => _ageGroup = v),
+                empty: 'No ${_course.toUpperCase()} relays here yet.',
+              ),
+            ],
+          );
+        },
+      ),
+    ]);
+  }
+}
+
+/// Swipe pages for relay events: each relay's place, time and swimmers.
+List<SwipePage> _relayPages(List<(String, List<RelayRecord>)> groups) => [
+  for (final (label, list) in groups)
+    (
+      label,
+      [
+        for (final r in list)
+          placeLine(
+            place: r.place,
+            timeCs: r.timeCs,
+            name: _relayNames(r),
+            meet: r.meetName,
+            date: r.date,
+            endDate: r.endDate,
+          ),
+      ],
+    ),
+];
+
+class _RelayData {
+  _RelayData(this.relays, this.swimmers);
+  final List<RelayRecord> relays;
+  final List<Swimmer> swimmers; // active swimmers
+}
+
+/// Team Rankings relays on the dashboard: the fastest relays swum by
+/// swimmers who are all still in the club, top 3 per relay event.
+class RelayRankingsCard extends StatefulWidget {
+  const RelayRankingsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+  });
+  final Membership club;
+
+  /// Goes up when the dashboard is pulled down to refresh.
+  final int refreshCount;
+
+  @override
+  State<RelayRankingsCard> createState() => _RelayRankingsCardState();
+}
+
+class _RelayRankingsCardState extends State<RelayRankingsCard> {
+  late Future<_RelayData> _data = _load();
+  String _course = 'lcm';
+  String _gender = 'female';
+
+  Future<_RelayData> _load() async {
+    final rows = await Future.wait([
+      db
+          .from('relay_results')
+          .select(relayResultColumns)
+          .eq('club_id', widget.club.clubId),
+      db
+          .from('swimmers')
+          .select(swimmerColumns)
+          .eq('club_id', widget.club.clubId)
+          .eq('status', 'active'),
+    ]);
+    return _RelayData(
+      [for (final r in rows[0]) RelayRecord.fromRelayRow(r)],
+      [for (final r in rows[1]) Swimmer.fromRow(r)],
+    );
+  }
+
+  @override
+  void didUpdateWidget(RelayRankingsCard old) {
+    super.didUpdateWidget(old);
+    if (old.refreshCount != widget.refreshCount) _data = _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _panel([
+      _heading(context, 'Team Rankings', null),
+      FutureBuilder<_RelayData>(
+        future: _data,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          if (data == null) {
+            return LoadState(
+              error: snapshot.error,
+              onRetry: () => setState(() => _data = _load()),
+            );
+          }
+          return Column(
+            children: [
+              _switches(
+                course: _course,
+                onCourse: (c) => setState(() => _course = c),
+                gender: _gender,
+                onGender: (g) => setState(() => _gender = g),
+                genders: _relayGenders,
+              ),
+              SwipeEvents(
+                pages: _relayPages(
+                  teamRelayRankings(
+                    data.relays,
+                    data.swimmers,
+                    course: _course,
+                    gender: _gender,
                   ),
                 ),
-                SwipeEvents(
-                  pages: pages,
-                  empty:
-                      'No ${_course.toUpperCase()} times for these swimmers '
-                      'yet.',
-                ),
-              ],
-            );
-          },
-        ),
-      ],
+                empty:
+                    'No ${_course.toUpperCase()} relays by today\'s '
+                    'swimmers yet.',
+              ),
+            ],
+          );
+        },
+      ),
+    ]);
+  }
+}
+
+class _Boards {
+  _Boards(this.attendance, this.improvement, this.namesHidden);
+  final List<LeaderboardRow> attendance;
+  final List<LeaderboardRow> improvement;
+  final bool namesHidden;
+}
+
+/// The season leaderboards on the dashboard: the top 5 for on-time
+/// attendance or most improved this season. While a coach has hidden the
+/// names for the awards, they show blurred here too (tap to reveal).
+class LeaderboardsCard extends StatefulWidget {
+  const LeaderboardsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+  });
+  final Membership club;
+
+  /// Goes up when the dashboard is pulled down to refresh.
+  final int refreshCount;
+
+  @override
+  State<LeaderboardsCard> createState() => _LeaderboardsCardState();
+}
+
+class _LeaderboardsCardState extends State<LeaderboardsCard> {
+  late Future<_Boards> _boards = _load();
+  bool _improved = false; // false = attendance board
+  final Set<String> _revealed = {}; // names tapped open
+
+  static const _top = 5;
+
+  Future<_Boards> _load() async {
+    final params = {
+      'p_club_id': widget.club.clubId,
+      'p_year': DateTime.now().year,
+    };
+    final results = await Future.wait<dynamic>([
+      db.rpc('season_attendance_leaderboard', params: params),
+      db.rpc('season_improvement_leaderboard', params: params),
+      db
+          .from('clubs')
+          .select('leaderboard_names_hidden')
+          .eq('id', widget.club.clubId)
+          .maybeSingle(),
+    ]);
+    return _Boards(
+      [for (final r in results[0] as List) LeaderboardRow.fromRow(r)],
+      [for (final r in results[1] as List) LeaderboardRow.fromRow(r)],
+      (results[2] as Map?)?['leaderboard_names_hidden'] == true,
     );
+  }
+
+  @override
+  void didUpdateWidget(LeaderboardsCard old) {
+    super.didUpdateWidget(old);
+    if (old.refreshCount != widget.refreshCount) _boards = _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _panel([
+      _heading(
+        context,
+        'Leaderboards, season ${DateTime.now().year}',
+        () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => LeaderboardsScreen(club: widget.club),
+            ),
+          );
+          // The names may have been hidden or shown there.
+          if (mounted) setState(() => _boards = _load());
+        },
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        child: SegmentedButton<bool>(
+          style: const ButtonStyle(visualDensity: _compact),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: false, label: Text('Attendance')),
+            ButtonSegment(value: true, label: Text('Most improved')),
+          ],
+          selected: {_improved},
+          onSelectionChanged: (s) => setState(() => _improved = s.first),
+        ),
+      ),
+      FutureBuilder<_Boards>(
+        future: _boards,
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          if (data == null) {
+            return LoadState(
+              error: snapshot.error,
+              onRetry: () => setState(() => _boards = _load()),
+            );
+          }
+          final rows = _improved ? data.improvement : data.attendance;
+          if (rows.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Text(
+                _improved
+                    ? 'No faster swims at meets this season yet.'
+                    : 'No attendance marked this season yet.',
+              ),
+            );
+          }
+          return Column(
+            children: [
+              if (data.namesHidden)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.visibility_off_outlined, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Names hidden for the awards. Tap one to reveal it.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              for (final r in rows.take(_top))
+                LeaderboardLine(
+                  key: ValueKey('dash-board-${r.place}-${r.swimmerId}'),
+                  row: r,
+                  improved: _improved,
+                  dense: true,
+                  blurred:
+                      r.nameHidden ||
+                      (data.namesHidden && !_revealed.contains(r.swimmerId)),
+                  onReveal: () =>
+                      setState(() => _revealed.add(r.swimmerId ?? '')),
+                ),
+            ],
+          );
+        },
+      ),
+    ]);
   }
 }

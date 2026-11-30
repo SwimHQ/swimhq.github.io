@@ -781,6 +781,7 @@ class RelayRecord {
     required this.date,
     this.endDate,
     this.swimmers = const [],
+    this.swimmerIds = const [],
   });
 
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
@@ -813,6 +814,51 @@ class RelayRecord {
   /// The relay swimmers in order. Empty when the results didn't list them.
   final List<String> swimmers;
 
+  /// The app's swimmer id for each leg, in order (null for a swimmer who
+  /// isn't in the app). Only filled in by [RelayRecord.fromRelayRow].
+  final List<String?> swimmerIds;
+
+  /// One row read straight from relay_results, with its relay_legs
+  /// (see [relayResultColumns]). The place is 0 until it is ranked.
+  factory RelayRecord.fromRelayRow(Map<String, dynamic> row) {
+    final legs = [
+      for (final l in (row['relay_legs'] as List?) ?? const [])
+        l as Map<String, dynamic>,
+    ]..sort((a, b) => (a['leg'] as num).compareTo(b['leg'] as num));
+    return RelayRecord(
+      id: row['id'] as String? ?? '',
+      course: row['course'] as String,
+      stroke: row['stroke'] as String,
+      distance: (row['distance'] as num).toInt(),
+      legDistance: (row['leg_distance'] as num).toInt(),
+      gender: row['gender'] as String,
+      place: 0,
+      timeCs: (row['time_cs'] as num).toInt(),
+      meetName: row['meet_name'] as String? ?? '',
+      date: _date(row['swim_date'])!,
+      endDate: _date(row['end_date']),
+      swimmers: [for (final l in legs) l['printed_name'] as String? ?? ''],
+      swimmerIds: [for (final l in legs) l['swimmer_id'] as String?],
+    );
+  }
+
+  /// The same relay with another place and swimmer names.
+  RelayRecord ranked(int place, List<String> names) => RelayRecord(
+    id: id,
+    course: course,
+    stroke: stroke,
+    distance: distance,
+    legDistance: legDistance,
+    gender: gender,
+    place: place,
+    timeCs: timeCs,
+    meetName: meetName,
+    date: date,
+    endDate: endDate,
+    swimmers: names,
+    swimmerIds: swimmerIds,
+  );
+
   /// "200 Free Relay", "200 Medley Relay".
   String get label =>
       '$distance ${switch (stroke) {
@@ -824,6 +870,11 @@ class RelayRecord {
         _ => stroke,
       }} Relay';
 }
+
+/// The columns the dashboard reads from relay_results, with the legs.
+const relayResultColumns =
+    'id, course, stroke, distance, leg_distance, gender, time_cs, '
+    'meet_name, swim_date, end_date, relay_legs(leg, swimmer_id, printed_name)';
 
 /// One line of a season leaderboard (season_attendance_leaderboard or
 /// season_improvement_leaderboard). While a coach has hidden the names,
