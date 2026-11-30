@@ -105,6 +105,18 @@ const weekdayNames = [
   'Sunday',
 ];
 
+/// Orders things by day, then by start time (minutes after midnight), so
+/// each day reads morning to evening. Items with no start time (rest days)
+/// come first in their day.
+int Function(T, T) byDayThenStart<T>(
+  int Function(T) day,
+  int? Function(T) start,
+) => (a, b) {
+  final byDay = day(a).compareTo(day(b));
+  if (byDay != 0) return byDay;
+  return (start(a) ?? -1).compareTo(start(b) ?? -1);
+};
+
 /// "Mon", "Tue"... for weekday 1 to 7.
 String weekdayShort(int weekday) => weekdayNames[weekday - 1].substring(0, 3);
 
@@ -796,7 +808,7 @@ List<TeamBest> teamRanking(
       final byDate = a.best.date.compareTo(b.best.date);
       return byDate != 0
           ? byDate
-          : a.swimmer.fullName.compareTo(b.swimmer.fullName);
+          : compareSwimmers(a.swimmer, b.swimmer);
     });
   for (var i = 0; i < list.length; i++) {
     list[i].place = i > 0 && list[i].best.timeCs == list[i - 1].best.timeCs

@@ -470,18 +470,18 @@ class _GroupScreenState extends State<GroupScreen> {
                           ? _selected.add(s.id)
                           : _selected.remove(s.id),
                     ),
-                    title: Text(s.fullName),
+                    title: Text(s.listName),
                     subtitle: Text('Age ${ageOn(s.birthDate)}'),
                   )
                 : ListTile(
                     leading: CircleAvatar(
                       child: Text(
-                        s.firstName.isEmpty
+                        s.listName.isEmpty
                             ? '?'
-                            : s.firstName[0].toUpperCase(),
+                            : s.listName[0].toUpperCase(),
                       ),
                     ),
-                    title: Text(s.fullName),
+                    title: Text(s.listName),
                     subtitle: Text(
                       'Age ${ageOn(s.birthDate)}'
                       '${s.hasLogin ? '' : '  ·  no login yet'}',

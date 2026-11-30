@@ -22,6 +22,7 @@ class SwimmerFormResult {
 }
 
 /// Opens the "Add swimmer" form, or "Edit details" when [swimmer] is given.
+/// [canChangeGender] hides the Male/Female choice (parents' edit form).
 /// [groups] are the groups a new swimmer can start in. When adding,
 /// [firstName], [lastName], [gender] and [birthDate] fill the form in, and [note] is
 /// shown at the top (e.g. "Age 12 at the meet").
@@ -35,6 +36,7 @@ Future<SwimmerFormResult?> showSwimmerForm(
   String? gender,
   DateTime? birthDate,
   String? note,
+  bool canChangeGender = true,
 }) {
   return showDialog<SwimmerFormResult>(
     context: context,
@@ -47,6 +49,7 @@ Future<SwimmerFormResult?> showSwimmerForm(
       gender: gender,
       birthDate: birthDate,
       note: note,
+      canChangeGender: canChangeGender,
     ),
   );
 }
@@ -61,6 +64,7 @@ class _SwimmerForm extends StatefulWidget {
     this.gender,
     this.birthDate,
     this.note,
+    this.canChangeGender = true,
   });
   final Swimmer? swimmer;
   final List<Group> groups;
@@ -70,6 +74,9 @@ class _SwimmerForm extends StatefulWidget {
   final String? gender;
   final DateTime? birthDate;
   final String? note;
+
+  /// False for parents: they can fix the name and birthday only.
+  final bool canChangeGender;
 
   @override
   State<_SwimmerForm> createState() => _SwimmerFormState();
@@ -165,17 +172,19 @@ class _SwimmerFormState extends State<_SwimmerForm> {
                     : '${formatDate(_birth!)}  (age ${ageOn(_birth!)})',
               ),
             ),
-            const SizedBox(height: 16),
-            SegmentedButton<String>(
-              emptySelectionAllowed: true,
-              segments: const [
-                ButtonSegment(value: 'male', label: Text('Male')),
-                ButtonSegment(value: 'female', label: Text('Female')),
-              ],
-              selected: {?_gender},
-              onSelectionChanged: (s) =>
-                  setState(() => _gender = s.isEmpty ? null : s.first),
-            ),
+            if (widget.canChangeGender) ...[
+              const SizedBox(height: 16),
+              SegmentedButton<String>(
+                emptySelectionAllowed: true,
+                segments: const [
+                  ButtonSegment(value: 'male', label: Text('Male')),
+                  ButtonSegment(value: 'female', label: Text('Female')),
+                ],
+                selected: {?_gender},
+                onSelectionChanged: (s) =>
+                    setState(() => _gender = s.isEmpty ? null : s.first),
+              ),
+            ],
             if (_adding) ...[
               const SizedBox(height: 16),
               DropdownButtonFormField<String?>(

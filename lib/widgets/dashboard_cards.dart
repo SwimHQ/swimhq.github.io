@@ -438,7 +438,7 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
                       placeLine(
                         place: t.place,
                         timeCs: t.best.timeCs,
-                        name: t.swimmer.fullName,
+                        name: t.swimmer.listName,
                         meet: t.best.meetName,
                         date: t.best.date,
                         endDate: t.best.endDate,

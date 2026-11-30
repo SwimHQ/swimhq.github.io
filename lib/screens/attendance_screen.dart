@@ -39,7 +39,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       'session_roster',
       params: {'p_session_id': widget.session.sessionId},
     );
-    final roster = [for (final r in rows as List) RosterEntry.fromRow(r)];
+    final roster = [for (final r in rows as List) RosterEntry.fromRow(r)]
+      ..sort(
+        (a, b) => compareNames(a.firstName, a.lastName, b.firstName, b.lastName),
+      );
     _marks
       ..clear()
       ..addAll({
@@ -367,7 +370,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             children: [
               Expanded(
                 child: Text(
-                  e.fullName,
+                  e.listName,
                   style: Theme.of(context).textTheme.titleSmall,
                   overflow: TextOverflow.ellipsis,
                 ),

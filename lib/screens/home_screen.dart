@@ -5,6 +5,7 @@ import '../brand/swimhq_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
+import '../widgets/my_profile_card.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'family_screen.dart';
@@ -206,7 +207,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = _db.auth.currentUser;
     return Scaffold(
       appBar: AppBar(
         title: const SwimHQLogo.horizontal(height: 30),
@@ -228,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text('Signed in as ${user?.email ?? ''}'),
+            const MyProfileCard(),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _pending,
               builder: (context, snapshot) {
