@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
+import 'package:swimbase/screens/today_tab.dart';
 import 'package:swimbase/widgets/dashboard_cards.dart';
 
 Swimmer swimmer(String id, String gender, DateTime birth) => Swimmer(
@@ -124,6 +125,67 @@ void main() {
     ], now: now);
     expect(groups.map((g) => '${g.$1} ${g.$2.length}'), ['Gold 2', 'Bronze 1']);
     expect(groups.first.$2.first.date.day, 28);
+  });
+
+  test('switch group: same day plus not taken, newest day, morning first', () {
+    final now = DateTime(2026, 11, 29, 20);
+    final current = session('Gold', 3, DateTime(2026, 11, 28), 960);
+    final groups = switchGroupChoices(
+      [
+        current,
+        session('Gold', 3, DateTime(2026, 11, 28), 360), // same day, AM
+        session('Gold', 3, DateTime(2026, 11, 26), 960), // not taken
+        session('Gold', 3, DateTime(2026, 11, 25), 960, marked: 5), // taken
+        session(
+          'Silver',
+          2,
+          DateTime(2026, 11, 28),
+          960,
+          marked: 5,
+        ), // same day
+        session('Bronze', 1, DateTime(2026, 11, 28), 960, cancelled: true),
+        session('Bronze', 1, DateTime(2026, 11, 29), 960), // not taken
+      ],
+      current,
+      now: now,
+    );
+    expect(groups.map((g) => g.$1), ['Gold', 'Silver', 'Bronze']);
+    expect(groups[0].$2.map((s) => '${s.date.day} ${s.start}'), [
+      '28 360',
+      '28 960',
+      '26 960',
+    ]);
+    expect(groups[2].$2.single.date.day, 29);
+  });
+
+  testWidgets('attendance reminder groups start closed', (tester) async {
+    final opened = <SessionOverview>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: [
+              ReminderGroupTile(
+                group: 'Gold',
+                sessions: [
+                  session('Gold', 3, DateTime(2026, 11, 28), 960),
+                  session('Gold', 3, DateTime(2026, 11, 26), 960),
+                ],
+                onOpen: opened.add,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Gold'), findsOneWidget);
+    expect(find.textContaining('2 sessions not taken'), findsOneWidget);
+    expect(find.byType(SessionAttendanceTile), findsNothing);
+    await tester.tap(find.text('Gold'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SessionAttendanceTile), findsNWidgets(2));
+    await tester.tap(find.byType(SessionAttendanceTile).first);
+    expect(opened.single.date.day, 28);
   });
 
   testWidgets('swipe cards fit ties and move with the arrows', (tester) async {

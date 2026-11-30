@@ -4,6 +4,7 @@ import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'today_tab.dart' show SessionAttendanceTile, loadOverview;
 
 /// One swimmer's mark while the coach is editing it.
 class _Mark {
@@ -29,6 +30,9 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
+  /// The session on screen. The coach can switch to another group's
+  /// session from the title, so this can change.
+  late SessionOverview _session = widget.session;
   late Future<List<RosterEntry>> _roster = _load();
   final Map<String, _Mark> _marks = {};
   bool _changed = false;
@@ -37,11 +41,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Future<List<RosterEntry>> _load() async {
     final rows = await db.rpc(
       'session_roster',
-      params: {'p_session_id': widget.session.sessionId},
+      params: {'p_session_id': _session.sessionId},
     );
     final roster = [for (final r in rows as List) RosterEntry.fromRow(r)]
       ..sort(
-        (a, b) => compareNames(a.firstName, a.lastName, b.firstName, b.lastName),
+        (a, b) =>
+            compareNames(a.firstName, a.lastName, b.firstName, b.lastName),
       );
     _marks
       ..clear()
@@ -57,11 +62,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   bool get _canEdit =>
       widget.club.isCoach &&
-      !widget.session.cancelled &&
-      canMarkAttendance(
-        widget.session.date,
-        isHeadCoach: widget.club.isHeadCoach,
-      );
+      !_session.cancelled &&
+      canMarkAttendance(_session.date, isHeadCoach: widget.club.isHeadCoach);
 
   void _allPresent() => setState(() {
     for (final m in _marks.values) {
@@ -130,7 +132,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       () => db.rpc(
         'save_attendance',
         params: {
-          'p_session_id': widget.session.sessionId,
+          'p_session_id': _session.sessionId,
           'p_marks': [
             for (final e in roster)
               {
@@ -165,7 +167,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       context,
       () => db.rpc(
         'clear_attendance',
-        params: {'p_session_id': widget.session.sessionId},
+        params: {'p_session_id': _session.sessionId},
       ),
       done: 'Attendance cleared.',
     );
@@ -182,9 +184,38 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
+  /// Shows the other groups' sessions (same day, plus any not taken in the
+  /// last 7 days) and opens the one the coach picks, without going back.
+  Future<void> _switchGroup() async {
+    final today = dateOnly();
+    final day = dateOnly(_session.date);
+    final weekAgo = today.subtract(const Duration(days: 7));
+    final picked = await showModalBottomSheet<SessionOverview>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _SwitchGroupSheet(
+        current: _session,
+        sessions: loadOverview(
+          widget.club.clubId,
+          day.isBefore(weekAgo) ? day : weekAgo,
+          day.isAfter(today) ? day : today,
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.sessionId == _session.sessionId) return;
+    if (!await _confirmLeave() || !mounted) return;
+    setState(() {
+      _session = picked;
+      _changed = false;
+      _roster = _load();
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final s = widget.session;
+    final s = _session;
     return PopScope(
       canPop: !_changed || !_canEdit,
       onPopInvokedWithResult: (didPop, _) async {
@@ -201,7 +232,28 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           final roster = snapshot.data;
           return Scaffold(
             appBar: AppBar(
-              title: Text('${s.groupName}  ·  ${formatDayShort(s.date)}'),
+              title: Tooltip(
+                message: 'Switch group',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: _switchGroup,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${s.groupName}  ·  ${formatDayShort(s.date)}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const Icon(Icons.arrow_drop_down),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               actions: [
                 if (_canEdit && s.isMarked)
                   PopupMenuButton<String>(
@@ -237,7 +289,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _body(List<RosterEntry> roster) {
-    final s = widget.session;
+    final s = _session;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final summary = AttendanceSummary(
@@ -431,6 +483,87 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ),
           const Divider(height: 1),
         ],
+      ),
+    );
+  }
+}
+
+/// The list behind "Switch group": every group's sessions on the same day,
+/// plus sessions still needing attendance. Tap one to open it.
+class _SwitchGroupSheet extends StatelessWidget {
+  const _SwitchGroupSheet({required this.current, required this.sessions});
+  final SessionOverview current;
+  final Future<List<SessionOverview>> sessions;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.8,
+        ),
+        child: FutureBuilder<List<SessionOverview>>(
+          future: sessions,
+          builder: (context, snapshot) {
+            final all = snapshot.data;
+            if (all == null) {
+              return SizedBox(
+                height: 160,
+                child: LoadState(error: snapshot.error),
+              );
+            }
+            final choices = switchGroupChoices(all, current);
+            return ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 16),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text('Switch group', style: text.titleMedium),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    'Sessions on ${formatDayShort(current.date)}, plus any '
+                    'not taken in the last 7 days.',
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (choices.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No other sessions to switch to.'),
+                  ),
+                for (final (group, list) in choices) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text(group, style: text.titleSmall),
+                  ),
+                  for (final s in list)
+                    s.sessionId == current.sessionId
+                        ? ListTile(
+                            leading: const Icon(Icons.check),
+                            title: Text(
+                              '${formatDayShort(s.date)}   '
+                              '${timeRange(s.start, s.end)}',
+                            ),
+                            subtitle: const Text('Open now'),
+                            enabled: false,
+                          )
+                        : SessionAttendanceTile(
+                            session: s,
+                            showDate: true,
+                            onTap: () => Navigator.pop(context, s),
+                          ),
+                ],
+              ],
+            );
+          },
+        ),
       ),
     );
   }
