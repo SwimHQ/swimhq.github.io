@@ -258,6 +258,131 @@ void main() {
     expect(onlyMasters.club.percent, isNull);
   });
 
+  test('swimmers with only a few marks are not ranked', () {
+    AttendanceCountRow row(String name, Map<String, int> counts) =>
+        AttendanceCountRow(
+          swimmerId: name,
+          swimmerName: name,
+          groupId: 'g',
+          groupName: 'g',
+          counts: counts,
+        );
+    final data = AttendanceDashboardData([
+      row('Yuri', {'present': 1}), // 1 of 1 = 100%, but only 1 mark
+      for (var i = 0; i < 6; i++) row('S$i', {'present': 10 + i, 'absent': 5}),
+    ]);
+    expect(data.minMarksToRank, 8); // middle swimmer has 17 marks
+    expect(data.highest().map((s) => s.name), ['S5', 'S4', 'S3']);
+    expect(data.lowest().map((s) => s.name), ['S0', 'S1', 'S2']);
+    // Still in See all.
+    expect(data.highestFirst.first.name, 'Yuri');
+  });
+
+  test('Late / Early-Up filter and breakdown', () {
+    AttendanceCountRow row(String name, Map<String, int> counts) =>
+        AttendanceCountRow(
+          swimmerId: name,
+          swimmerName: name,
+          groupId: 'g',
+          groupName: 'g',
+          counts: counts,
+        );
+    final data = AttendanceDashboardData([
+      row('Ana', {'present': 20, 'late': 3, 'early_up': 1, 'absent': 2}),
+      row('Ben', {'present': 10, 'early_up': 2}),
+      row('Cy', {'present': 10, 'late': 1}),
+      row('Dee', {'present': 10}),
+    ]);
+    List<String> names(String which) => [
+      for (final s in data.lateOrEarlyUp(which)) s.name,
+    ];
+    expect(names('both'), ['Ana', 'Ben', 'Cy']);
+    expect(names('late'), ['Ana', 'Cy']);
+    expect(names('early_up'), ['Ben', 'Ana']);
+    final ana = data.swimmers.firstWhere((s) => s.name == 'Ana').summary;
+    expect(marksBreakdown(ana), 'Present 20 · Late 3 · Early-Up 1 · Absent 2');
+    expect(trainedCount(ana), 24);
+    expect(
+      trainedLine(ana),
+      'Trained 24 of 26 · Late / Early-Up count as half',
+    );
+    expect(ana.percent, 85); // 22 of 26
+    final dee = data.swimmers.firstWhere((s) => s.name == 'Dee').summary;
+    expect(trainedLine(dee), 'Trained 10 of 10');
+  });
+
+  test('On time only: Late / Early-Up count as missed, counts unchanged', () {
+    AttendanceCountRow row(String name, Map<String, int> counts) =>
+        AttendanceCountRow(
+          swimmerId: name,
+          swimmerName: name,
+          groupId: 'g',
+          groupName: 'g',
+          counts: counts,
+        );
+    final rows = [
+      row('Ana', {'present': 6, 'late': 4}), // 80% all, 60% on time
+      row('Ben', {'present': 7, 'absent': 3}), // 70% both ways
+      row('Cy', {'present': 9, 'excused': 2, 'absent': 1}), // 90% both
+    ];
+    final all = AttendanceDashboardData(rows);
+    final onTime = AttendanceDashboardData(rows, onTimeOnly: true);
+    expect(all.highestFirst.map((s) => s.name), ['Cy', 'Ana', 'Ben']);
+    expect(onTime.highestFirst.map((s) => s.name), ['Cy', 'Ben', 'Ana']);
+    final ana = onTime.highestFirst.last.summary;
+    expect(ana.percent, 60);
+    expect(ana.count('late'), 4);
+    expect(trainedLine(ana), 'On time 6 of 10 · Trained 10');
+    expect(all.club.percent, 80); // 24 of 30
+    expect(onTime.club.percent, 73); // 22 of 30
+    expect(onTime.lateOrEarlyUp().map((s) => s.name), ['Ana']);
+  });
+
+  test('combine groups into one result', () {
+    AttendanceCountRow row(
+      String name,
+      String group,
+      Map<String, int> counts, {
+      bool leftOut = false,
+    }) => AttendanceCountRow(
+      swimmerId: name,
+      swimmerName: name,
+      groupId: group,
+      groupName: group,
+      groupLeftOut: leftOut,
+      counts: counts,
+    );
+    final rows = [
+      row('Ana', 'Seniors', {'present': 8, 'absent': 2}),
+      row('Ben', 'Juniors 2', {'present': 4, 'late': 2, 'absent': 4}),
+      row('Cy', 'Devs 1', {'present': 10}),
+      row('Old', 'Masters', {'present': 1, 'absent': 1}, leftOut: true),
+    ];
+    final both = AttendanceDashboardData(
+      rows,
+      groupIds: {'Seniors', 'Juniors 2'},
+    );
+    expect(both.club.percent, 65); // 13 of 20
+    expect(both.groups.map((g) => g.name), ['Juniors 2', 'Seniors']);
+    expect(both.highestFirst.map((s) => s.name), ['Ana', 'Ben']);
+    final onTime = AttendanceDashboardData(
+      rows,
+      onTimeOnly: true,
+      groupIds: {'Seniors', 'Juniors 2'},
+    );
+    expect(onTime.club.percent, 60); // 12 of 20
+    // A left-out group counts when picked on purpose.
+    expect(
+      AttendanceDashboardData(rows, groupIds: {'Masters'}).club.percent,
+      50,
+    );
+    // Empty = whole club (Masters left out).
+    expect(
+      AttendanceDashboardData(rows, groupIds: {}).club.percent,
+      77,
+    ); // 23 of 30
+  });
+
   test('dashboard ties go to whoever has more sessions marked', () {
     AttendanceCountRow row(String name, int present, int absent) =>
         AttendanceCountRow(

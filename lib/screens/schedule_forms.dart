@@ -511,7 +511,7 @@ class _SwimmerPickerState extends State<_SwimmerPicker> {
                             CheckboxListTile(
                               dense: true,
                               value: _ticked.contains(s.id),
-                              title: Text(s.fullName),
+                              title: Text(s.listName),
                               onChanged: (on) => setState(
                                 () => on == true
                                     ? _ticked.add(s.id)

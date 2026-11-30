@@ -114,7 +114,33 @@ class Swimmer {
   final bool active;
 
   String get fullName => '$firstName $lastName';
+
+  /// How swimmers show in lists: "Silang, Ramon Miguel".
+  String get listName => listNameOf(firstName, lastName);
 }
+
+/// "Last, First Middle", as swimmers show in every list.
+String listNameOf(String firstName, String lastName) {
+  final first = firstName.trim();
+  final last = lastName.trim();
+  if (last.isEmpty) return first;
+  if (first.isEmpty) return last;
+  return '$last, $first';
+}
+
+/// A to Z by last name, then by first (and middle) name.
+int compareNames(String aFirst, String aLast, String bFirst, String bLast) {
+  final byLast = aLast.trim().toLowerCase().compareTo(
+    bLast.trim().toLowerCase(),
+  );
+  return byLast != 0
+      ? byLast
+      : aFirst.trim().toLowerCase().compareTo(bFirst.trim().toLowerCase());
+}
+
+/// Sorts swimmers A to Z by last name.
+int compareSwimmers(Swimmer a, Swimmer b) =>
+    compareNames(a.firstName, a.lastName, b.firstName, b.lastName);
 
 /// The columns the screens read from the swimmers table.
 const swimmerColumns =
@@ -337,6 +363,9 @@ class RosterEntry {
   final String? markedBy;
 
   String get fullName => '$firstName $lastName';
+
+  /// How the swimmer shows on the list: "Silang, Ramon Miguel".
+  String get listName => listNameOf(firstName, lastName);
 }
 
 /// One session in the coach's attendance overview, with how many
@@ -425,8 +454,10 @@ class AttendanceCountRow {
   factory AttendanceCountRow.fromRow(Map<String, dynamic> row) =>
       AttendanceCountRow(
         swimmerId: row['swimmer_id'] as String,
-        swimmerName: '${row['first_name'] ?? ''} ${row['last_name'] ?? ''}'
-            .trim(),
+        swimmerName: listNameOf(
+          row['first_name'] as String? ?? '',
+          row['last_name'] as String? ?? '',
+        ),
         active: row['swimmer_status'] != 'left',
         currentGroupId: row['current_group_id'] as String?,
         currentGroupName: row['current_group_name'] as String?,

@@ -9,6 +9,7 @@ import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
+import 'swimmer_form.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
 
@@ -102,14 +103,18 @@ class _FamilyScreenState extends State<FamilyScreen> {
                         ChildCard(
                           key: ValueKey('card-${s.id}-$_version'),
                           swimmer: s,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => ChildProfileScreen(
-                                club: widget.club,
-                                swimmer: s,
-                              ),
-                            ),
-                          ),
+                          onTap: () => Navigator.of(context)
+                              .push(
+                                MaterialPageRoute(
+                                  builder: (_) => ChildProfileScreen(
+                                    club: widget.club,
+                                    swimmer: s,
+                                  ),
+                                ),
+                              )
+                              .then((_) {
+                                if (mounted) _refresh();
+                              }),
                         ),
                     ],
                   ),
@@ -137,16 +142,64 @@ class ChildProfileScreen extends StatefulWidget {
 
 class _ChildProfileScreenState extends State<ChildProfileScreen> {
   int _version = 0;
+  late Swimmer _swimmer = widget.swimmer;
+
+  /// Parents can fix their child's name and birthday (not gender). The
+  /// change is logged so the coaches can see it.
+  Future<void> _edit() async {
+    final s = _swimmer;
+    final form = await showSwimmerForm(
+      context,
+      swimmer: s,
+      canChangeGender: false,
+    );
+    if (form == null || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'update_child_details',
+        params: {
+          'p_swimmer_id': s.id,
+          'p_first_name': form.firstName,
+          'p_last_name': form.lastName,
+          'p_birth_date': dbDate(form.birthDate),
+        },
+      ),
+      done: 'Details saved.',
+    );
+    if (!ok || !mounted) return;
+    final row = await db
+        .from('swimmers')
+        .select('$swimmerColumns, status')
+        .eq('id', s.id)
+        .maybeSingle();
+    if (!mounted) return;
+    setState(() {
+      if (row != null) _swimmer = Swimmer.fromRow(row);
+      _version++;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final swimmer = _swimmer;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.swimmer.fullName)),
+      appBar: AppBar(
+        title: Text(swimmer.fullName),
+        actions: [
+          if (widget.club.role == 'parent' && swimmer.active)
+            TextButton.icon(
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Edit details'),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => setState(() => _version++),
         child: SwimmerDetails(
           key: ValueKey('child-$_version'),
-          swimmer: widget.swimmer,
+          swimmer: swimmer,
           club: widget.club,
           ownPage: false,
         ),
@@ -209,11 +262,12 @@ class _ChildCardState extends State<ChildCard> {
     ]);
     final schedule = [
       for (final r in results[0] as List) ScheduleEntry.fromRow(r),
-    ];
+    ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));
     final marks = [
       for (final r in results[1] as List) AttendanceRecord.fromRow(r),
     ];
-    final meets = [for (final r in results[2] as List) ClubEvent.fromRow(r)]
+    final meets = ([for (final r in results[2] as List) ClubEvent.fromRow(r)]
+          ..sort(byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start)))
         .where((e) => e.kind == 'meet');
     return _CardData(
       nextSession(schedule),

@@ -29,6 +29,11 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
           'swimmer_extra_sessions',
           params: {'p_swimmer_id': widget.swimmerId},
         ),
+      )..sort(
+        byDayThenStart(
+          (r) => (r['weekday'] as num).toInt(),
+          (r) => _minutes(r['start_time']),
+        ),
       );
 
   Future<void> _set(Map<String, dynamic> row, bool on) async {

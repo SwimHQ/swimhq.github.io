@@ -50,8 +50,8 @@ class _TimesTabState extends State<TimesTab> {
           .select(swimmerColumns)
           .eq('club_id', clubId)
           .eq('status', 'active')
-          .order('first_name')
-          .order('last_name'),
+          .order('last_name')
+          .order('first_name'),
       db
           .from('swim_results')
           .select(swimResultColumns)
@@ -75,7 +75,7 @@ class _TimesTabState extends State<TimesTab> {
           .limit(100),
     ]);
     return _TimesData(
-      [for (final r in results[0]) Swimmer.fromRow(r)],
+      [for (final r in results[0]) Swimmer.fromRow(r)]..sort(compareSwimmers),
       [for (final r in results[1]) SwimResult.fromRow(r)],
       results[2],
       [for (final r in results[3]) SwimResult.fromUnofficialRow(r)],
@@ -278,7 +278,7 @@ class _TimesTabState extends State<TimesTab> {
                 ListTile(
                   dense: true,
                   title: Text(
-                    '${data.swimmer(r.swimmerId)?.fullName ?? 'Swimmer who left'}'
+                    '${data.swimmer(r.swimmerId)?.listName ?? 'Swimmer who left'}'
                     '  ·  ${r.event.label} ${r.course.toUpperCase()}',
                   ),
                   subtitle: Text(
