@@ -93,6 +93,49 @@ class SessionAttendanceTile extends StatelessWidget {
   }
 }
 
+/// One group in the Attendance reminder: a closed dropdown showing the
+/// group and how many sessions are not taken. Tap it to see the sessions.
+class ReminderGroupTile extends StatelessWidget {
+  const ReminderGroupTile({
+    super.key,
+    required this.group,
+    required this.sessions,
+    required this.onOpen,
+  });
+  final String group;
+  final List<SessionOverview> sessions;
+  final void Function(SessionOverview) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = sessions.first;
+    final scheme = Theme.of(context).colorScheme;
+    final n = sessions.length;
+    // Sessions come newest first, so the last one is the oldest.
+    final oldest = sessions.last;
+    return ExpansionTile(
+      leading: LevelBadge(level: first.groupLevel, colour: first.groupColour),
+      title: Text(group),
+      subtitle: Text(
+        '$n ${n == 1 ? 'session' : 'sessions'} not taken'
+        '${n > 1 ? '  ·  oldest ${formatDayShort(oldest.date)}' : ''}',
+        style: TextStyle(color: scheme.error),
+      ),
+      shape: const Border(),
+      collapsedShape: const Border(),
+      childrenPadding: const EdgeInsets.only(left: 16),
+      children: [
+        for (final s in sessions)
+          SessionAttendanceTile(
+            session: s,
+            showDate: true,
+            onTap: () => onOpen(s),
+          ),
+      ],
+    );
+  }
+}
+
 /// The coach's home tab (Team Dashboard), in this order: today's
 /// training, Hall of Fame and Team Rankings (swipe through the events), the
 /// next training sessions, sessions still needing attendance (by group),
@@ -199,21 +242,14 @@ class _TodayTabState extends State<TodayTab> {
               // 5. Attendance reminder, by group
               heading('Attendance reminder ($needCount)'),
               if (needs.isEmpty) note('All caught up for the last 7 days.'),
-              for (final (group, list) in needs) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(
-                    '$group (${list.length})',
-                    style: text.titleSmall,
-                  ),
+              for (final (group, list) in needs)
+                ReminderGroupTile(
+                  // A new key after each refresh so groups start closed.
+                  key: ValueKey('${list.first.groupId}-$_refreshCount'),
+                  group: group,
+                  sessions: list,
+                  onOpen: _open,
                 ),
-                for (final s in list)
-                  SessionAttendanceTile(
-                    session: s,
-                    showDate: true,
-                    onTap: () => _open(s),
-                  ),
-              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Align(

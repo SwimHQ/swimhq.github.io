@@ -806,9 +806,7 @@ List<TeamBest> teamRanking(
       final byTime = a.best.timeCs.compareTo(b.best.timeCs);
       if (byTime != 0) return byTime;
       final byDate = a.best.date.compareTo(b.best.date);
-      return byDate != 0
-          ? byDate
-          : compareSwimmers(a.swimmer, b.swimmer);
+      return byDate != 0 ? byDate : compareSwimmers(a.swimmer, b.swimmer);
     });
   for (var i = 0; i < list.length; i++) {
     list[i].place = i > 0 && list[i].best.timeCs == list[i - 1].best.timeCs
@@ -989,6 +987,42 @@ List<(String, List<SessionOverview>)> needsAttendanceByGroup(
           ? byLevel
           : a.first.groupName.compareTo(b.first.groupName);
     });
+  return [for (final g in groups) (g.first.groupName, g)];
+}
+
+/// The sessions a coach can jump to from the take-attendance screen,
+/// grouped by training group (highest group first, then by name). Each
+/// group shows its sessions on the same day as [current], plus any session
+/// still needing attendance. Newest day first, morning first within a day.
+/// Cancelled sessions are left out. Groups with nothing to show are left out.
+List<(String, List<SessionOverview>)> switchGroupChoices(
+  Iterable<SessionOverview> sessions,
+  SessionOverview current, {
+  DateTime? now,
+}) {
+  final day = dateOnly(current.date);
+  final needIds = {
+    for (final s in needsAttendance(sessions, now: now)) s.sessionId,
+  };
+  final byGroup = <String, List<SessionOverview>>{};
+  for (final s in sessions) {
+    if (s.cancelled) continue;
+    if (dateOnly(s.date) != day && !needIds.contains(s.sessionId)) continue;
+    byGroup.putIfAbsent(s.groupId, () => []).add(s);
+  }
+  final groups = byGroup.values.toList()
+    ..sort((a, b) {
+      final byLevel = b.first.groupLevel.compareTo(a.first.groupLevel);
+      return byLevel != 0
+          ? byLevel
+          : a.first.groupName.compareTo(b.first.groupName);
+    });
+  // Days counted back from today, so newer days sort first.
+  int daysAgo(SessionOverview s) =>
+      dateOnly(now).difference(dateOnly(s.date)).inDays;
+  for (final g in groups) {
+    g.sort(byDayThenStart(daysAgo, (s) => s.start));
+  }
   return [for (final g in groups) (g.first.groupName, g)];
 }
 
