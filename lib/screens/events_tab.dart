@@ -45,7 +45,7 @@ class _EventsTabState extends State<EventsTab> {
     ]);
     return _EventsData([
       for (final r in results[0]) ClubEvent.fromRow(r),
-    ], sortGroups([for (final r in results[1]) Group.fromRow(r)]));
+    ]..sort(byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start)), sortGroups([for (final r in results[1]) Group.fromRow(r)]));
   }
 
   void _refresh() => setState(() => _data = _load());

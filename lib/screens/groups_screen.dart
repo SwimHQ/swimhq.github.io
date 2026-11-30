@@ -27,7 +27,7 @@ class ClubData {
     ]);
     return ClubData(
       [for (final r in results[0]) Group.fromRow(r)],
-      [for (final r in results[1]) Swimmer.fromRow(r)],
+      [for (final r in results[1]) Swimmer.fromRow(r)]..sort(compareSwimmers),
     );
   }
 

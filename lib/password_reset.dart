@@ -61,11 +61,23 @@ const expiredLinkMessage =
     'That reset link has expired or was already used. '
     'Tap "Forgot password?" to get a new one.';
 
+/// The shortest password allowed for new accounts and new passwords.
+/// Older, shorter passwords still sign in.
+const minPasswordLength = 8;
+
+/// Checks a password for a new account. Returns a message to show, or
+/// null when it's fine.
+String? checkPasswordStrength(String password) {
+  if (password.length < minPasswordLength) {
+    return 'Use at least $minPasswordLength characters.';
+  }
+  return null;
+}
+
 /// Checks a new password. Returns a message to show, or null when it's fine.
 String? checkNewPassword(String password, String repeat) {
-  if (password.length < 6) {
-    return 'Use at least 6 characters.';
-  }
+  final weak = checkPasswordStrength(password);
+  if (weak != null) return weak;
   if (password != repeat) {
     return "The two passwords don't match.";
   }

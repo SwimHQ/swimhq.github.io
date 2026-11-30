@@ -145,7 +145,10 @@ class _SwimmerEventsState extends State<SwimmerEvents> {
         'p_to': dbDate(from.add(const Duration(days: 183))),
       },
     );
-    return [for (final r in rows as List) ClubEvent.fromRow(r)];
+    // Soonest first.
+    return [for (final r in rows as List) ClubEvent.fromRow(r)]..sort(
+      byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start),
+    );
   }
 
   @override

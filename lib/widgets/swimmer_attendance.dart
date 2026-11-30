@@ -9,8 +9,16 @@ import 'common.dart';
 /// the count of each mark, and the most recent sessions. Families see
 /// this for themselves or their children; coaches also see their notes.
 class SwimmerAttendance extends StatefulWidget {
-  const SwimmerAttendance({super.key, required this.swimmerId});
+  const SwimmerAttendance({
+    super.key,
+    required this.swimmerId,
+    this.showGroup = false,
+  });
   final String swimmerId;
+
+  /// Coaches see which group each session was in. Families don't, so
+  /// they can't read a swimmer's past group moves from the list.
+  final bool showGroup;
 
   @override
   State<SwimmerAttendance> createState() => _SwimmerAttendanceState();
@@ -128,7 +136,8 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                     r.status == 'excused' && r.excuseReason != null
                         ? 'Excused (${excuseLabel(r.excuseReason!)})'
                         : attendanceLabel(r.status),
-                    r.groupName,
+                    if (widget.showGroup && r.groupName.isNotEmpty)
+                      r.groupName,
                     if (r.note != null) 'Note: ${r.note}',
                   ].join('  ·  '),
                 ),
