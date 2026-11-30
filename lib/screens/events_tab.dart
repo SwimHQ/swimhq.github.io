@@ -6,13 +6,14 @@ import '../widgets/common.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/upcoming_birthdays.dart';
 
-/// The club's events, its active groups and its active swimmers (for the
-/// birthdays card), for the coach screens.
+/// The club's events, its active groups, and its active swimmers and
+/// coaches' birthdays (for the birthdays card), for the coach screens.
 class _EventsData {
-  _EventsData(this.events, this.groups, this.swimmers);
+  _EventsData(this.events, this.groups, this.swimmers, this.coaches);
   final List<ClubEvent> events;
   final List<Group> groups;
   final List<Swimmer> swimmers;
+  final List<CoachBirthday> coaches;
 }
 
 /// The coach's Events tab: upcoming events (and recent past ones), with a
@@ -51,6 +52,7 @@ class _EventsTabState extends State<EventsTab> {
           .eq('club_id', widget.club.clubId)
           .eq('status', 'active'),
     ]);
+    final coaches = await _coachBirthdays();
     return _EventsData(
       [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
         byDayThenStart(
@@ -60,7 +62,39 @@ class _EventsTabState extends State<EventsTab> {
       ),
       sortGroups([for (final r in results[1]) Group.fromRow(r)]),
       [for (final r in results[2]) Swimmer.fromRow(r)],
+      coaches,
     );
+  }
+
+  /// The birthdays the club's coaches added under "My details". Empty if
+  /// the birthday update hasn't been run on the database yet, so the rest
+  /// of the tab still works.
+  Future<List<CoachBirthday>> _coachBirthdays() async {
+    try {
+      final members = await db
+          .from('club_members')
+          .select('user_id')
+          .eq('club_id', widget.club.clubId)
+          .inFilter('role', ['head_coach', 'assistant_coach']);
+      final ids = {for (final m in members) m['user_id'] as String}.toList();
+      if (ids.isEmpty) return [];
+      final people = await db
+          .from('profiles')
+          .select('full_name, email, birth_date')
+          .inFilter('id', ids)
+          .not('birth_date', 'is', null);
+      return [
+        for (final p in people)
+          (
+            name: (p['full_name'] as String?)?.trim().isNotEmpty == true
+                ? (p['full_name'] as String).trim()
+                : (p['email'] as String? ?? 'Coach'),
+            birthDate: DateTime.parse(p['birth_date'] as String),
+          ),
+      ];
+    } catch (_) {
+      return [];
+    }
   }
 
   void _refresh() => setState(() => _data = _load());
@@ -121,7 +155,10 @@ class _EventsTabState extends State<EventsTab> {
                   ),
                 ),
               ),
-              UpcomingBirthdaysCard(swimmers: data.swimmers),
+              UpcomingBirthdaysCard(
+                swimmers: data.swimmers,
+                coaches: data.coaches,
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                 child: Text(

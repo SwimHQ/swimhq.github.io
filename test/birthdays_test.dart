@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
+import 'package:swimbase/widgets/my_profile_card.dart';
 import 'package:swimbase/widgets/upcoming_birthdays.dart';
 
 Swimmer swimmer(
@@ -33,8 +34,8 @@ void main() {
   test('next 5 birthdays, soonest first, rolling into next months', () {
     final list = upcomingBirthdays(swimmers, today: today);
     expect(
-      [for (final b in list) b.swimmer.lastName],
-      ['Diaz', 'Bato', 'Cruz', 'Go', 'Uy'],
+      [for (final b in list) b.name],
+      ['Diaz, Cara', 'Bato, Dan', 'Cruz, Ana', 'Go, Eli', 'Uy, Fay'],
     );
     expect(list.first.turning, 11);
     expect(list.first.date, today);
@@ -47,6 +48,81 @@ void main() {
     final list = upcomingBirthdays([leap], today: today);
     expect(list.single.date, DateTime(2027, 2, 28));
     expect(list.single.turning, 15);
+  });
+
+  test('coaches\' birthdays mix in with the swimmers\'', () {
+    final list = upcomingBirthdays(
+      swimmers,
+      coaches: [(name: 'Miguel Ibazeta', birthDate: DateTime(1990, 12, 2))],
+      today: today,
+    );
+    expect(list[1].name, 'Miguel Ibazeta');
+    expect(list[1].coach, isTrue);
+    expect(list[1].date, DateTime(2026, 12, 2));
+    expect(list.length, 5);
+  });
+
+  testWidgets('card shows coaches with a Coach tag and no age', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UpcomingBirthdaysCard(
+            swimmers: swimmers,
+            coaches: [
+              (name: 'Miguel Ibazeta', birthDate: DateTime(1990, 12, 2)),
+            ],
+            today: today,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Miguel Ibazeta (Coach)'), findsOneWidget);
+    expect(find.text('Wed 2 Dec'), findsOneWidget);
+  });
+
+  testWidgets('My details asks coaches for an optional birthday', (
+    tester,
+  ) async {
+    ProfileEdit? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              saved = await showDialog<ProfileEdit>(
+                context: context,
+                builder: (_) => EditProfileDialog(
+                  name: 'Miguel',
+                  phone: '',
+                  askBirthday: true,
+                  birthDate: DateTime(1990, 12, 2),
+                ),
+              );
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Birthday  2 Dec 1990'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved?.birthDate, DateTime(1990, 12, 2));
+  });
+
+  testWidgets('My details has no birthday for parents and swimmers', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: EditProfileDialog(name: 'Pat', phone: ''),
+        ),
+      ),
+    );
+    expect(find.text('Add your birthday (optional)'), findsNothing);
   });
 
   testWidgets('card shows names last name first and the age they turn', (
