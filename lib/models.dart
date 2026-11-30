@@ -603,7 +603,8 @@ class ClubEvent {
 /// The columns the coach screens read for events.
 const eventColumns = '*, event_groups(group_id), rest_days(id)';
 
-/// One swim: a time a coach entered for a swimmer in one event.
+/// One swim: a time a coach entered for a swimmer in one event, or an
+/// unofficial time a parent typed in ([official] false).
 class SwimResult {
   SwimResult({
     required this.id,
@@ -617,6 +618,8 @@ class SwimResult {
     this.endDate,
     this.eventId,
     this.createdAt,
+    this.official = true,
+    this.enteredByName,
   });
 
   factory SwimResult.fromRow(Map<String, dynamic> row) => SwimResult(
@@ -651,7 +654,36 @@ class SwimResult {
 
   /// The event this swim was in, e.g. 100 Free.
   SwimEvent get event => SwimEvent(stroke, distance);
+
+  /// False for a time a parent typed in. Unofficial times never count
+  /// for personal bests, Team Rankings or the Hall of Fame.
+  final bool official;
+
+  /// For an unofficial time: the parent who typed it in.
+  final String? enteredByName;
+
+  /// A row of unofficial_times (a parent-entered time).
+  factory SwimResult.fromUnofficialRow(Map<String, dynamic> row) => SwimResult(
+    id: row['id'] as String,
+    swimmerId: row['swimmer_id'] as String,
+    course: row['course'] as String,
+    stroke: row['stroke'] as String,
+    distance: (row['distance'] as num).toInt(),
+    timeCs: (row['time_cs'] as num).toInt(),
+    meetName: row['meet_name'] as String? ?? '',
+    date: _date(row['swim_date'])!,
+    createdAt: row['created_at'] == null
+        ? null
+        : DateTime.parse(row['created_at'] as String).toLocal(),
+    official: false,
+    enteredByName: row['entered_by_name'] as String?,
+  );
 }
+
+/// The columns the screens read for parent-entered (unofficial) times.
+const unofficialTimeColumns =
+    'id, swimmer_id, course, stroke, distance, time_cs, meet_name, '
+    'swim_date, created_at, entered_by_name';
 
 /// The columns the screens read for swim times.
 const swimResultColumns =

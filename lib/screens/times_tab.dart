@@ -11,6 +11,8 @@ import 'time_form.dart';
 /// The coach's Times tab: add a time for any swimmer, open Team Rankings,
 /// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
 /// the times added most recently. The Hall of Fame has its own button.
+/// Times typed in by parents (unofficial) are listed for the coach to
+/// check and make official, or delete.
 class TimesTab extends StatefulWidget {
   const TimesTab({super.key, required this.club});
   final Membership club;
@@ -20,9 +22,10 @@ class TimesTab extends StatefulWidget {
 }
 
 class _TimesData {
-  _TimesData(this.swimmers, this.recent, this.uploads);
+  _TimesData(this.swimmers, this.recent, this.uploads, this.unofficial);
   final List<Swimmer> swimmers; // active swimmers, by name
   final List<SwimResult> recent; // newest first
+  final List<SwimResult> unofficial; // parent-entered, newest first
   final List<Map<String, dynamic>> uploads; // newest first
 
   Swimmer? swimmer(String id) {
@@ -64,11 +67,18 @@ class _TimesTabState extends State<TimesTab> {
           .eq('club_id', clubId)
           .order('created_at', ascending: false)
           .limit(5),
+      db
+          .from('unofficial_times')
+          .select(unofficialTimeColumns)
+          .eq('club_id', clubId)
+          .order('created_at', ascending: false)
+          .limit(100),
     ]);
     return _TimesData(
       [for (final r in results[0]) Swimmer.fromRow(r)]..sort(compareSwimmers),
       [for (final r in results[1]) SwimResult.fromRow(r)],
       results[2],
+      [for (final r in results[3]) SwimResult.fromUnofficialRow(r)],
     );
   }
 
@@ -207,6 +217,51 @@ class _TimesTabState extends State<TimesTab> {
                       onPressed: () => _undo(u),
                       child: const Text('Undo'),
                     ),
+                  ),
+              ],
+              if (data.unofficial.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Text(
+                    'Parent-entered times (${data.unofficial.length})',
+                    style: text.titleMedium,
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
+                  child: Text(
+                    'Unofficial until a coach makes them official. Tap one '
+                    'to check it.',
+                  ),
+                ),
+                for (final r in data.unofficial)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      '${data.swimmer(r.swimmerId)?.fullName ?? 'Swimmer who left'}'
+                      '  ·  ${r.event.label} ${r.course.toUpperCase()}',
+                    ),
+                    subtitle: Text(
+                      '${r.meetName}  ·  ${formatDate(r.date)}'
+                      '  ·  by ${r.enteredByName ?? 'a parent'}',
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const UnofficialTag(),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatSwimTime(r.timeCs),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    onTap: data.swimmer(r.swimmerId) == null
+                        ? null
+                        : () => _open(data, result: r),
                   ),
               ],
               Padding(
