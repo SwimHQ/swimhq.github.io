@@ -160,9 +160,9 @@ reset role;
 select set_config('request.jwt.claim.sub', tests.who('swim1')::text, false);
 set role authenticated;
 select tests.eq('swimmer sees teammates', (select count(*) from public.swimmers), 2);
-select tests.eq('swimmer sees their group history (own only)', (select count(*) from public.family_group_history), 2);
+select tests.fails('swimmer cannot read group move history',
+  'select count(*) from public.family_group_history');
 select tests.eq('swimmer cannot read the raw move table', (select count(*) from public.group_moves), 0);
-select tests.eq('coach''s reason is hidden from family', (select count(*) from public.family_group_history where reason is not null), 0);
 select tests.fails('swimmer cannot change their own group',
   format('update public.swimmers set current_group_id = %L where id = %L', tests.v('gold'), tests.v('ana')));
 update public.swimmers set first_name = 'X' where id = tests.v('ben');
@@ -177,7 +177,8 @@ reset role;
 select set_config('request.jwt.claim.sub', tests.who('par1')::text, false);
 set role authenticated;
 select tests.eq('parent sees only their own child', (select count(*) from public.swimmers), 1);
-select tests.eq('parent sees their child''s history', (select count(*) from public.family_group_history), 2);
+select tests.fails('parent cannot read their child''s move history',
+  'select count(*) from public.family_group_history');
 select tests.eq('parent cannot see invite codes', (select count(*) from public.invite_codes), 0);
 select tests.eq('parent cannot see the audit log', (select count(*) from public.audit_log), 0);
 reset role;
