@@ -7,8 +7,8 @@ import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
 import '../widgets/my_profile_card.dart';
 import 'club_screen.dart';
-import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'family_screen.dart';
+import 'school_screen.dart';
 
 /// A simple first home screen: shows your clubs and lets you register a
 /// club or enter an invite code. The real dashboards come in later phases.
@@ -41,6 +41,54 @@ class _HomeScreenState extends State<HomeScreen> {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  late Future<List<Map<String, dynamic>>> _schools = _loadSchools();
+
+  /// Schools you are an admin of.
+  Future<List<Map<String, dynamic>>> _loadSchools() async {
+    final rows = await _db
+        .from('school_admins')
+        .select('schools(id, name, status)')
+        .eq('user_id', _db.auth.currentUser!.id);
+    return [
+      for (final r in rows)
+        if (r['schools'] != null) Map<String, dynamic>.from(r['schools']),
+    ];
+  }
+
+  late Future<List<Map<String, dynamic>>> _pendingSchools =
+      _loadPendingSchools();
+
+  /// Schools waiting for approval (superadmin only).
+  Future<List<Map<String, dynamic>>> _loadPendingSchools() async {
+    final isAdmin = await _db.rpc('is_superadmin') == true;
+    if (!isAdmin) return [];
+    final rows = await _db
+        .from('schools')
+        .select('id, name, country, created_at, created_by')
+        .eq('status', 'pending')
+        .order('created_at');
+    final schools = List<Map<String, dynamic>>.from(rows);
+    await _addRegisteredBy(schools);
+    return schools;
+  }
+
+  /// Adds who registered each row (the superadmin can see every profile).
+  Future<void> _addRegisteredBy(List<Map<String, dynamic>> rows) async {
+    final ids = [
+      for (final c in rows)
+        if (c['created_by'] != null) c['created_by'] as String,
+    ];
+    if (ids.isEmpty) return;
+    final people = await _db
+        .from('profiles')
+        .select('id, full_name, email')
+        .inFilter('id', ids);
+    final byId = {for (final p in people) p['id']: p};
+    for (final c in rows) {
+      c['registered_by'] = byId[c['created_by']];
+    }
+  }
+
   late Future<List<Map<String, dynamic>>> _pending = _loadPending();
 
   /// Clubs waiting for approval. Only filled for the superadmin; everyone
@@ -54,27 +102,15 @@ class _HomeScreenState extends State<HomeScreen> {
         .eq('status', 'pending')
         .order('created_at');
     final clubs = List<Map<String, dynamic>>.from(rows);
-    // Who registered each club (the superadmin can see every profile).
-    final ids = [
-      for (final c in clubs)
-        if (c['created_by'] != null) c['created_by'] as String,
-    ];
-    if (ids.isNotEmpty) {
-      final people = await _db
-          .from('profiles')
-          .select('id, full_name, email')
-          .inFilter('id', ids);
-      final byId = {for (final p in people) p['id']: p};
-      for (final c in clubs) {
-        c['registered_by'] = byId[c['created_by']];
-      }
-    }
+    await _addRegisteredBy(clubs);
     return clubs;
   }
 
   void _refresh() => setState(() {
     _clubs = _loadClubs();
     _pending = _loadPending();
+    _schools = _loadSchools();
+    _pendingSchools = _loadPendingSchools();
   });
 
   Future<void> _approve(Map<String, dynamic> club) async {
@@ -102,6 +138,46 @@ class _HomeScreenState extends State<HomeScreen> {
     await _run(
       () => _db.rpc('approve_club', params: {'p_club_id': club['id']}),
       '${club['name']} approved.',
+    );
+  }
+
+  Future<void> _approveSchool(Map<String, dynamic> school) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Approve ${school['name']}?'),
+        content: const Text(
+          'The school goes live. Its admins can add clubs, and those '
+          'clubs go live straight away.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Approve'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await _run(
+      () => _db.rpc('approve_school', params: {'p_school_id': school['id']}),
+      '${school['name']} approved.',
+    );
+  }
+
+  void _openSchool(Map<String, dynamic> school) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SchoolScreen(
+          schoolId: school['id'] as String,
+          schoolName: school['name'] as String? ?? '',
+          schoolStatus: school['status'] as String? ?? 'pending',
+        ),
+      ),
     );
   }
 
@@ -150,50 +226,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _registerClub() async {
-    final name = TextEditingController();
-    final teams = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Register a club'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: 'Club Name'),
-              ),
-              const SizedBox(height: 12),
-              TeamNamesField(controller: teams),
-            ],
-          ),
+  /// Asks "club or school?" first, then the name.
+  Future<void> _register() async {
+    final kind = await askClubOrSchool(context);
+    if (kind == null || !mounted) return;
+    final school = kind == 'school';
+    final answer = await askNewClubOrSchool(context, school: school);
+    if (answer == null) return;
+    if (school) {
+      await _run(
+        () => _db.rpc('register_school', params: {'p_name': answer.name}),
+        'School registered. It will go live once it is approved.',
+      );
+    } else {
+      await _run(
+        () => _db.rpc(
+          'register_club',
+          params: {'p_name': answer.name, 'p_team_names': answer.teams},
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Register'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || name.text.trim().isEmpty) return;
-    await _run(
-      () => _db.rpc(
-        'register_club',
-        params: {
-          'p_name': name.text.trim(),
-          'p_team_names': splitTeamNames(teams.text),
-        },
-      ),
-      'Club registered. It will go live once it is approved.',
-    );
+        'Club registered. It will go live once it is approved.',
+      );
+    }
   }
 
   Future<void> _enterCode() async {
@@ -265,6 +318,76 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _pendingSchools,
+              builder: (context, snapshot) {
+                final pending = snapshot.data ?? const [];
+                if (pending.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    Text(
+                      'Schools waiting for your approval',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    for (final s in pending)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.account_balance),
+                          title: Text(s['name'] ?? ''),
+                          subtitle: Text(
+                            [
+                              s['country'] ?? '',
+                              if (s['registered_by'] != null)
+                                'by ${s['registered_by']['full_name'] ?? ''} '
+                                    '(${s['registered_by']['email'] ?? ''})',
+                            ].join('  ·  '),
+                          ),
+                          trailing: FilledButton(
+                            onPressed: () => _approveSchool(s),
+                            child: const Text('Approve'),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _schools,
+              builder: (context, snapshot) {
+                final schools = snapshot.data ?? const [];
+                if (schools.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    Text(
+                      'Your schools',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    for (final s in schools)
+                      Card(
+                        child: ListTile(
+                          onTap: () => _openSchool(s),
+                          leading: const Icon(Icons.account_balance),
+                          title: Text(s['name'] ?? ''),
+                          subtitle: const Text('School admin'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (s['status'] == 'pending')
+                                const Chip(label: Text('Waiting for approval')),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
             const SizedBox(height: 16),
             Text('Your clubs', style: Theme.of(context).textTheme.titleLarge),
             FutureBuilder<List<Map<String, dynamic>>>(
@@ -295,7 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       'You are not in a club yet. Enter the code '
-                      'your coach gave you, or register your club.',
+                      'your coach gave you, or register your club or school.',
                     ),
                   );
                 }
@@ -331,7 +454,7 @@ class _HomeScreenState extends State<HomeScreen> {
               label: const Text('Enter an invite code'),
             ),
             // Only coaches, and brand-new accounts not in any club yet, see
-            // "Register a club". Swimmers and parents don't need it.
+            // "Register a club or school". Swimmers and parents don't.
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _clubs,
               builder: (context, snapshot) {
@@ -348,9 +471,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: OutlinedButton.icon(
-                    onPressed: _registerClub,
+                    onPressed: _register,
                     icon: const Icon(Icons.add_business),
-                    label: const Text('Register a club (head coaches)'),
+                    label: const Text('Register a club or school'),
                   ),
                 );
               },
