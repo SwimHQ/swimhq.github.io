@@ -5,6 +5,7 @@ import '../brand/swimhq_logo.dart';
 import '../config.dart';
 import '../password_reset.dart';
 import 'password_screens.dart';
+import '../widgets/password_field.dart';
 
 /// Email and password sign-in, with a switch to create an account.
 /// Google and Apple sign-in come in a later phase.
@@ -105,7 +106,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     autofillHints: const [AutofillHints.email],
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  PasswordField(
                     controller: _password,
                     decoration: InputDecoration(
                       labelText: 'Password',
