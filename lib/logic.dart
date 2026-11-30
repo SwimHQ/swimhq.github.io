@@ -161,8 +161,17 @@ DateTime dateOnly([DateTime? d]) {
 
 // ---------- Birthdays ----------
 
-/// One swimmer's next birthday: the day it falls on and the age they turn.
-typedef UpcomingBirthday = ({Swimmer swimmer, DateTime date, int turning});
+/// A coach's name and birthday, from their profile.
+typedef CoachBirthday = ({String name, DateTime birthDate});
+
+/// Someone's next birthday: their name as it shows in lists, whether they
+/// are a coach, the day it falls on and the age they turn.
+typedef UpcomingBirthday = ({
+  String name,
+  bool coach,
+  DateTime date,
+  int turning,
+});
 
 /// The day a birthday falls on in [year]. A 29 Feb birthday is kept on
 /// 28 Feb in years that have no 29 Feb.
@@ -174,24 +183,40 @@ DateTime birthdayIn(DateTime birth, int year) {
   return DateTime(year, birth.month, birth.day);
 }
 
-/// The next [count] birthdays from [today] (today counts), soonest first.
-/// Swimmers with a birthday on the same day are sorted A to Z by last
-/// name. Once this month runs out it carries on into the next months.
+/// The next [count] birthdays of the club's swimmers and [coaches] from
+/// [today] (today counts), soonest first. People with a birthday on the
+/// same day are sorted A to Z. Once this month runs out it carries on into
+/// the next months. Swimmers who left are skipped.
 List<UpcomingBirthday> upcomingBirthdays(
   Iterable<Swimmer> swimmers, {
+  Iterable<CoachBirthday> coaches = const [],
   DateTime? today,
   int count = 5,
 }) {
   final day = dateOnly(today);
   final list = <UpcomingBirthday>[];
+  void add(String name, bool coach, DateTime birth) {
+    var next = birthdayIn(birth, day.year);
+    if (next.isBefore(day)) next = birthdayIn(birth, day.year + 1);
+    list.add((
+      name: name,
+      coach: coach,
+      date: next,
+      turning: next.year - birth.year,
+    ));
+  }
+
   for (final s in swimmers.where((s) => s.active)) {
-    var next = birthdayIn(s.birthDate, day.year);
-    if (next.isBefore(day)) next = birthdayIn(s.birthDate, day.year + 1);
-    list.add((swimmer: s, date: next, turning: next.year - s.birthDate.year));
+    add(s.listName, false, s.birthDate);
+  }
+  for (final c in coaches) {
+    add(c.name, true, c.birthDate);
   }
   list.sort((a, b) {
     final byDate = a.date.compareTo(b.date);
-    return byDate != 0 ? byDate : compareSwimmers(a.swimmer, b.swimmer);
+    return byDate != 0
+        ? byDate
+        : a.name.toLowerCase().compareTo(b.name.toLowerCase());
   });
   return list.take(count).toList();
 }

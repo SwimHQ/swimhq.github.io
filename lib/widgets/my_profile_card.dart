@@ -1,11 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic.dart';
 import 'common.dart';
+
+/// The result of the "My details" dialog. [birthDate] is only used for
+/// coaches.
+typedef ProfileEdit = ({String name, String phone, DateTime? birthDate});
 
 /// "My details" on the home screen: the signed-in person's own name,
 /// email and phone, with an Edit button. Works the same for coaches,
-/// parents and swimmers. Only the name and phone can be changed here
-/// (the database allows nothing else).
+/// parents and swimmers. Coaches can also add their birthday, which shows
+/// in Upcoming birthdays on the Team Calendar tab. Only these can be
+/// changed here (the database allows nothing else).
 class MyProfileCard extends StatefulWidget {
   const MyProfileCard({super.key});
 
@@ -16,22 +22,51 @@ class MyProfileCard extends StatefulWidget {
 class _MyProfileCardState extends State<MyProfileCard> {
   late Future<Map<String, dynamic>?> _profile = _load();
 
+  /// The profile, plus 'is_coach' (coach in any club) and 'has_birthday'
+  /// (false until the birthday update is run on the database).
   Future<Map<String, dynamic>?> _load() async {
     final user = db.auth.currentUser;
     if (user == null) return null;
-    return await db
-        .from('profiles')
-        .select('full_name, email, phone')
-        .eq('id', user.id)
-        .maybeSingle();
+    final coachRows = await db
+        .from('club_members')
+        .select('id')
+        .eq('user_id', user.id)
+        .inFilter('role', ['head_coach', 'assistant_coach'])
+        .limit(1);
+    Map<String, dynamic>? p;
+    var hasBirthday = true;
+    try {
+      p = await db
+          .from('profiles')
+          .select('full_name, email, phone, birth_date')
+          .eq('id', user.id)
+          .maybeSingle();
+    } catch (_) {
+      hasBirthday = false;
+      p = await db
+          .from('profiles')
+          .select('full_name, email, phone')
+          .eq('id', user.id)
+          .maybeSingle();
+    }
+    if (p == null) return null;
+    return {
+      ...p,
+      'is_coach': (coachRows as List).isNotEmpty,
+      'has_birthday': hasBirthday,
+    };
   }
 
   Future<void> _edit(Map<String, dynamic> p) async {
-    final result = await showDialog<({String name, String phone})>(
+    final askBirthday = p['is_coach'] == true && p['has_birthday'] == true;
+    final birth = p['birth_date'] as String?;
+    final result = await showDialog<ProfileEdit>(
       context: context,
-      builder: (_) => _EditProfileDialog(
+      builder: (_) => EditProfileDialog(
         name: p['full_name'] as String? ?? '',
         phone: p['phone'] as String? ?? '',
+        askBirthday: askBirthday,
+        birthDate: birth == null ? null : DateTime.parse(birth),
       ),
     );
     if (result == null || !mounted) return;
@@ -42,6 +77,10 @@ class _MyProfileCardState extends State<MyProfileCard> {
           .update({
             'full_name': result.name,
             'phone': result.phone.isEmpty ? null : result.phone,
+            if (askBirthday)
+              'birth_date': result.birthDate == null
+                  ? null
+                  : dbDate(result.birthDate!),
           })
           .eq('id', db.auth.currentUser!.id),
       done: 'Your details are saved.',
@@ -58,12 +97,18 @@ class _MyProfileCardState extends State<MyProfileCard> {
         final p = snapshot.data;
         final name = (p?['full_name'] as String?)?.trim() ?? '';
         final phone = (p?['phone'] as String?)?.trim() ?? '';
+        final birth = p?['birth_date'] as String?;
         return Card(
           child: ListTile(
             leading: const Icon(Icons.account_circle_outlined),
             title: Text(name.isEmpty ? 'Add your name' : name),
             subtitle: Text(
-              [email, if (phone.isNotEmpty) phone].join('  ·  '),
+              [
+                email,
+                if (phone.isNotEmpty) phone,
+                if (birth != null)
+                  'Birthday ${formatDate(DateTime.parse(birth))}',
+              ].join('  ·  '),
             ),
             trailing: p == null
                 ? null
@@ -79,19 +124,44 @@ class _MyProfileCardState extends State<MyProfileCard> {
   }
 }
 
-class _EditProfileDialog extends StatefulWidget {
-  const _EditProfileDialog({required this.name, required this.phone});
+/// The "My details" dialog. Pops with a [ProfileEdit] when saved.
+class EditProfileDialog extends StatefulWidget {
+  const EditProfileDialog({
+    super.key,
+    required this.name,
+    required this.phone,
+    this.askBirthday = false,
+    this.birthDate,
+  });
   final String name;
   final String phone;
 
+  /// True for coaches: shows the optional birthday.
+  final bool askBirthday;
+  final DateTime? birthDate;
+
   @override
-  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+  State<EditProfileDialog> createState() => _EditProfileDialogState();
 }
 
-class _EditProfileDialogState extends State<_EditProfileDialog> {
+class _EditProfileDialogState extends State<EditProfileDialog> {
   late final _name = TextEditingController(text: widget.name);
   late final _phone = TextEditingController(text: widget.phone);
+  late DateTime? _birth = widget.birthDate;
   String? _error;
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birth ?? DateTime(now.year - 30, 1, 1),
+      firstDate: DateTime(now.year - 100),
+      lastDate: now,
+      initialEntryMode: DatePickerEntryMode.input,
+      helpText: 'Your birthday',
+    );
+    if (picked != null) setState(() => _birth = dateOnly(picked));
+  }
 
   @override
   void dispose() {
@@ -106,7 +176,11 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       setState(() => _error = 'Enter your name.');
       return;
     }
-    Navigator.pop(context, (name: name, phone: _phone.text.trim()));
+    Navigator.pop<ProfileEdit>(context, (
+      name: name,
+      phone: _phone.text.trim(),
+      birthDate: widget.askBirthday ? _birth : null,
+    ));
   }
 
   @override
@@ -133,9 +207,36 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                 hintText: 'e.g. 0917 123 4567',
               ),
             ),
+            if (widget.askBirthday) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _pickBirthday,
+                      icon: const Icon(Icons.cake_outlined, size: 18),
+                      label: Text(
+                        _birth == null
+                            ? 'Add your birthday (optional)'
+                            : 'Birthday  ${formatDate(_birth!)}',
+                      ),
+                    ),
+                  ),
+                  if (_birth != null)
+                    IconButton(
+                      tooltip: 'Remove birthday',
+                      onPressed: () => setState(() => _birth = null),
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             Text(
-              'Your coaches can see your name and number.',
+              widget.askBirthday
+                  ? 'Your club can see your name and number. Your birthday '
+                        'shows in Upcoming birthdays on the Team Calendar.'
+                  : 'Your coaches can see your name and number.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (_error != null) ...[
