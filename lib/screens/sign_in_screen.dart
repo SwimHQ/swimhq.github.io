@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
+import '../password_reset.dart';
 import 'password_screens.dart';
 
 /// Email and password sign-in, with a switch to create an account.
@@ -41,6 +42,14 @@ class _SignInScreenState extends State<SignInScreen> {
     final auth = Supabase.instance.client.auth;
     try {
       if (_creating) {
+        final weak = checkPasswordStrength(_password.text);
+        if (weak != null) {
+          setState(() {
+            _busy = false;
+            _message = weak;
+          });
+          return;
+        }
         final result = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
@@ -98,7 +107,12 @@ class _SignInScreenState extends State<SignInScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      helperText: _creating
+                          ? 'At least $minPasswordLength characters'
+                          : null,
+                    ),
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
                     onSubmitted: (_) => _busy ? null : _submit(),
