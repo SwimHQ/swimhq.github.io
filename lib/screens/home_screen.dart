@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -223,6 +224,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _refresh();
     } on PostgrestException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } on AuthException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -247,6 +250,15 @@ class _HomeScreenState extends State<HomeScreen> {
         'Club registered. It will go live once it is approved.',
       );
     }
+  }
+
+  /// For someone who picked parent or swimmer at sign-up by mistake.
+  Future<void> _switchToCoach() async {
+    await _run(
+      () =>
+          _db.auth.updateUser(UserAttributes(data: {'account_type': 'coach'})),
+      'Your account is now a coach account.',
+    );
   }
 
   Future<void> _enterCode() async {
@@ -414,11 +426,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 }
                 final rows = snapshot.data!;
                 if (rows.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
+                  final type =
+                      _db.auth.currentUser?.userMetadata?['account_type'];
+                  final family = type == 'parent' || type == 'swimmer';
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'You are not in a club yet. Enter the code '
-                      'your coach gave you, or register your club or school.',
+                      family
+                          ? 'You are not in a club yet. Enter the code '
+                                'your coach gave you.'
+                          : 'You are not in a club yet. Enter the code '
+                                'your coach gave you, or register your club '
+                                'or school.',
                     ),
                   );
                 }
@@ -453,29 +472,51 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.vpn_key),
               label: const Text('Enter an invite code'),
             ),
-            // Only coaches, and brand-new accounts not in any club yet, see
-            // "Register a club or school". Swimmers and parents don't.
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _clubs,
+            // "Register a club or school" is for coaches and school
+            // admins. People who signed up as a parent or swimmer never
+            // see it (they can switch to a coach account if that was a
+            // mistake).
+            FutureBuilder<List<List<Map<String, dynamic>>>>(
+              future: Future.wait([_clubs, _schools]),
               builder: (context, snapshot) {
-                final rows = snapshot.data;
-                final show =
-                    rows != null &&
-                    (rows.isEmpty ||
-                        rows.any(
-                          (r) =>
-                              r['role'] == 'head_coach' ||
-                              r['role'] == 'assistant_coach',
-                        ));
-                if (!show) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: OutlinedButton.icon(
-                    onPressed: _register,
-                    icon: const Icon(Icons.add_business),
-                    label: const Text('Register a club or school'),
+                final data = snapshot.data;
+                if (data == null) return const SizedBox.shrink();
+                final rows = data[0];
+                final type =
+                    _db.auth.currentUser?.userMetadata?['account_type']
+                        as String?;
+                final show = showRegisterClub(
+                  accountType: type,
+                  isCoachSomewhere: rows.any(
+                    (r) =>
+                        r['role'] == 'head_coach' ||
+                        r['role'] == 'assistant_coach',
                   ),
+                  isSchoolAdmin: data[1].isNotEmpty,
+                  inAnyClub: rows.isNotEmpty,
                 );
+                if (show) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: _register,
+                      icon: const Icon(Icons.add_business),
+                      label: const Text('Register a club or school'),
+                    ),
+                  );
+                }
+                if (rows.isEmpty && type != null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: TextButton(
+                      onPressed: _switchToCoach,
+                      child: const Text(
+                        'Are you a coach? Switch to a coach account',
+                      ),
+                    ),
+                  );
+                }
+                return const SizedBox.shrink();
               },
             ),
           ],

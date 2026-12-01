@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
 import '../password_reset.dart';
@@ -24,6 +25,9 @@ class _SignInScreenState extends State<SignInScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _creating = false;
+
+  /// Coach, parent or swimmer: asked when making an account.
+  String? _accountType;
   bool _busy = false;
 
   /// Set after a sign-up that needs email confirmation: the address the
@@ -48,6 +52,13 @@ class _SignInScreenState extends State<SignInScreen> {
     final auth = Supabase.instance.client.auth;
     try {
       if (_creating) {
+        if (_accountType == null) {
+          setState(() {
+            _busy = false;
+            _message = 'Choose whether you are a coach, a parent or a swimmer.';
+          });
+          return;
+        }
         final weak = checkPasswordStrength(_password.text);
         if (weak != null) {
           setState(() {
@@ -59,7 +70,7 @@ class _SignInScreenState extends State<SignInScreen> {
         final result = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          data: {'full_name': _name.text.trim()},
+          data: {'full_name': _name.text.trim(), 'account_type': _accountType},
           // On the website, the confirmation email links back here.
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
@@ -157,6 +168,24 @@ class _SignInScreenState extends State<SignInScreen> {
                   const Center(child: SwimHQLogo.stacked(height: 112)),
                   const SizedBox(height: 24),
                   if (_creating) ...[
+                    Text(
+                      'I am a',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: 8),
+                    SegmentedButton<String>(
+                      segments: [
+                        for (final e in accountTypes.entries)
+                          ButtonSegment(value: e.key, label: Text(e.value)),
+                      ],
+                      selected: {?_accountType},
+                      emptySelectionAllowed: true,
+                      onSelectionChanged: (picked) => setState(
+                        () =>
+                            _accountType = picked.isEmpty ? null : picked.first,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _name,
                       decoration: const InputDecoration(labelText: 'Full name'),
