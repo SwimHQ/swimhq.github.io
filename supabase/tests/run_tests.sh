@@ -29,6 +29,11 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000050_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000041_season_leaderboards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261130000051_coach_birthdays.sql
 $PSQL -d "$DB" -f supabase/migrations/20261130000052_meet_swimmers.sql
+$PSQL -d "$DB" -f supabase/migrations/20261201000051_school_dashboard.sql
+$PSQL -d "$DB" -f supabase/migrations/20261201000052_school_hall_of_fame.sql
+$PSQL -d "$DB" -f supabase/migrations/20261201000053_school_announcements.sql
+$PSQL -d "$DB" -f supabase/migrations/20261201000054_move_swimmer_between_clubs.sql
+$PSQL -d "$DB" -f supabase/migrations/20261201000055_school_branding.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

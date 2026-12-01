@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models.dart';
+import '../school_colour.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'school_coaches_screen.dart';
@@ -133,6 +134,43 @@ class SchoolScreen extends StatefulWidget {
 class _SchoolScreenState extends State<SchoolScreen> {
   final _db = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _clubs = _load();
+  String? _colour;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadColour();
+  }
+
+  Future<void> _loadColour() async {
+    try {
+      final row = await _db
+          .from('schools')
+          .select('brand_colour')
+          .eq('id', widget.schoolId)
+          .maybeSingle();
+      if (mounted) setState(() => _colour = row?['brand_colour'] as String?);
+    } catch (_) {
+      // The school colour update hasn't been run yet: use SwimHQ colours.
+    }
+  }
+
+  Future<void> _pickColour() async {
+    final picked = await pickSchoolColour(context, _colour);
+    if (picked == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _db
+          .from('schools')
+          .update({'brand_colour': picked.isEmpty ? null : picked})
+          .eq('id', widget.schoolId);
+      setState(() => _colour = picked.isEmpty ? null : picked);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not save the colour: $e')),
+      );
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final rows = await _db
@@ -293,10 +331,24 @@ class _SchoolScreenState extends State<SchoolScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: schoolTheme(Theme.of(context), parseHexColour(_colour)),
+    child: Builder(builder: _page),
+  );
+
+  Widget _page(BuildContext context) {
     final pending = widget.schoolStatus == 'pending';
     return Scaffold(
-      appBar: AppBar(title: Text(widget.schoolName)),
+      appBar: AppBar(
+        title: Text(widget.schoolName),
+        actions: [
+          IconButton(
+            tooltip: 'School colour',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: _pickColour,
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => setState(() => _clubs = _load()),
         child: ListView(
