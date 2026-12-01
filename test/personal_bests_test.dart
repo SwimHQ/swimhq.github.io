@@ -125,4 +125,18 @@ void main() {
     ]);
     expect(ranking.map((t) => t.place), [1, 2, 2, 3]);
   });
+
+  test('bests table: one row per event with LCM and SCM side by side', () {
+    final rows = bestsTable([
+      swim('a', 'free', 50, 2941, course: 'lcm'),
+      swim('b', 'free', 50, 2794),
+      swim('c', 'free', 50, 2850), // slower SCM swim
+      swim('d', 'im', 100, 7000), // SCM only
+      swim('e', 'back', 50, 3454, course: 'lcm'), // LCM only
+    ]);
+    expect(
+      rows.map((r) => '${r.$1.label} ${r.$2?.id ?? '-'} ${r.$3?.id ?? '-'}'),
+      ['50 Free a b', '50 Back e -', '100 IM - d'],
+    );
+  });
 }

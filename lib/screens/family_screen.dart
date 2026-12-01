@@ -4,15 +4,14 @@ import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
+import '../widgets/dashboard_cards.dart';
 import '../widgets/group_coaches.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
+import '../widgets/upcoming_birthdays.dart';
 import 'swimmer_form.dart';
-import 'team_bests_screen.dart';
-import 'leaderboards_screen.dart';
-import 'team_records_screen.dart';
 
 /// What a swimmer or parent sees when they open their club.
 ///
@@ -117,6 +116,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
                                 if (mounted) _refresh();
                               }),
                         ),
+                      const SizedBox(height: 20),
+                      ClubBoards(
+                        key: ValueKey('boards-$_version'),
+                        club: widget.club,
+                        showRankings: false,
+                      ),
                     ],
                   ),
           );
@@ -261,15 +266,21 @@ class _ChildCardState extends State<ChildCard> {
         },
       ),
     ]);
-    final schedule = [
-      for (final r in results[0] as List) ScheduleEntry.fromRow(r),
-    ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));
+    final schedule =
+        [for (final r in results[0] as List) ScheduleEntry.fromRow(r)]..sort(
+          byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start),
+        );
     final marks = [
       for (final r in results[1] as List) AttendanceRecord.fromRow(r),
     ];
-    final meets = ([for (final r in results[2] as List) ClubEvent.fromRow(r)]
-          ..sort(byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start)))
-        .where((e) => e.kind == 'meet');
+    final meets =
+        ([for (final r in results[2] as List) ClubEvent.fromRow(r)]..sort(
+              byDayThenStart(
+                (e) => e.startDate.millisecondsSinceEpoch,
+                (e) => e.start,
+              ),
+            ))
+            .where((e) => e.kind == 'meet');
     return _CardData(
       nextSession(schedule),
       AttendanceSummary(marks.map((m) => m.status)),
@@ -408,9 +419,10 @@ class _InfoRow extends StatelessWidget {
 }
 
 /// Everything about one swimmer: group and coaches, upcoming events,
-/// personal bests, Hall of Fame, next training and attendance. A swimmer
-/// sees this as their home page ([ownPage]); a parent sees it after
-/// tapping a child. Swimmers can also open Team Rankings; parents can't.
+/// next training, recent attendance, upcoming events (with the club's
+/// birthdays next to them) and personal bests. A swimmer sees this as
+/// their home page ([ownPage]), with the Hall of Fame, Team Rankings and
+/// Leaderboards cards; a parent sees it after tapping a child.
 class SwimmerDetails extends StatelessWidget {
   const SwimmerDetails({
     super.key,
@@ -451,56 +463,6 @@ class SwimmerDetails extends StatelessWidget {
           _GroupCard(clubId: club.clubId, groupId: chosen.currentGroupId),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('Upcoming events', style: title),
-          ),
-          SwimmerEvents(swimmerId: chosen.id, limit: 3),
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            child: Text('$whose personal bests', style: title),
-          ),
-          SwimmerBests(swimmer: chosen, club: club),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                // Team Rankings: swimmers only. Hall of Fame: parents too.
-                if (club.role == 'swimmer')
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => TeamBestsScreen(club: club),
-                      ),
-                    ),
-                    icon: const Icon(Icons.leaderboard_outlined),
-                    label: const Text('Team Rankings'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => TeamRecordsScreen(club: club),
-                    ),
-                  ),
-                  icon: const Icon(Icons.emoji_events_outlined),
-                  label: const Text('Hall of Fame'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => LeaderboardsScreen(club: club),
-                    ),
-                  ),
-                  icon: const Icon(Icons.military_tech_outlined),
-                  label: const Text('Leaderboards'),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text('$whose next training', style: title),
           ),
           SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
@@ -509,12 +471,52 @@ class SwimmerDetails extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: Text('$whose attendance', style: title),
           ),
-          SwimmerAttendance(swimmerId: chosen.id),
+          SwimmerAttendance(swimmerId: chosen.id, recentDays: 3),
+          const Divider(height: 32),
+          // Upcoming events next to the club's birthdays on wide screens.
+          // Parents only see their own children in the swimmer list, so
+          // birthdays are on the swimmer's own page only.
+          SideBySide(
+            left: _box(
+              context,
+              'Upcoming events',
+              SwimmerEvents(swimmerId: chosen.id, limit: 3),
+            ),
+            right: ownPage ? ClubBirthdays(clubId: club.clubId) : null,
+          ),
+          const Divider(height: 32),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: Text('$whose personal bests', style: title),
+          ),
+          SwimmerBests(swimmer: chosen, club: club),
+          // Swimmers: Hall of Fame, Team Rankings and Leaderboards
+          // cards on their home page. Parents see them on their home
+          // screen, under the children's cards.
+          if (ownPage) ...[const Divider(height: 32), ClubBoards(club: club)],
         ],
       ],
     );
   }
 }
+
+/// An outlined card with a heading, matching the birthdays card.
+Widget _box(BuildContext context, String heading, Widget child) => Card(
+  margin: EdgeInsets.zero,
+  child: Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Text(heading, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        child,
+      ],
+    ),
+  ),
+);
 
 /// The swimmer's current group and who is in charge of it, like
 /// "Seniors" / "Coaches in charge: Coach Miguel and Coach Jhazee".

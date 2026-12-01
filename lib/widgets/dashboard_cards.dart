@@ -214,15 +214,12 @@ const sideBySideWidth = 760.0;
 /// A titled row of two dashboard cards: next to each other on wide
 /// screens, one above the other on phones.
 class SideBySide extends StatelessWidget {
-  const SideBySide({
-    super.key,
-    required this.title,
-    required this.left,
-    required this.right,
-  });
-  final String title;
+  const SideBySide({super.key, this.title, required this.left, this.right});
+  final String? title;
   final Widget left;
-  final Widget right;
+
+  /// Nothing on the right: [left] takes the whole width.
+  final Widget? right;
 
   @override
   Widget build(BuildContext context) {
@@ -231,21 +228,27 @@ class SideBySide extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Text(
+                title!,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
           LayoutBuilder(
-            builder: (context, box) => box.maxWidth >= sideBySideWidth
+            builder: (context, box) => right == null
+                ? left
+                : box.maxWidth >= sideBySideWidth
                 ? Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: left),
                       const SizedBox(width: 12),
-                      Expanded(child: right),
+                      Expanded(child: right!),
                     ],
                   )
-                : Column(children: [left, const SizedBox(height: 12), right]),
+                : Column(children: [left, const SizedBox(height: 12), right!]),
           ),
         ],
       ),
@@ -306,8 +309,16 @@ String _relayNames(RelayRecord r) =>
 /// Hall of Fame on the dashboard: course, gender and age on top, then
 /// swipe through the events, each with its top 3.
 class TeamRecordsCard extends StatefulWidget {
-  const TeamRecordsCard({super.key, required this.club, this.refreshCount = 0});
+  const TeamRecordsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.title = 'Hall of Fame',
+  });
   final Membership club;
+
+  /// The card's heading.
+  final String title;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
@@ -341,7 +352,7 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
     return _panel([
       _heading(
         context,
-        'Hall of Fame',
+        widget.title,
         () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => TeamRecordsScreen(club: widget.club),
@@ -552,8 +563,12 @@ class RelayRecordsCard extends StatefulWidget {
     super.key,
     required this.club,
     this.refreshCount = 0,
+    this.title = 'Hall of Fame',
   });
   final Membership club;
+
+  /// The card's heading.
+  final String title;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
@@ -586,7 +601,7 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
     return _panel([
       _heading(
         context,
-        'Hall of Fame',
+        widget.title,
         () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => TeamRecordsScreen(club: widget.club, relays: true),
@@ -861,7 +876,10 @@ class _LeaderboardsCardState extends State<LeaderboardsCard> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Names hidden for the awards. Tap one to reveal it.',
+                          widget.club.isCoach
+                              ? 'Names hidden for the awards. Tap one to '
+                                    'reveal it.'
+                              : 'Names are hidden until the awards.',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
@@ -885,5 +903,67 @@ class _LeaderboardsCardState extends State<LeaderboardsCard> {
         },
       ),
     ]);
+  }
+}
+
+/// Hall of Fame, Team Rankings and the season leaderboards as dashboard
+/// cards, for the coaches' dashboard and the swimmer and parent home
+/// screens. Two rows (individual events, relay events), each with Hall of
+/// Fame next to Team Rankings, then Leaderboards. Parents don't see
+/// Team Rankings (only their own children's times), so they get one
+/// Hall of Fame row instead: individual events next to relays.
+class ClubBoards extends StatelessWidget {
+  const ClubBoards({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.showRankings = true,
+  });
+  final Membership club;
+
+  /// Goes up when the screen is pulled down to refresh.
+  final int refreshCount;
+
+  /// false for parents: no Team Rankings.
+  final bool showRankings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showRankings) ...[
+          SideBySide(
+            title: 'Individual events',
+            left: TeamRecordsCard(club: club, refreshCount: refreshCount),
+            right: TeamBestsCard(club: club, refreshCount: refreshCount),
+          ),
+          const SizedBox(height: 20),
+          SideBySide(
+            title: 'Relay events',
+            left: RelayRecordsCard(club: club, refreshCount: refreshCount),
+            right: RelayRankingsCard(club: club, refreshCount: refreshCount),
+          ),
+        ] else
+          SideBySide(
+            title: 'Hall of Fame',
+            left: TeamRecordsCard(
+              club: club,
+              refreshCount: refreshCount,
+              title: 'Individual events',
+            ),
+            right: RelayRecordsCard(
+              club: club,
+              refreshCount: refreshCount,
+              title: 'Relay events',
+            ),
+          ),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: LeaderboardsCard(club: club, refreshCount: refreshCount),
+        ),
+      ],
+    );
   }
 }

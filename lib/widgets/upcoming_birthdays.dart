@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import 'common.dart';
 
 /// A card listing the club's next birthdays, soonest first.
 class UpcomingBirthdaysCard extends StatelessWidget {
@@ -10,7 +11,11 @@ class UpcomingBirthdaysCard extends StatelessWidget {
     required this.swimmers,
     this.coaches = const [],
     this.today,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 8),
   });
+
+  /// Space around the card.
+  final EdgeInsetsGeometry margin;
 
   /// The club's swimmers. Swimmers who left are skipped.
   final List<Swimmer> swimmers;
@@ -27,7 +32,7 @@ class UpcomingBirthdaysCard extends StatelessWidget {
     final list = upcomingBirthdays(swimmers, coaches: coaches, today: day);
     final colors = Theme.of(context).colorScheme;
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: margin,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
@@ -64,6 +69,49 @@ class UpcomingBirthdaysCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The birthdays card for a swimmer's home page: loads the club's active
+/// swimmers (teammates can see each other) and shows the next ones.
+class ClubBirthdays extends StatefulWidget {
+  const ClubBirthdays({super.key, required this.clubId});
+  final String clubId;
+
+  @override
+  State<ClubBirthdays> createState() => _ClubBirthdaysState();
+}
+
+class _ClubBirthdaysState extends State<ClubBirthdays> {
+  late Future<List<Swimmer>> _swimmers = _load();
+
+  Future<List<Swimmer>> _load() async {
+    final rows = await db
+        .from('swimmers')
+        .select(swimmerColumns)
+        .eq('club_id', widget.clubId)
+        .eq('status', 'active');
+    return [for (final r in rows) Swimmer.fromRow(r)];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Swimmer>>(
+      future: _swimmers,
+      builder: (context, snapshot) {
+        final swimmers = snapshot.data;
+        if (swimmers == null) {
+          return LoadState(
+            error: snapshot.error,
+            onRetry: () => setState(() => _swimmers = _load()),
+          );
+        }
+        return UpcomingBirthdaysCard(
+          swimmers: swimmers,
+          margin: EdgeInsets.zero,
+        );
+      },
     );
   }
 }
