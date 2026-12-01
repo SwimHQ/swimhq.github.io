@@ -51,4 +51,22 @@ void main() {
       DateTime(2025, 12, 31),
     );
   });
+
+  test('export table has a header, clubs, and a total for 2+ clubs', () {
+    final one = statsTable([_club('A', marks: 4, pct: 75)]);
+    expect(one.length, 2);
+    expect(one[1][5], '75.0');
+    expect(one[1][8], '');
+    final two = statsTable([_club('A', swimmers: 2), _club('B', swimmers: 3)]);
+    expect(two.length, 4);
+    expect(two.last[0], 'All picked clubs');
+    expect(two.last[1], '5');
+  });
+
+  test('range label', () {
+    expect(
+      rangeLabel(DateTime(2026, 1, 1), DateTime(2026, 11, 30)),
+      '1 Jan 2026 to 30 Nov 2026',
+    );
+  });
 }

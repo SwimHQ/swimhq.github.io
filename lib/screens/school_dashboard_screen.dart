@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../export/export.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'club_screen.dart';
@@ -98,6 +99,58 @@ enum DashboardRange { last30, thisSeason, lastSeason }
   };
 }
 
+/// The table for an export: header, one row per club, then the total
+/// when there is more than one club.
+List<List<String>> statsTable(List<ClubStats> clubs) {
+  String pct(double? v) => v == null ? '' : v.toStringAsFixed(1);
+  List<String> row(ClubStats c) => [
+    c.clubName,
+    '${c.swimmers}',
+    '${c.groups}',
+    '${c.coaches}',
+    '${c.sessions}',
+    pct(c.attendancePct),
+    '${c.pbSwims}',
+    '${c.pbSwimmers}',
+    pct(c.avgDropPct),
+  ];
+  return [
+    [
+      'Club',
+      'Swimmers',
+      'Groups',
+      'Coaches',
+      'Sessions held',
+      'Attendance %',
+      'PB swims',
+      'Swimmers with a PB',
+      'Average PB drop %',
+    ],
+    for (final c in clubs) row(c),
+    if (clubs.length > 1) row(schoolTotals(clubs)),
+  ];
+}
+
+/// How a range reads on an export, e.g. "1 Jan 2026 to 30 Nov 2026".
+String rangeLabel(DateTime from, DateTime to) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  String d(DateTime x) => '${x.day} ${months[x.month - 1]} ${x.year}';
+  return '${d(from)} to ${d(to)}';
+}
+
 String _iso(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
@@ -119,6 +172,32 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
   DashboardRange _range = DashboardRange.last30;
   late Future<List<ClubStats>> _stats = _load();
   Set<String>? _picked; // null = all clubs
+  List<ClubStats> _shown = const [];
+
+  void _export(String how) {
+    if (_shown.isEmpty) return;
+    final (from, to) = rangeDates(_range, DateTime.now());
+    final table = statsTable(_shown);
+    final name = '${widget.schoolName} dashboard ${_iso(from)} to ${_iso(to)}';
+    try {
+      if (how == 'excel') {
+        saveTextFile('$name.csv', toCsv(table), 'text/csv;charset=utf-8');
+      } else {
+        printHtml(
+          printableTable(
+            title: '${widget.schoolName}: dashboard',
+            subtitle: rangeLabel(from, to),
+            rows: table,
+            boldLastRow: _shown.length > 1,
+          ),
+        );
+      }
+    } catch (_) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Export works in the web app.')),
+      );
+    }
+  }
 
   Future<List<ClubStats>> _load() async {
     final (from, to) = rangeDates(_range, DateTime.now());
@@ -140,7 +219,23 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.schoolName}: dashboard')),
+      appBar: AppBar(
+        title: Text('${widget.schoolName}: dashboard'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Export',
+            icon: const Icon(Icons.download),
+            onSelected: _export,
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'excel',
+                child: Text('Download for Excel (.csv)'),
+              ),
+              PopupMenuItem(value: 'pdf', child: Text('Print or save as PDF')),
+            ],
+          ),
+        ],
+      ),
       body: FutureBuilder<List<ClubStats>>(
         future: _stats,
         builder: (context, snapshot) {
@@ -153,6 +248,7 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
             for (final c in all)
               if (picked.contains(c.clubId)) c,
           ];
+          _shown = shown;
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: ListView(
