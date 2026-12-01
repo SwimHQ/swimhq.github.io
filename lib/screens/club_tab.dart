@@ -42,10 +42,13 @@ class _Coach {
 }
 
 class _ClubInfo {
-  _ClubInfo(this.coaches, this.invites, this.teamNames);
+  _ClubInfo(this.coaches, this.invites, this.teamNames, this.schoolName);
   final List<_Coach> coaches;
   final List<Map<String, dynamic>> invites;
   final List<String> teamNames;
+
+  /// The school this club belongs to, or null for a club on its own.
+  final String? schoolName;
 }
 
 /// Turns "XSSJ, XSSC" (commas or new lines) into a list of names.
@@ -106,7 +109,7 @@ class _ClubTabState extends State<ClubTab> {
           .eq('club_id', _clubId)
           .order('created_at', ascending: false)
           .limit(100),
-      db.from('clubs').select('team_names').eq('id', _clubId),
+      db.from('clubs').select('team_names, schools(name)').eq('id', _clubId),
     ]);
     final members = results[0];
     final ids = [for (final m in members) m['user_id'] as String];
@@ -156,7 +159,59 @@ class _ClubTabState extends State<ClubTab> {
               for (final t in (club.first['team_names'] as List?) ?? [])
                 t as String,
             ],
+      club.isEmpty ? null : club.first['schools']?['name'] as String?,
     );
+  }
+
+  /// The head coach types the code a school gave them, and the club
+  /// (with all its swimmers, groups and times) moves into that school.
+  Future<void> _joinSchool() async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Join a school'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Type the code the school gave you. Your club keeps its '
+              'swimmers, groups, attendance and times. The school\'s '
+              'admins will be able to see and manage your club.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'School code, e.g. KX7P-29QD',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Join'),
+          ),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'join_school_with_club',
+        params: {'p_club_id': _clubId, 'p_code': code},
+      ),
+      done: 'Your club is now part of the school.',
+    );
+    if (ok) _refresh();
   }
 
   Future<void> _editTeamNames(List<String> current) async {
@@ -368,6 +423,27 @@ class _ClubTabState extends State<ClubTab> {
                             'coach uploads Hy-Tek results'
                             '${_isHead ? '' : ' (the head coach sets them)'}.'
                       : info.teamNames.join(', '),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _header(
+                context,
+                'School',
+                action: _isHead && info.schoolName == null
+                    ? OutlinedButton.icon(
+                        onPressed: _joinSchool,
+                        icon: const Icon(Icons.account_balance),
+                        label: const Text('Join a school'),
+                      )
+                    : null,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  info.schoolName == null
+                      ? 'This club is not part of a school.'
+                            '${_isHead ? ' If a school runs your club, ask it for a join code.' : ''}'
+                      : 'Part of ${info.schoolName}.',
                 ),
               ),
             ],

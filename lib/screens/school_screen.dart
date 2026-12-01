@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -156,6 +157,119 @@ class _SchoolScreenState extends State<SchoolScreen> {
     }
   }
 
+  /// Clubs where you are the head coach that are not in a school yet.
+  Future<List<Map<String, dynamic>>> _myFreeClubs() async {
+    final rows = await _db
+        .from('club_members')
+        .select('clubs(id, name, school_id)')
+        .eq('user_id', _db.auth.currentUser!.id)
+        .eq('role', 'head_coach');
+    return [
+      for (final r in rows)
+        if (r['clubs'] != null && r['clubs']['school_id'] == null)
+          Map<String, dynamic>.from(r['clubs']),
+    ];
+  }
+
+  /// Moves an existing club (with its swimmers, groups and times) into
+  /// this school. Your own clubs move straight away; for anyone else's
+  /// club you get a code to give its head coach.
+  Future<void> _bringIn() async {
+    final messenger = ScaffoldMessenger.of(context);
+    List<Map<String, dynamic>> mine;
+    try {
+      mine = await _myFreeClubs();
+    } on PostgrestException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
+    }
+    if (!mounted) return;
+    final picked = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Bring in an existing club'),
+        children: [
+          for (final c in mine)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, c),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.groups),
+                title: Text('Move ${c['name']} in'),
+                subtitle: const Text('You are its head coach.'),
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, const {'code': true}),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.vpn_key),
+              title: Text('Get a code for another club'),
+              subtitle: Text('Give it to that club\'s head coach.'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      final code = await _db.rpc(
+        'create_school_code',
+        params: {'p_school_id': widget.schoolId, 'p_kind': 'club_join'},
+      ) as String;
+      if (picked['code'] == true) {
+        if (mounted) await _showCode(code);
+        return;
+      }
+      await _db.rpc(
+        'join_school_with_club',
+        params: {'p_club_id': picked['id'], 'p_code': code},
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('${picked['name']} is now part of the school.')),
+      );
+      setState(() => _clubs = _load());
+    } on PostgrestException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _showCode(String code) {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Code for the club\'s head coach'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              code,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'The head coach opens their club, goes to the Club tab, '
+              'taps "Join a school" and types this code. It works once '
+              'and expires in 7 days. The club keeps all its swimmers, '
+              'groups and times.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+            child: const Text('Copy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openClub(Map<String, dynamic> club) {
     // School admins have head coach rights in every club of the school.
     final membership = Membership.fromRow({
@@ -171,15 +285,10 @@ class _SchoolScreenState extends State<SchoolScreen> {
     final pending = widget.schoolStatus == 'pending';
     return Scaffold(
       appBar: AppBar(title: Text(widget.schoolName)),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addClub,
-        icon: const Icon(Icons.add),
-        label: const Text('Add a club'),
-      ),
       body: RefreshIndicator(
         onRefresh: () async => setState(() => _clubs = _load()),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.all(16),
           children: [
             if (pending)
               const Card(
@@ -214,8 +323,8 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'No clubs yet. Tap "Add a club" for each club '
-                      'your school runs.',
+                      'No clubs yet. Add a new club, or bring in a club '
+                      'that is already on SwimHQ.',
                     ),
                   );
                 }
@@ -240,6 +349,23 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   ],
                 );
               },
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: _addClub,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add a new club'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _bringIn,
+                  icon: const Icon(Icons.move_down),
+                  label: const Text('Bring in an existing club'),
+                ),
+              ],
             ),
           ],
         ),
