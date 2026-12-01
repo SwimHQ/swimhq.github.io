@@ -35,4 +35,28 @@ set role authenticated;
 select tests.fails('a club''s head coach can''t see the school dashboard',
   format('select * from public.school_club_stats(%L, current_date - 30, current_date)', tests.v('school')));
 reset role;
+-- ===== School-wide Hall of Fame =====
+with s as (
+  insert into public.swimmers (club_id, first_name, last_name, birth_date, gender)
+  values (tests.v('makati'), 'Bea', 'Makati', '2012-03-03', 'female') returning id)
+select tests.set_v('bea', id) from s;
+insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, time_cs, meet_name, swim_date, source)
+values (tests.v('makati'), tests.v('bea'), 'lcm', 'free', 50, 3100, 'New Meet', current_date - 5, 'manual');
+select set_config('request.jwt.claim.sub', tests.who('coachs')::text, false);
+set role authenticated;
+select tests.eq('the school''s 50 free record is Bea''s, from the other club',
+  (select count(*) from public.school_team_records(tests.v('school'))
+    where course = 'lcm' and stroke = 'free' and distance = 50 and age is null
+      and place = 1 and swimmer_name = 'Bea Makati (BL Makati)'), 1);
+select tests.eq('Ana is second, counted once',
+  (select count(*) from public.school_team_records(tests.v('school'))
+    where course = 'lcm' and stroke = 'free' and distance = 50 and age is null
+      and swimmer_name like 'Ana Alabang%'), 1);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, false);
+set role authenticated;
+select tests.fails('other clubs can''t see the school''s Hall of Fame',
+  format('select * from public.school_team_records(%L)', tests.v('school')));
+reset role;
+
 \echo All school feature tests passed.

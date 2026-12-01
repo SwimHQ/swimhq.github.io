@@ -9,8 +9,18 @@ import '../widgets/common.dart';
 /// year of the swim), girls and boys apart, plus relay records.
 /// Everyone in the club sees them: coaches, swimmers and parents.
 class TeamRecordsScreen extends StatefulWidget {
-  const TeamRecordsScreen({super.key, required this.club, this.relays = false});
+  const TeamRecordsScreen({
+    super.key,
+    required this.club,
+    this.relays = false,
+    this.schoolId,
+  });
   final Membership club;
+
+  /// Set to show the Hall of Fame of a whole school instead (all its
+  /// clubs together). [club] then only gives the title; nothing can be
+  /// edited.
+  final String? schoolId;
 
   /// Open on the relays instead of the individual events.
   final bool relays;
@@ -33,10 +43,24 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   String _course = 'lcm'; // phones only; wide screens show both
 
   Future<_Records> _load() async {
-    final results = await Future.wait([
-      db.rpc('team_records', params: {'p_club_id': widget.club.clubId}),
-      db.rpc('team_relay_records', params: {'p_club_id': widget.club.clubId}),
-    ]);
+    final school = widget.schoolId;
+    final results = await Future.wait(
+      school != null
+          ? [
+              db.rpc('school_team_records', params: {'p_school_id': school}),
+              db.rpc(
+                'school_team_relay_records',
+                params: {'p_school_id': school},
+              ),
+            ]
+          : [
+              db.rpc('team_records', params: {'p_club_id': widget.club.clubId}),
+              db.rpc(
+                'team_relay_records',
+                params: {'p_club_id': widget.club.clubId},
+              ),
+            ],
+    );
     return _Records(
       [for (final r in results[0] as List) TeamRecord.fromRow(r)],
       [for (final r in results[1] as List) RelayRecord.fromRow(r)],
@@ -45,6 +69,9 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
 
   void _reload() => setState(() => _records = _load());
 
+  /// Coaches can fix a relay's stroke, but not from the school view.
+  bool get _canEdit => widget.club.isCoach && widget.schoolId == null;
+
   /// Screens at least this wide show LCM and SCM side by side.
   static const _twoTablesWidth = 760.0;
   static const _compact = VisualDensity(horizontal: -2, vertical: -3);
@@ -52,7 +79,13 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Hall of Fame')),
+      appBar: AppBar(
+        title: Text(
+          widget.schoolId == null
+              ? 'Hall of Fame'
+              : '${widget.club.clubName}: Hall of Fame',
+        ),
+      ),
       body: FutureBuilder<_Records>(
         future: _records,
         builder: (context, snapshot) {
@@ -133,7 +166,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                       child: Text(
                         _relays
                             ? 'Relays swum for the club. Tied times share '
-                                  'a place.${widget.club.isCoach ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
+                                  'a place.${_canEdit ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
                             : 'Each swimmer\'s best time, swum while in '
                                   'the club. Ages are as of Dec 31 of the '
                                   'year the time was swum. Tied times '
@@ -332,9 +365,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               date: r.date,
               endDate: r.endDate,
               wrapName: true,
-              onTap: widget.club.isCoach && r.id.isNotEmpty
-                  ? () => _fixRelay(r)
-                  : null,
+              onTap: _canEdit && r.id.isNotEmpty ? () => _fixRelay(r) : null,
             ),
         ],
       ];

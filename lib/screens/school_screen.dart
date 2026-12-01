@@ -6,6 +6,7 @@ import '../models.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'school_dashboard_screen.dart';
+import 'team_records_screen.dart';
 import 'school_import_screen.dart';
 
 /// What a person can register: a single club, or a school that runs
@@ -324,6 +325,19 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   ),
                   icon: const Icon(Icons.insights),
                   label: const Text('Dashboard'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    TeamRecordsScreen(
+                      club: Membership.fromRow({
+                        'role': 'school_admin',
+                        'clubs': {'id': '', 'name': widget.schoolName},
+                      }),
+                      schoolId: widget.schoolId,
+                    ),
+                  ),
+                  icon: const Icon(Icons.emoji_events),
+                  label: const Text('Hall of Fame'),
                 ),
               ],
             ),
