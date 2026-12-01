@@ -96,4 +96,35 @@ select tests.eq('the admin can add an event to a school club',
   (select count(*) from public.events where club_id = tests.v('makati') and title = 'School Champs'), 1);
 reset role;
 
+-- ===== Moving a swimmer to another club =====
+insert into public.groups (club_id, name, level) values (tests.v('makati'), 'BL Silver', 2);
+select tests.set_v('blsilver', (select id from public.groups where club_id = tests.v('makati') and name = 'BL Silver'));
+select set_config('request.jwt.claim.sub', tests.who('coachs')::text, false);
+set role authenticated;
+select tests.fails('a club coach can''t move swimmers between clubs',
+  format('select public.move_swimmer_to_club(%L, %L, %L)', tests.v('ana'), tests.v('makati'), tests.v('blsilver')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.fails('the group must be in the new club',
+  format('select public.move_swimmer_to_club(%L, %L, %L)', tests.v('ana'), tests.v('makati'), tests.v('blgold')));
+select tests.set_v('ana2', public.move_swimmer_to_club(tests.v('ana'), tests.v('makati'), tests.v('blsilver')));
+reset role;
+select tests.eq('Ana is now in BL Makati, in BL Silver',
+  (select count(*) from public.swimmers where id = tests.v('ana2')
+    and club_id = tests.v('makati') and current_group_id = tests.v('blsilver') and moved_from_id = tests.v('ana')), 1);
+select tests.eq('her old record shows she left',
+  (select count(*) from public.swimmers where id = tests.v('ana') and status = 'left'), 1);
+select tests.eq('her two times came with her',
+  (select count(*) from public.swim_results where swimmer_id = tests.v('ana2') and source = 'transfer'), 2);
+select tests.eq('her old club keeps her times',
+  (select count(*) from public.swim_results where swimmer_id = tests.v('ana')), 2);
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.eq('copied times don''t count in the new club''s Hall of Fame',
+  (select count(*) from public.team_records(tests.v('makati')) where swimmer_id = tests.v('ana2')), 0);
+select tests.eq('the old club''s Hall of Fame still has her',
+  (select case when count(*) > 0 then 1 else 0 end from public.team_records(tests.v('alabang')) where swimmer_id = tests.v('ana')), 1);
+reset role;
+
 \echo All school feature tests passed.

@@ -10,6 +10,7 @@ import 'school_dashboard_screen.dart';
 import 'team_records_screen.dart';
 import 'school_import_screen.dart';
 import 'school_news_screen.dart';
+import 'school_swimmers_screen.dart';
 
 /// What a person can register: a single club, or a school that runs
 /// several clubs. Returns null when they cancel.
@@ -360,6 +361,16 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   ),
                   icon: const Icon(Icons.campaign),
                   label: const Text('News and events'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolSwimmersScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Move swimmers'),
                 ),
               ],
             ),

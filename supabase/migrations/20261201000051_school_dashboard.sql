@@ -74,6 +74,7 @@ begin
       from public.swim_results r
      where r.club_id in (select id from clubs)
        and r.swim_date between p_from and p_to
+       and r.source <> 'transfer'  -- times copied over when a swimmer moved clubs
   ),
   pbs as (
     select club_id,

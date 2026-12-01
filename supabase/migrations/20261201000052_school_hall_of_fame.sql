@@ -40,6 +40,7 @@ begin
       join public.swimmers s on s.id = r.swimmer_id and s.club_id = r.club_id
       join public.clubs cl on cl.id = r.club_id
      where cl.school_id = p_school_id
+       and r.source <> 'transfer'  -- copies made when a swimmer moved clubs
        -- only times swum while the swimmer was in the club
        and (s.status = 'active' or s.left_on is null or r.swim_date <= s.left_on)
   ),
