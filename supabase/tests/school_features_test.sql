@@ -69,4 +69,31 @@ select tests.eq('the admin sees their names',
   (select count(*) from public.profiles where id = tests.who('coachs')), 1);
 reset role;
 
+-- ===== Announcements =====
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.eq('the announcement reaches the one member of the school''s clubs',
+  public.post_school_announcement(tests.v('school'), 'Pool closed Friday', 'No training.'), 1);
+select tests.eq('the school keeps a list of what it sent',
+  (select count(*) from public.school_announcements where school_id = tests.v('school')), 1);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('coachs')::text, false);
+set role authenticated;
+select tests.eq('the coach finds it in their notifications',
+  (select count(*) from public.notifications where kind = 'announcement' and title = 'Pool closed Friday'), 1);
+select tests.fails('a club coach can''t send school announcements',
+  format('select public.post_school_announcement(%L, %L)', tests.v('school'), 'Hi'));
+select tests.eq('a club coach can''t read the school''s list',
+  (select count(*) from public.school_announcements), 0);
+reset role;
+
+-- ===== School events go into each club's calendar =====
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select public.save_event(null, tests.v('makati'), 'School Champs', 'meet', current_date + 20, current_date + 21,
+  p_group_ids => '{}'::uuid[]);
+select tests.eq('the admin can add an event to a school club',
+  (select count(*) from public.events where club_id = tests.v('makati') and title = 'School Champs'), 1);
+reset role;
+
 \echo All school feature tests passed.
