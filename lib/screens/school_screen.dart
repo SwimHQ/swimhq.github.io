@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
+import 'school_import_screen.dart';
 
 /// What a person can register: a single club, or a school that runs
 /// several clubs. Returns null when they cancel.
@@ -359,6 +360,15 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   onPressed: _addClub,
                   icon: const Icon(Icons.add),
                   label: const Text('Add a new club'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => uploadSchoolResults(
+                    context,
+                    schoolId: widget.schoolId,
+                    schoolName: widget.schoolName,
+                  ),
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Upload meet results'),
                 ),
                 OutlinedButton.icon(
                   onPressed: _bringIn,

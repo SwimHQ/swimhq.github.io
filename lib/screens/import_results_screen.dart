@@ -8,9 +8,11 @@ import '../widgets/common.dart';
 import 'bulk_add_swimmers.dart';
 import 'swimmer_form.dart';
 
-/// Lets the coach pick a Hy-Tek results PDF, then opens the check screen.
-/// Returns true when times were saved.
-Future<bool> uploadHytekResults(BuildContext context, Membership club) async {
+/// Lets the coach pick a Hy-Tek results PDF and reads it. Returns null
+/// (after saying why) when nothing could be read.
+Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
+  BuildContext context,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   void say(String text) => messenger
     ..hideCurrentSnackBar()
@@ -18,7 +20,7 @@ Future<bool> uploadHytekResults(BuildContext context, Membership club) async {
 
   if (!canReadPdfs) {
     say('Uploading results works in the web app for now.');
-    return false;
+    return null;
   }
   PickedPdf? picked;
   try {
@@ -28,23 +30,31 @@ Future<bool> uploadHytekResults(BuildContext context, Membership club) async {
       'Could not read that PDF. Check your internet connection and '
       'try again.',
     );
-    return false;
+    return null;
   }
-  if (picked == null || !context.mounted) return false;
+  if (picked == null) return null;
   final meet = parseHytekResults(picked.text);
   if (meet.swims.isEmpty) {
     say(
       'No swims found in ${picked.fileName}. Only Hy-Tek Meet Manager '
       'results and Team Manager Top Times PDFs can be read.',
     );
-    return false;
+    return null;
   }
+  return (meet: meet, fileName: picked.fileName);
+}
+
+/// Lets the coach pick a Hy-Tek results PDF, then opens the check screen.
+/// Returns true when times were saved.
+Future<bool> uploadHytekResults(BuildContext context, Membership club) async {
+  final file = await pickHytekMeet(context);
+  if (file == null || !context.mounted) return false;
   final saved = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
       builder: (_) => ImportResultsScreen(
         club: club,
-        meet: meet,
-        fileName: picked!.fileName,
+        meet: file.meet,
+        fileName: file.fileName,
       ),
     ),
   );
