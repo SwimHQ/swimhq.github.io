@@ -49,6 +49,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/security_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/parent_edit_child_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/unofficial_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schools_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/school_features_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/season_leaderboards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql

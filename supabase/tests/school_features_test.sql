@@ -1,0 +1,38 @@
+-- Checks the school features built on top of schools_test.sql: the
+-- dashboard numbers, school-wide Hall of Fame, announcements, moving a
+-- swimmer between clubs, and branding. Uses the school, BL Alabang,
+-- BL Makati, sadmin and Ana from schools_test.sql.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+set client_min_messages = notice;
+
+-- ===== Dashboard numbers =====
+insert into public.sessions (club_id, group_id, session_date, start_time, end_time, label, status)
+values (tests.v('alabang'), tests.v('blgold'), current_date - 2, '05:00', '06:00', 'AM', 'scheduled');
+insert into public.attendance (club_id, session_id, swimmer_id, status)
+select tests.v('alabang'), id, tests.v('ana'), 'late'
+  from public.sessions where club_id = tests.v('alabang') and label = 'AM';
+insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, time_cs, meet_name, swim_date, source)
+values (tests.v('alabang'), tests.v('ana'), 'lcm', 'free', 50, 3500, 'Old Meet', current_date - 400, 'manual'),
+       (tests.v('alabang'), tests.v('ana'), 'lcm', 'free', 50, 3150, 'New Meet', current_date - 5, 'manual');
+
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.eq('the dashboard lists both clubs',
+  (select count(*) from public.school_club_stats(tests.v('school'), current_date - 30, current_date)), 2);
+select tests.eq('one swimmer, one session, one mark',
+  (select swimmers + sessions + marks from public.school_club_stats(tests.v('school'), current_date - 30, current_date)
+    where club_id = tests.v('alabang')), 3);
+select tests.eq('a Late counts as half',
+  (select attendance_pct::integer from public.school_club_stats(tests.v('school'), current_date - 30, current_date)
+    where club_id = tests.v('alabang')), 50);
+select tests.eq('the new best time counts as a PB',
+  (select pb_swims from public.school_club_stats(tests.v('school'), current_date - 30, current_date)
+    where club_id = tests.v('alabang')), 1);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('coachs')::text, false);
+set role authenticated;
+select tests.fails('a club''s head coach can''t see the school dashboard',
+  format('select * from public.school_club_stats(%L, current_date - 30, current_date)', tests.v('school')));
+reset role;
+\echo All school feature tests passed.

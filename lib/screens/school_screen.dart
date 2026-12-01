@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
+import 'school_dashboard_screen.dart';
 import 'school_import_screen.dart';
 
 /// What a person can register: a single club, or a school that runs
@@ -271,6 +272,12 @@ class _SchoolScreenState extends State<SchoolScreen> {
     );
   }
 
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) setState(() => _clubs = _load());
+  }
+
   void _openClub(Map<String, dynamic> club) {
     // School admins have head coach rights in every club of the school.
     final membership = Membership.fromRow({
@@ -303,6 +310,24 @@ class _SchoolScreenState extends State<SchoolScreen> {
                 ),
               ),
             const SizedBox(height: 8),
+            // School-wide tools.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolDashboardScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.insights),
+                  label: const Text('Dashboard'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text('Clubs', style: Theme.of(context).textTheme.titleLarge),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _clubs,
