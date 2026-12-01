@@ -59,4 +59,14 @@ select tests.fails('other clubs can''t see the school''s Hall of Fame',
   format('select * from public.school_team_records(%L)', tests.v('school')));
 reset role;
 
+-- ===== Coach roster =====
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.eq('the admin sees the coaches of the school''s clubs',
+  (select count(*) from public.club_members
+    where club_id = tests.v('alabang') and role in ('head_coach', 'assistant_coach')), 1);
+select tests.eq('the admin sees their names',
+  (select count(*) from public.profiles where id = tests.who('coachs')), 1);
+reset role;
+
 \echo All school feature tests passed.

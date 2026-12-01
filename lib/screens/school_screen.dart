@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
+import 'school_coaches_screen.dart';
 import 'school_dashboard_screen.dart';
 import 'team_records_screen.dart';
 import 'school_import_screen.dart';
@@ -338,6 +339,16 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   ),
                   icon: const Icon(Icons.emoji_events),
                   label: const Text('Hall of Fame'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolCoachesScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.sports),
+                  label: const Text('Coaches'),
                 ),
               ],
             ),
