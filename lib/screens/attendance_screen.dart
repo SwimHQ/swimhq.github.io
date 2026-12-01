@@ -65,8 +65,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       !_session.cancelled &&
       canMarkAttendance(_session.date, isHeadCoach: widget.club.isHeadCoach);
 
+  // Swimmers away at a meet keep their Competition mark.
   void _allPresent() => setState(() {
     for (final m in _marks.values) {
+      if (m.status == 'competition') continue;
       m.status = 'present';
       m.reason = null;
     }
@@ -350,7 +352,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
               'Not taken yet. Everyone starts as Absent: pick a mark for '
-              'each swimmer who came (or tap All present), then Save.',
+              'each swimmer who came (or tap All present), then Save.'
+              '${_marks.values.any((m) => m.status == 'competition') ? ' Swimmers going to a meet are already marked Competition.' : ''}',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),

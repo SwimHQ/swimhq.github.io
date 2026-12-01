@@ -105,4 +105,76 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('meets pick swimmers going from the groups in For', (
+    tester,
+  ) async {
+    Swimmer sw(String id, String first, String last, String group) => Swimmer(
+      id: id,
+      firstName: first,
+      lastName: last,
+      birthDate: DateTime(2012),
+      gender: 'female',
+      currentGroupId: group,
+    );
+    final swimmers = [
+      sw('a', 'Zoe', 'Bautista', 'g1'),
+      sw('b', 'Ana', 'Abad', 'g1'),
+      sw('c', 'Carl', 'Cruz', 'g2'),
+    ];
+    final event = ClubEvent(
+      id: 'e',
+      title: 'Regional Champs',
+      kind: 'meet',
+      startDate: DateTime(2026, 12, 12),
+      endDate: DateTime(2026, 12, 13),
+      wholeClub: false,
+      groupIds: ['g1'],
+    );
+    tallScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EventFormScreen(
+          club: club,
+          groups: groups,
+          event: event,
+          swimmers: swimmers,
+          goingIds: const ['a'],
+        ),
+      ),
+    );
+    expect(find.text('Swimmers going (1)'), findsOneWidget);
+    expect(find.text('Bautista, Zoe'), findsOneWidget);
+
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    // Only Gold swimmers, Last, First, A to Z.
+    expect(find.text('Cruz, Carl'), findsNothing);
+    final abad = tester.getTopLeft(find.text('Abad, Ana')).dy;
+    final bautista = tester.getTopLeft(find.text('Bautista, Zoe')).dy;
+    expect(abad, lessThan(bautista));
+    await tester.tap(find.text('Abad, Ana'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Swimmers going (2)'), findsOneWidget);
+    expect(find.text('Abad, Ana; Bautista, Zoe'), findsOneWidget);
+
+    // Socials have nobody going.
+    await tester.tap(find.text('Social'));
+    await tester.pump();
+    expect(find.text('Swimmers going (2)'), findsNothing);
+  });
+
+  testWidgets('no swimmers going picker before the database update', (
+    tester,
+  ) async {
+    tallScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EventFormScreen(club: club, groups: groups),
+      ),
+    );
+    expect(find.text('Swimmers going'), findsNothing);
+  });
 }

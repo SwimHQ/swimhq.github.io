@@ -9,11 +9,21 @@ import '../widgets/upcoming_birthdays.dart';
 /// The club's events, its active groups, and its active swimmers and
 /// coaches' birthdays (for the birthdays card), for the coach screens.
 class _EventsData {
-  _EventsData(this.events, this.groups, this.swimmers, this.coaches);
+  _EventsData(
+    this.events,
+    this.groups,
+    this.swimmers,
+    this.coaches,
+    this.going,
+  );
   final List<ClubEvent> events;
   final List<Group> groups;
   final List<Swimmer> swimmers;
   final List<CoachBirthday> coaches;
+
+  /// The swimmers going to each meet, by event id. Null if the "swimmers
+  /// going" update hasn't been run on the database yet.
+  final Map<String, List<String>>? going;
 }
 
 /// The coach's Events tab: upcoming events (and recent past ones), with a
@@ -53,6 +63,7 @@ class _EventsTabState extends State<EventsTab> {
           .eq('status', 'active'),
     ]);
     final coaches = await _coachBirthdays();
+    final going = await _meetSwimmers();
     return _EventsData(
       [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
         byDayThenStart(
@@ -63,7 +74,26 @@ class _EventsTabState extends State<EventsTab> {
       sortGroups([for (final r in results[1]) Group.fromRow(r)]),
       [for (final r in results[2]) Swimmer.fromRow(r)],
       coaches,
+      going,
     );
+  }
+
+  /// Who is going to each meet. Null if the database update for it
+  /// hasn't been run yet, so the rest of the tab still works.
+  Future<Map<String, List<String>>?> _meetSwimmers() async {
+    try {
+      final rows = await db
+          .from('event_swimmers')
+          .select('event_id, swimmer_id')
+          .eq('club_id', widget.club.clubId);
+      final going = <String, List<String>>{};
+      for (final r in rows) {
+        (going[r['event_id'] as String] ??= []).add(r['swimmer_id'] as String);
+      }
+      return going;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// The birthdays the club's coaches added under "My details". Empty if
@@ -99,11 +129,18 @@ class _EventsTabState extends State<EventsTab> {
 
   void _refresh() => setState(() => _data = _load());
 
-  Future<void> _openForm(List<Group> groups, [ClubEvent? event]) async {
+  Future<void> _openForm(_EventsData data, [ClubEvent? event]) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            EventFormScreen(club: widget.club, groups: groups, event: event),
+        builder: (_) => EventFormScreen(
+          club: widget.club,
+          groups: data.groups,
+          event: event,
+          swimmers: data.swimmers,
+          goingIds: data.going == null
+              ? null
+              : (event == null ? const [] : data.going![event.id] ?? const []),
+        ),
       ),
     );
     if (changed == true && mounted) _refresh();
@@ -135,9 +172,11 @@ class _EventsTabState extends State<EventsTab> {
           event: e,
           extra: [
             'For: ${_forWhom(e, data.groups)}',
+            if (e.kind == 'meet' && (data.going?[e.id]?.isNotEmpty ?? false))
+              '${data.going![e.id]!.length} going',
             if (e.cancelsTraining) 'Training cancelled',
           ].join('  ·  '),
-          onTap: () => _openForm(data.groups, e),
+          onTap: () => _openForm(data, e),
         );
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
@@ -149,7 +188,7 @@ class _EventsTabState extends State<EventsTab> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton.icon(
-                    onPressed: () => _openForm(data.groups),
+                    onPressed: () => _openForm(data),
                     icon: const Icon(Icons.add),
                     label: const Text('New event'),
                   ),
@@ -201,10 +240,19 @@ class EventFormScreen extends StatefulWidget {
     required this.club,
     required this.groups,
     this.event,
+    this.swimmers = const [],
+    this.goingIds,
   });
   final Membership club;
   final List<Group> groups;
   final ClubEvent? event;
+
+  /// The club's active swimmers, to pick who is going to a meet.
+  final List<Swimmer> swimmers;
+
+  /// Who is already going (for a meet). Null hides "Swimmers going", for
+  /// when the database update for it hasn't been run yet.
+  final List<String>? goingIds;
 
   @override
   State<EventFormScreen> createState() => _EventFormScreenState();
@@ -226,6 +274,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late bool _wholeClub = _old?.wholeClub ?? true;
   late final Set<String> _groupIds = {...?_old?.groupIds};
   late bool _cancelTraining = _old?.cancelsTraining ?? false;
+  late final Set<String> _going = {...?widget.goingIds};
   bool _notify = true;
   bool _saving = false;
 
@@ -287,9 +336,14 @@ class _EventFormScreenState extends State<EventFormScreen> {
       return;
     }
     setState(() => _saving = true);
-    final ok = await runAction(
-      context,
-      () => db.rpc(
+    final isMeet = _kind == 'meet';
+    // Send the list when it is (or was) used, so taking everyone off, or
+    // changing a meet into a social, takes back their Competition marks.
+    final sendGoing =
+        widget.goingIds != null &&
+        (_going.isNotEmpty || widget.goingIds!.isNotEmpty);
+    final ok = await runAction(context, () async {
+      final id = await db.rpc(
         'save_event',
         params: {
           'p_event_id': _old?.id,
@@ -308,12 +362,98 @@ class _EventFormScreenState extends State<EventFormScreen> {
           'p_cancel_training': _cancelTraining,
           'p_notify': _notify,
         },
-      ),
-      done: _old == null ? 'Event added.' : 'Event saved.',
-    );
+      );
+      if (sendGoing) {
+        await db.rpc(
+          'save_meet_swimmers',
+          params: {
+            'p_event_id': id,
+            'p_swimmer_ids': isMeet ? _going.toList() : <String>[],
+          },
+        );
+      }
+    }, done: _old == null ? 'Event added.' : 'Event saved.');
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) Navigator.pop(context, true);
+  }
+
+  /// The groups in "For" (every group for the whole club).
+  Set<String> get _forGroupIds =>
+      _wholeClub ? {for (final g in widget.groups) g.id} : {..._groupIds};
+
+  Future<void> _pickGoing() async {
+    final picked = await Navigator.of(context).push<Set<String>>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PickSwimmersGoingScreen(
+          swimmers: widget.swimmers,
+          groups: widget.groups,
+          groupIds: _forGroupIds,
+          picked: _going,
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(
+        () => _going
+          ..clear()
+          ..addAll(picked),
+      );
+    }
+  }
+
+  /// "Swimmers going" on a meet: how many, their names, and a button to
+  /// change the list.
+  Widget _goingSection(TextTheme text, ColorScheme scheme) {
+    final going = [
+      for (final s in widget.swimmers)
+        if (_going.contains(s.id)) s,
+    ]..sort(compareSwimmers);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                going.isEmpty
+                    ? 'Swimmers going'
+                    : 'Swimmers going (${going.length})',
+                style: text.bodyMedium,
+              ),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: const VisualDensity(
+                  horizontal: -2,
+                  vertical: -3,
+                ),
+              ),
+              onPressed: _pickGoing,
+              icon: Icon(going.isEmpty ? Icons.group_add : Icons.edit),
+              label: Text(going.isEmpty ? 'Pick swimmers' : 'Change'),
+            ),
+          ],
+        ),
+        if (going.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              going.map((s) => s.listName).join('; '),
+              style: text.bodySmall,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Their training on the meet days is marked Competition '
+            '(counts like Present), on each day.',
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
   }
 
   Future<void> _delete() async {
@@ -339,6 +479,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
     const gap = SizedBox(height: 10);
     const compact = VisualDensity(horizontal: -2, vertical: -3);
     final smallButton = OutlinedButton.styleFrom(
@@ -515,6 +656,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 ),
             ],
           ),
+          if (_kind == 'meet' && widget.goingIds != null) ...[
+            gap,
+            _goingSection(text, scheme),
+          ],
           gap,
           TextField(
             controller: _notes,
@@ -562,6 +707,115 @@ class _EventFormScreenState extends State<EventFormScreen> {
             subtitle: const Text('Notifications start in a later update.'),
             value: _notify,
             onChanged: (v) => setState(() => _notify = v ?? true),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Picks the swimmers going to a meet: the swimmers in [groupIds] (the
+/// groups in "For"), "Last, First" from A to Z, with a search box.
+/// Swimmers already picked from other groups stay on the list so they
+/// can be unticked. Pops with the new set, or null to cancel.
+class PickSwimmersGoingScreen extends StatefulWidget {
+  const PickSwimmersGoingScreen({
+    super.key,
+    required this.swimmers,
+    required this.groups,
+    required this.groupIds,
+    required this.picked,
+  });
+  final List<Swimmer> swimmers;
+  final List<Group> groups;
+  final Set<String> groupIds;
+  final Set<String> picked;
+
+  @override
+  State<PickSwimmersGoingScreen> createState() =>
+      _PickSwimmersGoingScreenState();
+}
+
+class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
+  late final Set<String> _picked = {...widget.picked};
+  String _search = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final groupNames = {for (final g in widget.groups) g.id: g.name};
+    final words = _search.toLowerCase().split(' ').where((w) => w.isNotEmpty);
+    final shown = [
+      for (final s in widget.swimmers)
+        if ((widget.groupIds.contains(s.currentGroupId) ||
+                widget.picked.contains(s.id)) &&
+            words.every(
+              (w) => '${s.firstName} ${s.lastName}'.toLowerCase().contains(w),
+            ))
+          s,
+    ]..sort(compareSwimmers);
+    final allShownPicked =
+        shown.isNotEmpty && shown.every((s) => _picked.contains(s.id));
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Swimmers going (${_picked.length})'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilledButton(
+              onPressed: () => Navigator.pop(context, _picked),
+              child: const Text('Done'),
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              decoration: const InputDecoration(
+                isDense: true,
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Search by name',
+              ),
+              onChanged: (v) => setState(() => _search = v.trim()),
+            ),
+          ),
+          CheckboxListTile(
+            dense: true,
+            title: Text(allShownPicked ? 'Untick all shown' : 'Tick all shown'),
+            value: allShownPicked,
+            onChanged: shown.isEmpty
+                ? null
+                : (_) => setState(() {
+                    for (final s in shown) {
+                      allShownPicked ? _picked.remove(s.id) : _picked.add(s.id);
+                    }
+                  }),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: shown.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No swimmers in the groups picked in "For".'),
+                  )
+                : ListView(
+                    children: [
+                      for (final s in shown)
+                        CheckboxListTile(
+                          dense: true,
+                          title: Text(s.listName),
+                          subtitle: Text(groupNames[s.currentGroupId] ?? ''),
+                          value: _picked.contains(s.id),
+                          onChanged: (on) => setState(
+                            () => on == true
+                                ? _picked.add(s.id)
+                                : _picked.remove(s.id),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ],
       ),
