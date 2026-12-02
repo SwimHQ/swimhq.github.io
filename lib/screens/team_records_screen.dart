@@ -134,7 +134,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _reload);
           }
-          final ages = recordAges(data.individual, _gender);
+          final ages = _wholeSchool
+              ? ({
+                  ...recordAges(data.individual, 'female'),
+                  ...recordAges(data.individual, 'male'),
+                }.toList()..sort())
+              : recordAges(data.individual, _gender);
           if (_age != null && !ages.contains(_age)) _age = null;
           return RefreshIndicator(
             onRefresh: () async => _reload(),
@@ -144,8 +149,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    _filters(ages),
-                    if (wide)
+                    _filters(ages, wide: wide),
+                    if (_wholeSchool)
+                      ..._schoolTables(data, wide)
+                    else if (wide)
                       Align(
                         alignment: Alignment.topLeft,
                         child: ConstrainedBox(
@@ -174,7 +181,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                                         ),
                                       ),
                                       const Divider(height: 1),
-                                      ..._table(data, c),
+                                      ..._table(data, c, _gender),
                                     ],
                                   ),
                                 ),
@@ -200,12 +207,17 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                               setState(() => _course = s.first),
                         ),
                       ),
-                      ..._table(data, _course),
+                      ..._table(data, _course, _gender),
                     ],
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                       child: Text(
-                        _relays
+                        _wholeSchool
+                            ? 'Top 10 in each event across the school\'s '
+                                  'clubs. Ages are as of Dec 31 of the year '
+                                  'the time was swum; Open is all ages. '
+                                  'Tied times share a place.'
+                            : _relays
                             ? 'Relays swum for the club. Tied times share '
                                   'a place.${_canEdit ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
                             : 'Each swimmer\'s best time, swum while in '
@@ -225,7 +237,68 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     );
   }
 
-  Widget _filters(List<int> ages) {
+  /// Whole school: girls and boys side by side on wide screens (plus
+  /// mixed relays), or one at a time on phones.
+  List<Widget> _schoolTables(_Records data, bool wide) {
+    final genders = [
+      ('female', 'Girls'),
+      ('male', 'Boys'),
+      if (_relays &&
+          data.relays.any((r) => r.gender == 'mixed' && r.course == _course))
+        ('mixed', 'Mixed'),
+    ];
+    if (!genders.any((g) => g.$1 == _gender)) _gender = 'female';
+    if (!wide) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: SegmentedButton<String>(
+            style: const ButtonStyle(visualDensity: _compact),
+            showSelectedIcon: false,
+            segments: [
+              for (final (value, label) in genders)
+                ButtonSegment(value: value, label: Text(label)),
+            ],
+            selected: {_gender},
+            onSelectionChanged: (s) => setState(() => _gender = s.first),
+          ),
+        ),
+        ..._table(data, _course, _gender),
+      ];
+    }
+    return [
+      Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 560.0 * genders.length),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (value, label) in genders)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: Text(
+                          label,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      ..._table(data, _course, value),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _filters(List<int> ages, {required bool wide}) {
     final genders = [
       ('female', 'Female'),
       ('male', 'Male'),
@@ -262,24 +335,39 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               if (!_relays && _gender == 'mixed') _gender = 'female';
             }),
           ),
-          SegmentedButton<String>(
-            style: const ButtonStyle(visualDensity: _compact),
-            showSelectedIcon: false,
-            segments: [
-              for (final (value, label) in genders)
-                ButtonSegment(value: value, label: Text(label)),
-            ],
-            selected: {_gender},
-            onSelectionChanged: (s) => setState(() => _gender = s.first),
-          ),
+          if (_wholeSchool)
+            SegmentedButton<String>(
+              style: const ButtonStyle(visualDensity: _compact),
+              showSelectedIcon: false,
+              segments: [
+                for (final c in courses)
+                  ButtonSegment(value: c, label: Text(courseShort(c))),
+              ],
+              selected: {_course},
+              onSelectionChanged: (s) => setState(() => _course = s.first),
+            )
+          else
+            SegmentedButton<String>(
+              style: const ButtonStyle(visualDensity: _compact),
+              showSelectedIcon: false,
+              segments: [
+                for (final (value, label) in genders)
+                  ButtonSegment(value: value, label: Text(label)),
+              ],
+              selected: {_gender},
+              onSelectionChanged: (s) => setState(() => _gender = s.first),
+            ),
           if (!_relays)
             DropdownMenu<int?>(
-              key: ValueKey('age-$_gender-${ages.join(',')}'),
+              key: ValueKey('age-$_wholeSchool-$_gender-${ages.join(',')}'),
               width: 150,
               label: const Text('Age'),
               initialSelection: _age,
               dropdownMenuEntries: [
-                const DropdownMenuEntry(value: null, label: 'All-time'),
+                DropdownMenuEntry(
+                  value: null,
+                  label: _wholeSchool ? 'Open' : 'All-time',
+                ),
                 for (final a in ages)
                   DropdownMenuEntry(value: a, label: 'Age $a'),
               ],
@@ -382,7 +470,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   }
 
   /// The records of one course: a heading per event, then its top 3.
-  List<Widget> _table(_Records data, String course) {
+  List<Widget> _table(_Records data, String course, String gender) {
     final theme = Theme.of(context);
     Widget eventTitle(String label) => Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -399,12 +487,26 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     );
 
     if (_relays) {
-      final groups = relaysByEvent(
-        data.relays,
-        course: course,
-        gender: _gender,
-      );
+      final groups = relaysByEvent(data.relays, course: course, gender: gender);
       if (groups.isEmpty) return [empty()];
+      if (_wholeSchool) {
+        return [
+          for (final (label, relays) in groups) ...[
+            eventTitle(label),
+            for (final r in relays)
+              _schoolLine(
+                place: r.place,
+                time: r.timeCs,
+                name: r.team.isEmpty ? 'Relay team' : r.team,
+                club: '',
+                swimmers: r.swimmers.join(', '),
+                meet: r.meetName,
+                date: r.date,
+                endDate: r.endDate,
+              ),
+          ],
+        ];
+      }
       return [
         for (final (label, relays) in groups) ...[
           eventTitle(label),
@@ -426,10 +528,30 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     final groups = recordsByEvent(
       data.individual,
       course: course,
-      gender: _gender,
+      gender: gender,
       age: _age,
     );
     if (groups.isEmpty) return [empty()];
+    if (_wholeSchool) {
+      return [
+        for (final (event, records) in groups) ...[
+          eventTitle(event.label),
+          for (final r in records)
+            () {
+              final (name, club) = splitClubName(r.swimmerName);
+              return _schoolLine(
+                place: r.place,
+                time: r.timeCs,
+                name: name,
+                club: club,
+                meet: r.meetName,
+                date: r.date,
+                endDate: r.endDate,
+              );
+            }(),
+        ],
+      ];
+    }
     return [
       for (final (event, records) in groups) ...[
         eventTitle(event.label),
@@ -444,6 +566,50 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
           ),
       ],
     ];
+  }
+
+  /// School view: "1  Ana Reyes - Club - 29.90" with "(Meet - Date)"
+  /// underneath (and the relay swimmers above it for relays).
+  Widget _schoolLine({
+    required int place,
+    required int time,
+    required String name,
+    required String club,
+    required String meet,
+    required DateTime date,
+    DateTime? endDate,
+    String swimmers = '',
+  }) {
+    return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -3),
+      leading: CircleAvatar(radius: 12, child: Text('$place')),
+      minLeadingWidth: 24,
+      title: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: club.isEmpty ? '$name - ' : '$name - $club - '),
+            TextSpan(
+              text: formatSwimTime(time),
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        [
+          if (swimmers.isNotEmpty) swimmers,
+          '($meet - ${formatDateRange(date, endDate)})',
+        ].join('\n'),
+        maxLines: swimmers.isEmpty ? 1 : 3,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
   }
 
   /// "1  29.90 - Ana Reyes" with "(Meet - Date)" underneath.
