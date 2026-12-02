@@ -188,7 +188,9 @@ String _htmlCell(String tag, ReportCell c) {
   final style = [
     'text-align:${c.align.name}',
     if (c.bold) 'font-weight:bold',
-    if (c.underline) 'text-decoration:underline',
+    // An empty cell would show a lone underscore.
+    if (c.text.isEmpty) 'text-decoration:none',
+    if (c.underline && c.text.isNotEmpty) 'text-decoration:underline',
     if (c.fill != null) 'background:#${c.fill}',
   ].join(';');
   final cls = c.border ? '' : ' class="nb"';

@@ -497,7 +497,9 @@ class MeetReport {
           ReportCell(''),
         ]);
       }
-      final lines = b.swims.length < 2 ? 2 : b.swims.length;
+      // A second line holds the swimmer's total points, when they have
+      // some (as in the sheet); otherwise one line per event.
+      final lines = b.swims.length < 2 && b.points > 0 ? 2 : b.swims.length;
       for (var i = 0; i < lines; i++) {
         final s = i < b.swims.length ? b.swims[i] : null;
         final drop = s?.dropCs;

@@ -143,6 +143,11 @@ void main() {
     expect(html, contains('Over All Ranking – 2nd place'));
     expect(html, contains('Girls 50 Free')); // no age group saved
     expect(html, contains('background:#FFFF00')); // 1st place yellow
+    // Empty cells aren't underlined (no stray "_").
+    expect(
+      html,
+      isNot(contains('text-decoration:none;text-decoration:underline')),
+    );
     expect(html, contains('-1.00')); // Ana's drop
     expect(html, contains('NT')); // Bea had no seed
     expect(html, contains('1st'));
