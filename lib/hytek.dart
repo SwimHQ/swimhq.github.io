@@ -27,6 +27,7 @@ class HytekSwim {
     this.seedCs,
     this.place,
     this.division,
+    this.eventGroup,
   });
 
   /// As printed: "Dela Cruz, Maria Luisa" gives lastName "Dela Cruz" and
@@ -58,6 +59,10 @@ class HytekSwim {
   /// The division the place is in, when the results split an event into
   /// "A - Division", "B - Division"... (one letter). Null when they don't.
   final String? division;
+
+  /// Who the event was for, as printed before the distance: "Women
+  /// 11-12", "Boys 8 & Under". Null when the event line has nothing there.
+  final String? eventGroup;
 
   /// The event line as printed, e.g. "Event 12 Girls 11-12 100 LC Meter
   /// Butterfly", for showing the coach.
@@ -371,7 +376,19 @@ _Event? _readEvent(String number, String rest, void Function(String) skipped) {
   }
   if (!relay) {
     if (gender == 'mixed') gender = null;
-    return _Event(title, gender, course, stroke, int.parse(d.group(1)!));
+    // "Women 11-12", "Boys 8 & Under": the words before the distance.
+    final group = body
+        .substring(0, d.start)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return _Event(
+      title,
+      gender,
+      course,
+      stroke,
+      int.parse(d.group(1)!),
+      ageGroup: group,
+    );
   }
   // "4x50" or "4 X 50m" gives the legs; else the 200 is the whole relay.
   final x = RegExp(r'(\d)\s*x\s*(\d+)', caseSensitive: false).firstMatch(body);
@@ -511,6 +528,9 @@ HytekSwim? _readRow(
     seedCs: seed,
     place: place,
     division: place == null ? null : division,
+    eventGroup: event.ageGroup.isEmpty || event.ageGroup.length > 40
+        ? null
+        : event.ageGroup,
   );
 }
 

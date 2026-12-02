@@ -113,6 +113,22 @@ select tests.ok('place and division saved; a bad division is left empty',
     where swimmer_id = tests.v('lcy') and time_cs = 3000)
   and (select place = 2 and division is null from public.swim_results
     where swimmer_id = tests.v('lana') and time_cs = 3050));
+select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
+set role authenticated;
+select tests.eq('age groups fill in later; a saved place stays',
+  public.set_result_places(tests.v('clubL'), '2025-03-01', null, jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3000, 'place', 4, 'division', 'C',
+                       'event_group', '  Women   11-12 '),
+    jsonb_build_object('swimmer_id', tests.v('lben'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 100, 'time_cs', 5400, 'place', null,
+                       'event_group', 'Men 13 & Over'))), 2);
+reset role;
+select tests.ok('age group saved, place and division unchanged',
+  (select place = 1 and division = 'A' and event_group = 'Women 11-12' from public.swim_results
+    where swimmer_id = tests.v('lcy') and time_cs = 3000)
+  and (select place is null and event_group = 'Men 13 & Over' from public.swim_results
+    where swimmer_id = tests.v('lben') and time_cs = 5400));
 select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
 set role authenticated;
 select tests.fails('a parent can''t save places',

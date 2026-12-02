@@ -597,13 +597,13 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           );
         } catch (_) {}
       }
-      // The places printed in the PDF, for the Meet report (medals and
-      // the Rank column). Needs the meet_report_places SQL; until it is
+      // The places and age groups printed in the PDF, for the Meet report
+      // (medals, the Rank column, "Women 11-12 100 Breast"). Needs the meet_report_places SQL; until it is
       // run this fails quietly and the report shows no places.
       final places = [
         for (final p in chosen)
           for (final s in p.swims)
-            if (s.place != null && s.meetName == null)
+            if ((s.place != null || s.eventGroup != null) && s.meetName == null)
               {
                 'swimmer_id': p.swimmerId,
                 'course': _courseOf(s),
@@ -612,6 +612,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 'time_cs': s.timeCs,
                 'place': s.place,
                 'division': s.division,
+                'event_group': s.eventGroup,
               },
       ];
       if (places.isNotEmpty && !_topTimes) {

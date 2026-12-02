@@ -45,6 +45,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   Future<List<ReportSwim>>? _swims;
 
   late final _teamName = TextEditingController(text: widget.club.clubName);
+  final _shortName = TextEditingController();
   final _boysOverall = TextEditingController();
   final _girlsOverall = TextEditingController();
 
@@ -52,11 +53,27 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   void initState() {
     super.initState();
     if (widget.meet != null) _pick(widget.meet!);
+    _loadShortName();
+  }
+
+  /// The club's first team abbreviation (e.g. XSSC), for the titles.
+  Future<void> _loadShortName() async {
+    try {
+      final rows = await db
+          .from('clubs')
+          .select('team_names')
+          .eq('id', widget.club.clubId);
+      final names = rows.isEmpty ? null : rows.first['team_names'] as List?;
+      if (mounted && _shortName.text.isEmpty && (names?.isNotEmpty ?? false)) {
+        setState(() => _shortName.text = names!.first as String);
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _teamName.dispose();
+    _shortName.dispose();
     _boysOverall.dispose();
     _girlsOverall.dispose();
     super.dispose();
@@ -116,6 +133,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     end: _meet!.end,
     swims: swims,
     boysOverall: _boysOverall.text,
+    shortName: _shortName.text,
     girlsOverall: _girlsOverall.text,
   );
 
@@ -200,12 +218,30 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                     ),
                   if (_swims != null) ...[
                     const SizedBox(height: 16),
-                    TextField(
-                      controller: _teamName,
-                      decoration: const InputDecoration(
-                        labelText: 'Team name on the report',
-                        border: OutlineInputBorder(),
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _teamName,
+                            decoration: const InputDecoration(
+                              labelText: 'Team name on the report',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _shortName,
+                            decoration: const InputDecoration(
+                              labelText: 'Short name',
+                              hintText: 'e.g. XSSC',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -311,14 +347,14 @@ class _Preview extends StatelessWidget {
         ),
         if (!report.hasPlaces)
           const _Note(
-            'No places are saved for this meet, so the medal tally will be '
-            'empty. Upload the same Hy-Tek PDF again to add the places '
-            '(the times won\'t be saved twice).',
+            'No places are saved for this meet, so the medal tally is left '
+            'out. If the results PDF has places, upload it again to add '
+            'them (the times won\'t be saved twice).',
           ),
         if (seeds == 0)
           const _Note(
-            'No seed times are saved for this meet, so Most improved will '
-            'be empty. Uploading the Hy-Tek PDF again adds them.',
+            'No seed times are saved for this meet, so Most improved is '
+            'left out. Results that print seed times add them when uploaded.',
           ),
         for (final g in MeetReport.genders) ...[
           const SizedBox(height: 16),

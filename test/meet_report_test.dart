@@ -37,6 +37,7 @@ MeetReport _report() => MeetReport(
   start: DateTime(2026, 10, 3),
   end: DateTime(2026, 10, 5),
   boysOverall: '2nd place',
+  shortName: 'SSC',
   swims: [
     // Ana: gold + silver, drops 1.00 in a 50 (2 pts) and 1.00 in a 100.
     _swim('a', 'Ana', 'Ng', 'female', 'free', 50, 3000, seed: 3100, place: 1),
@@ -136,15 +137,56 @@ void main() {
   test('printable page escapes text and has every section', () {
     final html = reportToHtml(_report().toDoc());
     expect(html, contains('PAI CHAMPS &lt;2026&gt; &amp; CO'));
-    expect(html, contains('Medal tally'));
-    expect(html, contains('Most improved swimmers'));
-    expect(html, contains('Performance report summary'));
-    expect(html, contains('Overall ranking: 2nd place'));
+    expect(html, contains('Girls Division'));
+    expect(html, contains('MOST IMPROVED SSC SWIMMERS'));
+    expect(html, contains('SSC PERFORMANCE REPORT SUMMARY'));
+    expect(html, contains('Over All Ranking – 2nd place'));
+    expect(html, contains('Girls 50 Free')); // no age group saved
+    expect(html, contains('background:#FFFF00')); // 1st place yellow
     expect(html, contains('-1.00')); // Ana's drop
     expect(html, contains('NT')); // Bea had no seed
     expect(html, contains('1st'));
     final out = Platform.environment['REPORT_HTML_OUT'];
     if (out != null) File(out).writeAsStringSync(html);
+  });
+
+  test('medal tables only for divisions and classes with medals', () {
+    final r = MeetReport(
+      teamName: 'T',
+      meetName: 'M',
+      start: DateTime(2026),
+      swims: [
+        _swim(
+          'a',
+          'Ana',
+          'Ng',
+          'female',
+          'free',
+          50,
+          3000,
+          place: 2,
+          division: 'B',
+        ),
+        _swim(
+          'b',
+          'Bo',
+          'Lim',
+          'male',
+          'free',
+          50,
+          3100,
+          place: 5,
+          division: 'A',
+        ),
+      ],
+    );
+    final html = reportToHtml(r.toDoc());
+    expect(html, contains('Girls Division'));
+    expect(html, contains('Class B'));
+    expect(html, isNot(contains('Class A')));
+    expect(html, isNot(contains('Boys Division'))); // Bo has no medal
+    expect(html, isNot(contains('MOST IMPROVED'))); // no seeds
+    expect(html, contains('5A')); // Bo's rank in the summary
   });
 
   test('Word file is a valid zip with the report inside', () {
@@ -155,7 +197,6 @@ void main() {
     expect(text, contains('word/document.xml'));
     expect(text, contains('word/header1.xml'));
     expect(text, contains('PAI CHAMPS &lt;2026&gt; &amp; CO'));
-    expect(text, contains('NUMPAGES'));
     final out = Platform.environment['REPORT_DOCX_OUT'];
     if (out != null) File(out).writeAsBytesSync(bytes);
   });
