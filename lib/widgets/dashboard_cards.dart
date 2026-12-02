@@ -173,7 +173,7 @@ Widget placeLine({
     overflow: TextOverflow.ellipsis,
   ),
   subtitle: Text(
-    '($meet - ${formatDateRange(date, endDate)})',
+    '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
   ),

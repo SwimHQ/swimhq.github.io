@@ -207,7 +207,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
             ),
           ),
           subtitle: Text(
-            '(${r.meetName} - ${formatDate(r.date)})'
+            '(${tidyMeetName(r.meetName)} - ${formatDate(r.date)})'
             '${r.enteredByName == null || r.enteredByName!.isEmpty ? '' : '  ·  by ${r.enteredByName}'}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
@@ -351,7 +351,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
               ),
             ),
             Text(
-              '(${best.meetName} - ${formatDateRange(best.date, best.endDate)})',
+              '(${tidyMeetName(best.meetName)} - ${formatDateRange(best.date, best.endDate)})',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
@@ -467,7 +467,7 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
                           : '  ${formatTimeDiff(r.timeCs - _swims.first.timeCs)}'),
                 ),
                 subtitle: Text(
-                  '(${r.meetName} - ${formatDateRange(r.date, r.endDate)})',
+                  '(${tidyMeetName(r.meetName)} - ${formatDateRange(r.date, r.endDate)})',
                 ),
                 trailing: isCoach ? const Icon(Icons.edit_outlined) : null,
                 onTap: isCoach ? () => _open(result: r) : null,

@@ -96,7 +96,7 @@ class _TimesTabState extends State<TimesTab> {
       title: 'Undo this upload?',
       message:
           'This removes the $count ${count == 1 ? 'time' : 'times'} '
-          '(and any relays) saved from ${upload['meet_name']}. Times typed '
+          '(and any relays) saved from ${tidyMeetName(upload['meet_name'] as String? ?? '')}. Times typed '
           'in by hand stay.',
       yes: 'Undo upload',
     );
@@ -216,7 +216,7 @@ class _TimesTabState extends State<TimesTab> {
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.picture_as_pdf_outlined),
-                    title: Text(u['meet_name'] as String),
+                    title: Text(tidyMeetName(u['meet_name'] as String)),
                     subtitle: Text(
                       '${formatDateRange(DateTime.parse(u['swim_date'] as String), u['end_date'] == null ? null : DateTime.parse(u['end_date'] as String))}'
                       '  ·  ${u['added_count']} times'
@@ -252,7 +252,7 @@ class _TimesTabState extends State<TimesTab> {
                       '  ·  ${r.event.label} ${r.course.toUpperCase()}',
                     ),
                     subtitle: Text(
-                      '${r.meetName}  ·  ${formatDate(r.date)}'
+                      '${tidyMeetName(r.meetName)}  ·  ${formatDate(r.date)}'
                       '  ·  by ${r.enteredByName ?? 'a parent'}',
                     ),
                     trailing: Row(
@@ -292,7 +292,7 @@ class _TimesTabState extends State<TimesTab> {
                     '  ·  ${r.event.label} ${r.course.toUpperCase()}',
                   ),
                   subtitle: Text(
-                    '${r.meetName}  ·  ${formatDateRange(r.date, r.endDate)}',
+                    '${tidyMeetName(r.meetName)}  ·  ${formatDateRange(r.date, r.endDate)}',
                   ),
                   trailing: Text(
                     formatSwimTime(r.timeCs),
