@@ -614,8 +614,29 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     ];
   }
 
-  /// School view: "1  Ana Reyes - Club - 29.90" with "(Meet - Date)"
-  /// underneath (and the relay swimmers above it for relays).
+  /// The place in a small circle. Same width for 1 and 10 so the names
+  /// line up.
+  Widget _placeBadge(int place) => SizedBox(
+    width: 28,
+    child: CircleAvatar(
+      radius: 13,
+      child: Text('$place', style: TextStyle(fontSize: place >= 10 ? 11 : 13)),
+    ),
+  );
+
+  /// The time in its own column on the right, with digits of equal width
+  /// so the times line up under each other.
+  Widget _timeText(int time) => Text(
+    formatSwimTime(time),
+    textAlign: TextAlign.right,
+    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+      fontWeight: FontWeight.bold,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+  );
+
+  /// School view: "1  Ana Reyes - Club ........ 29.90" with
+  /// "(Meet - Date)" underneath (and the relay swimmers above it).
   Widget _schoolLine({
     required int place,
     required int time,
@@ -629,21 +650,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     return ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -3),
-      leading: CircleAvatar(radius: 12, child: Text('$place')),
-      minLeadingWidth: 24,
-      title: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(text: club.isEmpty ? '$name - ' : '$name - $club - '),
-            TextSpan(
-              text: formatSwimTime(time),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
+      leading: _placeBadge(place),
+      minLeadingWidth: 28,
+      title: Text(
+        club.isEmpty ? name : '$name - $club',
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -655,10 +665,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         maxLines: swimmers.isEmpty ? 1 : 3,
         overflow: TextOverflow.ellipsis,
       ),
+      trailing: _timeText(time),
     );
   }
 
-  /// "1  29.90 - Ana Reyes" with "(Meet - Date)" underneath.
+  /// Club view: "1  Ana Reyes ........ 29.90" with "(Meet - Date)"
+  /// underneath.
   Widget _line({
     required int place,
     required int time,
@@ -671,24 +683,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   }) {
     return ListTile(
       onTap: onTap,
-      trailing: onTap == null ? null : const Icon(Icons.edit_outlined),
       dense: true,
       visualDensity: const VisualDensity(vertical: -3),
-      leading: CircleAvatar(radius: 12, child: Text('$place')),
-      minLeadingWidth: 24,
-      title: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: formatSwimTime(time),
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
-            ),
-            TextSpan(text: ' - $name'),
-          ],
-        ),
+      leading: _placeBadge(place),
+      minLeadingWidth: 28,
+      title: Text(
+        name,
         maxLines: wrapName ? 3 : 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -696,6 +696,16 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _timeText(time),
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            const Icon(Icons.edit_outlined, size: 18),
+          ],
+        ],
       ),
     );
   }
