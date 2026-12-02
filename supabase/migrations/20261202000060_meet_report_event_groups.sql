@@ -10,9 +10,16 @@
 --     Places and age groups already saved stay.
 --   * Only coaches of the club can save them (through the upload).
 --
+--   * Also adds the place columns from meet_report_places.sql, in case
+--     that file wasn't run, so this one file is enough.
+--
 -- Run this once in the Supabase SQL Editor. Running it again is safe.
 -- =====================================================================
 
+alter table public.swim_results add column if not exists place smallint
+  check (place is null or (place > 0 and place < 1000));
+alter table public.swim_results add column if not exists division text
+  check (division is null or division ~ '^[A-Z]$');
 alter table public.swim_results add column if not exists event_group text
   check (event_group is null or length(event_group) between 1 and 40);
 
