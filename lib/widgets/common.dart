@@ -4,6 +4,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// The Supabase connection, shared by every screen.
 SupabaseClient get db => Supabase.instance.client;
 
+/// Calls a database function that returns rows, and reads ALL of them.
+/// The server sends at most 1000 rows per request, so a long list (like
+/// a school's top-10 Hall of Fame) is read in pages.
+Future<List<Map<String, dynamic>>> rpcAllRows(
+  String function, {
+  Map<String, dynamic>? params,
+  int pageSize = 1000,
+}) async {
+  final rows = <Map<String, dynamic>>[];
+  while (true) {
+    final page = await db
+        .rpc(function, params: params)
+        .range(rows.length, rows.length + pageSize - 1);
+    final list = List<Map<String, dynamic>>.from(page as List);
+    rows.addAll(list);
+    if (list.length < pageSize) return rows;
+  }
+}
+
 /// Runs a database action and shows the outcome at the bottom of the
 /// screen: [done] when it worked, the database's own message when not
 /// (for example "You don't have permission to move swimmers.").

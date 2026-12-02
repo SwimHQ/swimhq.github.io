@@ -168,4 +168,20 @@ reset role;
 select tests.eq('a club coach can''t change it',
   (select count(*) from public.schools where id = tests.v('school') and brand_colour = '#0B7A3E'), 1);
 
+-- School short name -----------------------------------------------------
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+update public.schools set short_name = 'BLSS' where id = tests.v('school');
+select tests.fails('a short name is at most 4 letters',
+  format('update public.schools set short_name = %L where id = %L', 'BLSSX', tests.v('school')));
+reset role;
+select tests.eq('the admin set the short name',
+  (select count(*) from public.schools where id = tests.v('school') and short_name = 'BLSS'), 1);
+select set_config('request.jwt.claim.sub', tests.who('coachs')::text, false);
+set role authenticated;
+update public.schools set short_name = 'XX' where id = tests.v('school');
+reset role;
+select tests.eq('a club coach can''t change it',
+  (select count(*) from public.schools where id = tests.v('school') and short_name = 'BLSS'), 1);
+
 \echo All school feature tests passed.

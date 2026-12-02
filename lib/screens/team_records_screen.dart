@@ -44,6 +44,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   /// the whole school's Hall of Fame.
   String? _clubSchoolId;
   String? _clubSchoolName;
+  String? _clubSchoolShort;
+
+  /// The one event to show, e.g. "50 Free".
+  String _event = '50 Free';
   late bool _wholeSchool = widget.schoolId != null;
   String? get _schoolId => widget.schoolId ?? _clubSchoolId;
   late bool _relays = widget.relays;
@@ -56,23 +60,29 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     final results = await Future.wait(
       school != null
           ? [
-              db.rpc('school_team_records', params: {'p_school_id': school}),
-              db.rpc(
+              rpcAllRows(
+                'school_team_records',
+                params: {'p_school_id': school},
+              ),
+              rpcAllRows(
                 'school_team_relay_records',
                 params: {'p_school_id': school},
               ),
             ]
           : [
-              db.rpc('team_records', params: {'p_club_id': widget.club.clubId}),
-              db.rpc(
+              rpcAllRows(
+                'team_records',
+                params: {'p_club_id': widget.club.clubId},
+              ),
+              rpcAllRows(
                 'team_relay_records',
                 params: {'p_club_id': widget.club.clubId},
               ),
             ],
     );
     return _Records(
-      [for (final r in results[0] as List) TeamRecord.fromRow(r)],
-      [for (final r in results[1] as List) RelayRecord.fromRow(r)],
+      [for (final r in results[0]) TeamRecord.fromRow(r)],
+      [for (final r in results[1]) RelayRecord.fromRow(r)],
     );
   }
 
@@ -86,17 +96,27 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
 
   Future<void> _findSchool() async {
     try {
-      final row = await db
+      Future<Map<String, dynamic>?> read(String school) => db
           .from('clubs')
-          .select('school_id, schools(name)')
+          .select('school_id, schools($school)')
           .eq('id', widget.club.clubId)
           .maybeSingle();
+      Map<String, dynamic>? row;
+      try {
+        row = await read('name, short_name');
+      } catch (_) {
+        row = await read('name'); // the short name update isn't run yet
+      }
       final id = row?['school_id'] as String?;
       final name = row?['schools']?['name'] as String?;
       if (id == null || name == null || !mounted) return;
+      final short = (row?['schools']?['short_name'] as String?)?.trim();
       setState(() {
         _clubSchoolId = id;
         _clubSchoolName = name;
+        _clubSchoolShort = short == null || short.isEmpty
+            ? null
+            : short.toUpperCase();
       });
     } catch (_) {
       // No school switch then; the club's own Hall of Fame still shows.
@@ -141,6 +161,14 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 }.toList()..sort())
               : recordAges(data.individual, _gender);
           if (_age != null && !ages.contains(_age)) _age = null;
+          final events = hallOfFameEvents(
+            data.individual,
+            data.relays,
+            relays: _relays,
+          );
+          if (events.isNotEmpty && !events.contains(_event)) {
+            _event = events.contains('50 Free') ? '50 Free' : events.first;
+          }
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: LayoutBuilder(
@@ -149,7 +177,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    _filters(ages, wide: wide),
+                    _filters(ages, events, wide: wide),
                     if (_wholeSchool)
                       ..._schoolTables(data, wide)
                     else if (wide)
@@ -298,7 +326,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     ];
   }
 
-  Widget _filters(List<int> ages, {required bool wide}) {
+  Widget _filters(List<int> ages, List<String> events, {required bool wide}) {
     final genders = [
       ('female', 'Female'),
       ('male', 'Male'),
@@ -315,9 +343,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
             SegmentedButton<bool>(
               style: const ButtonStyle(visualDensity: _compact),
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: false, label: Text('This club')),
-                ButtonSegment(value: true, label: Text('Whole school')),
+              segments: [
+                const ButtonSegment(value: false, label: Text('This club')),
+                ButtonSegment(
+                  value: true,
+                  label: Text(_clubSchoolShort ?? 'Whole school'),
+                ),
               ],
               selected: {_wholeSchool},
               onSelectionChanged: (s) => _showWholeSchool(s.first),
@@ -356,6 +387,17 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               ],
               selected: {_gender},
               onSelectionChanged: (s) => setState(() => _gender = s.first),
+            ),
+          if (events.isNotEmpty)
+            DropdownMenu<String>(
+              key: ValueKey('event-$_relays-$_event-${events.join(',')}'),
+              width: 170,
+              label: const Text('Event'),
+              initialSelection: _event,
+              dropdownMenuEntries: [
+                for (final e in events) DropdownMenuEntry(value: e, label: e),
+              ],
+              onSelected: (v) => setState(() => _event = v ?? _event),
             ),
           if (!_relays)
             DropdownMenu<int?>(
@@ -487,7 +529,11 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     );
 
     if (_relays) {
-      final groups = relaysByEvent(data.relays, course: course, gender: gender);
+      final groups = relaysByEvent(
+        data.relays,
+        course: course,
+        gender: gender,
+      ).where((g) => g.$1 == _event).toList();
       if (groups.isEmpty) return [empty()];
       if (_wholeSchool) {
         return [
@@ -530,7 +576,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       course: course,
       gender: gender,
       age: _age,
-    );
+    ).where((g) => g.$1.label == _event).toList();
     if (groups.isEmpty) return [empty()];
     if (_wholeSchool) {
       return [
