@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -140,6 +141,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        actions: const [ClubLogoBadge()],
         title: Text(
           widget.schoolId == null
               ? (_wholeSchool

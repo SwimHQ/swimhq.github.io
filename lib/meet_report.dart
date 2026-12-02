@@ -2,6 +2,8 @@
 // improved swimmers and every swim, for one meet. Laid out like the
 // "Swim Meet Report Template" sheet, and saved as Word or PDF.
 
+import 'dart:typed_data';
+
 import 'export/report_doc.dart';
 import 'logic.dart';
 import 'models.dart';
@@ -143,7 +145,11 @@ class MeetReport {
     required this.swims,
     this.boysOverall = '',
     this.girlsOverall = '',
+    this.logo,
   });
+
+  /// The club's logo (PNG) for the page header, or null.
+  final Uint8List? logo;
 
   final String teamName;
   final String meetName;
@@ -530,6 +536,7 @@ class MeetReport {
       title: '$teamName - Team Performance Report - $meetName',
       headerLines: [teamName, 'Team Performance Report'],
       blocks: blocks,
+      logo: logo,
     );
   }
 }

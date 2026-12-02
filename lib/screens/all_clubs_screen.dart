@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../club_logo/club_logo.dart';
+
 /// Every club in the app, for the app owner (superadmin) only. From here a
 /// club can be deleted for good.
 class AllClubsScreen extends StatefulWidget {
@@ -45,7 +47,10 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('All clubs')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: const Text('All clubs'),
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _clubs,
         builder: (context, snapshot) {

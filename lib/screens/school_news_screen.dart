@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../widgets/common.dart';
 
@@ -288,7 +289,10 @@ class _SchoolNewsScreenState extends State<SchoolNewsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.schoolName}: news and events')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: Text('${widget.schoolName}: news and events'),
+      ),
       body: FutureBuilder<_News>(
         future: _news,
         builder: (context, snapshot) {

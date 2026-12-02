@@ -39,6 +39,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261202000057_school_short_name.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000058_delete_club.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000059_meet_report_places.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000060_meet_report_event_groups.sql
+$PSQL -d "$DB" -f supabase/migrations/20261202000061_club_logos.sql
+$PSQL -d "$DB" -f supabase/migrations/20261202000061_club_logos.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -63,5 +65,6 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/school_features_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/season_leaderboards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/club_logos_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_club_test.sql
 dropdb "$DB"

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import 'club_tab.dart';
@@ -21,13 +22,26 @@ class ClubScreen extends StatefulWidget {
 class _ClubScreenState extends State<ClubScreen> {
   int _tab = 0;
 
+  // Shows the club's logo in the top right while the club is open.
+  @override
+  void initState() {
+    super.initState();
+    ClubLogos.enter(widget.club.clubId);
+  }
+
+  @override
+  void dispose() {
+    ClubLogos.leave(widget.club.clubId);
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final club = widget.club;
     return Scaffold(
       appBar: AppBar(
         title: Text(club.clubName),
-        actions: const [NotificationBell()],
+        actions: const [NotificationBell(), ClubLogoBadge()],
       ),
       body: IndexedStack(
         index: _tab,

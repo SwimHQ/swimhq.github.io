@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'brand/brand_theme.dart';
 
 export 'brand/brand_theme.dart' show brandTheme;
+import 'club_logo/club_logo.dart';
 import 'config.dart';
 import 'password_reset.dart';
 import 'screens/home_screen.dart';
@@ -75,6 +76,7 @@ class _AuthGateState extends State<AuthGate> {
             _settingPassword = true;
           } else if (state.event == AuthChangeEvent.signedOut) {
             _settingPassword = false;
+            ClubLogos.reset();
           }
         });
       },

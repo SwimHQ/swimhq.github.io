@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../school_colour.dart';
+import '../widgets/common.dart' show runAction;
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'school_coaches_screen.dart';
@@ -142,6 +144,83 @@ class _SchoolScreenState extends State<SchoolScreen> {
     super.initState();
     _loadColour();
     _loadShortName();
+    // The school's logo shows in the top right while the school is open.
+    ClubLogos.enterSchool(widget.schoolId);
+  }
+
+  @override
+  void dispose() {
+    ClubLogos.leaveSchool(widget.schoolId);
+    super.dispose();
+  }
+
+  /// Upload, change or remove the school's logo.
+  Future<void> _editLogo() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (ClubLogos.setupMissing.value) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(ClubLogos.setupMessage)),
+      );
+      return;
+    }
+    final current = await ClubLogos.loadSchool(widget.schoolId, fresh: true);
+    if (!mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('School logo'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (current != null) ...[
+              ClubLogoImage(current, size: 96),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              current == null
+                  ? 'Upload your school\'s logo (JPG or PNG). It shows in '
+                        'the top right of the school\'s pages and next to '
+                        'the school on the home screen.'
+                  : 'Shown in the top right of the school\'s pages and on '
+                        'the home screen.',
+            ),
+          ],
+        ),
+        actions: [
+          if (current != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'remove'),
+              child: const Text('Remove'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (ClubLogos.canPick)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'upload'),
+              child: Text(current == null ? 'Upload logo' : 'Change'),
+            ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    Uint8List? png;
+    if (choice == 'upload') {
+      try {
+        png = await ClubLogos.pickAndShrink();
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.toString())));
+        return;
+      }
+      if (png == null || !mounted) return;
+    }
+    final ok = await runAction(
+      context,
+      () => ClubLogos.saveSchool(widget.schoolId, png),
+      done: png == null ? 'Logo removed.' : 'Logo saved.',
+    );
+    if (ok && mounted) setState(() {});
   }
 
   Future<void> _loadShortName() async {
@@ -435,6 +514,12 @@ class _SchoolScreenState extends State<SchoolScreen> {
             icon: const Icon(Icons.palette_outlined),
             onPressed: _pickColour,
           ),
+          IconButton(
+            tooltip: 'School logo',
+            icon: const Icon(Icons.image_outlined),
+            onPressed: _editLogo,
+          ),
+          const ClubLogoBadge(),
         ],
       ),
       body: RefreshIndicator(
@@ -547,7 +632,10 @@ class _SchoolScreenState extends State<SchoolScreen> {
                       Card(
                         child: ListTile(
                           onTap: () => _openClub(c),
-                          leading: const Icon(Icons.groups),
+                          leading: LogoOrIcon(
+                            id: c['id'] as String? ?? '',
+                            fallback: Icons.groups,
+                          ),
                           title: Text(c['name'] ?? ''),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,

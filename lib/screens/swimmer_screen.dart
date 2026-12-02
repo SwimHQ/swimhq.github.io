@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -222,7 +223,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         final data = snapshot.data;
         if (data == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: const [ClubLogoBadge()]),
             body: LoadState(error: snapshot.error, onRetry: _refresh),
           );
         }
@@ -232,7 +233,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         }
         if (s == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: const [ClubLogoBadge()]),
             body: const Center(child: Text('This swimmer has left the club.')),
           );
         }
@@ -271,6 +272,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                       ),
                   ],
                 ),
+              const ClubLogoBadge(),
             ],
           ),
           body: ListView(

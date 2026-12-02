@@ -1,16 +1,19 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-/// Makes a .zip file holding [files] (path -> text), stored without
-/// compression. A Word file (.docx) is a zip of a few XML files, and
-/// small reports don't need compressing.
-Uint8List makeZip(Map<String, String> files) {
+/// Makes a .zip file holding [files] (path -> text, or path -> bytes
+/// for a picture), stored without compression. A Word file (.docx) is a
+/// zip of a few XML files, and small reports don't need compressing.
+Uint8List makeZip(Map<String, Object> files) {
   final out = BytesBuilder();
   final central = BytesBuilder();
   var count = 0;
   for (final entry in files.entries) {
     final name = utf8.encode(entry.key);
-    final data = utf8.encode(entry.value);
+    final value = entry.value;
+    final List<int> data = value is String
+        ? utf8.encode(value)
+        : value as List<int>;
     final crc = crc32(data);
     final offset = out.length;
     // Local file header.

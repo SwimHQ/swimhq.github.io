@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -503,6 +504,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
               child: const Text('Save'),
             ),
           ),
+          const ClubLogoBadge(),
         ],
       ),
       body: ListView(
@@ -766,6 +768,7 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
               child: const Text('Done'),
             ),
           ),
+          const ClubLogoBadge(),
         ],
       ),
       body: Column(
