@@ -6,12 +6,15 @@ import '../widgets/common.dart';
 import 'import_results_screen.dart';
 import 'team_bests_screen.dart';
 import 'leaderboards_screen.dart';
+import 'meet_report_screen.dart';
 import 'team_records_screen.dart';
 import 'time_form.dart';
 
 /// The coach's Times tab: add a time for any swimmer, open Team Rankings,
 /// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
 /// the times added most recently. The Hall of Fame has its own button.
+/// Meet report (or tapping an upload) makes a meet's Team Performance
+/// Report to download as Word or PDF.
 /// Times typed in by parents (unofficial) are listed for the coach to
 /// check and make official, or delete.
 class TimesTab extends StatefulWidget {
@@ -111,6 +114,12 @@ class _TimesTabState extends State<TimesTab> {
 
   void _refresh() => setState(() => _data = _load());
 
+  void _openReport([ReportMeet? meet]) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => MeetReportScreen(club: widget.club, meet: meet),
+    ),
+  );
+
   static double _sideSpace(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     return width > 760 ? (width - 760) / 2 : 0;
@@ -196,6 +205,11 @@ class _TimesTabState extends State<TimesTab> {
                       icon: const Icon(Icons.military_tech_outlined),
                       label: const Text('Leaderboards'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () => _openReport(),
+                      icon: const Icon(Icons.summarize_outlined),
+                      label: const Text('Meet report'),
+                    ),
                   ],
                 ),
               ),
@@ -227,6 +241,8 @@ class _TimesTabState extends State<TimesTab> {
                       onPressed: () => _undo(u),
                       child: const Text('Undo'),
                     ),
+                    // Tap an upload for its Meet report (Word or PDF).
+                    onTap: () => _openReport(ReportMeet.fromUpload(u)),
                   ),
               ],
               if (data.unofficial.isNotEmpty) ...[

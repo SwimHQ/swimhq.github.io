@@ -597,6 +597,36 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           );
         } catch (_) {}
       }
+      // The places printed in the PDF, for the Meet report (medals and
+      // the Rank column). Needs the meet_report_places SQL; until it is
+      // run this fails quietly and the report shows no places.
+      final places = [
+        for (final p in chosen)
+          for (final s in p.swims)
+            if (s.place != null && s.meetName == null)
+              {
+                'swimmer_id': p.swimmerId,
+                'course': _courseOf(s),
+                'stroke': s.stroke,
+                'distance': s.distance,
+                'time_cs': s.timeCs,
+                'place': s.place,
+                'division': s.division,
+              },
+      ];
+      if (places.isNotEmpty && !_topTimes) {
+        try {
+          await db.rpc(
+            'set_result_places',
+            params: {
+              'p_club_id': widget.club.clubId,
+              'p_swim_date': dbDate(from!),
+              'p_end_date': to == null ? null : dbDate(to),
+              'p_rows': places,
+            },
+          );
+        } catch (_) {}
+      }
     });
     if (!mounted) return;
     setState(() => _saving = false);

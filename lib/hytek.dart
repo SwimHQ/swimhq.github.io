@@ -25,6 +25,8 @@ class HytekSwim {
     this.meetName,
     this.date,
     this.seedCs,
+    this.place,
+    this.division,
   });
 
   /// As printed: "Dela Cruz, Maria Luisa" gives lastName "Dela Cruz" and
@@ -47,6 +49,15 @@ class HytekSwim {
   /// The seed (entry) time printed before the time swum, when there is
   /// one in the same course. Null for NT or when the report has none.
   final int? seedCs;
+
+  /// The place printed at the start of the line (1 = first), for a final
+  /// or timed final. Null for heats/prelims, exhibition swims ("---") and
+  /// Top Times reports. A tie prints "*3": that is place 3.
+  final int? place;
+
+  /// The division the place is in, when the results split an event into
+  /// "A - Division", "B - Division"... (one letter). Null when they don't.
+  final String? division;
 
   /// The event line as printed, e.g. "Event 12 Girls 11-12 100 LC Meter
   /// Butterfly", for showing the coach.
@@ -263,6 +274,15 @@ final _statusRe = RegExp(
 );
 final _placeRe = RegExp(r'^(\*?\d{1,3}|-{1,3})$');
 final _ageRe = RegExp(r'^\d{1,2}$');
+final _prelimsRe = RegExp(
+  r'^(Preliminaries|Prelims?|Heats|Semi-?finals?|Swim-?offs?)\b',
+  caseSensitive: false,
+);
+final _finalsRe = RegExp(
+  r'^([A-Z]\s*-\s*)?(Timed\s+)?(Championship\s+|Consolation\s+)?Finals?\s*$',
+  caseSensitive: false,
+);
+final _divisionRe = RegExp(r'^([A-Z])\s*-\s*Division\b', caseSensitive: false);
 final _meetRe = RegExp(
   r'^(.*\S)\s+-\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})'
   r'(?:\s+to\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4}))?\s*$',
@@ -404,10 +424,20 @@ bool _isTimeOrStatus(String t) =>
 
 /// Reads one result row ("3 Dela Cruz, Maria 12 XS Swim Club 1:05.00
 /// 1:04.32 A 16"). Returns null when the line isn't a swim with a time.
-HytekSwim? _readRow(String line, _Event event) {
+HytekSwim? _readRow(
+  String line,
+  _Event event, {
+  bool prelims = false,
+  String? division,
+}) {
   final tokens = line.trim().split(RegExp(r'\s+'));
   var i = 0;
-  if (tokens.isNotEmpty && _placeRe.hasMatch(tokens[0])) i = 1;
+  int? place;
+  if (tokens.isNotEmpty && _placeRe.hasMatch(tokens[0])) {
+    i = 1;
+    if (!prelims) place = int.tryParse(tokens[0].replaceAll('*', ''));
+    if (place != null && place <= 0) place = null;
+  }
   if (i >= tokens.length || !RegExp(r'^[A-Za-zÀ-ÿ]').hasMatch(tokens[i])) {
     return null;
   }
@@ -479,6 +509,8 @@ HytekSwim? _readRow(String line, _Event event) {
     timeCs: time,
     eventTitle: event.title,
     seedCs: seed,
+    place: place,
+    division: place == null ? null : division,
   );
 }
 
@@ -622,6 +654,9 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   _Event? event;
   var inEvent = false;
   String? pendingName; // a name that wrapped onto the next line
+  // Heats or prelims: their places aren't the meet's places (no medals).
+  var prelims = false;
+  String? division; // "A - Division" -> 'A'
 
   for (final raw in lines) {
     final line = raw.trim();
@@ -678,9 +713,29 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
       inEvent = true;
       pendingName = null;
       relay = null;
+      prelims = false;
+      division = null;
       continue;
     }
     if (!inEvent || event == null) continue;
+
+    // Section lines inside an event: "Preliminaries", "A - Final",
+    // "Timed Finals", "B - Division".
+    if (_prelimsRe.hasMatch(line)) {
+      prelims = true;
+      continue;
+    }
+    if (_finalsRe.hasMatch(line)) {
+      prelims = false;
+      division = null;
+      continue;
+    }
+    final div = _divisionRe.firstMatch(line);
+    if (div != null) {
+      prelims = false;
+      division = div.group(1)!.toUpperCase();
+      continue;
+    }
 
     if (event.relay) {
       final r = _readRelayRow(line, event);
@@ -711,7 +766,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
       if (RegExp(r'^\d{1,2}\s').hasMatch(line)) row = '$pendingName $line';
       pendingName = null;
     }
-    final swim = _readRow(row, event);
+    final swim = _readRow(row, event, prelims: prelims, division: division);
     if (swim != null) {
       swims.add(swim);
       continue;

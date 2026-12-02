@@ -36,6 +36,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261201000054_move_swimmer_between_clubs.
 $PSQL -d "$DB" -f supabase/migrations/20261201000055_school_branding.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000056_school_hall_of_fame_top10.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000057_school_short_name.sql
+$PSQL -d "$DB" -f supabase/migrations/20261202000058_meet_report_places.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

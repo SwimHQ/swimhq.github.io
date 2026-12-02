@@ -91,6 +91,34 @@ select tests.fails('a parent can''t save seed times',
   format('select public.set_seed_times(%L, %L, null, %L)', tests.v('clubL'), '2025-03-01', '[]'));
 reset role;
 
+-- Places for the meet report: Cy won Division A; a row with no place is
+-- skipped; a second upload doesn't change a place already saved.
+select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
+set role authenticated;
+select tests.eq('the coach saves places read from the PDF',
+  public.set_result_places(tests.v('clubL'), '2025-03-01', null, jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3000, 'place', 1, 'division', 'a'),
+    jsonb_build_object('swimmer_id', tests.v('lben'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 100, 'time_cs', 5400, 'place', null),
+    jsonb_build_object('swimmer_id', tests.v('lana'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3050, 'place', 2, 'division', 'AB'))), 2);
+select tests.eq('a place already saved stays',
+  public.set_result_places(tests.v('clubL'), '2025-03-01', null, jsonb_build_array(
+    jsonb_build_object('swimmer_id', tests.v('lcy'), 'course', 'lcm', 'stroke', 'free',
+                       'distance', 50, 'time_cs', 3000, 'place', 5))), 0);
+reset role;
+select tests.ok('place and division saved; a bad division is left empty',
+  (select place = 1 and division = 'A' from public.swim_results
+    where swimmer_id = tests.v('lcy') and time_cs = 3000)
+  and (select place = 2 and division is null from public.swim_results
+    where swimmer_id = tests.v('lana') and time_cs = 3050));
+select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
+set role authenticated;
+select tests.fails('a parent can''t save places',
+  format('select public.set_result_places(%L, %L, null, %L)', tests.v('clubL'), '2025-03-01', '[]'));
+reset role;
+
 -- ===== A parent, names showing =====
 select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
 set role authenticated;
