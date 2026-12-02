@@ -38,6 +38,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261202000056_school_hall_of_fame_top10.s
 $PSQL -d "$DB" -f supabase/migrations/20261202000057_school_short_name.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000058_delete_club.sql
 $PSQL -d "$DB" -f supabase/migrations/20261202000059_meet_report_places.sql
+$PSQL -d "$DB" -f supabase/migrations/20261202000060_meet_report_event_groups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

@@ -20,6 +20,7 @@ class ReportSwim {
     this.seedCs,
     this.place,
     this.division,
+    this.eventGroup,
   });
 
   /// A swim_results row (read with `*`), with its swimmer.
@@ -36,6 +37,7 @@ class ReportSwim {
         seedCs: (row['seed_cs'] as num?)?.toInt(),
         place: (row['place'] as num?)?.toInt(),
         division: row['division'] as String?,
+        eventGroup: row['event_group'] as String?,
       );
 
   final String swimmerId;
@@ -49,6 +51,14 @@ class ReportSwim {
   final int? seedCs;
   final int? place;
   final String? division;
+
+  /// "Women 11-12" as printed in the results, when it was saved.
+  final String? eventGroup;
+
+  /// "Women 11-12 100 Breast", or "Girls 100 Breast" when the age group
+  /// wasn't saved.
+  String get eventLabel =>
+      '${eventGroup ?? (gender == 'male' ? 'Boys' : 'Girls')} ${event.label}';
 
   String get name => '$firstName $lastName'.trim();
   String get listName => listNameOf(firstName, lastName);
@@ -133,6 +143,7 @@ class MeetReport {
     required this.swims,
     this.boysOverall = '',
     this.girlsOverall = '',
+    this.shortName = '',
   });
 
   final String teamName;
@@ -145,6 +156,9 @@ class MeetReport {
   /// place"); empty to leave it out.
   final String boysOverall;
   final String girlsOverall;
+
+  /// The team's short name (e.g. XSSC) for the section titles.
+  final String shortName;
 
   static const genders = ['male', 'female'];
   static String genderTitle(String g) => g == 'male' ? 'Boys' : 'Girls';
@@ -291,162 +305,248 @@ class MeetReport {
     return blocks;
   }
 
-  /// The report, ready to save as Word or print as PDF.
+  /// The report laid out like the "Print Report" tab of the Team
+  /// Performance Report sheet: the medal tally (Boys Division, then Girls
+  /// Division, one table per class that has medals), the most improved
+  /// swimmers side by side, then every swimmer's events.
   ReportDoc toDoc() {
-    final dates = formatDateRange(start, end);
-    final mixedCourses = {for (final s in swims) s.course}.length > 1;
     final blocks = <ReportBlock>[];
-
-    // ----- Medal tally -----
-    blocks.add(ReportHeading('Medal tally'));
-    if (!hasPlaces) {
-      blocks.add(
-        ReportParagraph(
-          'No places are saved for this meet yet. Upload the Hy-Tek '
-          'results PDF again to add them, or type the medals in here.',
-          italic: true,
-        ),
-      );
+    final short = shortName.trim().isEmpty ? teamName : shortName.trim();
+    var firstPage = true;
+    void newPage() {
+      if (!firstPage) blocks.add(ReportPageBreak());
+      firstPage = false;
     }
+
+    ReportText heading(String t, {double size = 10, bool italic = false}) =>
+        ReportText(
+          t,
+          bold: true,
+          italic: italic,
+          underline: true,
+          center: true,
+          size: size,
+          spaceBefore: 6,
+        );
+
+    // ----- Medal tally: only the divisions and classes with medals -----
     for (final g in genders) {
-      final overall = g == 'male' ? boysOverall : girlsOverall;
+      final overall = (g == 'male' ? boysOverall : girlsOverall).trim();
       final divs = divisions(g);
-      if (!hasPlaces && overall.trim().isEmpty) continue;
-      blocks.add(ReportHeading('${genderTitle(g)} Division', level: 2));
-      if (hasPlaces && divs.isEmpty) {
-        blocks.add(ReportParagraph('No medals.', italic: true));
+      if (divs.isEmpty && overall.isEmpty) continue;
+      newPage();
+      if (blocks.whereType<ReportPageBreak>().isEmpty) {
+        blocks.add(heading(meetName.toUpperCase(), size: 11, italic: true));
       }
+      blocks.add(heading('${genderTitle(g)} Division', size: 11));
       for (final d in divs) {
         final lines = medals(g, division: hasDivisions ? d : null);
-        if (hasDivisions) {
-          blocks.add(ReportParagraph('Class $d', bold: true));
+        blocks.add(
+          ReportText(
+            hasDivisions ? 'Class $d' : '',
+            bold: true,
+            underline: true,
+            spaceBefore: 6,
+          ),
+        );
+        String n(int v) => v == 0 ? '' : '$v';
+        final rows = <List<ReportCell>>[];
+        int? lastPlace;
+        for (final l in lines) {
+          final top = l.place == 1 ? yellow : null;
+          rows.add([
+            ReportCell(l.place == lastPlace ? '' : '${l.place}', fill: top),
+            ReportCell(l.name, bold: true, underline: true, fill: top),
+            ReportCell(n(l.gold), fill: top),
+            ReportCell(n(l.silver), fill: top),
+            ReportCell(n(l.bronze), fill: top),
+          ]);
+          lastPlace = l.place;
         }
         blocks.add(
           ReportTable(
-            header: const ['Rank', 'Name', 'Gold', 'Silver', 'Bronze', 'Total'],
-            widths: const [8, 44, 12, 12, 12, 12],
-            rightAligned: const {2, 3, 4, 5},
-            rows: [
-              for (final l in lines)
-                [
-                  '${l.place}',
-                  l.listName,
-                  '${l.gold}',
-                  '${l.silver}',
-                  '${l.bronze}',
-                  '${l.total}',
-                ],
+            header: const [
+              ReportCell('Rank'),
+              ReportCell('Name'),
+              ReportCell('Gold'),
+              ReportCell('Silver'),
+              ReportCell('Bronze'),
             ],
+            widths: const [7, 52, 8.4, 8.4, 8.4],
+            widthPercent: 78,
+            rows: rows,
           ),
         );
       }
-      if (overall.trim().isNotEmpty) {
+      if (overall.isNotEmpty) {
         blocks.add(
-          ReportParagraph('Overall ranking: ${overall.trim()}', bold: true),
+          ReportText(
+            'Over All Ranking – $overall',
+            bold: true,
+            underline: true,
+            spaceBefore: 12,
+          ),
         );
       }
     }
 
-    // ----- Most improved -----
-    blocks.add(ReportHeading('Most improved swimmers'));
-    blocks.add(
-      ReportParagraph(
-        'Personal best points: for each swim, (seed time - finals time) '
-        'divided by distance / 100 (50m = 0.5, 100m = 1, 200m = 2, '
-        '400m = 4, 800m = 8, 1500m = 15), added up for the meet.',
-        italic: true,
-      ),
-    );
-    for (final g in genders) {
-      final lines = mostImproved(g);
-      blocks.add(ReportHeading(genderTitle(g), level: 2));
-      if (lines.isEmpty) {
-        blocks.add(
-          ReportParagraph('No time drops from seed times.', italic: true),
-        );
-        continue;
+    // ----- Most improved: boys and girls side by side -----
+    final boys = mostImproved('male');
+    final girls = mostImproved('female');
+    if (boys.isNotEmpty || girls.isNotEmpty) {
+      newPage();
+      if (blocks.whereType<ReportPageBreak>().isEmpty) {
+        blocks.add(heading(meetName.toUpperCase(), size: 11, italic: true));
+      }
+      blocks.add(
+        heading('MOST IMPROVED ${short.toUpperCase()} SWIMMERS', size: 11),
+      );
+      final rows = <List<ReportCell>>[
+        [
+          const ReportCell('', border: false),
+          ReportCell(
+            '${short.toUpperCase()} BOYS',
+            bold: true,
+            underline: true,
+            border: false,
+          ),
+          const ReportCell('', border: false),
+          const ReportCell('', border: false),
+          const ReportCell('', border: false),
+          ReportCell(
+            '${short.toUpperCase()} GIRLS',
+            bold: true,
+            underline: true,
+            border: false,
+          ),
+          const ReportCell('', border: false),
+        ],
+        [
+          for (final h in [
+            'Rank',
+            'Name',
+            'PB. PTS',
+            '',
+            'Rank',
+            'Name',
+            'PB. PTS',
+          ])
+            h.isEmpty
+                ? const ReportCell('', border: false)
+                : ReportCell(h, bold: true, underline: true),
+        ],
+      ];
+      final count = boys.length > girls.length ? boys.length : girls.length;
+      List<ReportCell> side(ImprovedLine? l) {
+        if (l == null) {
+          return const [ReportCell(''), ReportCell(''), ReportCell('')];
+        }
+        final top = l.place == 1 ? yellow : null;
+        return [
+          ReportCell('${l.place}', fill: top),
+          ReportCell(l.name, bold: true, underline: true, fill: top),
+          ReportCell(pointsText(l.points), fill: top),
+        ];
+      }
+
+      for (var i = 0; i < count; i++) {
+        rows.add([
+          ...side(i < boys.length ? boys[i] : null),
+          const ReportCell('', border: false),
+          ...side(i < girls.length ? girls[i] : null),
+        ]);
       }
       blocks.add(
         ReportTable(
-          header: const ['Rank', 'Name', 'PB points'],
-          widths: const [10, 66, 24],
-          rightAligned: const {2},
-          rows: [
-            for (final l in lines)
-              ['${l.place}', l.listName, pointsText(l.points)],
+          header: const [
+            ReportCell('', border: false),
+            ReportCell('', border: false),
+            ReportCell('', border: false),
+            ReportCell('', border: false),
+            ReportCell('', border: false),
+            ReportCell('', border: false),
+            ReportCell('', border: false),
           ],
+          widths: const [7, 27, 9, 6, 7, 27, 9],
+          rows: rows,
         ),
       );
     }
 
-    // ----- Every swim -----
-    blocks.add(ReportPageBreak());
-    blocks.add(ReportHeading('Performance report summary'));
-    final rows = <List<String>>[];
-    final bold = <int>{};
-    final shaded = <int>{};
+    // ----- Every swimmer's events -----
+    newPage();
+    if (blocks.whereType<ReportPageBreak>().isEmpty) {
+      blocks.add(heading(meetName.toUpperCase(), size: 11, italic: true));
+    }
+    blocks.add(
+      heading('${short.toUpperCase()} PERFORMANCE REPORT SUMMARY', size: 11),
+    );
+    final rows = <List<ReportCell>>[];
     var n = 0;
     for (final b in summary()) {
       n++;
-      bold.add(rows.length);
-      shaded.add(rows.length);
-      final medalsWon = b.swims.where((s) => s.place != null && s.place! <= 3);
-      rows.add([
-        '$n',
-        b.first.listName,
-        genderTitle(b.first.gender),
-        '',
-        '',
-        '',
-        b.points > 0 ? pointsText(b.points) : '',
-        medalsWon.isEmpty
-            ? ''
-            : '${medalsWon.length} medal${medalsWon.length == 1 ? '' : 's'}',
-      ]);
-      for (final s in b.swims) {
-        final drop = s.dropCs;
+      if (n > 1) {
+        rows.add(const [
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+          ReportCell(''),
+        ]);
+      }
+      final lines = b.swims.length < 2 ? 2 : b.swims.length;
+      for (var i = 0; i < lines; i++) {
+        final s = i < b.swims.length ? b.swims[i] : null;
+        final drop = s?.dropCs;
+        final nameCell = switch (i) {
+          0 => ReportCell(b.first.name, bold: true, underline: true),
+          1 => ReportCell(
+            b.points > 0 ? pointsText(b.points) : '',
+            bold: true,
+            underline: true,
+          ),
+          _ => const ReportCell(''),
+        };
         rows.add([
-          '',
-          '',
-          '${s.event.label}${mixedCourses ? ' ${s.course.toUpperCase()}' : ''}',
-          s.seedCs == null ? 'NT' : formatSwimTime(s.seedCs!),
-          formatSwimTime(s.timeCs),
-          drop == null ? '' : '-${formatSwimTime(drop)}',
-          drop == null ? '' : pointsText(s.points),
-          s.rankLabel,
+          ReportCell(i == 0 ? '$n' : ''),
+          nameCell,
+          ReportCell(s == null ? '' : s.eventLabel),
+          ReportCell(
+            s == null
+                ? ''
+                : (s.seedCs == null ? 'NT' : formatSwimTime(s.seedCs!)),
+          ),
+          ReportCell(s == null ? '' : formatSwimTime(s.timeCs)),
+          ReportCell(drop == null ? '' : '-${formatSwimTime(drop)}'),
+          ReportCell(drop == null ? '' : pointsText(s!.points)),
+          ReportCell(s == null ? '' : s.rankLabel),
         ]);
       }
     }
     blocks.add(
       ReportTable(
         header: const [
-          '#',
-          'Name',
-          'Event',
-          'Seed',
-          'Finals',
-          'Drop',
-          'PB pts',
-          'Rank',
+          ReportCell(''),
+          ReportCell('Name'),
+          ReportCell('Event'),
+          ReportCell('Seed time'),
+          ReportCell('Finals Time'),
+          ReportCell('Improve­ment'),
+          ReportCell('Personal Best Points'),
+          ReportCell('Rank'),
         ],
-        widths: const [5, 27, 15, 11, 11, 10, 10, 11],
-        rightAligned: const {3, 4, 5, 6},
+        widths: const [4.5, 24, 26, 9, 9, 9, 9.5, 9],
         rows: rows,
-        boldRows: bold,
-        shadedRows: shaded,
       ),
     );
 
     return ReportDoc(
-      titleLines: [
-        teamName,
-        'Team Performance Report',
-        meetName.toUpperCase(),
-        [dates, courseLabel].where((s) => s.isNotEmpty).join('  ·  '),
-      ],
+      title: '$teamName - Team Performance Report - $meetName',
+      headerLines: [teamName, 'Team Performance Report'],
       blocks: blocks,
-      headerText: teamName,
-      footerText: '$meetName  ·  $dates',
     );
   }
 }
