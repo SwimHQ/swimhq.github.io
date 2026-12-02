@@ -21,6 +21,10 @@ void main() {
     );
     expect(tidyMeetName('PCA SWIM MEET 2024'), 'PCA Swim Meet 2024');
     expect(
+      tidyMeetName('9th UPVST FRIENDSHIP MEET 2025'),
+      '9th UPVST Friendship Meet 2025',
+    );
+    expect(
       tidyMeetName('FILIPINO CHINESE AAF AGE GROUP LC SWIM MEET'),
       'Filipino Chinese AAF Age Group LC Swim Meet',
     );

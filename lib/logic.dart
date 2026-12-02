@@ -968,7 +968,13 @@ const _meetSmallWords = {'and', 'of', 'the', 'at', 'for', 'in', 'on', 'vs'};
 /// Names already in mixed case are left as they are. Saved names don't
 /// change.
 String tidyMeetName(String name) {
-  if (!RegExp('[A-Z]').hasMatch(name) || RegExp('[a-z]').hasMatch(name)) {
+  // Lower-case letters right after a number ("9th", "10ft") don't make
+  // a name mixed case; only words that start with a letter count.
+  final words = RegExp(r'(?<![0-9A-Za-z])[A-Za-z][A-Za-z0-9]*')
+      .allMatches(name)
+      .map((m) => m[0]!);
+  if (!words.any((w) => w.contains(RegExp('[A-Z]'))) ||
+      words.any((w) => w.contains(RegExp('[a-z]')))) {
     return name;
   }
   var first = true;
