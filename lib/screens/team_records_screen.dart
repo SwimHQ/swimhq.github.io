@@ -123,7 +123,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
           widget.schoolId == null
               ? (_wholeSchool
                     ? '$_clubSchoolName: Hall of Fame'
-                    : 'Hall of Fame')
+                    : '${widget.club.clubName} Hall of Fame')
               : '${widget.club.clubName}: Hall of Fame',
         ),
       ),
