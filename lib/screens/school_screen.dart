@@ -135,11 +135,92 @@ class _SchoolScreenState extends State<SchoolScreen> {
   final _db = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _clubs = _load();
   String? _colour;
+  String? _shortName;
 
   @override
   void initState() {
     super.initState();
     _loadColour();
+    _loadShortName();
+  }
+
+  Future<void> _loadShortName() async {
+    try {
+      final row = await _db
+          .from('schools')
+          .select('short_name')
+          .eq('id', widget.schoolId)
+          .maybeSingle();
+      if (mounted) setState(() => _shortName = row?['short_name'] as String?);
+    } catch (_) {
+      // The short name update hasn't been run yet.
+    }
+  }
+
+  Future<void> _editShortName() async {
+    final controller = TextEditingController(text: _shortName ?? '');
+    final answer = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Short name'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Up to 4 letters or numbers, for example BLSS. It shows on '
+              'the Hall of Fame switch.',
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 4,
+              textCapitalization: TextCapitalization.characters,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9]')),
+                TextInputFormatter.withFunction(
+                  (_, v) => v.copyWith(text: v.text.toUpperCase()),
+                ),
+              ],
+              decoration: const InputDecoration(labelText: 'Short name'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (answer == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _db
+          .from('schools')
+          .update({'short_name': answer.isEmpty ? null : answer})
+          .eq('id', widget.schoolId);
+      setState(() => _shortName = answer.isEmpty ? null : answer);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            answer.isEmpty
+                ? 'Short name removed.'
+                : 'Short name set to $answer.',
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not save the short name: $e')),
+      );
+    }
   }
 
   Future<void> _loadColour() async {
@@ -342,6 +423,13 @@ class _SchoolScreenState extends State<SchoolScreen> {
       appBar: AppBar(
         title: Text(widget.schoolName),
         actions: [
+          IconButton(
+            tooltip: _shortName == null
+                ? 'Short name'
+                : 'Short name: $_shortName',
+            icon: const Icon(Icons.badge_outlined),
+            onPressed: _editShortName,
+          ),
           IconButton(
             tooltip: 'School colour',
             icon: const Icon(Icons.palette_outlined),

@@ -942,6 +942,32 @@ List<int> recordAges(Iterable<TeamRecord> records, String gender) => {
     if (r.gender == gender && r.age != null) r.age!,
 }.toList()..sort();
 
+/// The events that have Hall of Fame records, in the usual event order,
+/// for the event picker: individual events, or relay events when [relays].
+List<String> hallOfFameEvents(
+  Iterable<TeamRecord> records,
+  Iterable<RelayRecord> relayRecords, {
+  required bool relays,
+}) {
+  if (relays) {
+    const strokeOrder = ['free', 'medley', 'back', 'breast', 'fly'];
+    final list = relayRecords.toList()
+      ..sort((a, b) {
+        final byStroke = strokeOrder
+            .indexOf(a.stroke)
+            .compareTo(strokeOrder.indexOf(b.stroke));
+        return byStroke != 0 ? byStroke : a.distance.compareTo(b.distance);
+      });
+    return {for (final r in list) r.label}.toList();
+  }
+  final have = {for (final r in records) r.event};
+  return {
+    for (final course in const ['lcm', 'scm'])
+      for (final e in swimEvents(course))
+        if (have.contains(e)) e.label,
+  }.toList();
+}
+
 /// The Hall of Fame for one list (course, gender, and an age or null for
 /// all-time), grouped by event in the usual event order. Each event's
 /// records are fastest first.
