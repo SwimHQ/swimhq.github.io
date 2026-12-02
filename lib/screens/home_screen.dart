@@ -7,6 +7,7 @@ import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
 import '../widgets/my_profile_card.dart';
+import 'all_clubs_screen.dart';
 import 'club_screen.dart';
 import 'family_screen.dart';
 import 'school_screen.dart';
@@ -92,6 +93,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   late Future<List<Map<String, dynamic>>> _pending = _loadPending();
 
+  /// Only the app owner sees "All clubs" (where clubs can be deleted).
+  late final Future<bool> _isSuperadmin = _db
+      .rpc('is_superadmin')
+      .then((v) => v == true, onError: (_) => false);
+
   /// Clubs waiting for approval. Only filled for the superadmin; everyone
   /// else gets an empty list.
   Future<List<Map<String, dynamic>>> _loadPending() async {
@@ -168,6 +174,12 @@ class _HomeScreenState extends State<HomeScreen> {
       () => _db.rpc('approve_school', params: {'p_school_id': school['id']}),
       '${school['name']} approved.',
     );
+  }
+
+  Future<void> _openAllClubs() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const AllClubsScreen()));
+    if (mounted) _refresh();
   }
 
   void _openSchool(Map<String, dynamic> school) {
@@ -294,6 +306,20 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             const MyProfileCard(),
+            FutureBuilder<bool>(
+              future: _isSuperadmin,
+              builder: (context, snapshot) {
+                if (snapshot.data != true) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: OutlinedButton.icon(
+                    onPressed: _openAllClubs,
+                    icon: const Icon(Icons.admin_panel_settings),
+                    label: const Text('All clubs (app owner)'),
+                  ),
+                );
+              },
+            ),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _pending,
               builder: (context, snapshot) {
