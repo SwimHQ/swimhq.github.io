@@ -166,6 +166,8 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
             data.individual,
             data.relays,
             relays: _relays,
+            // The school view shows one course at a time.
+            course: _wholeSchool ? _course : null,
           );
           if (events.isNotEmpty && !events.contains(_event)) {
             _event = events.contains('50 Free') ? '50 Free' : events.first;

@@ -1016,11 +1016,17 @@ List<int> recordAges(Iterable<TeamRecord> records, String gender) => {
 
 /// The events that have Hall of Fame records, in the usual event order,
 /// for the event picker: individual events, or relay events when [relays].
+/// With a [course], only that course's events (no 100 IM in LCM).
 List<String> hallOfFameEvents(
   Iterable<TeamRecord> records,
   Iterable<RelayRecord> relayRecords, {
   required bool relays,
+  String? course,
 }) {
+  if (course != null) {
+    records = records.where((r) => r.course == course);
+    relayRecords = relayRecords.where((r) => r.course == course);
+  }
   if (relays) {
     const strokeOrder = ['free', 'medley', 'back', 'breast', 'fly'];
     final list = relayRecords.toList()
@@ -1034,9 +1040,9 @@ List<String> hallOfFameEvents(
   }
   final have = {for (final r in records) r.event};
   return {
-    for (final course in const ['lcm', 'scm'])
-      for (final e in swimEvents(course))
-        if (have.contains(e)) e.label,
+    // The SCM list has every event in order (100 IM before 200 IM).
+    for (final e in swimEvents(course ?? 'scm'))
+      if (have.contains(e)) e.label,
   }.toList();
 }
 
