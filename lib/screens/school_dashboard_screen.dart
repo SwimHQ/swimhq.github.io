@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -234,6 +235,7 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
               PopupMenuItem(value: 'pdf', child: Text('Print or save as PDF')),
             ],
           ),
+          const ClubLogoBadge(),
         ],
       ),
       body: FutureBuilder<List<ClubStats>>(

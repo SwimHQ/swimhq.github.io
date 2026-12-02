@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../export/report_doc.dart';
 import '../logic.dart';
@@ -44,6 +47,9 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   ReportMeet? _meet;
   Future<List<ReportSwim>>? _swims;
 
+  /// The club's logo for the report header (null when it has none).
+  Uint8List? _logo;
+
   late final _teamName = TextEditingController(text: widget.club.clubName);
   final _boysOverall = TextEditingController();
   final _girlsOverall = TextEditingController();
@@ -52,6 +58,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   void initState() {
     super.initState();
     if (widget.meet != null) _pick(widget.meet!);
+    ClubLogos.load(widget.club.clubId).then((logo) => _logo = logo);
   }
 
   @override
@@ -117,6 +124,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     swims: swims,
     boysOverall: _boysOverall.text,
     girlsOverall: _girlsOverall.text,
+    logo: _logo,
   );
 
   void _save(List<ReportSwim> swims, String how) {
@@ -141,7 +149,10 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Meet report')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: const Text('Meet report'),
+      ),
       body: FutureBuilder<List<ReportMeet>>(
         future: _meets,
         builder: (context, snapshot) {
@@ -162,8 +173,9 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                   const Text(
                     'Make a Team Performance Report for one meet: medal '
                     'tally, most improved swimmers and every swim. Download '
-                    'it as Word to add your logo or change the header and '
-                    'footer, or save it as a PDF to share.',
+                    'it as Word to change the header and footer, or save it '
+                    'as a PDF to share. Your club logo (Club Management tab) '
+                    'goes in the top left of each page.',
                   ),
                   const SizedBox(height: 16),
                   if (meets.isEmpty)

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 
@@ -139,7 +140,10 @@ class _SchoolSwimmersScreenState extends State<SchoolSwimmersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.schoolName}: swimmers')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: Text('${widget.schoolName}: swimmers'),
+      ),
       body: FutureBuilder<_Data>(
         future: _data,
         builder: (context, snapshot) {

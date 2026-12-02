@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_chart.dart';
@@ -63,6 +64,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
             icon: const Icon(Icons.person_outline),
             label: const Text('Profile'),
           ),
+          const ClubLogoBadge(),
         ],
       ),
       body: FutureBuilder<List<AttendanceRecord>>(

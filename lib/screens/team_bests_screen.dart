@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -76,7 +77,10 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
   Widget build(BuildContext context) {
     const compact = VisualDensity(horizontal: -2, vertical: -3);
     return Scaffold(
-      appBar: AppBar(title: const Text('Team Rankings')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: const Text('Team Rankings'),
+      ),
       body: FutureBuilder<_TeamData>(
         future: _team,
         builder: (context, teamSnap) {

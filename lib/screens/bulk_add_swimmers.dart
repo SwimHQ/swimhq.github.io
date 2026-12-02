@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../hytek.dart' show nameKeyOf;
 import '../logic.dart';
 import '../models.dart';
@@ -242,7 +243,10 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
   Widget build(BuildContext context) {
     final count = _rows.where((r) => r.include).length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Add swimmers from the results')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: const Text('Add swimmers from the results'),
+      ),
       body: Column(
         children: [
           Expanded(

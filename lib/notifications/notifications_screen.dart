@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../widgets/common.dart';
 import 'notification_data.dart';
@@ -39,7 +40,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: const Text('Notifications'),
+      ),
       body: RefreshIndicator(
         onRefresh: () async => _refresh(),
         child: ListView(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -263,7 +264,7 @@ class _GroupScreenState extends State<GroupScreen> {
         final data = snapshot.data;
         if (data == null) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: const [ClubLogoBadge()]),
             body: LoadState(error: snapshot.error, onRetry: _refresh),
           );
         }
@@ -271,7 +272,7 @@ class _GroupScreenState extends State<GroupScreen> {
         final unassigned = widget.groupId == null;
         if (!unassigned && (group == null || group.archived)) {
           return Scaffold(
-            appBar: AppBar(),
+            appBar: AppBar(actions: const [ClubLogoBadge()]),
             body: const Center(child: Text('This group was archived.')),
           );
         }
@@ -318,6 +319,7 @@ class _GroupScreenState extends State<GroupScreen> {
                       ),
                     ],
                   ),
+                const ClubLogoBadge(),
               ],
               bottom: unassigned
                   ? null
@@ -476,9 +478,7 @@ class _GroupScreenState extends State<GroupScreen> {
                 : ListTile(
                     leading: CircleAvatar(
                       child: Text(
-                        s.listName.isEmpty
-                            ? '?'
-                            : s.listName[0].toUpperCase(),
+                        s.listName.isEmpty ? '?' : s.listName[0].toUpperCase(),
                       ),
                     ),
                     title: Text(s.listName),

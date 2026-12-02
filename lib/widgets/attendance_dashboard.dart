@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/athlete_attendance_screen.dart';
@@ -495,7 +496,10 @@ class _LateEarlyUpPageState extends State<_LateEarlyUpPage> {
   Widget build(BuildContext context) {
     final list = widget.data.lateOrEarlyUp(_which);
     return Scaffold(
-      appBar: AppBar(title: Text('Late / Early-Up, ${widget.when}')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: Text('Late / Early-Up, ${widget.when}'),
+      ),
       body: ListView(
         children: [
           Padding(

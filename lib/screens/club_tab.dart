@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -42,13 +45,22 @@ class _Coach {
 }
 
 class _ClubInfo {
-  _ClubInfo(this.coaches, this.invites, this.teamNames, this.schoolName);
+  _ClubInfo(
+    this.coaches,
+    this.invites,
+    this.teamNames,
+    this.schoolName,
+    this.logo,
+  );
   final List<_Coach> coaches;
   final List<Map<String, dynamic>> invites;
   final List<String> teamNames;
 
   /// The school this club belongs to, or null for a club on its own.
   final String? schoolName;
+
+  /// The club's logo, or null when it has none.
+  final Uint8List? logo;
 }
 
 /// Turns "XSSJ, XSSC" (commas or new lines) into a list of names.
@@ -111,6 +123,7 @@ class _ClubTabState extends State<ClubTab> {
           .limit(100),
       db.from('clubs').select('team_names, schools(name)').eq('id', _clubId),
     ]);
+    final logo = await ClubLogos.load(_clubId, fresh: true);
     final members = results[0];
     final ids = [for (final m in members) m['user_id'] as String];
     final people = ids.isEmpty
@@ -160,6 +173,7 @@ class _ClubTabState extends State<ClubTab> {
                 t as String,
             ],
       club.isEmpty ? null : club.first['schools']?['name'] as String?,
+      logo,
     );
   }
 
@@ -246,6 +260,107 @@ class _ClubTabState extends State<ClubTab> {
   }
 
   void _refresh() => setState(() => _info = _load());
+
+  /// The head coach picks a JPG or PNG; the app shrinks it and saves it.
+  Future<void> _uploadLogo() async {
+    final Uint8List? png;
+    try {
+      png = await ClubLogos.pickAndShrink();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+      return;
+    }
+    if (png == null || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => ClubLogos.save(_clubId, png),
+      done: 'Logo saved. Everyone in the club sees it in the top right.',
+    );
+    if (ok) _refresh();
+  }
+
+  Future<void> _removeLogo() async {
+    final yes = await confirm(
+      context,
+      title: 'Remove the club logo?',
+      message: 'The top right corner goes back to empty for everyone.',
+      yes: 'Remove',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => ClubLogos.save(_clubId, null),
+      done: 'Logo removed.',
+    );
+    if (ok) _refresh();
+  }
+
+  Widget _logoSection(_ClubInfo info) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: ClubLogos.setupMissing,
+      builder: (context, missing, _) {
+        final logo = info.logo;
+        final String note;
+        if (missing) {
+          note = ClubLogos.setupMessage;
+        } else if (logo != null) {
+          note = 'Shown in the top right for everyone in the club.';
+        } else if (_isHead) {
+          note =
+              'Add your club\'s logo (JPG or PNG). Coaches, swimmers and '
+              'parents see it in the top right of the app.';
+        } else {
+          note = 'No logo yet (the head coach adds it).';
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(
+              context,
+              'Club logo',
+              action: _isHead && !missing && ClubLogos.canPick
+                  ? OutlinedButton.icon(
+                      onPressed: _uploadLogo,
+                      icon: const Icon(Icons.upload),
+                      label: Text(logo == null ? 'Upload logo' : 'Change'),
+                    )
+                  : null,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  if (logo != null) ...[
+                    ClubLogoImage(logo, size: 72),
+                    const SizedBox(width: 16),
+                  ],
+                  Expanded(
+                    child: Text(
+                      note,
+                      style: missing
+                          ? TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            )
+                          : null,
+                    ),
+                  ),
+                  if (logo != null && _isHead && !missing)
+                    IconButton(
+                      tooltip: 'Remove logo',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: _removeLogo,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   Future<void> _setPermissions(
     _Coach c, {
@@ -357,6 +472,8 @@ class _ClubTabState extends State<ClubTab> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
+              _logoSection(info),
+              const SizedBox(height: 16),
               _header(
                 context,
                 'Coaches',

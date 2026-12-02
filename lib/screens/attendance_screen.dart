@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -267,6 +268,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     ],
                   ),
+                const ClubLogoBadge(),
               ],
             ),
             bottomNavigationBar: roster == null || roster.isEmpty || !_canEdit

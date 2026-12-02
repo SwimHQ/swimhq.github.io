@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -32,6 +33,19 @@ class _FamilyScreenState extends State<FamilyScreen> {
   int _version = 0;
 
   bool get _isSwimmer => widget.club.role == 'swimmer';
+
+  // Shows the club's logo in the top right while the club is open.
+  @override
+  void initState() {
+    super.initState();
+    ClubLogos.enter(widget.club.clubId);
+  }
+
+  @override
+  void dispose() {
+    ClubLogos.leave(widget.club.clubId);
+    super.dispose();
+  }
 
   /// The swimmer's own record, or a parent's linked children.
   Future<List<Swimmer>> _load() async {
@@ -72,7 +86,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.club.clubName),
-        actions: const [NotificationBell()],
+        actions: const [NotificationBell(), ClubLogoBadge()],
       ),
       body: FutureBuilder<List<Swimmer>>(
         future: _swimmers,
@@ -199,6 +213,7 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
               icon: const Icon(Icons.edit_outlined),
               label: const Text('Edit details'),
             ),
+          const ClubLogoBadge(),
         ],
       ),
       body: RefreshIndicator(

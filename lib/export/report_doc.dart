@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'export.dart' show htmlEscape;
@@ -16,12 +17,38 @@ class ReportDoc {
     required this.title,
     required this.headerLines,
     required this.blocks,
+    this.logo,
   });
 
   /// The file's title (shown in the browser tab / Word's properties).
   final String title;
   final List<String> headerLines;
   final List<ReportBlock> blocks;
+
+  /// The club's logo (a PNG) for the left of the header, or null to
+  /// leave the space empty.
+  final Uint8List? logo;
+}
+
+/// The width and height in pixels of a PNG, or null if it isn't one.
+(int, int)? pngSize(Uint8List png) {
+  if (png.length < 24 ||
+      png[0] != 0x89 ||
+      png[1] != 0x50 ||
+      png[2] != 0x4e ||
+      png[3] != 0x47) {
+    return null;
+  }
+  final d = ByteData.sublistView(png);
+  return (d.getUint32(16), d.getUint32(20));
+}
+
+/// The logo's size in the header: at most [maxW] x [maxH], keeping its
+/// shape. Units are whatever [maxW]/[maxH] are in.
+(int, int) _logoBox(Uint8List png, int maxW, int maxH) {
+  final (w, h) = pngSize(png) ?? (1, 1);
+  final scale = [maxW / w, maxH / h].reduce((a, b) => a < b ? a : b);
+  return ((w * scale).round(), (h * scale).round());
 }
 
 sealed class ReportBlock {}
@@ -101,8 +128,12 @@ const yellow = 'FFFF00';
 // ---------------------------------------------------------------------
 
 String _htmlHeader(ReportDoc doc) {
+  final logo = doc.logo;
+  final img = logo == null
+      ? ''
+      : '<img alt="" src="data:image/png;base64,${base64Encode(logo)}">';
   final b = StringBuffer(
-    '<div class="hdr"><div class="logo"></div><div class="mid">',
+    '<div class="hdr"><div class="logo">$img</div><div class="mid">',
   );
   for (final l in doc.headerLines) {
     b.write('<div>${htmlEscape(l)}</div>');
@@ -124,7 +155,8 @@ String reportToHtml(ReportDoc doc) {
     )
     ..write(
       '.hdr{display:flex;align-items:center;justify-content:space-between;'
-      'margin-bottom:18px}.hdr .logo{width:90px}',
+      'margin-bottom:18px}.hdr .logo{width:90px}'
+      '.hdr .logo img{max-width:90px;max-height:72px;display:block}',
     )
     ..write('.hdr .mid{text-align:center;font-size:9pt;line-height:2}')
     ..write('.page{page-break-before:always}')
@@ -379,13 +411,13 @@ String _headerXml(ReportDoc doc) {
             .map((l) => _para(l, size: 9, align: 'center', after: 120))
             .join();
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      '<w:hdr $_wNs>'
+      '<w:hdr $_wNs $_drawingNs>'
       '<w:tbl><w:tblPr><w:tblW w:w="$_textWidth" w:type="dxa"/>'
       '<w:tblLayout w:type="fixed"/></w:tblPr>'
       '<w:tblGrid><w:gridCol w:w="$side"/><w:gridCol w:w="$mid"/>'
       '<w:gridCol w:w="$side"/></w:tblGrid>'
       '<w:tr><w:trPr><w:trHeight w:val="1300"/></w:trPr>'
-      '${cell(side, _para('', align: 'left', after: 0))}'
+      '${cell(side, doc.logo == null ? _para('', align: 'left', after: 0) : _logoPara(doc.logo!))}'
       '${cell(mid, lines)}'
       '${cell(side, _para('', align: 'right', after: 0))}'
       '</w:tr></w:tbl>'
@@ -410,6 +442,7 @@ const _contentTypes =
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
     '<Default Extension="xml" ContentType="application/xml"/>'
+    '<Default Extension="png" ContentType="image/png"/>'
     '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
     '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
     '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>'
@@ -438,9 +471,40 @@ String _coreXml(ReportDoc doc) =>
     '<dc:creator>SwimHQ</dc:creator>'
     '</cp:coreProperties>';
 
+const _drawingNs =
+    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+
+/// The logo picture inside the header's left cell. Word measures
+/// pictures in EMUs: 914400 to an inch.
+String _logoPara(Uint8List png) {
+  const inch = 914400;
+  final (cx, cy) = _logoBox(png, inch * 11 ~/ 10, inch * 8 ~/ 10);
+  return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="left"/></w:pPr>'
+      '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+      '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="1" name="Club logo"/>'
+      '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+      '<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+      '<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm>'
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+      '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+}
+
+const _headerRels =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>'
+    '</Relationships>';
+
 /// The report as a Word file (.docx), ready to download.
 Uint8List reportToDocx(ReportDoc doc) => makeZip({
   '[Content_Types].xml': _contentTypes,
+  if (doc.logo != null) ...{
+    'word/_rels/header1.xml.rels': _headerRels,
+    'word/media/logo.png': doc.logo!,
+  },
   '_rels/.rels': _rootRels,
   'word/document.xml': _documentXml(doc),
   'word/_rels/document.xml.rels': _documentRels,

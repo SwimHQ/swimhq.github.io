@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
+import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
@@ -40,6 +41,12 @@ class _HomeScreenState extends State<HomeScreen> {
           'clubs(id, name, status)',
         )
         .eq('user_id', _db.auth.currentUser!.id);
+    // In just one club: show its logo on the home screen too.
+    final clubIds = {
+      for (final r in rows)
+        if (r['clubs']?['id'] != null) r['clubs']['id'] as String,
+    };
+    ClubLogos.setHomeClub(clubIds.length == 1 ? clubIds.first : null);
     return List<Map<String, dynamic>>.from(rows);
   }
 
@@ -296,8 +303,10 @@ class _HomeScreenState extends State<HomeScreen> {
               // This device stops getting your notifications.
               await forgetThisDevice();
               await _db.auth.signOut();
+              ClubLogos.reset();
             },
           ),
+          const ClubLogoBadge(),
         ],
       ),
       body: RefreshIndicator(
@@ -409,7 +418,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       Card(
                         child: ListTile(
                           onTap: () => _openSchool(s),
-                          leading: const Icon(Icons.account_balance),
+                          leading: LogoOrIcon(
+                            id: s['id'] as String? ?? '',
+                            school: true,
+                            fallback: Icons.account_balance,
+                          ),
                           title: Text(s['name'] ?? ''),
                           subtitle: const Text('School admin'),
                           trailing: Row(
@@ -473,7 +486,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       Card(
                         child: ListTile(
                           onTap: () => _openClub(Membership.fromRow(row)),
-                          leading: const Icon(Icons.groups),
+                          leading: LogoOrIcon(
+                            id: row['clubs']?['id'] as String? ?? '',
+                            fallback: Icons.groups,
+                          ),
                           title: Text(row['clubs']?['name'] ?? ''),
                           subtitle: Text(
                             _roleNames[row['role']] ?? row['role'] ?? '',

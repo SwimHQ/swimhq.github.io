@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../widgets/common.dart';
 import 'invite_dialog.dart';
 
@@ -148,7 +149,10 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.schoolName}: coaches')),
+      appBar: AppBar(
+        actions: const [ClubLogoBadge()],
+        title: Text('${widget.schoolName}: coaches'),
+      ),
       body: FutureBuilder<_Roster>(
         future: _roster,
         builder: (context, snapshot) {

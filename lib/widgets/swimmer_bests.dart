@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/time_form.dart';
@@ -430,7 +431,7 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(actions: const [ClubLogoBadge()], title: Text(title)),
         floatingActionButton: isCoach
             ? FloatingActionButton.extended(
                 onPressed: () => _open(),
