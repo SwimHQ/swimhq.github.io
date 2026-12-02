@@ -68,6 +68,19 @@ select tests.eq('a parent in a school club sees the school''s Hall of Fame',
   (select count(*) from public.school_team_records(tests.v('school'))
     where swimmer_name = 'Bea Makati (BL Makati)' and age is null), 1);
 reset role;
+-- Top 10, not top 3.
+with s as (
+  insert into public.swimmers (club_id, first_name, last_name, birth_date, gender)
+  select tests.v('makati'), 'Girl' || n, 'Makati', '2012-01-01', 'female' from generate_series(1, 4) n
+  returning id)
+insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, time_cs, meet_name, swim_date, source)
+select tests.v('makati'), id, 'lcm', 'free', 50, 3500 + row_number() over (), 'Meet', current_date - 3, 'manual' from s;
+select set_config('request.jwt.claim.sub', tests.who('beamom')::text, false);
+set role authenticated;
+select tests.eq('the school Hall of Fame lists more than 3 places',
+  (select count(*) from public.school_team_records(tests.v('school'))
+    where course = 'lcm' and stroke = 'free' and distance = 50 and gender = 'female' and age is null and place > 3), 3);
+reset role;
 delete from public.parent_links where parent_user_id = tests.who('beamom');
 delete from public.club_members where user_id = tests.who('beamom');
 

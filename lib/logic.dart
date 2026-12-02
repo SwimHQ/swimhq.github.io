@@ -927,6 +927,15 @@ String timeAgo(DateTime when, [DateTime? now]) {
 
 // ---------- Hall of Fame ----------
 
+/// The school Hall of Fame names people "Name (Club)". Splits that into
+/// the name and the club; the club is '' when there are no brackets.
+(String, String) splitClubName(String s) {
+  final t = s.trim();
+  final i = t.lastIndexOf(' (');
+  if (!t.endsWith(')') || i <= 0) return (t, '');
+  return (t.substring(0, i), t.substring(i + 2, t.length - 1));
+}
+
 /// The ages that have Hall of Fame records for [gender], youngest first.
 List<int> recordAges(Iterable<TeamRecord> records, String gender) => {
   for (final r in records)

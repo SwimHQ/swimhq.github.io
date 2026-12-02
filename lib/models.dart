@@ -782,6 +782,7 @@ class RelayRecord {
     this.endDate,
     this.swimmers = const [],
     this.swimmerIds = const [],
+    this.team = '',
   });
 
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
@@ -797,7 +798,11 @@ class RelayRecord {
     date: _date(row['swim_date'])!,
     endDate: _date(row['end_date']),
     swimmers: [for (final s in (row['swimmers'] as List?) ?? []) s as String],
+    team: row['relay_letter'] as String? ?? '',
   );
+
+  /// The relay team: "A" in a club's Hall of Fame, "Club A" in a school's.
+  final String team;
 
   final String id; // the relay's id, for coaches fixing its type
   final String course; // lcm or scm
