@@ -58,6 +58,18 @@ set role authenticated;
 select tests.fails('other clubs can''t see the school''s Hall of Fame',
   format('select * from public.school_team_records(%L)', tests.v('school')));
 reset role;
+-- A parent in one of the school's clubs can see it too.
+select tests.add_person('beamom');
+insert into public.club_members (club_id, user_id, role) values (tests.v('makati'), tests.who('beamom'), 'parent');
+insert into public.parent_links (club_id, swimmer_id, parent_user_id) values (tests.v('makati'), tests.v('bea'), tests.who('beamom'));
+select set_config('request.jwt.claim.sub', tests.who('beamom')::text, false);
+set role authenticated;
+select tests.eq('a parent in a school club sees the school''s Hall of Fame',
+  (select count(*) from public.school_team_records(tests.v('school'))
+    where swimmer_name = 'Bea Makati (BL Makati)' and age is null), 1);
+reset role;
+delete from public.parent_links where parent_user_id = tests.who('beamom');
+delete from public.club_members where user_id = tests.who('beamom');
 
 -- ===== Coach roster =====
 select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);

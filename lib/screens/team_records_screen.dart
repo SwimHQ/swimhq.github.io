@@ -7,7 +7,9 @@ import '../widgets/common.dart';
 /// Hall of Fame: the club's fastest times ever. For each event an
 /// all-time top 3 and a top 3 for each single age (age on Dec 31 of the
 /// year of the swim), girls and boys apart, plus relay records.
-/// Everyone in the club sees them: coaches, swimmers and parents.
+/// Everyone in the club sees them: coaches, swimmers and parents. When
+/// the club is part of a school, they can also switch to the whole
+/// school's Hall of Fame.
 class TeamRecordsScreen extends StatefulWidget {
   const TeamRecordsScreen({
     super.key,
@@ -37,13 +39,20 @@ class _Records {
 
 class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   late Future<_Records> _records = _load();
+
+  /// The school this club belongs to, if any, so members can switch to
+  /// the whole school's Hall of Fame.
+  String? _clubSchoolId;
+  String? _clubSchoolName;
+  late bool _wholeSchool = widget.schoolId != null;
+  String? get _schoolId => widget.schoolId ?? _clubSchoolId;
   late bool _relays = widget.relays;
   String _gender = 'female';
   int? _age; // null = all-time
   String _course = 'lcm'; // phones only; wide screens show both
 
   Future<_Records> _load() async {
-    final school = widget.schoolId;
+    final school = _wholeSchool ? _schoolId : null;
     final results = await Future.wait(
       school != null
           ? [
@@ -69,8 +78,38 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
 
   void _reload() => setState(() => _records = _load());
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.schoolId == null) _findSchool();
+  }
+
+  Future<void> _findSchool() async {
+    try {
+      final row = await db
+          .from('clubs')
+          .select('school_id, schools(name)')
+          .eq('id', widget.club.clubId)
+          .maybeSingle();
+      final id = row?['school_id'] as String?;
+      final name = row?['schools']?['name'] as String?;
+      if (id == null || name == null || !mounted) return;
+      setState(() {
+        _clubSchoolId = id;
+        _clubSchoolName = name;
+      });
+    } catch (_) {
+      // No school switch then; the club's own Hall of Fame still shows.
+    }
+  }
+
+  void _showWholeSchool(bool on) => setState(() {
+    _wholeSchool = on;
+    _records = _load();
+  });
+
   /// Coaches can fix a relay's stroke, but not from the school view.
-  bool get _canEdit => widget.club.isCoach && widget.schoolId == null;
+  bool get _canEdit => widget.club.isCoach && !_wholeSchool;
 
   /// Screens at least this wide show LCM and SCM side by side.
   static const _twoTablesWidth = 760.0;
@@ -82,7 +121,9 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       appBar: AppBar(
         title: Text(
           widget.schoolId == null
-              ? 'Hall of Fame'
+              ? (_wholeSchool
+                    ? '$_clubSchoolName: Hall of Fame'
+                    : 'Hall of Fame')
               : '${widget.club.clubName}: Hall of Fame',
         ),
       ),
@@ -197,6 +238,17 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          if (widget.schoolId == null && _clubSchoolName != null)
+            SegmentedButton<bool>(
+              style: const ButtonStyle(visualDensity: _compact),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: false, label: Text('This club')),
+                ButtonSegment(value: true, label: Text('Whole school')),
+              ],
+              selected: {_wholeSchool},
+              onSelectionChanged: (s) => _showWholeSchool(s.first),
+            ),
           SegmentedButton<bool>(
             style: const ButtonStyle(visualDensity: _compact),
             showSelectedIcon: false,
