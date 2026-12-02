@@ -67,11 +67,12 @@ class ReportSwim {
     return ((d / 100) / (distance / 100) * 100).round() / 100;
   }
 
-  /// "1st", "2nd"... with the division when there is one: "1st (A)".
+  /// "1st", "2nd"... When the results split the event into classes
+  /// (A, B, C), the place with the class instead: 1st in Class B is "1B".
   String get rankLabel {
     final p = place;
     if (p == null) return '';
-    return division == null ? ordinal(p) : '${ordinal(p)} (${division!})';
+    return division == null ? ordinal(p) : '$p${division!}';
   }
 }
 

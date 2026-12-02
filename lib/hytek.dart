@@ -704,7 +704,12 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
     final e = _eventRe.firstMatch(line);
     if (e != null && _distanceRe.hasMatch(e.group(2)!)) {
       final before = skipped.length;
+      final previous = event;
       event = _readEvent(e.group(1)!, e.group(2)!, skipped.add);
+      // The same event carried on to a new page keeps its section
+      // (prelims or finals) and division.
+      final sameEvent =
+          previous != null && event != null && previous.title == event.title;
       // "(Event 12 ...)" at the top of a page repeats an event already
       // seen: don't list it twice.
       if (skipped.length > before && skipped.indexOf(skipped.last) < before) {
@@ -713,8 +718,10 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
       inEvent = true;
       pendingName = null;
       relay = null;
-      prelims = false;
-      division = null;
+      if (!sameEvent) {
+        prelims = false;
+        division = null;
+      }
       continue;
     }
     if (!inEvent || event == null) continue;

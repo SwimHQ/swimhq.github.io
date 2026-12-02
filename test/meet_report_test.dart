@@ -107,6 +107,8 @@ void main() {
       ],
     );
     expect(r.divisions('female'), ['A', 'B']);
+    expect(r.swims[1].rankLabel, '1B'); // 1st in Class B
+    expect(r.swims[0].rankLabel, '1st'); // no class printed
     expect(r.medals('female', division: 'B').single.name, 'Bea Lim');
     expect(r.medals('female', division: 'A').single.name, 'Ana Ng');
   });
