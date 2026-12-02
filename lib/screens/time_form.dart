@@ -262,9 +262,9 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
       context,
       title: 'Delete this time?',
       message: _unofficial
-          ? '${r.event.label} ${formatSwimTime(r.timeCs)} at ${r.meetName} '
+          ? '${r.event.label} ${formatSwimTime(r.timeCs)} at ${tidyMeetName(r.meetName)} '
                 '(unofficial) will be removed.'
-          : '${r.event.label} ${formatSwimTime(r.timeCs)} at ${r.meetName} '
+          : '${r.event.label} ${formatSwimTime(r.timeCs)} at ${tidyMeetName(r.meetName)} '
                 'will be removed. If it was a PB, the next fastest time '
                 'becomes the PB.',
       yes: 'Delete',
@@ -315,7 +315,7 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
         final lines = [
           '${parentEntry ? 'Official PB' : 'Current PB'}  '
               '${formatSwimTime(pb.timeCs)}  '
-              '(${pb.meetName}, ${formatDateRange(pb.date, pb.endDate)})',
+              '(${tidyMeetName(pb.meetName)}, ${formatDateRange(pb.date, pb.endDate)})',
         ];
         if (cs != null) {
           final diff = cs - pb.timeCs;

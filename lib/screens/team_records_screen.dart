@@ -447,7 +447,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${r.label}, ${formatSwimTime(r.timeCs)} at ${r.meetName}. '
+                '${r.label}, ${formatSwimTime(r.timeCs)} at ${tidyMeetName(r.meetName)}. '
                 'Change it if the results named it wrongly.',
               ),
               const SizedBox(height: 16),
@@ -650,7 +650,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       subtitle: Text(
         [
           if (swimmers.isNotEmpty) swimmers,
-          '($meet - ${formatDateRange(date, endDate)})',
+          '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
         ].join('\n'),
         maxLines: swimmers.isEmpty ? 1 : 3,
         overflow: TextOverflow.ellipsis,
@@ -693,7 +693,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        '($meet - ${formatDateRange(date, endDate)})',
+        '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

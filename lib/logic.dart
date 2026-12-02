@@ -925,6 +925,72 @@ String timeAgo(DateTime when, [DateTime? now]) {
   return formatDate(when);
 }
 
+// ---------- Meet names ----------
+
+/// Short names kept in capitals when a meet name is tidied.
+const _meetAcronyms = {
+  'AAF',
+  'AB',
+  'ABC',
+  'BSM',
+  'CAR',
+  'FCAAF',
+  'FINA',
+  'ISM',
+  'LC',
+  'LCM',
+  'NCAA',
+  'NCR',
+  'PAI',
+  'PCA',
+  'PH',
+  'PSI',
+  'SC',
+  'SCM',
+  'SCY',
+  'UAAP',
+  'UP',
+  'UPVST',
+  'USA',
+  'II',
+  'III',
+  'IV',
+  'VI',
+  'VII',
+  'VIII',
+  'IX',
+};
+const _meetSmallWords = {'and', 'of', 'the', 'at', 'for', 'in', 'on', 'vs'};
+
+/// Results files write meet names in different styles, some in ALL
+/// CAPITALS. For showing them, a name written in capitals becomes
+/// "Title Case", keeping short names like FCAAF or PAI in capitals.
+/// Names already in mixed case are left as they are. Saved names don't
+/// change.
+String tidyMeetName(String name) {
+  if (!RegExp('[A-Z]').hasMatch(name) || RegExp('[a-z]').hasMatch(name)) {
+    return name;
+  }
+  var first = true;
+  return name.replaceAllMapped(RegExp(r'[A-Za-z0-9]+'), (m) {
+    final w = m[0]!;
+    final wasFirst = first;
+    first = false;
+    final letters = w.replaceAll(RegExp('[0-9]'), '');
+    if (letters.isEmpty) return w; // a number, like 2026
+    if (_meetAcronyms.contains(w) || _meetAcronyms.contains(letters)) return w;
+    // Starts with a number: "10FT" becomes "10ft", "9TH" becomes "9th".
+    if (RegExp('^[0-9]').hasMatch(w)) return w.toLowerCase();
+    // A short word with no vowels is a short name: "LC", "BSM".
+    if (w.length <= 5 && !RegExp('[AEIOUY]').hasMatch(letters)) return w;
+    // Letters with a number: "R1" stays, "LEG3" becomes "Leg3".
+    if (letters.length <= 2 && RegExp('^[A-Z]+[0-9]').hasMatch(w)) return w;
+    final lower = w.toLowerCase();
+    if (!wasFirst && _meetSmallWords.contains(lower)) return lower;
+    return lower[0].toUpperCase() + lower.substring(1);
+  });
+}
+
 // ---------- Hall of Fame ----------
 
 /// The school Hall of Fame names people "Name (Club)". Splits that into
