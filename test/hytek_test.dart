@@ -56,7 +56,60 @@ Tan, Andre 15          Reyes, Paolo 16
 Uy, Bea 16          Sy, Tia 15
 ''';
 
+const _prelimsAndFinals = '''
+Sample Meet - 21/11/2026
+Event 5 Girls 50 LC Meter Freestyle
+Name                            Age Team           Seed Time   Finals Time
+A - Final
+*1  Ng, Ana                      12 XS Swim Club     31.00       30.10
+2  Lim, Bea                      12 XS Swim Club     31.50       30.50
+Preliminaries
+1  Ng, Ana                       12 XS Swim Club     32.00       31.00
+---  Sy, Cy                      12 XS Swim Club     33.00       X33.10
+''';
+
+const _divisionOverPage = '''
+Sample Meet - 21/11/2026
+Event 7 Boys 10-11 50 LC Meter Butterfly
+Name                            Age Team           Seed Time   Finals Time
+B - Division
+1  Ng, Ben                       10 XS Swim Club     41.00       40.10   B
+Sample Aquatics                HY-TEK's MEET MANAGER 8.0 - 4:03 PM 21/11/2026 Page 2
+Sample Meet - 21/11/2026
+(Event 7 Boys 10-11 50 LC Meter Butterfly)
+2  Lim, Cy                       10 XS Swim Club     42.00       41.50   B
+Event 8 Girls 10-11 50 LC Meter Butterfly
+1  Sy, Dee                       10 XS Swim Club     41.00       40.10
+''';
+
 void main() {
+  test(
+    'a class (division) carries on to the next page, not the next event',
+    () {
+      final meet = parseHytekResults(
+        _divisionOverPage,
+        today: DateTime(2026, 11, 28),
+      );
+      expect(
+        meet.swims.map((s) => '${s.lastName}:${s.place}${s.division ?? ''}'),
+        ['Ng:1B', 'Lim:2B', 'Sy:1'],
+      );
+    },
+  );
+
+  test('heats/prelims places and exhibition swims get no place', () {
+    final meet = parseHytekResults(
+      _prelimsAndFinals,
+      today: DateTime(2026, 11, 28),
+    );
+    expect(meet.swims.map((s) => '${s.lastName}:${s.place}').toList(), [
+      'Ng:1',
+      'Lim:2',
+      'Ng:null',
+      'Sy:null',
+    ]);
+  });
+
   group('classic layout', () {
     final meet = parseHytekResults(_classic, today: DateTime(2026, 11, 28));
 
@@ -93,6 +146,17 @@ void main() {
         18100,
         5500,
         4993,
+      ]);
+    });
+
+    test('reads places and the division they are in', () {
+      // Event 201 is split into "A - Division"; event 203 isn't.
+      expect(meet.swims.map((s) => s.place).toList(), [1, 2, 1, 2]);
+      expect(meet.swims.map((s) => s.division).toList(), [
+        'A',
+        'A',
+        null,
+        null,
       ]);
     });
 

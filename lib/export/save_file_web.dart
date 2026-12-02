@@ -1,4 +1,5 @@
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
@@ -15,6 +16,23 @@ void saveTextFile(String fileName, String text, String mimeType) {
   a.click();
   a.remove();
   web.URL.revokeObjectURL(url);
+}
+
+/// Downloads [bytes] (e.g. a Word file) as a file called [fileName].
+void saveBytesFile(String fileName, Uint8List bytes, String mimeType) {
+  final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
+  final url = web.URL.createObjectURL(blob);
+  final a = web.HTMLAnchorElement()
+    ..href = url
+    ..download = fileName;
+  web.document.body!.append(a);
+  a.click();
+  a.remove();
+  // Give the browser a moment to start the download first.
+  Future<void>.delayed(
+    const Duration(seconds: 30),
+    () => web.URL.revokeObjectURL(url),
+  );
 }
 
 /// Opens the browser's print window for [html]. "Save as PDF" there
