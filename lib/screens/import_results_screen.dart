@@ -551,6 +551,11 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     ];
     setState(() => _saving = true);
     Map<String, dynamic>? result;
+    // For the Meet report: places read from the PDF and how many were
+    // saved, so the coach can tell when they didn't go in.
+    var placesFound = 0;
+    int? placesSaved;
+    String? placesError;
     final ok = await runAction(context, () async {
       final r = await db.rpc(
         'import_swim_results',
@@ -598,8 +603,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         } catch (_) {}
       }
       // The places and age groups printed in the PDF, for the Meet report
-      // (medals, the Rank column, "Women 11-12 100 Breast"). Needs the meet_report_places SQL; until it is
-      // run this fails quietly and the report shows no places.
+      // (medals, the Rank column, "Women 11-12 100 Breast"). A failure
+      // doesn't undo the upload; the dialog below says so.
       final places = [
         for (final p in chosen)
           for (final s in p.swims)
@@ -616,8 +621,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               },
       ];
       if (places.isNotEmpty && !_topTimes) {
+        placesFound = places.where((r) => r['place'] != null).length;
         try {
-          await db.rpc(
+          placesSaved = await db.rpc(
             'set_result_places',
             params: {
               'p_club_id': widget.club.clubId,
@@ -625,8 +631,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               'p_end_date': to == null ? null : dbDate(to),
               'p_rows': places,
             },
-          );
-        } catch (_) {}
+          ) as int?;
+        } catch (e) {
+          placesError = '$e';
+        }
       }
     });
     if (!mounted) return;
@@ -660,6 +668,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               '$skipped not kept (events the app doesn\'t track, like '
                   '100 IM long course, or a date before the swimmer was born '
                   'or in the future).',
+            if (placesError != null)
+              'Places (1st, 2nd...) couldn\'t be saved for the Meet report: '
+                  '$placesError',
+            if (placesError == null && placesFound > 0 && placesSaved != null)
+              'Places read for $placesFound swims'
+                  '${placesSaved! > 0 ? '; $placesSaved updated' : ' (already saved)'}.',
+            if (placesFound == 0 && !_topTimes)
+              'No places (1st, 2nd...) were found in this file.',
             if (added + relaysAdded > 0)
               'If something looks wrong, you can undo this upload from '
                   'the Meet Results tab.',
