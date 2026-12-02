@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/tied_places.dart';
 
 /// Hall of Fame: the club's fastest times ever. For each event an
 /// all-time top 3 and a top 3 for each single age (age on Dec 31 of the
@@ -535,38 +536,35 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         gender: gender,
       ).where((g) => g.$1 == _event).toList();
       if (groups.isEmpty) return [empty()];
-      if (_wholeSchool) {
-        return [
-          for (final (label, relays) in groups) ...[
-            eventTitle(label),
-            for (final r in relays)
-              _schoolLine(
-                place: r.place,
-                time: r.timeCs,
-                name: r.team.isEmpty ? 'Relay team' : r.team,
-                club: '',
-                swimmers: r.swimmers.join(', '),
-                meet: r.meetName,
-                date: r.date,
-                endDate: r.endDate,
-              ),
-          ],
-        ];
-      }
       return [
         for (final (label, relays) in groups) ...[
           eventTitle(label),
-          for (final r in relays)
-            _line(
-              place: r.place,
-              time: r.timeCs,
-              name: r.swimmers.isEmpty ? 'Relay team' : r.swimmers.join(', '),
-              meet: r.meetName,
-              date: r.date,
-              endDate: r.endDate,
-              wrapName: true,
-              onTap: _canEdit && r.id.isNotEmpty ? () => _fixRelay(r) : null,
-            ),
+          ...tiedPlaceTiles(wrapTitle: true, [
+            for (final r in relays)
+              _wholeSchool
+                  ? PlaceEntry(
+                      place: r.place,
+                      timeCs: r.timeCs,
+                      title: r.team.isEmpty ? 'Relay team' : r.team,
+                      detail: r.swimmers.join(', '),
+                      meet: r.meetName,
+                      date: r.date,
+                      endDate: r.endDate,
+                    )
+                  : PlaceEntry(
+                      place: r.place,
+                      timeCs: r.timeCs,
+                      title: r.swimmers.isEmpty
+                          ? 'Relay team'
+                          : r.swimmers.join(', '),
+                      meet: r.meetName,
+                      date: r.date,
+                      endDate: r.endDate,
+                      onTap: _canEdit && r.id.isNotEmpty
+                          ? () => _fixRelay(r)
+                          : null,
+                    ),
+          ]),
         ],
       ];
     }
@@ -578,135 +576,27 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       age: _age,
     ).where((g) => g.$1.label == _event).toList();
     if (groups.isEmpty) return [empty()];
-    if (_wholeSchool) {
-      return [
-        for (final (event, records) in groups) ...[
-          eventTitle(event.label),
-          for (final r in records)
-            () {
-              final (name, club) = splitClubName(r.swimmerName);
-              return _schoolLine(
-                place: r.place,
-                time: r.timeCs,
-                name: name,
-                club: club,
-                meet: r.meetName,
-                date: r.date,
-                endDate: r.endDate,
-              );
-            }(),
-        ],
-      ];
+    String title(TeamRecord r) {
+      if (!_wholeSchool) return r.swimmerName;
+      final (name, club) = splitClubName(r.swimmerName);
+      return club.isEmpty ? name : '$name - $club';
     }
+
     return [
       for (final (event, records) in groups) ...[
         eventTitle(event.label),
-        for (final r in records)
-          _line(
-            place: r.place,
-            time: r.timeCs,
-            name: r.swimmerName,
-            meet: r.meetName,
-            date: r.date,
-            endDate: r.endDate,
-          ),
+        ...tiedPlaceTiles([
+          for (final r in records)
+            PlaceEntry(
+              place: r.place,
+              timeCs: r.timeCs,
+              title: title(r),
+              meet: r.meetName,
+              date: r.date,
+              endDate: r.endDate,
+            ),
+        ]),
       ],
     ];
-  }
-
-  /// The place in a small circle. Same width for 1 and 10 so the names
-  /// line up.
-  Widget _placeBadge(int place) => SizedBox(
-    width: 28,
-    child: CircleAvatar(
-      radius: 13,
-      child: Text('$place', style: TextStyle(fontSize: place >= 10 ? 11 : 13)),
-    ),
-  );
-
-  /// The time in its own column on the right, with digits of equal width
-  /// so the times line up under each other.
-  Widget _timeText(int time) => Text(
-    formatSwimTime(time),
-    textAlign: TextAlign.right,
-    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-      fontWeight: FontWeight.bold,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    ),
-  );
-
-  /// School view: "1  Ana Reyes - Club ........ 29.90" with
-  /// "(Meet - Date)" underneath (and the relay swimmers above it).
-  Widget _schoolLine({
-    required int place,
-    required int time,
-    required String name,
-    required String club,
-    required String meet,
-    required DateTime date,
-    DateTime? endDate,
-    String swimmers = '',
-  }) {
-    return ListTile(
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -3),
-      leading: _placeBadge(place),
-      minLeadingWidth: 28,
-      title: Text(
-        club.isEmpty ? name : '$name - $club',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        [
-          if (swimmers.isNotEmpty) swimmers,
-          '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
-        ].join('\n'),
-        maxLines: swimmers.isEmpty ? 1 : 3,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: _timeText(time),
-    );
-  }
-
-  /// Club view: "1  Ana Reyes ........ 29.90" with "(Meet - Date)"
-  /// underneath.
-  Widget _line({
-    required int place,
-    required int time,
-    required String name,
-    required String meet,
-    required DateTime date,
-    DateTime? endDate,
-    bool wrapName = false,
-    VoidCallback? onTap,
-  }) {
-    return ListTile(
-      onTap: onTap,
-      dense: true,
-      visualDensity: const VisualDensity(vertical: -3),
-      leading: _placeBadge(place),
-      minLeadingWidth: 28,
-      title: Text(
-        name,
-        maxLines: wrapName ? 3 : 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text(
-        '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _timeText(time),
-          if (onTap != null) ...[
-            const SizedBox(width: 8),
-            const Icon(Icons.edit_outlined, size: 18),
-          ],
-        ],
-      ),
-    );
   }
 }
