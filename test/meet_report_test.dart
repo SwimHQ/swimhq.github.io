@@ -37,7 +37,6 @@ MeetReport _report() => MeetReport(
   start: DateTime(2026, 10, 3),
   end: DateTime(2026, 10, 5),
   boysOverall: '2nd place',
-  shortName: 'SSC',
   swims: [
     // Ana: gold + silver, drops 1.00 in a 50 (2 pts) and 1.00 in a 100.
     _swim('a', 'Ana', 'Ng', 'female', 'free', 50, 3000, seed: 3100, place: 1),
@@ -138,8 +137,8 @@ void main() {
     final html = reportToHtml(_report().toDoc());
     expect(html, contains('PAI CHAMPS &lt;2026&gt; &amp; CO'));
     expect(html, contains('Girls Division'));
-    expect(html, contains('MOST IMPROVED SSC SWIMMERS'));
-    expect(html, contains('SSC PERFORMANCE REPORT SUMMARY'));
+    expect(html, contains('MOST IMPROVED SWIMMERS'));
+    expect(html, contains('PERFORMANCE REPORT SUMMARY'));
     expect(html, contains('Over All Ranking – 2nd place'));
     expect(html, contains('Girls 50 Free')); // no age group saved
     expect(html, contains('background:#FFFF00')); // 1st place yellow

@@ -143,7 +143,6 @@ class MeetReport {
     required this.swims,
     this.boysOverall = '',
     this.girlsOverall = '',
-    this.shortName = '',
   });
 
   final String teamName;
@@ -156,9 +155,6 @@ class MeetReport {
   /// place"); empty to leave it out.
   final String boysOverall;
   final String girlsOverall;
-
-  /// The team's short name (e.g. XSSC) for the section titles.
-  final String shortName;
 
   static const genders = ['male', 'female'];
   static String genderTitle(String g) => g == 'male' ? 'Boys' : 'Girls';
@@ -311,7 +307,6 @@ class MeetReport {
   /// swimmers side by side, then every swimmer's events.
   ReportDoc toDoc() {
     final blocks = <ReportBlock>[];
-    final short = shortName.trim().isEmpty ? teamName : shortName.trim();
     var firstPage = true;
     void newPage() {
       if (!firstPage) blocks.add(ReportPageBreak());
@@ -398,27 +393,15 @@ class MeetReport {
       if (blocks.whereType<ReportPageBreak>().isEmpty) {
         blocks.add(heading(meetName.toUpperCase(), size: 11, italic: true));
       }
-      blocks.add(
-        heading('MOST IMPROVED ${short.toUpperCase()} SWIMMERS', size: 11),
-      );
+      blocks.add(heading('MOST IMPROVED SWIMMERS', size: 11));
       final rows = <List<ReportCell>>[
         [
           const ReportCell('', border: false),
-          ReportCell(
-            '${short.toUpperCase()} BOYS',
-            bold: true,
-            underline: true,
-            border: false,
-          ),
+          ReportCell('BOYS', bold: true, underline: true, border: false),
           const ReportCell('', border: false),
           const ReportCell('', border: false),
           const ReportCell('', border: false),
-          ReportCell(
-            '${short.toUpperCase()} GIRLS',
-            bold: true,
-            underline: true,
-            border: false,
-          ),
+          ReportCell('GIRLS', bold: true, underline: true, border: false),
           const ReportCell('', border: false),
         ],
         [
@@ -478,9 +461,7 @@ class MeetReport {
     if (blocks.whereType<ReportPageBreak>().isEmpty) {
       blocks.add(heading(meetName.toUpperCase(), size: 11, italic: true));
     }
-    blocks.add(
-      heading('${short.toUpperCase()} PERFORMANCE REPORT SUMMARY', size: 11),
-    );
+    blocks.add(heading('PERFORMANCE REPORT SUMMARY', size: 11));
     final rows = <List<ReportCell>>[];
     var n = 0;
     for (final b in summary()) {
