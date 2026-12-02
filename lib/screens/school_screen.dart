@@ -3,8 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models.dart';
+import '../school_colour.dart';
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
+import 'school_coaches_screen.dart';
+import 'school_dashboard_screen.dart';
+import 'team_records_screen.dart';
+import 'school_import_screen.dart';
+import 'school_news_screen.dart';
+import 'school_swimmers_screen.dart';
 
 /// What a person can register: a single club, or a school that runs
 /// several clubs. Returns null when they cancel.
@@ -127,6 +134,43 @@ class SchoolScreen extends StatefulWidget {
 class _SchoolScreenState extends State<SchoolScreen> {
   final _db = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _clubs = _load();
+  String? _colour;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadColour();
+  }
+
+  Future<void> _loadColour() async {
+    try {
+      final row = await _db
+          .from('schools')
+          .select('brand_colour')
+          .eq('id', widget.schoolId)
+          .maybeSingle();
+      if (mounted) setState(() => _colour = row?['brand_colour'] as String?);
+    } catch (_) {
+      // The school colour update hasn't been run yet: use SwimHQ colours.
+    }
+  }
+
+  Future<void> _pickColour() async {
+    final picked = await pickSchoolColour(context, _colour);
+    if (picked == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _db
+          .from('schools')
+          .update({'brand_colour': picked.isEmpty ? null : picked})
+          .eq('id', widget.schoolId);
+      setState(() => _colour = picked.isEmpty ? null : picked);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not save the colour: $e')),
+      );
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _load() async {
     final rows = await _db
@@ -270,6 +314,12 @@ class _SchoolScreenState extends State<SchoolScreen> {
     );
   }
 
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) setState(() => _clubs = _load());
+  }
+
   void _openClub(Map<String, dynamic> club) {
     // School admins have head coach rights in every club of the school.
     final membership = Membership.fromRow({
@@ -281,10 +331,24 @@ class _SchoolScreenState extends State<SchoolScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: schoolTheme(Theme.of(context), parseHexColour(_colour)),
+    child: Builder(builder: _page),
+  );
+
+  Widget _page(BuildContext context) {
     final pending = widget.schoolStatus == 'pending';
     return Scaffold(
-      appBar: AppBar(title: Text(widget.schoolName)),
+      appBar: AppBar(
+        title: Text(widget.schoolName),
+        actions: [
+          IconButton(
+            tooltip: 'School colour',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: _pickColour,
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => setState(() => _clubs = _load()),
         child: ListView(
@@ -302,6 +366,67 @@ class _SchoolScreenState extends State<SchoolScreen> {
                 ),
               ),
             const SizedBox(height: 8),
+            // School-wide tools.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolDashboardScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.insights),
+                  label: const Text('Dashboard'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    TeamRecordsScreen(
+                      club: Membership.fromRow({
+                        'role': 'school_admin',
+                        'clubs': {'id': '', 'name': widget.schoolName},
+                      }),
+                      schoolId: widget.schoolId,
+                    ),
+                  ),
+                  icon: const Icon(Icons.emoji_events),
+                  label: const Text('Hall of Fame'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolCoachesScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.sports),
+                  label: const Text('Coaches'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolNewsScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.campaign),
+                  label: const Text('News and events'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _push(
+                    SchoolSwimmersScreen(
+                      schoolId: widget.schoolId,
+                      schoolName: widget.schoolName,
+                    ),
+                  ),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: const Text('Move swimmers'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text('Clubs', style: Theme.of(context).textTheme.titleLarge),
             FutureBuilder<List<Map<String, dynamic>>>(
               future: _clubs,
@@ -359,6 +484,15 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   onPressed: _addClub,
                   icon: const Icon(Icons.add),
                   label: const Text('Add a new club'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => uploadSchoolResults(
+                    context,
+                    schoolId: widget.schoolId,
+                    schoolName: widget.schoolName,
+                  ),
+                  icon: const Icon(Icons.upload_file),
+                  label: const Text('Upload meet results'),
                 ),
                 OutlinedButton.icon(
                   onPressed: _bringIn,

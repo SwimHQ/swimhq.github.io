@@ -33,6 +33,7 @@ class AppNotification {
   IconData get icon => switch (kind) {
     'results' => Icons.emoji_events_outlined,
     'event' => Icons.event,
+    'announcement' => Icons.campaign_outlined,
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'session_restored' => Icons.event_available,
