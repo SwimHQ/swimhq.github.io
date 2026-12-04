@@ -243,7 +243,10 @@ def main():
     import psycopg2
 
     need = ["SUPABASE_DB_URL", "GOOGLE_SERVICE_ACCOUNT", "SHEET_ID", "CLUB_NAME"]
-    missing = [k for k in need if not os.environ.get(k, "").strip()]
+    # Pasted secrets often end with a stray newline or space: drop it.
+    for k in need + ["MONTHS"]:
+        os.environ[k] = os.environ.get(k, "").strip()
+    missing = [k for k in need if not os.environ[k]]
     if missing:
         sys.exit("Missing settings: " + ", ".join(missing) + ". Add them under Settings > Secrets and variables > Actions.")
 
