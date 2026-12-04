@@ -8,6 +8,8 @@ import 'brand/brand_theme.dart';
 export 'brand/brand_theme.dart' show brandTheme;
 import 'club_logo/club_logo.dart';
 import 'config.dart';
+import 'invite/browser.dart';
+import 'invite/invite_link.dart';
 import 'password_reset.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
@@ -86,6 +88,12 @@ class _AuthGateState extends State<AuthGate> {
       },
     );
     _openResetLink(ResetLink.fromUri(Uri.base));
+    // An invite link: remember it until the person is signed in.
+    final invite = PendingInvite.fromUri(Uri.base);
+    if (invite != null) {
+      PendingInvite.current = invite;
+      clearInviteFromAddressBar();
+    }
   }
 
   Future<void> _openResetLink(ResetLink link) async {

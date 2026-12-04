@@ -4,13 +4,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../club_logo/club_logo.dart';
+import '../invite/invite_link.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
+import '../widgets/common.dart' show confirm, runAction;
 import '../widgets/my_profile_card.dart';
 import 'all_clubs_screen.dart';
 import 'club_screen.dart';
 import 'family_screen.dart';
+import 'link_requests.dart';
 import 'school_screen.dart';
 
 /// A simple first home screen: shows your clubs and lets you register a
@@ -25,6 +28,97 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _db = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _clubs = _loadClubs();
+
+  /// Bumped on refresh so the link request cards load again.
+  int _linkVersion = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _acceptInvite());
+  }
+
+  /// Offers the invite link this person opened (now, or before they
+  /// confirmed their email), then uses it.
+  Future<void> _acceptInvite() async {
+    final saved = PendingInvite.fromMetadata(
+      _db.auth.currentUser?.userMetadata,
+    );
+    final invite = PendingInvite.current ?? saved;
+    if (invite == null) return;
+    PendingInvite.current = null;
+
+    Future<void> forget() async {
+      if (saved == null) return;
+      try {
+        await _db.auth.updateUser(
+          UserAttributes(data: {'invite_code': null, 'invite_role': null}),
+        );
+      } catch (_) {
+        // Tried again next time; a used code is simply ignored then.
+      }
+    }
+
+    List<dynamic> rows;
+    try {
+      rows = await _db.rpc(
+        'invite_details',
+        params: {'p_code': invite.code},
+      ) as List<dynamic>;
+    } catch (_) {
+      // For example no connection. The saved invite is tried next time.
+      return;
+    }
+    if (!mounted) return;
+    if (rows.isEmpty) {
+      await forget();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'That invite link has expired or was already used. '
+            'Ask your coach for a new one.',
+          ),
+        ),
+      );
+      return;
+    }
+    final d = Map<String, dynamic>.from(rows.first as Map);
+    final what = inviteDescription(
+      clubName: d['club_name'] as String? ?? 'the club',
+      role: d['role'] as String? ?? 'parent',
+      swimmerName: d['swimmer_name'] as String?,
+    );
+    final yes = await confirm(
+      context,
+      title: 'Accept your invite?',
+      message: 'You will join as $what.',
+      yes: 'Accept',
+    );
+    if (!mounted) return;
+    if (!yes) {
+      await forget();
+      return;
+    }
+    final ok = await runAction(
+      context,
+      () => _db.rpc('redeem_invite_code', params: {'p_code': invite.code}),
+      done: 'Welcome! You joined as $what.',
+    );
+    await forget();
+    if (ok && mounted) _refresh();
+  }
+
+  /// Opens "Find my child's club".
+  Future<void> _findMyChild() async {
+    final type = _db.auth.currentUser?.userMetadata?['account_type'];
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FindMyChildScreen(asSwimmer: type == 'swimmer'),
+      ),
+    );
+    if (sent == true && mounted) _refresh();
+  }
 
   static const _roleNames = {
     'head_coach': 'Head coach',
@@ -121,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _refresh() => setState(() {
+    _linkVersion++;
     _clubs = _loadClubs();
     _pending = _loadPending();
     _schools = _loadSchools();
@@ -315,6 +410,10 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             const MyProfileCard(),
+            CoachLinkRequestsCard(
+              key: ValueKey('coach-links-$_linkVersion'),
+              onChanged: _refresh,
+            ),
             FutureBuilder<bool>(
               future: _isSuperadmin,
               builder: (context, snapshot) {
@@ -472,11 +571,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
                       family
-                          ? 'You are not in a club yet. Enter the code '
-                                'your coach gave you.'
-                          : 'You are not in a club yet. Enter the code '
-                                'your coach gave you, or register your club '
-                                'or school.',
+                          ? 'You are not in a club yet. Open the invite '
+                                'link your coach sent, or find your club '
+                                'below.'
+                          : 'You are not in a club yet. Open the invite '
+                                'link your coach sent, enter their code, or '
+                                'register your club or school.',
                     ),
                   );
                 }
@@ -508,11 +608,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               },
             ),
+            MyLinkRequestsCard(key: ValueKey('my-links-$_linkVersion')),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: _enterCode,
               icon: const Icon(Icons.vpn_key),
               label: const Text('Enter an invite code'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _findMyChild,
+              icon: const Icon(Icons.person_search),
+              label: Text(
+                _db.auth.currentUser?.userMetadata?['account_type'] == 'swimmer'
+                    ? 'Find my club'
+                    : "Find my child's club",
+              ),
             ),
             // "Register a club or school" is for coaches and school
             // admins. People who signed up as a parent or swimmer never
