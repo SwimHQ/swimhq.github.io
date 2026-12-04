@@ -64,7 +64,9 @@ class _EventsTabState extends State<EventsTab> {
           .eq('status', 'active'),
     ]);
     final coaches = await _coachBirthdays();
-    final going = await _meetSwimmers();
+    final going = await _meetSwimmers([
+      for (final r in results[0]) r['id'] as String,
+    ]);
     return _EventsData(
       [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
         byDayThenStart(
@@ -79,14 +81,23 @@ class _EventsTabState extends State<EventsTab> {
     );
   }
 
-  /// Who is going to each meet. Null if the database update for it
-  /// hasn't been run yet, so the rest of the tab still works.
-  Future<Map<String, List<String>>?> _meetSwimmers() async {
+  /// Who is going to each of the [eventIds] shown (not every meet ever,
+  /// which would pass Supabase's 1000-row limit). Null if the database
+  /// update for it hasn't been run yet, so the rest of the tab still works.
+  Future<Map<String, List<String>>?> _meetSwimmers(
+    List<String> eventIds,
+  ) async {
+    if (eventIds.isEmpty) return {};
     try {
-      final rows = await db
-          .from('event_swimmers')
-          .select('event_id, swimmer_id')
-          .eq('club_id', widget.club.clubId);
+      final rows = await selectAllRows(
+        () => db
+            .from('event_swimmers')
+            .select('event_id, swimmer_id')
+            .eq('club_id', widget.club.clubId)
+            .inFilter('event_id', eventIds)
+            .order('event_id')
+            .order('swimmer_id'),
+      );
       final going = <String, List<String>>{};
       for (final r in rows) {
         (going[r['event_id'] as String] ??= []).add(r['swimmer_id'] as String);
