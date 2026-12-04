@@ -219,6 +219,7 @@ class TrainingSession {
     this.cancelReason,
     this.restDayId,
     this.oneOff = false,
+    this.weeklySessionId,
   });
 
   factory TrainingSession.fromRow(Map<String, dynamic> row) => TrainingSession(
@@ -234,6 +235,7 @@ class TrainingSession {
     cancelReason: row['cancel_reason'] as String?,
     restDayId: row['rest_day_id'] as String?,
     oneOff: row['weekly_session_id'] == null,
+    weeklySessionId: row['weekly_session_id'] as String?,
   );
 
   final String id;
@@ -248,6 +250,9 @@ class TrainingSession {
   final String? cancelReason;
   final String? restDayId;
   final bool oneOff;
+
+  /// The weekly line that made it; null for a one-off session.
+  final String? weeklySessionId;
 }
 
 /// A rest day or break, for one group or (groupId null) the whole club.
