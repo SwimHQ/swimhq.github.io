@@ -98,14 +98,15 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         title: Text(swimmer.hasLogin ? 'Has their own login' : 'No login yet'),
         subtitle: club.isCoach && club.isPending
             ? const Text(
-                'Invite codes for swimmers and parents open once your '
+                'Invite links for swimmers and parents open once your '
                 'club is approved.',
               )
             : null,
         trailing: canInvite && !swimmer.hasLogin
-            ? FilledButton.tonal(
+            ? FilledButton.tonalIcon(
                 onPressed: () => _invite(swimmer, 'swimmer'),
-                child: const Text('Make login code'),
+                icon: const Icon(Icons.share),
+                label: const Text('Share login link'),
               )
             : null,
       ),
@@ -148,8 +149,10 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
               if (canInvite)
                 ListTile(
                   leading: const Icon(Icons.add_link),
-                  title: const Text('Invite a parent'),
-                  subtitle: const Text('Makes a one-time parent code'),
+                  title: const Text('Share parent link'),
+                  subtitle: const Text(
+                    'A one-time link for one parent. Make one for each parent.',
+                  ),
                   onTap: () => _invite(swimmer, 'parent'),
                 ),
             ],

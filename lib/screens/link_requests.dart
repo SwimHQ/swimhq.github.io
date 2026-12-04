@@ -1,0 +1,550 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../widgets/common.dart';
+
+// "Find my child": a parent (or swimmer) picks a club, picks the
+// swimmer's name and types the birthday. A right birthday sends a
+// request that a coach approves. Everything is checked on the server.
+
+/// What the request is for, in words: "Parent of Lia Santos".
+String linkRequestLabel(String role, String swimmerName) => role == 'swimmer'
+    ? 'Swimmer login for $swimmerName'
+    : 'Parent of $swimmerName';
+
+/// The message to show after asking, from request_link()'s answer.
+/// Returns (message, sent).
+(String, bool) linkRequestOutcome(Object? answer, String swimmerName) {
+  final map = answer is Map ? answer : const {};
+  switch (map['status']) {
+    case 'sent':
+      return (
+        'Request sent. A coach will check it, and you will get a '
+            'notification when they answer.',
+        true,
+      );
+    case 'already_sent':
+      return (
+        'You already asked to be linked to $swimmerName. A coach will '
+            'answer soon.',
+        true,
+      );
+    case 'wrong_birthday':
+      final left = map['tries_left'];
+      return (
+        left == 0
+            ? "That birthday doesn't match. You have no tries left today. "
+                  'Try again tomorrow, or ask your coach for an invite link.'
+            : "That birthday doesn't match. Check it and try again "
+                  '($left ${left == 1 ? 'try' : 'tries'} left today).',
+        false,
+      );
+  }
+  return ('Something went wrong. Please try again.', false);
+}
+
+/// Swimmers whose name contains [search] (any order of words).
+List<Map<String, dynamic>> filterSwimmerNames(
+  List<Map<String, dynamic>> swimmers,
+  String search,
+) {
+  final words = search
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return swimmers;
+  return [
+    for (final s in swimmers)
+      if (words.every(
+        (w) => '${s['first_name']} ${s['last_name']}'.toLowerCase().contains(w),
+      ))
+        s,
+  ];
+}
+
+String _date(DateTime d) =>
+    '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} '
+    '${d.day}, ${d.year}';
+
+/// The screen where a parent or swimmer finds their club and child.
+class FindMyChildScreen extends StatefulWidget {
+  const FindMyChildScreen({super.key, required this.asSwimmer});
+
+  /// True when the account was made by a swimmer ("Find my club").
+  final bool asSwimmer;
+
+  @override
+  State<FindMyChildScreen> createState() => _FindMyChildScreenState();
+}
+
+class _FindMyChildScreenState extends State<FindMyChildScreen> {
+  final _clubSearch = TextEditingController();
+  final _nameSearch = TextEditingController();
+  List<Map<String, dynamic>> _clubs = const [];
+  Map<String, dynamic>? _club;
+  List<Map<String, dynamic>>? _swimmers;
+  Map<String, dynamic>? _swimmer;
+  late String _role = widget.asSwimmer ? 'swimmer' : 'parent';
+  DateTime? _birthday;
+  bool _busy = false;
+  String? _message;
+  int _searchVersion = 0;
+
+  @override
+  void dispose() {
+    _clubSearch.dispose();
+    _nameSearch.dispose();
+    super.dispose();
+  }
+
+  Future<void> _searchClubs(String text) async {
+    final version = ++_searchVersion;
+    if (text.trim().length < 2) {
+      setState(() => _clubs = const []);
+      return;
+    }
+    try {
+      final rows = await db.rpc(
+        'find_clubs_to_join',
+        params: {'p_search': text.trim()},
+      );
+      if (!mounted || version != _searchVersion) return;
+      setState(() => _clubs = List<Map<String, dynamic>>.from(rows as List));
+    } catch (_) {
+      // Keep the old list; the person can keep typing.
+    }
+  }
+
+  Future<void> _pickClub(Map<String, dynamic> club) async {
+    setState(() {
+      _club = club;
+      _swimmers = null;
+      _swimmer = null;
+      _birthday = null;
+      _message = null;
+    });
+    try {
+      final rows = await rpcAllRows(
+        'club_swimmer_names',
+        params: {'p_club_id': club['club_id']},
+      );
+      if (mounted) setState(() => _swimmers = rows);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _swimmers = const [];
+          _message = "Couldn't load the club's swimmers. Please try again.";
+        });
+      }
+    }
+  }
+
+  Future<void> _pickBirthday() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _birthday ?? DateTime(now.year - 10, 1, 1),
+      firstDate: DateTime(1940),
+      lastDate: now,
+      initialEntryMode: DatePickerEntryMode.input,
+      helpText: "Swimmer's birthday",
+    );
+    if (picked != null) setState(() => _birthday = picked);
+  }
+
+  String get _swimmerName =>
+      '${_swimmer?['first_name'] ?? ''} ${_swimmer?['last_name'] ?? ''}'.trim();
+
+  Future<void> _send() async {
+    if (_swimmer == null || _birthday == null) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final d = _birthday!;
+    Object? answer;
+    final ok = await runAction(context, () async {
+      answer = await db.rpc(
+        'request_link',
+        params: {
+          'p_swimmer_id': _swimmer!['swimmer_id'],
+          'p_birth_date':
+              '${d.year.toString().padLeft(4, '0')}-'
+              '${d.month.toString().padLeft(2, '0')}-'
+              '${d.day.toString().padLeft(2, '0')}',
+          'p_role': _role,
+        },
+      );
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    final (message, sent) = linkRequestOutcome(answer, _swimmerName);
+    if (sent) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _message = message);
+    }
+  }
+
+  Widget _step(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final club = _club;
+    final swimmers = _swimmers;
+    final shown = swimmers == null
+        ? const <Map<String, dynamic>>[]
+        : filterSwimmerNames(swimmers, _nameSearch.text);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.asSwimmer ? 'Find my club' : "Find my child's club"),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const Text(
+                'Find your club and the swimmer, then type their birthday. '
+                'A coach checks your request before you can see anything.',
+              ),
+              _step(context, '1. Club'),
+              if (club == null) ...[
+                TextField(
+                  controller: _clubSearch,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Type the club or school name',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                  onChanged: _searchClubs,
+                ),
+                for (final c in _clubs)
+                  ListTile(
+                    leading: const Icon(Icons.groups),
+                    title: Text(c['club_name'] as String? ?? ''),
+                    subtitle: c['school_name'] == null
+                        ? null
+                        : Text(c['school_name'] as String),
+                    onTap: () => _pickClub(c),
+                  ),
+                if (_clubSearch.text.trim().length >= 2 && _clubs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text(
+                      'No club found. Check the spelling, or ask your coach '
+                      'for an invite link.',
+                    ),
+                  ),
+              ] else
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.groups),
+                    title: Text(club['club_name'] as String? ?? ''),
+                    trailing: TextButton(
+                      onPressed: () => setState(() {
+                        _club = null;
+                        _swimmers = null;
+                        _swimmer = null;
+                      }),
+                      child: const Text('Change'),
+                    ),
+                  ),
+                ),
+              if (club != null) ...[
+                _step(context, '2. Swimmer'),
+                if (swimmers == null)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_swimmer == null) ...[
+                  TextField(
+                    controller: _nameSearch,
+                    decoration: const InputDecoration(
+                      labelText: "Type the swimmer's name",
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  for (final s in shown.take(30))
+                    ListTile(
+                      leading: const Icon(Icons.person_outline),
+                      title: Text('${s['last_name']}, ${s['first_name']}'),
+                      onTap: () => setState(() {
+                        _swimmer = s;
+                        _message = null;
+                      }),
+                    ),
+                  if (shown.length > 30)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: Text('Type more of the name to see others.'),
+                    ),
+                ] else
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.person),
+                      title: Text(_swimmerName),
+                      trailing: TextButton(
+                        onPressed: () => setState(() => _swimmer = null),
+                        child: const Text('Change'),
+                      ),
+                    ),
+                  ),
+              ],
+              if (_swimmer != null) ...[
+                _step(context, '3. Who are you?'),
+                SegmentedButton<String>(
+                  segments: [
+                    ButtonSegment(
+                      value: 'parent',
+                      label: Text('Parent of ${_swimmer!['first_name']}'),
+                    ),
+                    ButtonSegment(
+                      value: 'swimmer',
+                      label: Text('I am ${_swimmer!['first_name']}'),
+                    ),
+                  ],
+                  selected: {_role},
+                  onSelectionChanged: (v) => setState(() => _role = v.first),
+                ),
+                _step(context, "4. ${_swimmer!['first_name']}'s birthday"),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _pickBirthday,
+                  icon: const Icon(Icons.cake_outlined),
+                  label: Text(
+                    _birthday == null ? 'Enter birthday' : _date(_birthday!),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: _busy || _birthday == null ? null : _send,
+                  child: const Text('Send request to the coach'),
+                ),
+              ],
+              if (_message != null) ...[
+                const SizedBox(height: 16),
+                Text(_message!, textAlign: TextAlign.center),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The signed-in person's own requests: waiting, approved or declined.
+class MyLinkRequestsCard extends StatefulWidget {
+  const MyLinkRequestsCard({super.key});
+
+  @override
+  State<MyLinkRequestsCard> createState() => _MyLinkRequestsCardState();
+}
+
+class _MyLinkRequestsCardState extends State<MyLinkRequestsCard> {
+  late Future<List<Map<String, dynamic>>> _rows = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    try {
+      return List<Map<String, dynamic>>.from(
+        await db.rpc('my_link_requests') as List,
+      );
+    } catch (_) {
+      // Before the update is run on the database.
+      return const [];
+    }
+  }
+
+  Future<void> _cancel(Map<String, dynamic> r) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'cancel_link_request',
+        params: {'p_request_id': r['request_id']},
+      ),
+      done: 'Request cancelled.',
+    );
+    if (ok && mounted) setState(() => _rows = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _rows,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const [];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            Text(
+              'Your requests',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            for (final r in rows)
+              Card(
+                child: ListTile(
+                  leading: Icon(switch (r['status']) {
+                    'approved' => Icons.check_circle_outline,
+                    'declined' => Icons.cancel_outlined,
+                    _ => Icons.hourglass_empty,
+                  }),
+                  title: Text(
+                    linkRequestLabel(
+                      r['role'] as String? ?? 'parent',
+                      r['swimmer_name'] as String? ?? '',
+                    ),
+                  ),
+                  subtitle: Text(
+                    '${r['club_name'] ?? ''}  ·  ${switch (r['status']) {
+                      'approved' => 'Approved',
+                      'declined' => 'Declined. Ask your coach for an invite link.',
+                      _ => 'Waiting for a coach',
+                    }}',
+                  ),
+                  trailing: r['status'] == 'pending'
+                      ? TextButton(
+                          onPressed: () => _cancel(r),
+                          child: const Text('Cancel'),
+                        )
+                      : null,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// For coaches: families waiting to be linked, with Approve / Decline.
+class CoachLinkRequestsCard extends StatefulWidget {
+  const CoachLinkRequestsCard({super.key, this.onChanged});
+
+  /// Called after a request is approved (the club list may change).
+  final VoidCallback? onChanged;
+
+  @override
+  State<CoachLinkRequestsCard> createState() => _CoachLinkRequestsCardState();
+}
+
+class _CoachLinkRequestsCardState extends State<CoachLinkRequestsCard> {
+  late Future<List<Map<String, dynamic>>> _rows = _load();
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    try {
+      return List<Map<String, dynamic>>.from(
+        await db.rpc('coach_link_requests') as List,
+      );
+    } catch (_) {
+      // Before the update is run on the database.
+      return const [];
+    }
+  }
+
+  String _asker(Map<String, dynamic> r) {
+    final name = (r['asker_name'] as String?)?.trim() ?? '';
+    return name.isEmpty ? (r['asker_email'] as String? ?? 'Someone') : name;
+  }
+
+  Future<void> _answer(Map<String, dynamic> r, bool approve) async {
+    final asker = _asker(r);
+    final swimmer = r['swimmer_name'] as String? ?? '';
+    final yes = await confirm(
+      context,
+      title: approve ? 'Approve $asker?' : 'Decline $asker?',
+      message: approve
+          ? (r['role'] == 'swimmer'
+                ? 'Only approve if you know this is $swimmer. They will log '
+                      'in as $swimmer and see the club.'
+                : 'Only approve if you know $asker is a parent of $swimmer. '
+                      "They will see $swimmer's times, attendance and events.")
+          : '$asker will be told the request was declined.',
+      yes: approve ? 'Approve' : 'Decline',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'answer_link_request',
+        params: {'p_request_id': r['request_id'], 'p_approve': approve},
+      ),
+      done: approve ? '$asker is now linked.' : 'Request declined.',
+    );
+    if (ok && mounted) {
+      setState(() => _rows = _load());
+      widget.onChanged?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _rows,
+      builder: (context, snapshot) {
+        final rows = snapshot.data ?? const [];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 16),
+            Text(
+              'Families waiting for your approval',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            for (final r in rows)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _asker(r),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if ((r['asker_email'] as String?)?.isNotEmpty == true)
+                        Text(r['asker_email'] as String),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${linkRequestLabel(r['role'] as String? ?? 'parent', r['swimmer_name'] as String? ?? '')}'
+                        '  ·  ${r['club_name'] ?? ''}',
+                      ),
+                      Text(
+                        'Birthday matched',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () => _answer(r, false),
+                            child: const Text('Decline'),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: () => _answer(r, true),
+                            child: const Text('Approve'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

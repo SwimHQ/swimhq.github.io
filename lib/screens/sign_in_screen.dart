@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
+import '../invite/invite_link.dart';
 import '../password_reset.dart';
 import 'password_screens.dart';
 import '../widgets/password_field.dart';
@@ -24,10 +25,15 @@ class _SignInScreenState extends State<SignInScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  bool _creating = false;
+
+  /// The invite link this page was opened with, if any.
+  final PendingInvite? _invite = PendingInvite.current;
+
+  /// Someone who opened an invite link is most likely new.
+  late bool _creating = _invite != null;
 
   /// Coach, parent or swimmer: asked when making an account.
-  String? _accountType;
+  late String? _accountType = _invite?.accountType;
   bool _busy = false;
 
   /// Set after a sign-up that needs email confirmation: the address the
@@ -70,7 +76,14 @@ class _SignInScreenState extends State<SignInScreen> {
         final result = await auth.signUp(
           email: _email.text.trim(),
           password: _password.text,
-          data: {'full_name': _name.text.trim(), 'account_type': _accountType},
+          data: {
+            'full_name': _name.text.trim(),
+            'account_type': _accountType,
+            // Kept with the account so the invite still works after the
+            // "confirm your email" step, even on another device.
+            if (_invite != null) 'invite_code': _invite.code,
+            if (_invite?.role != null) 'invite_role': _invite!.role,
+          },
           // On the website, the confirmation email links back here.
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
@@ -167,6 +180,21 @@ class _SignInScreenState extends State<SignInScreen> {
                 children: [
                   const Center(child: SwimHQLogo.stacked(height: 112)),
                   const SizedBox(height: 24),
+                  if (_invite != null) ...[
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.mail_outline),
+                        title: const Text("You've been invited to a swim club"),
+                        subtitle: Text(
+                          _creating
+                              ? 'Create your account. You will be linked '
+                                    'once you sign in.'
+                              : 'Sign in to accept the invite.',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (_creating) ...[
                     Text(
                       'I am a',

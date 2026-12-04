@@ -34,6 +34,8 @@ class AppNotification {
     'results' => Icons.emoji_events_outlined,
     'event' => Icons.event,
     'announcement' => Icons.campaign_outlined,
+    'link_request' => Icons.person_add_alt,
+    'link_answer' => Icons.link,
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'session_restored' => Icons.event_available,
