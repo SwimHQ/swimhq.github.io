@@ -25,6 +25,21 @@ Future<List<Map<String, dynamic>>> rpcAllRows(
   }
 }
 
+/// Reads ALL rows of a table query, page by page, like [rpcAllRows].
+/// [query] must build a fresh query each time and order it by something
+/// unique (for example the id), so no row is skipped or read twice.
+Future<List<Map<String, dynamic>>> selectAllRows(
+  PostgrestTransformBuilder<PostgrestList> Function() query, {
+  int pageSize = 1000,
+}) async {
+  final rows = <Map<String, dynamic>>[];
+  while (true) {
+    final page = await query().range(rows.length, rows.length + pageSize - 1);
+    rows.addAll(page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
 /// Runs a database action and shows the outcome at the bottom of the
 /// screen: [done] when it worked, the database's own message when not
 /// (for example "You don't have permission to move swimmers.").

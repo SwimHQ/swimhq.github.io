@@ -82,11 +82,15 @@ class _SchoolSwimmersScreenState extends State<SchoolSwimmersScreen> {
           .inFilter('club_id', ids)
           .isFilter('archived_at', null)
           .order('name'),
-      db
-          .from('swimmers')
-          .select('id, club_id, first_name, last_name, current_group_id')
-          .inFilter('club_id', ids)
-          .eq('status', 'active'),
+      // Page by page: a school can have more than 1000 swimmers.
+      selectAllRows(
+        () => db
+            .from('swimmers')
+            .select('id, club_id, first_name, last_name, current_group_id')
+            .inFilter('club_id', ids)
+            .eq('status', 'active')
+            .order('id'),
+      ),
     ]);
     final groups = List<Map<String, dynamic>>.from(results[0]);
     final groupName = {for (final g in groups) g['id']: g['name'] as String?};
