@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swimbase/dues.dart';
+
+void main() {
+  test('pesos are written with commas, and cents only when needed', () {
+    expect(formatPeso(3000), '₱3,000');
+    expect(formatPeso(500), '₱500');
+    expect(formatPeso(1234567.5), '₱1,234,567.50');
+    expect(formatPeso(0.05), '₱0.05');
+  });
+
+  test('a due day past the end of a short month is its last day', () {
+    expect(dueDateIn(DateTime(2027, 2), 31), DateTime(2027, 2, 28));
+    expect(dueDateIn(DateTime(2028, 2), 30), DateTime(2028, 2, 29));
+    expect(dueDateIn(DateTime(2026, 12), 5), DateTime(2026, 12, 5));
+  });
+
+  test('ordinals', () {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 31].map(ordinal).toList(), [
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '31st',
+    ]);
+  });
+
+  test('months move across the year end', () {
+    expect(addMonths(DateTime(2026, 12), 1), DateTime(2027, 1));
+    expect(addMonths(DateTime(2027, 1), -1), DateTime(2026, 12));
+    expect(monthAndYear(DateTime(2026, 12)), 'December 2026');
+  });
+
+  group('the line on a parent\'s child card', () {
+    ChildDues dues({required bool paid}) => ChildDues.fromRow({
+      'month': '2026-12-01',
+      'due_date': '2026-12-05',
+      'monthly_fee': 3000,
+      'paid': paid,
+    });
+
+    test('paid', () {
+      expect(dues(paid: true).line(DateTime(2026, 12, 9)), 'Paid for December');
+      expect(dues(paid: true).overdue(DateTime(2026, 12, 9)), isFalse);
+    });
+
+    test('due soon, with the amount', () {
+      final d = dues(paid: false);
+      expect(d.line(DateTime(2026, 12, 4)), '₱3,000 due Sat 5 Dec');
+      expect(d.line(DateTime(2026, 12, 5, 18)), '₱3,000 due Sat 5 Dec');
+      expect(d.overdue(DateTime(2026, 12, 5, 18)), isFalse);
+    });
+
+    test('overdue', () {
+      final d = dues(paid: false);
+      expect(d.overdue(DateTime(2026, 12, 6)), isTrue);
+      expect(
+        d.line(DateTime(2026, 12, 6)),
+        '₱3,000 overdue (was due Sat 5 Dec)',
+      );
+    });
+  });
+}

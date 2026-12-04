@@ -114,17 +114,13 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         'school_hall_of_fame',
         params: {'p_school_id': school, 'p_course': _course, 'p_age': _age},
       ),
-      rpcAllRows(
-        'school_team_relay_records',
-        params: {'p_school_id': school},
-      ),
+      rpcAllRows('school_team_relay_records', params: {'p_school_id': school}),
       rpcAllRows('school_record_ages', params: {'p_school_id': school}),
     ]);
     return _Records(
       [for (final r in results[0]) TeamRecord.fromRow(r)],
       [for (final r in results[1]) RelayRecord.fromRow(r)],
-      {for (final r in results[2]) (r['age'] as num).toInt()}.toList()
-        ..sort(),
+      {for (final r in results[2]) (r['age'] as num).toInt()}.toList()..sort(),
     );
   }
 
@@ -197,18 +193,18 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         future: _records,
         builder: (context, snapshot) {
           if (snapshot.hasData) _last = snapshot.data;
-          final data =
-              snapshot.data ?? (snapshot.hasError ? null : _last);
+          final data = snapshot.data ?? (snapshot.hasError ? null : _last);
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _reload);
           }
-          final ages = data.ages ??
+          final ages =
+              data.ages ??
               (_wholeSchool
-              ? ({
-                  ...recordAges(data.individual, 'female'),
-                  ...recordAges(data.individual, 'male'),
-                }.toList()..sort())
-              : recordAges(data.individual, _gender));
+                  ? ({
+                      ...recordAges(data.individual, 'female'),
+                      ...recordAges(data.individual, 'male'),
+                    }.toList()..sort())
+                  : recordAges(data.individual, _gender));
           if (_age != null && !ages.contains(_age)) _age = null;
           final events = hallOfFameEvents(
             data.individual,

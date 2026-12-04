@@ -6,6 +6,7 @@ import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'dues_screen.dart';
 import 'invite_dialog.dart';
 
 /// The Club tab: the club's coaches with their permission switches, coach
@@ -31,8 +32,9 @@ class _Coach {
     this.canMoveSwimmers,
     this.name,
     this.email,
-    this.groups,
-  );
+    this.groups, {
+    this.isSecretary = false,
+  });
   final String memberId;
   final String userId;
   final String role;
@@ -41,6 +43,9 @@ class _Coach {
   final String name;
   final String email;
   final List<String> groups;
+
+  /// Can see the Dues list and tick who has paid.
+  final bool isSecretary;
   bool get isHead => role == 'head_coach';
 }
 
@@ -50,8 +55,9 @@ class _ClubInfo {
     this.invites,
     this.teamNames,
     this.schoolName,
-    this.logo,
-  );
+    this.logo, {
+    this.canManageDues = false,
+  });
   final List<_Coach> coaches;
   final List<Map<String, dynamic>> invites;
   final List<String> teamNames;
@@ -61,6 +67,9 @@ class _ClubInfo {
 
   /// The club's logo, or null when it has none.
   final Uint8List? logo;
+
+  /// Head coach or secretary: can open the Dues list.
+  final bool canManageDues;
 }
 
 /// Turns "XSSJ, XSSC" (commas or new lines) into a list of names.
@@ -125,6 +134,23 @@ class _ClubTabState extends State<ClubTab> {
     ]);
     final logo = await ClubLogos.load(_clubId, fresh: true);
     final members = results[0];
+    // Secretary switches and the Dues button. Read on their own, so the
+    // tab still opens before the monthly dues SQL update is run.
+    var secretaries = <String>{};
+    var canDues = false;
+    try {
+      final rows = await db
+          .from('club_members')
+          .select('id, is_secretary')
+          .eq('club_id', _clubId)
+          .eq('is_secretary', true);
+      secretaries = {for (final r in rows) r['id'] as String};
+      canDues =
+          await db.rpc('can_manage_dues', params: {'p_club_id': _clubId}) ==
+          true;
+    } catch (_) {
+      // Monthly dues not set up in the database yet.
+    }
     final ids = [for (final m in members) m['user_id'] as String];
     final people = ids.isEmpty
         ? const <Map<String, dynamic>>[]
@@ -156,6 +182,7 @@ class _ClubTabState extends State<ClubTab> {
                   : 'Coach',
               byId[m['user_id']]?['email'] as String? ?? '',
               groupsOf[m['user_id']] ?? const [],
+              isSecretary: secretaries.contains(m['id']),
             ),
         ]..sort(
           (a, b) => a.isHead != b.isHead
@@ -174,6 +201,7 @@ class _ClubTabState extends State<ClubTab> {
             ],
       club.isEmpty ? null : club.first['schools']?['name'] as String?,
       logo,
+      canManageDues: canDues,
     );
   }
 
@@ -382,6 +410,20 @@ class _ClubTabState extends State<ClubTab> {
     if (ok) _refresh();
   }
 
+  Future<void> _setSecretary(_Coach c, bool on) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_coach_secretary',
+        params: {'p_member_id': c.memberId, 'p_is_secretary': on},
+      ),
+      done: on
+          ? '${c.name} is now a secretary and can tick monthly dues.'
+          : '${c.name} is no longer a secretary.',
+    );
+    if (ok) _refresh();
+  }
+
   Future<void> _remove(_Coach c) async {
     final yes = await confirm(
       context,
@@ -474,6 +516,22 @@ class _ClubTabState extends State<ClubTab> {
             children: [
               _logoSection(info),
               const SizedBox(height: 16),
+              if (info.canManageDues) ...[
+                _header(context, 'Monthly dues'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => DuesScreen(club: widget.club),
+                      ),
+                    ),
+                    icon: const Icon(Icons.payments_outlined),
+                    label: const Text('Open dues list'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               _header(
                 context,
                 'Coaches',
@@ -594,7 +652,11 @@ class _ClubTabState extends State<ClubTab> {
             title: Text(c.name),
             subtitle: Text(
               [
-                c.isHead ? 'Head coach' : 'Assistant coach',
+                c.isHead
+                    ? 'Head coach'
+                    : c.isSecretary
+                    ? 'Assistant coach · Secretary'
+                    : 'Assistant coach',
                 if (c.email.isNotEmpty) c.email,
                 if (c.groups.isNotEmpty) 'Groups: ${c.groups.join(', ')}',
               ].join('\n'),
@@ -624,6 +686,13 @@ class _ClubTabState extends State<ClubTab> {
               onChanged: _isHead
                   ? (v) => _setPermissions(c, createGroups: v)
                   : null,
+            ),
+            SwitchListTile(
+              dense: true,
+              title: const Text('Secretary'),
+              subtitle: const Text('Can see monthly dues and tick who paid'),
+              value: c.isSecretary,
+              onChanged: _isHead ? (v) => _setSecretary(c, v) : null,
             ),
           ],
         ],

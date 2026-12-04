@@ -36,6 +36,7 @@ class AppNotification {
     'announcement' => Icons.campaign_outlined,
     'link_request' => Icons.person_add_alt,
     'link_answer' => Icons.link,
+    'dues' => Icons.payments_outlined,
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'session_restored' => Icons.event_available,
