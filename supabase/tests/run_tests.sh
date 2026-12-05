@@ -83,5 +83,6 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/monthly_dues_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_amounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_summary_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_hold_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/staff_titles_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 dropdb "$DB"
