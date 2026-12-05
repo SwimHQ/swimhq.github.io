@@ -2,3 +2,5 @@
 bool get canReadPdfs => false;
 
 Future<(String, String)?> pickPdf() async => null;
+
+Future<(String, String)?> pickPdfWords() async => null;
