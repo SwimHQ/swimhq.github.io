@@ -39,6 +39,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   bool _changed = false;
   bool _saving = false;
 
+  /// What the coach typed in the search box. It only hides rows: every
+  /// swimmer keeps their mark and is still saved.
+  final _searchBox = TextEditingController();
+  String _search = '';
+
+  @override
+  void dispose() {
+    _searchBox.dispose();
+    super.dispose();
+  }
+
   Future<List<RosterEntry>> _load() async {
     final rows = await db.rpc(
       'session_roster',
@@ -212,6 +223,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     setState(() {
       _session = picked;
       _changed = false;
+      _searchBox.clear();
+      _search = '';
       _roster = _load();
     });
   }
@@ -299,6 +312,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final summary = AttendanceSummary(
       roster.map((e) => _marks[e.swimmerId]!.status),
     );
+    final shown = [
+      for (final e in roster)
+        if (nameMatchesSearch(_search, e.firstName, e.lastName)) e,
+    ];
     RosterEntry? last;
     for (final e in roster) {
       if (e.markedAt != null &&
@@ -364,16 +381,43 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(notice, style: TextStyle(color: scheme.error)),
           ),
-        if (_canEdit && roster.isNotEmpty)
+        if (roster.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _allPresent,
-                icon: const Icon(Icons.done_all),
-                label: const Text('All present'),
-              ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (_canEdit)
+                  OutlinedButton.icon(
+                    onPressed: _allPresent,
+                    icon: const Icon(Icons.done_all),
+                    label: const Text('All present'),
+                  ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: TextField(
+                    controller: _searchBox,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: 'Search swimmers',
+                      suffixIcon: _search.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => setState(() {
+                                _searchBox.clear();
+                                _search = '';
+                              }),
+                            ),
+                    ),
+                    onChanged: (v) => setState(() => _search = v.trim()),
+                  ),
+                ),
+              ],
             ),
           ),
         const Divider(height: 16),
@@ -382,7 +426,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             padding: EdgeInsets.all(24),
             child: Text('No swimmers were in this group on this day.'),
           ),
-        for (final e in roster) _swimmerRow(e),
+        if (shown.isEmpty && roster.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('No swimmers match "$_search".'),
+          ),
+        for (final e in shown) _swimmerRow(e),
       ],
     );
   }

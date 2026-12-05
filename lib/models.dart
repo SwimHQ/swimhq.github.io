@@ -133,6 +133,18 @@ String listNameOf(String firstName, String lastName) {
   return '$last, $first';
 }
 
+/// True when every word typed in a search box is somewhere in the
+/// swimmer's first, middle or last name, ignoring capitals. So "chan",
+/// "anne" and "lopez mar" all find "Lopez, Marielle Anne T".
+bool nameMatchesSearch(String search, String firstName, String lastName) {
+  final name = '$firstName $lastName'.toLowerCase();
+  return search
+      .toLowerCase()
+      .split(RegExp(r'[\s,]+'))
+      .where((w) => w.isNotEmpty)
+      .every(name.contains);
+}
+
 /// A to Z by last name, then by first (and middle) name.
 int compareNames(String aFirst, String aLast, String bFirst, String bLast) {
   final byLast = aLast.trim().toLowerCase().compareTo(
