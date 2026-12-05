@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
+import '../dues.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -232,10 +233,30 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
 /// What the child's card loads: the next session, this season's marks and
 /// the next meet.
 class _CardData {
-  _CardData(this.next, this.attendance, this.meet);
+  _CardData(this.next, this.attendance, this.meet, this.dues);
   final ScheduleEntry? next;
   final AttendanceSummary attendance;
   final ClubEvent? meet;
+
+  /// This month's dues, or null when the club doesn't track dues.
+  final ChildDues? dues;
+}
+
+/// This month's dues for a parent's child, or null when the club has no
+/// monthly fee (or the dues SQL update hasn't been run yet).
+Future<ChildDues?> _loadDues(String swimmerId) async {
+  try {
+    final rows = await db.rpc(
+      'child_dues_status',
+      params: {'p_swimmer_id': swimmerId},
+    );
+    final list = rows as List;
+    return list.isEmpty
+        ? null
+        : ChildDues.fromRow(Map<String, dynamic>.from(list.first));
+  } catch (_) {
+    return null;
+  }
 }
 
 /// One child on a parent's home screen: name, next training, attendance
@@ -255,7 +276,7 @@ class _ChildCardState extends State<ChildCard> {
   Future<_CardData> _load() async {
     final id = widget.swimmer.id;
     final today = dateOnly();
-    final results = await Future.wait([
+    final results = await Future.wait<dynamic>([
       db.rpc(
         'swimmer_schedule',
         params: {
@@ -280,6 +301,7 @@ class _ChildCardState extends State<ChildCard> {
           'p_to': dbDate(today.add(const Duration(days: 183))),
         },
       ),
+      _loadDues(id),
     ]);
     final schedule =
         [for (final r in results[0] as List) ScheduleEntry.fromRow(r)]..sort(
@@ -300,6 +322,7 @@ class _ChildCardState extends State<ChildCard> {
       nextSession(schedule),
       AttendanceSummary(marks.map((m) => m.status)),
       meets.isEmpty ? null : meets.first,
+      results[3] as ChildDues?,
     );
   }
 
@@ -360,9 +383,19 @@ class _ChildCardState extends State<ChildCard> {
     final next = d.next;
     final meet = d.meet;
     final a = d.attendance;
+    final dues = d.dues;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (dues != null)
+          _InfoRow(
+            icon: dues.paid
+                ? Icons.check_circle_outline
+                : Icons.payments_outlined,
+            label: 'Monthly dues',
+            value: dues.line(DateTime.now()),
+            warn: dues.overdue(DateTime.now()),
+          ),
         _InfoRow(
           icon: Icons.pool,
           label: 'Next training',
@@ -403,10 +436,14 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.warn = false,
   });
   final IconData icon;
   final String label;
   final String value;
+
+  /// Shows the value in red (overdue dues).
+  final bool warn;
 
   @override
   Widget build(BuildContext context) {
@@ -423,7 +460,14 @@ class _InfoRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: theme.textTheme.labelMedium),
-                Text(value, style: theme.textTheme.bodyMedium),
+                Text(
+                  value,
+                  style: warn
+                      ? theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        )
+                      : theme.textTheme.bodyMedium,
+                ),
               ],
             ),
           ),
