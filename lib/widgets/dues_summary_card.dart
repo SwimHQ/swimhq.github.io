@@ -56,7 +56,8 @@ class DuesSummary {
 /// "Payment summary" on the Team Dashboard: how many families have paid
 /// this month, shown next to [besides] (the attendance summary) on wide
 /// screens and under it on phones. When the club doesn't track dues (or
-/// the dues SQL update hasn't been run) only [besides] shows, full width.
+/// the dues SQL update hasn't been run, or this coach isn't the head coach
+/// or a secretary) only [besides] shows, full width.
 class DuesSummaryCard extends StatefulWidget {
   const DuesSummaryCard({
     super.key,
@@ -105,7 +106,9 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
       future: _data,
       builder: (context, snapshot) {
         final d = snapshot.data;
-        if (d == null) return widget.besides;
+        // Only the head coach, secretaries and school admins get the
+        // amounts back; other coaches don't see the card at all.
+        if (d == null || d.expected == null) return widget.besides;
         return SideBySide(left: widget.besides, right: _card(context, d));
       },
     );
