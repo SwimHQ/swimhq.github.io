@@ -35,10 +35,12 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
   }
   if (picked == null) return null;
   final meet = parseHytekResults(picked.text);
-  if (meet.swims.isEmpty) {
+  // A Relay Top Times report has relays only, no individual swims.
+  if (meet.swims.isEmpty && meet.relays.isEmpty) {
     say(
       'No swims found in ${picked.fileName}. Only Hy-Tek Meet Manager '
-      'results and Team Manager Top Times PDFs can be read.',
+      'results and Team Manager Top Times (individual or relay) PDFs can '
+      'be read.',
     );
     return null;
   }
