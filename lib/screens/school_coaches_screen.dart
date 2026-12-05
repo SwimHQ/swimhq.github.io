@@ -13,6 +13,7 @@ class SchoolCoach {
     required this.isHead,
     required this.name,
     required this.email,
+    this.shownAsSecretary = false,
   });
   final String memberId;
   final String userId;
@@ -20,6 +21,16 @@ class SchoolCoach {
   final bool isHead;
   final String name;
   final String email;
+
+  /// The head coach set their role to Secretary (label only).
+  final bool shownAsSecretary;
+
+  /// "Head coach", "Assistant coach" or "Secretary".
+  String get roleLabel => isHead
+      ? 'Head coach'
+      : shownAsSecretary
+      ? 'Secretary'
+      : 'Assistant coach';
 }
 
 /// Head coach first, then A to Z.
@@ -69,6 +80,17 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
         .select('id, club_id, user_id, role')
         .inFilter('club_id', ids)
         .inFilter('role', ['head_coach', 'assistant_coach']);
+    // Who is shown as Secretary. Read on its own, so the list still opens
+    // before the staff titles SQL update is run.
+    var secretaries = <String>{};
+    try {
+      final rows = await db
+          .from('club_members')
+          .select('id')
+          .inFilter('club_id', ids)
+          .eq('shows_as_coach', false);
+      secretaries = {for (final r in rows) r['id'] as String};
+    } catch (_) {}
     final userIds = {for (final m in members) m['user_id'] as String}.toList();
     final people = userIds.isEmpty
         ? const <Map<String, dynamic>>[]
@@ -92,6 +114,7 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
               ? byId[m['user_id']]!['full_name'] as String
               : (byId[m['user_id']]?['email'] as String? ?? 'Coach'),
           email: byId[m['user_id']]?['email'] as String? ?? '',
+          shownAsSecretary: secretaries.contains(m['id']),
         ),
     ]);
   }
@@ -231,10 +254,7 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
             leading: Icon(c.isHead ? Icons.star : Icons.sports),
             title: Text(c.name),
             subtitle: Text(
-              [
-                c.isHead ? 'Head coach' : 'Assistant coach',
-                c.email,
-              ].where((t) => t.isNotEmpty).join('\n'),
+              [c.roleLabel, c.email].where((t) => t.isNotEmpty).join('\n'),
             ),
             trailing: c.isHead
                 ? null

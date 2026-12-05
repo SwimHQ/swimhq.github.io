@@ -15,4 +15,19 @@ void main() {
     final sorted = sortCoaches([_c('zed'), _c('Bea'), _c('Mia', head: true)]);
     expect(sorted.map((c) => c.name), ['Mia', 'Bea', 'zed']);
   });
+
+  test('role label', () {
+    expect(_c('Mia', head: true).roleLabel, 'Head coach');
+    expect(_c('Bea').roleLabel, 'Assistant coach');
+    final sec = SchoolCoach(
+      memberId: 'r',
+      userId: 'r',
+      clubId: 'club',
+      isHead: false,
+      name: 'Riofil',
+      email: '',
+      shownAsSecretary: true,
+    );
+    expect(sec.roleLabel, 'Secretary');
+  });
 }
