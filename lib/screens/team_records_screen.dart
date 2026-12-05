@@ -176,6 +176,9 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   /// Coaches can fix a relay's stroke, but not from the school view.
   bool get _canEdit => widget.club.isCoach && !_wholeSchool;
 
+  /// The head coach (and school admins) can delete a wrong record.
+  bool get _canDelete => widget.club.isHeadCoach && !_wholeSchool;
+
   /// Screens at least this wide show LCM and SCM side by side.
   static const _twoTablesWidth = 760.0;
   static const _compact = VisualDensity(horizontal: -2, vertical: -3);
@@ -298,11 +301,11 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                                   'Tied times share a place.'
                             : _relays
                             ? 'Relays swum for the club. Tied times share '
-                                  'a place.${_canEdit ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
+                                  'a place.${_canDelete ? ' Tap a relay to fix its stroke or delete it.' : _canEdit ? ' Coaches: tap a relay to fix its stroke if the results named it wrongly.' : ''}'
                             : 'Each swimmer\'s best time, swum while in '
                                   'the club. Ages are as of Dec 31 of the '
                                   'year the time was swum. Tied times '
-                                  'share a place.',
+                                  'share a place.${_canDelete ? ' Tap a time to delete it if it is wrong.' : ''}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -494,7 +497,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       ('male', 'Male'),
       ('mixed', 'Mixed'),
     ];
-    final save = await showDialog<bool>(
+    final choice = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
@@ -538,19 +541,30 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
             ],
           ),
           actions: [
+            if (_canDelete)
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                onPressed: () => Navigator.pop(context, 'delete'),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Delete'),
+              ),
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, 'save'),
               child: const Text('Save'),
             ),
           ],
         ),
       ),
     );
-    if (save != true || !mounted) return;
+    if (!mounted) return;
+    if (choice == 'delete') return _deleteRelay(r);
+    if (choice != 'save') return;
     if (stroke == r.stroke && gender == r.gender) return;
     final ok = await runAction(
       context,
@@ -566,6 +580,59 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         _records = _load();
       });
     }
+  }
+
+  /// Head coach: remove a relay swim that shouldn't be in Hall of Fame.
+  Future<void> _deleteRelay(RelayRecord r) async {
+    final sure = await confirm(
+      context,
+      title: 'Delete this relay?',
+      message:
+          '${r.label}, ${formatSwimTime(r.timeCs)} at '
+          '${tidyMeetName(r.meetName)} will be removed from the app. '
+          'This can\'t be undone.',
+      yes: 'Delete',
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc('delete_relay_result', params: {'p_relay_id': r.id}),
+      done: 'Relay deleted.',
+    );
+    if (ok && mounted) setState(() => _records = _load());
+  }
+
+  /// Head coach: remove a wrong individual time. It is the swimmer's
+  /// real swim, so it also leaves their best times and Team Rankings.
+  Future<void> _deleteSwim(TeamRecord r) async {
+    final sure = await confirm(
+      context,
+      title: 'Delete this time?',
+      message:
+          '${r.swimmerName}: ${r.event.label} ${courseShort(r.course)}, '
+          '${formatSwimTime(r.timeCs)} at ${tidyMeetName(r.meetName)}.\n\n'
+          'The time will be removed from the app, so it also leaves '
+          '${r.swimmerName}\'s best times and Team Rankings. '
+          'This can\'t be undone.',
+      yes: 'Delete',
+    );
+    if (!sure || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'delete_record_swim',
+        params: {
+          'p_swimmer_id': r.swimmerId,
+          'p_course': r.course,
+          'p_stroke': r.event.stroke,
+          'p_distance': r.event.distance,
+          'p_time_cs': r.timeCs,
+          'p_swim_date': dbDate(r.date),
+        },
+      ),
+      done: 'Time deleted.',
+    );
+    if (ok && mounted) setState(() => _records = _load());
   }
 
   /// The records of one course: a heading per event, then its top 3.
@@ -650,6 +717,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               meet: r.meetName,
               date: r.date,
               endDate: r.endDate,
+              onTap: _canDelete && r.swimmerId.isNotEmpty
+                  ? () => _deleteSwim(r)
+                  : null,
+              icon: Icons.delete_outline,
             ),
         ]),
       ],
