@@ -12,7 +12,7 @@ select tests.set_v('daclub', public.register_club('Davao Divers'));
 insert into public.groups (club_id, name, level) values (tests.v('daclub'), 'DA Squad', 1);
 insert into public.swimmers (club_id, first_name, last_name, birth_date, gender, current_group_id)
 values (tests.v('daclub'), 'Nia', 'Reyes', '2013-02-02', 'female', (select id from public.groups where name = 'DA Squad')),
-       (tests.v('daclub'), 'Ned', 'Reyes', '2015-05-05', 'male', (select id from public.groups where name = 'DA Squad'));
+       (tests.v('daclub'), 'Ned', 'Reyes', '2012-05-05', 'male', (select id from public.groups where name = 'DA Squad'));
 select tests.set_v('nia', (select id from public.swimmers where first_name = 'Nia' and last_name = 'Reyes'));
 select tests.set_v('ned', (select id from public.swimmers where first_name = 'Ned' and last_name = 'Reyes'));
 reset role;
