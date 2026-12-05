@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import 'common.dart';
+import 'delete_account_dialog.dart';
 
 /// The result of the "My details" dialog. [birthDate] is only used for
 /// coaches.
@@ -99,27 +100,56 @@ class _MyProfileCardState extends State<MyProfileCard> {
         final phone = (p?['phone'] as String?)?.trim() ?? '';
         final birth = p?['birth_date'] as String?;
         return Card(
-          child: ListTile(
-            leading: const Icon(Icons.account_circle_outlined),
-            title: Text(name.isEmpty ? 'Add your name' : name),
-            subtitle: Text(
-              [
-                email,
-                if (phone.isNotEmpty) phone,
-                if (birth != null)
-                  'Birthday ${formatDate(DateTime.parse(birth))}',
-              ].join('  ·  '),
-            ),
-            trailing: p == null
-                ? null
-                : OutlinedButton.icon(
-                    onPressed: () => _edit(p),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _details(p, name, email, phone, birth),
+              if (p != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: () => showDeleteAccountDialog(context),
+                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
+                      label: const Text('Delete my account'),
+                    ),
                   ),
+                ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _details(
+    Map<String, dynamic>? p,
+    String name,
+    String email,
+    String phone,
+    String? birth,
+  ) {
+    return ListTile(
+      leading: const Icon(Icons.account_circle_outlined),
+      title: Text(name.isEmpty ? 'Add your name' : name),
+      subtitle: Text(
+        [
+          email,
+          if (phone.isNotEmpty) phone,
+          if (birth != null) 'Birthday ${formatDate(DateTime.parse(birth))}',
+        ].join('  ·  '),
+      ),
+      trailing: p == null
+          ? null
+          : OutlinedButton.icon(
+              onPressed: () => _edit(p),
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: const Text('Edit'),
+            ),
     );
   }
 }

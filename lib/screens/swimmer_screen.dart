@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../club_logo/club_logo.dart';
 import '../logic.dart';
@@ -73,16 +74,106 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
     final yes = await confirm(
       context,
       title: 'Unlink $name?',
-      message: '$name will no longer see this swimmer.',
+      message:
+          '$name will no longer see this swimmer. If they have no other '
+          'child in the club, they leave the club too. Their login is kept.',
+      yes: 'Unlink',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(context, () async {
+      try {
+        await db.rpc(
+          'unlink_parent',
+          params: {
+            'p_swimmer_id': widget.swimmerId,
+            'p_parent_user_id': link['parent_user_id'],
+          },
+        );
+      } on PostgrestException catch (e) {
+        // Until the delete-accounts update is run on the database.
+        if (e.code != 'PGRST202') rethrow;
+        await db.from('parent_links').delete().eq('id', link['id']);
+      }
+    }, done: '$name unlinked.');
+    if (ok) _refresh();
+  }
+
+  /// Takes the login off this swimmer's record, for example when the wrong
+  /// person used the login link. The record and its history stay.
+  Future<void> _unlinkLogin(Swimmer s) async {
+    final yes = await confirm(
+      context,
+      title: 'Unlink ${s.firstName}\'s login?',
+      message:
+          'The login will no longer be ${s.fullName} and leaves the club. '
+          '${s.firstName}\'s times and attendance are kept. You can share a '
+          'new login link afterwards.',
       yes: 'Unlink',
     );
     if (!yes || !mounted) return;
     final ok = await runAction(
       context,
-      () => db.from('parent_links').delete().eq('id', link['id']),
-      done: '$name unlinked.',
+      () => db.rpc('unlink_swimmer_login', params: {'p_swimmer_id': s.id}),
+      done: 'Login unlinked.',
     );
     if (ok) _refresh();
+  }
+
+  /// Head coach only: deletes a linked login for good. The database refuses
+  /// when the login is also used in another club or belongs to a coach.
+  Future<void> _deleteLogin(String userId, String name) async {
+    final yes = await confirm(
+      context,
+      title: 'Delete $name\'s login?',
+      message:
+          'This deletes the login, name, email and phone for good. It can\'t '
+          'be undone. The swimmer\'s times and attendance are kept. If the '
+          'login is also used in another club, unlink it instead.',
+      yes: 'Delete login',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'delete_linked_login',
+        params: {'p_swimmer_id': widget.swimmerId, 'p_user_id': userId},
+      ),
+      done: '$name\'s login was deleted.',
+    );
+    if (ok) _refresh();
+  }
+
+  /// The ⋮ menu next to a linked login: Unlink, and for the head coach
+  /// Delete login.
+  Widget _loginMenu({
+    required String tooltip,
+    required VoidCallback onUnlink,
+    VoidCallback? onDelete,
+  }) {
+    return PopupMenuButton<String>(
+      tooltip: tooltip,
+      icon: const Icon(Icons.more_vert),
+      onSelected: (v) => v == 'delete' ? onDelete?.call() : onUnlink(),
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          value: 'unlink',
+          child: ListTile(
+            leading: Icon(Icons.link_off),
+            title: Text('Unlink'),
+            contentPadding: EdgeInsets.zero,
+          ),
+        ),
+        if (onDelete != null)
+          const PopupMenuItem(
+            value: 'delete',
+            child: ListTile(
+              leading: Icon(Icons.person_remove_outlined),
+              title: Text('Delete login'),
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+      ],
+    );
   }
 
   List<Widget> _family(Swimmer swimmer) {
@@ -107,6 +198,14 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                 onPressed: () => _invite(swimmer, 'swimmer'),
                 icon: const Icon(Icons.share),
                 label: const Text('Share login link'),
+              )
+            : club.isCoach && swimmer.hasLogin
+            ? _loginMenu(
+                tooltip: 'Unlink or delete this login',
+                onUnlink: () => _unlinkLogin(swimmer),
+                onDelete: club.isHeadCoach && swimmer.userId != null
+                    ? () => _deleteLogin(swimmer.userId!, swimmer.fullName)
+                    : null,
               )
             : null,
       ),
@@ -136,13 +235,19 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                     ].join('  ·  '),
                   ),
                   trailing: club.isCoach
-                      ? IconButton(
-                          tooltip: 'Unlink parent',
-                          icon: const Icon(Icons.link_off),
-                          onPressed: () => _unlinkParent(
+                      ? _loginMenu(
+                          tooltip: 'Unlink or delete this parent',
+                          onUnlink: () => _unlinkParent(
                             l,
                             l['profile']?['full_name'] as String? ?? 'Parent',
                           ),
+                          onDelete: club.isHeadCoach
+                              ? () => _deleteLogin(
+                                  l['parent_user_id'] as String,
+                                  l['profile']?['full_name'] as String? ??
+                                      'Parent',
+                                )
+                              : null,
                         )
                       : null,
                 ),

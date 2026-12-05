@@ -87,6 +87,7 @@ class Swimmer {
     required this.gender,
     this.currentGroupId,
     this.hasLogin = false,
+    this.userId,
     this.active = true,
   });
 
@@ -98,6 +99,7 @@ class Swimmer {
     gender: row['gender'] as String? ?? 'female',
     currentGroupId: row['current_group_id'] as String?,
     hasLogin: row['user_id'] != null,
+    userId: row['user_id'] as String?,
     active: row['status'] != 'left',
   );
 
@@ -108,6 +110,9 @@ class Swimmer {
   final String gender;
   final String? currentGroupId;
   final bool hasLogin;
+
+  /// The swimmer's own login, when they have one and the screen read it.
+  final String? userId;
 
   /// False once the swimmer has left the club. Only filled in where the
   /// screen also reads the status column.
