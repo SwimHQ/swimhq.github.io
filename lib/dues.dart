@@ -97,3 +97,32 @@ class ChildDues {
         : '${formatPeso(fee)} due $due';
   }
 }
+
+/// The "All groups" choice on the Dues list.
+const allGroups = 'All groups';
+
+/// The choice for swimmers who aren't in a group.
+const noGroup = 'No group';
+
+/// The group choices on the Dues list, A to Z (natural order, so
+/// "Group 2" comes before "Group 10"), with "No group" last if needed.
+List<String> duesGroupNames(Iterable<String?> groups) {
+  final names = {for (final g in groups) ?g}.toList()..sort(_naturalCompare);
+  if (groups.any((g) => g == null)) names.add(noGroup);
+  return names;
+}
+
+int _naturalCompare(String a, String b) {
+  final re = RegExp(r'(\d+)|(\D+)');
+  final pa = re.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final pb = re.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < pa.length && i < pb.length; i++) {
+    final na = int.tryParse(pa[i]);
+    final nb = int.tryParse(pb[i]);
+    final c = na != null && nb != null
+        ? na.compareTo(nb)
+        : pa[i].compareTo(pb[i]);
+    if (c != 0) return c;
+  }
+  return pa.length.compareTo(pb.length);
+}

@@ -65,4 +65,17 @@ void main() {
       );
     });
   });
+
+  test('group choices sort naturally, with No group last', () {
+    expect(
+      duesGroupNames([
+        'Juniors 2',
+        'Developmental Group 10',
+        null,
+        'Developmental Group 2',
+        'Juniors 2',
+      ]),
+      ['Developmental Group 2', 'Developmental Group 10', 'Juniors 2', noGroup],
+    );
+  });
 }

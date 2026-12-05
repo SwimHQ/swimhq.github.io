@@ -65,6 +65,12 @@ class _DuesScreenState extends State<DuesScreen> {
   late Future<(DuesSettings?, List<_Row>)> _data = _load();
   final Set<String> _saving = {};
 
+  /// The group showing (its name), or [allGroups]. Null until the list
+  /// first loads, then the first group.
+  String? _group;
+  bool _unpaidOnly = false;
+  bool _bulkBusy = false;
+
   String get _clubId => widget.club.clubId;
   bool get _isHead => widget.club.isHeadCoach;
 
@@ -251,32 +257,96 @@ class _DuesScreenState extends State<DuesScreen> {
         ),
       ];
     }
-    final paid = rows.where((r) => r.paid).length;
+    final groups = duesGroupNames([for (final r in rows) r.group]);
+    // The first time, show the first group rather than the whole team.
+    _group ??= groups.isEmpty ? allGroups : groups.first;
+    if (_group != allGroups && !groups.contains(_group)) _group = allGroups;
+    final inGroup = [
+      for (final r in rows)
+        if (_group == allGroups || (r.group ?? noGroup) == _group) r,
+    ];
+    final shown = [
+      for (final r in inGroup)
+        if (!_unpaidOnly || !r.paid) r,
+    ];
+    final paid = inGroup.where((r) => r.paid).length;
+    final unpaidShown = shown.where((r) => !r.paid).toList();
+    final text = Theme.of(context).textTheme;
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final g in [allGroups, ...groups])
+              ChoiceChip(
+                label: Text(g),
+                selected: _group == g,
+                onSelected: (_) => setState(() => _group = g),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterChip(
+              label: const Text('Unpaid only'),
+              selected: _unpaidOnly,
+              onSelected: (v) => setState(() => _unpaidOnly = v),
+            ),
+            if (unpaidShown.isNotEmpty)
+              FilledButton.tonalIcon(
+                onPressed: _bulkBusy
+                    ? null
+                    : () => _markMany(unpaidShown, true),
+                icon: const Icon(Icons.done_all),
+                label: Text('Mark all ${unpaidShown.length} shown as paid'),
+              )
+            else if (shown.isNotEmpty)
+              TextButton.icon(
+                onPressed: _bulkBusy ? null : () => _markMany(shown, false),
+                icon: const Icon(Icons.remove_done),
+                label: const Text('Untick all shown'),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(
-          '$paid of ${rows.length} paid  ·  due '
+          '$paid of ${inGroup.length} paid'
+          '${_group == allGroups ? '' : ' in $_group'}  ·  due '
           '${formatDayShort(dueDateIn(_month, s.dueDay))}. '
           'Tick a swimmer when their family pays.',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: text.bodySmall,
         ),
       ),
       if (rows.isEmpty)
         const Padding(
           padding: EdgeInsets.all(16),
           child: Text('No swimmers in the club yet.'),
+        )
+      else if (shown.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Everyone shown here has paid.'),
         ),
-      for (final r in rows)
+      for (final r in shown)
         CheckboxListTile(
           value: r.paid,
-          onChanged: _saving.contains(r.id)
+          onChanged: _saving.contains(r.id) || _bulkBusy
               ? null
               : (v) => _togglePaid(r, v == true),
           title: Text(r.name),
           subtitle: Text(
             [
-              if (r.group != null) r.group!,
+              if (r.group != null && _group == allGroups) r.group!,
               if (r.paid)
                 'Paid${r.markedBy == null ? '' : ' (ticked by ${r.markedBy})'}',
               if (!r.paid) 'Not paid',
@@ -285,6 +355,41 @@ class _DuesScreenState extends State<DuesScreen> {
           controlAffinity: ListTileControlAffinity.leading,
         ),
     ];
+  }
+
+  /// Ticks (or unticks) everyone in [rows] in one go, after asking.
+  Future<void> _markMany(List<_Row> rows, bool paid) async {
+    final where = _group == allGroups ? '' : ' in $_group';
+    final yes = await confirm(
+      context,
+      title: paid
+          ? 'Mark ${rows.length} swimmers$where as paid?'
+          : 'Untick ${rows.length} swimmers$where?',
+      message: paid
+          ? 'They are ticked as paid for ${monthAndYear(_month)} and '
+                'their families stop getting reminders this month.'
+          : 'They go back to not paid for ${monthAndYear(_month)}.',
+      yes: paid ? 'Mark paid' : 'Untick',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _bulkBusy = true);
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_dues_paid_many',
+        params: {
+          'p_swimmer_ids': [for (final r in rows) r.id],
+          'p_month': dbDate(_month),
+          'p_paid': paid,
+        },
+      ),
+      done: paid
+          ? '${rows.length} marked as paid.'
+          : '${rows.length} unticked.',
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (ok) _refresh();
   }
 }
 

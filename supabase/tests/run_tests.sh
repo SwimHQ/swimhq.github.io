@@ -47,6 +47,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261204000064_school_hall_of_fame_fast.sq
 $PSQL -d "$DB" -f supabase/migrations/20261204000065_easier_parent_links.sql
 $PSQL -d "$DB" -f supabase/migrations/20261204000066_monthly_dues.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000067_delete_accounts.sql
+$PSQL -d "$DB" -f supabase/migrations/20261205000068_dues_groups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -78,5 +79,6 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/server_checks_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/easier_parent_links_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_club_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/monthly_dues_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_groups_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 dropdb "$DB"
