@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
+import '../dues.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -219,8 +220,82 @@ class _ChildPageState extends State<ChildPage>
                 label: const Text('Edit details'),
               )
             : null,
+        underHeader: widget.club.role == 'parent' && swimmer.active
+            ? _DuesLine(swimmerId: swimmer.id)
+            : null,
         footer: ClubBoards(club: widget.club, showRankings: false),
       ),
+    );
+  }
+}
+
+/// This month's dues for a parent's child: "Paid for December" or
+/// "₱3,000 due Sat 5 Dec" (red when overdue). Shows nothing when the club
+/// doesn't track dues (or the dues SQL update hasn't been run yet).
+class _DuesLine extends StatefulWidget {
+  const _DuesLine({required this.swimmerId});
+  final String swimmerId;
+
+  @override
+  State<_DuesLine> createState() => _DuesLineState();
+}
+
+class _DuesLineState extends State<_DuesLine> {
+  late final Future<ChildDues?> _dues = _load();
+
+  Future<ChildDues?> _load() async {
+    try {
+      final rows = await db.rpc(
+        'child_dues_status',
+        params: {'p_swimmer_id': widget.swimmerId},
+      );
+      final list = rows as List;
+      return list.isEmpty
+          ? null
+          : ChildDues.fromRow(Map<String, dynamic>.from(list.first));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<ChildDues?>(
+      future: _dues,
+      builder: (context, snapshot) {
+        final dues = snapshot.data;
+        if (dues == null) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        final now = DateTime.now();
+        final warn = dues.overdue(now);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          child: Row(
+            children: [
+              Icon(
+                dues.paid
+                    ? Icons.check_circle_outline
+                    : Icons.payments_outlined,
+                size: 20,
+                color: warn
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Monthly dues: ${dues.line(now)}',
+                  style: warn
+                      ? theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        )
+                      : theme.textTheme.bodyMedium,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -267,6 +342,7 @@ class SwimmerDetails extends StatelessWidget {
     required this.club,
     required this.ownPage,
     this.headerAction,
+    this.underHeader,
     this.footer,
   });
   final Swimmer swimmer;
@@ -275,6 +351,9 @@ class SwimmerDetails extends StatelessWidget {
 
   /// Shown next to the name at the top, like a parent's Edit button.
   final Widget? headerAction;
+
+  /// Shown just under the name, like a parent's monthly dues line.
+  final Widget? underHeader;
 
   /// Shown at the very bottom, like the parent's Hall of Fame cards.
   final Widget? footer;
@@ -288,6 +367,7 @@ class SwimmerDetails extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         _NameHeader(swimmer: chosen, action: headerAction),
+        ?underHeader,
         if (!chosen.active) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

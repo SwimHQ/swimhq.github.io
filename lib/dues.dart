@@ -1,0 +1,99 @@
+// Monthly dues: the small bits of wording and date maths the dues
+// screens share. Kept apart from the screens so they can be tested.
+
+import 'logic.dart';
+
+const _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "December", "January"...
+String monthName(DateTime month) => _monthNames[month.month - 1];
+
+/// "December 2026".
+String monthAndYear(DateTime month) => '${monthName(month)} ${month.year}';
+
+/// The first day of [d]'s month.
+DateTime firstOfMonth(DateTime d) => DateTime(d.year, d.month);
+
+/// The first day of the month [by] months after [month] (before, if
+/// negative).
+DateTime addMonths(DateTime month, int by) =>
+    DateTime(month.year, month.month + by);
+
+/// The due date in [month]. A due day past the end of a short month
+/// means its last day (the 31st in February is the 28th or 29th).
+DateTime dueDateIn(DateTime month, int dueDay) {
+  final lastDay = DateTime(month.year, month.month + 1, 0).day;
+  return DateTime(month.year, month.month, dueDay.clamp(1, lastDay));
+}
+
+/// Pesos the way people write them: "₱3,000" or "₱3,000.50".
+String formatPeso(num amount) {
+  final cents = (amount * 100).round();
+  final whole = cents ~/ 100;
+  final rest = cents % 100;
+  final digits = whole.toString();
+  final out = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+    out.write(digits[i]);
+  }
+  return '₱$out${rest == 0 ? '' : '.${rest.toString().padLeft(2, '0')}'}';
+}
+
+/// "1st", "2nd", "3rd", "5th", "21st"...
+String ordinal(int n) {
+  if (n % 100 >= 11 && n % 100 <= 13) return '${n}th';
+  return switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th',
+  };
+}
+
+/// One child's dues this month, as the parent sees it.
+class ChildDues {
+  ChildDues({
+    required this.month,
+    required this.dueDate,
+    required this.fee,
+    required this.paid,
+  });
+
+  factory ChildDues.fromRow(Map<String, dynamic> r) => ChildDues(
+    month: DateTime.parse(r['month'] as String),
+    dueDate: DateTime.parse(r['due_date'] as String),
+    fee: (r['monthly_fee'] as num?) ?? 0,
+    paid: r['paid'] == true,
+  );
+
+  final DateTime month;
+  final DateTime dueDate;
+  final num fee;
+  final bool paid;
+
+  bool overdue(DateTime today) => !paid && dateOnly(today).isAfter(dueDate);
+
+  /// "Paid for December", "₱3,000 due Sat 5 Dec" or
+  /// "₱3,000 overdue (was due Sat 5 Dec)".
+  String line(DateTime today) {
+    if (paid) return 'Paid for ${monthName(month)}';
+    final due = formatDayShort(dueDate);
+    return overdue(today)
+        ? '${formatPeso(fee)} overdue (was due $due)'
+        : '${formatPeso(fee)} due $due';
+  }
+}

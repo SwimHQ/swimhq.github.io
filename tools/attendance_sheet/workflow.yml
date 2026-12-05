@@ -1,0 +1,50 @@
+# SwimHQ nightly attendance copy to Google Sheets.
+# Lives in the PRIVATE repo SwimHQ/swimhq-backups as
+# .github/workflows/attendance-sheet.yml (next to the backup workflow).
+# Every night at 2:30 AM Manila it rewrites the "(SwimHQ)" tabs for this
+# month and last month. Your own tabs are never touched.
+#
+# Secrets it needs (Settings > Secrets and variables > Actions):
+#   SUPABASE_DB_URL        already there for the backup
+#   GOOGLE_SERVICE_ACCOUNT the robot account's JSON key, pasted whole
+#   SHEET_ID               the long id in the sheet's link
+#   CLUB_NAME              e.g. Xavier School Swim Club
+name: Nightly attendance to Google Sheets
+
+on:
+  schedule:
+    - cron: '30 18 * * *' # 18:30 UTC = 2:30 AM Manila
+  workflow_dispatch: # "Run workflow" button on the Actions tab
+    inputs:
+      months:
+        description: 'auto = this month + last month, year = January to now, or e.g. 2026-11,2026-12'
+        default: auto
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the copy script from the app repo
+        uses: actions/checkout@v5
+        with:
+          repository: SwimHQ/swimhq.github.io
+          sparse-checkout: tools/attendance_sheet
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install
+        run: pip install -r tools/attendance_sheet/requirements.txt
+
+      - name: Copy attendance
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          CLUB_NAME: ${{ secrets.CLUB_NAME }}
+          MONTHS: ${{ inputs.months || 'auto' }}
+        run: python tools/attendance_sheet/attendance_to_sheet.py

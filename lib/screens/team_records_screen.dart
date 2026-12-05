@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../club_logo/club_logo.dart';
 import '../logic.dart';
@@ -34,13 +35,20 @@ class TeamRecordsScreen extends StatefulWidget {
 }
 
 class _Records {
-  _Records(this.individual, this.relays);
+  _Records(this.individual, this.relays, [this.ages]);
   final List<TeamRecord> individual;
   final List<RelayRecord> relays;
+
+  /// School view only: the ages with records, for the Age picker (the
+  /// school's records come one course and age at a time).
+  final List<int>? ages;
 }
 
 class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   late Future<_Records> _records = _load();
+
+  /// The last records shown, kept on screen while the next ones load.
+  _Records? _last;
 
   /// The school this club belongs to, if any, so members can switch to
   /// the whole school's Hall of Fame.
@@ -59,6 +67,14 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
 
   Future<_Records> _load() async {
     final school = _wholeSchool ? _schoolId : null;
+    if (school != null) {
+      try {
+        return await _loadSchool(school);
+      } on PostgrestException {
+        // The faster school Hall of Fame SQL step hasn't been run yet:
+        // fall back to loading everything below.
+      }
+    }
     final results = await Future.wait(
       school != null
           ? [
@@ -89,6 +105,33 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   }
 
   void _reload() => setState(() => _records = _load());
+
+  /// The school's records for just the course and age on screen, so the
+  /// database only works out (and sends) what is shown.
+  Future<_Records> _loadSchool(String school) async {
+    final results = await Future.wait([
+      rpcAllRows(
+        'school_hall_of_fame',
+        params: {'p_school_id': school, 'p_course': _course, 'p_age': _age},
+      ),
+      rpcAllRows(
+        'school_team_relay_records',
+        params: {'p_school_id': school},
+      ),
+      rpcAllRows('school_record_ages', params: {'p_school_id': school}),
+    ]);
+    return _Records(
+      [for (final r in results[0]) TeamRecord.fromRow(r)],
+      [for (final r in results[1]) RelayRecord.fromRow(r)],
+      {for (final r in results[2]) (r['age'] as num).toInt()}.toList()
+        ..sort(),
+    );
+  }
+
+  /// School view: a new course or age means asking the database again.
+  void _reloadSchool() {
+    if (_wholeSchool) _records = _load();
+  }
 
   @override
   void initState() {
@@ -153,16 +196,19 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
       body: FutureBuilder<_Records>(
         future: _records,
         builder: (context, snapshot) {
-          final data = snapshot.data;
+          if (snapshot.hasData) _last = snapshot.data;
+          final data =
+              snapshot.data ?? (snapshot.hasError ? null : _last);
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _reload);
           }
-          final ages = _wholeSchool
+          final ages = data.ages ??
+              (_wholeSchool
               ? ({
                   ...recordAges(data.individual, 'female'),
                   ...recordAges(data.individual, 'male'),
                 }.toList()..sort())
-              : recordAges(data.individual, _gender);
+              : recordAges(data.individual, _gender));
           if (_age != null && !ages.contains(_age)) _age = null;
           final events = hallOfFameEvents(
             data.individual,
@@ -380,7 +426,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                   ButtonSegment(value: c, label: Text(courseShort(c))),
               ],
               selected: {_course},
-              onSelectionChanged: (s) => setState(() => _course = s.first),
+              onSelectionChanged: (s) => setState(() {
+                _course = s.first;
+                _reloadSchool();
+              }),
             )
           else
             SegmentedButton<String>(
@@ -418,7 +467,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 for (final a in ages)
                   DropdownMenuEntry(value: a, label: 'Age $a'),
               ],
-              onSelected: (v) => setState(() => _age = v),
+              onSelected: (v) => setState(() {
+                _age = v;
+                _reloadSchool();
+              }),
             ),
         ],
       ),

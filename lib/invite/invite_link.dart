@@ -1,0 +1,89 @@
+/// Invite links: a one-time invite code sent as a link, such as
+/// `https://swimhq.github.io/?invite=KX7P29QD&as=parent`.
+///
+/// Kept free of Supabase calls so it can be tested on its own.
+library;
+
+import '../password_reset.dart';
+
+/// The link a coach sends. [role] is 'assistant_coach', 'swimmer' or
+/// 'parent' and only decides what the sign-up screen suggests.
+String inviteUrl(Uri current, String code, String role) {
+  final clean = cleanInviteCode(code) ?? code;
+  return '${appAddress(current)}?invite=$clean&as=$role';
+}
+
+/// Takes the letters and numbers out of a code ("kx7p-29qd" ->
+/// "KX7P29QD"). Returns null when it can't be a code.
+String? cleanInviteCode(String? code) {
+  final clean = (code ?? '').replaceAll(RegExp('[^A-Za-z0-9]'), '');
+  if (clean.length != 8) return null;
+  return clean.toUpperCase();
+}
+
+/// An invite someone opened, waiting to be accepted once they are
+/// signed in.
+class PendingInvite {
+  const PendingInvite(this.code, {this.role});
+
+  final String code;
+
+  /// 'parent', 'swimmer' or 'assistant_coach', when the link said.
+  final String? role;
+
+  /// The invite in the address the app was opened with, if any. The
+  /// details may be after `?` or after `#`.
+  static PendingInvite? fromUri(Uri uri) {
+    final params = <String, String>{...uri.queryParameters};
+    var fragment = uri.fragment;
+    final q = fragment.indexOf('?');
+    if (q >= 0) fragment = fragment.substring(q + 1);
+    if (fragment.startsWith('/')) fragment = fragment.substring(1);
+    if (fragment.contains('=')) {
+      try {
+        params.addAll(Uri.splitQueryString(fragment));
+      } catch (_) {
+        // Not a list of settings; ignore it.
+      }
+    }
+    final code = cleanInviteCode(params['invite']);
+    if (code == null) return null;
+    final role = params['as'];
+    return PendingInvite(
+      code,
+      role: const {'parent', 'swimmer', 'assistant_coach'}.contains(role)
+          ? role
+          : null,
+    );
+  }
+
+  /// The invite saved in the account's details at sign-up, so it
+  /// survives the "confirm your email" step.
+  static PendingInvite? fromMetadata(Map<String, dynamic>? data) {
+    final code = cleanInviteCode(data?['invite_code'] as String?);
+    if (code == null) return null;
+    return PendingInvite(code, role: data?['invite_role'] as String?);
+  }
+
+  /// The account type to suggest on the sign-up screen.
+  String? get accountType => switch (role) {
+    'parent' => 'parent',
+    'swimmer' => 'swimmer',
+    'assistant_coach' => 'coach',
+    _ => null,
+  };
+
+  /// The invite opened in this browser tab, until it is used.
+  static PendingInvite? current;
+}
+
+/// Friendly words for what an invite is for, from invite_details().
+String inviteDescription({
+  required String clubName,
+  required String role,
+  String? swimmerName,
+}) => switch (role) {
+  'assistant_coach' => 'a coach of $clubName',
+  'swimmer' => '${swimmerName ?? 'a swimmer'} at $clubName',
+  _ => 'a parent of ${swimmerName ?? 'a swimmer'} at $clubName',
+};

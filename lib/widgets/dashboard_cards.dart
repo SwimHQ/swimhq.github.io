@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../logic.dart';
 import '../models.dart';
@@ -334,11 +335,12 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
   int? _age; // null = all-time
 
   Future<List<TeamRecord>> _load() async {
-    final rows = await db.rpc(
+    // Page by page: a club's records can pass Supabase's 1000-row limit.
+    final rows = await rpcAllRows(
       'team_records',
       params: {'p_club_id': widget.club.clubId},
     );
-    return [for (final r in rows as List) TeamRecord.fromRow(r)];
+    return [for (final r in rows) TeamRecord.fromRow(r)];
   }
 
   @override
@@ -455,10 +457,7 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
 
   Future<_BestsData> _load() async {
     final rows = await Future.wait([
-      db
-          .from('swim_results')
-          .select(swimResultColumns)
-          .eq('club_id', widget.club.clubId),
+      _bestTimes(),
       db
           .from('swimmers')
           .select(swimmerColumns)
@@ -469,6 +468,26 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
       [for (final r in rows[0]) SwimResult.fromRow(r)],
       [for (final r in rows[1]) Swimmer.fromRow(r)],
     );
+  }
+
+  /// Each current swimmer's best time per event. Asks the database for
+  /// just the bests (club_best_times), page by page, because Supabase
+  /// sends at most 1000 rows at once. Falls back to every time in the
+  /// club if that SQL step hasn't been run yet.
+  Future<List<Map<String, dynamic>>> _bestTimes() async {
+    try {
+      return await rpcAllRows(
+        'club_best_times',
+        params: {'p_club_id': widget.club.clubId},
+      );
+    } on PostgrestException {
+      return List<Map<String, dynamic>>.from(
+        await db
+            .from('swim_results')
+            .select(swimResultColumns)
+            .eq('club_id', widget.club.clubId),
+      );
+    }
   }
 
   @override
@@ -583,11 +602,11 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
   String _gender = 'female';
 
   Future<List<RelayRecord>> _load() async {
-    final rows = await db.rpc(
+    final rows = await rpcAllRows(
       'team_relay_records',
       params: {'p_club_id': widget.club.clubId},
     );
-    return [for (final r in rows as List) RelayRecord.fromRow(r)];
+    return [for (final r in rows) RelayRecord.fromRow(r)];
   }
 
   @override

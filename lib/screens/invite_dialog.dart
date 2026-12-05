@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../invite/browser.dart';
+import '../invite/invite_link.dart';
 import '../password_reset.dart';
 import '../widgets/common.dart';
 
-/// Makes a one-time invite code and shows it, ready to copy and send.
+/// Makes a one-time invite (a link plus its code) and shows it, ready to
+/// share or copy.
 /// [role] is 'assistant_coach', 'swimmer' or 'parent'; swimmer and parent
 /// codes need [swimmerId]. Returns true if a code was made.
 Future<bool> createAndShowInvite(
@@ -26,9 +29,10 @@ Future<bool> createAndShowInvite(
   return true;
 }
 
-/// Shows an invite code with a message the coach can copy and send.
-Future<void> showInviteCode(
-  BuildContext context, {
+/// The message a coach sends: the invite link first, the code as a
+/// fallback.
+String inviteMessage({
+  required Uri appUri,
   required String code,
   required String role,
   required String forWhom,
@@ -38,19 +42,34 @@ Future<void> showInviteCode(
     'swimmer' => 'as $forWhom',
     _ => 'as a parent of $forWhom',
   };
-  final message =
-      'Join our swim club on SwimHQ $joinsAs.\n'
-      '1. Open ${appAddress(Uri.base)}\n'
-      '2. Create an account (or sign in)\n'
-      '3. Tap "Enter an invite code" and type: $code\n'
-      'The code works once and expires in 7 days.';
+  return 'Join our swim club on SwimHQ $joinsAs.\n'
+      'Tap this link to create your account (or sign in):\n'
+      '${inviteUrl(appUri, code, role)}\n'
+      'Link not working? Open ${appAddress(appUri)}, tap '
+      '"Enter an invite code" and type: $code\n'
+      'It works once and expires in 7 days.';
+}
+
+/// Shows an invite with a message the coach can share or copy.
+Future<void> showInviteCode(
+  BuildContext context, {
+  required String code,
+  required String role,
+  required String forWhom,
+}) {
+  final message = inviteMessage(
+    appUri: Uri.base,
+    code: code,
+    role: role,
+    forWhom: forWhom,
+  );
   return showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(switch (role) {
-        'assistant_coach' => 'Coach invite code',
-        'swimmer' => 'Login code for $forWhom',
-        _ => 'Parent code for $forWhom',
+        'assistant_coach' => 'Coach invite link',
+        'swimmer' => 'Login link for $forWhom',
+        _ => 'Parent link for $forWhom',
       }),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -64,7 +83,7 @@ Future<void> showInviteCode(
             ),
           ),
           const SizedBox(height: 16),
-          const Text('Send this message by text, Messenger or email:'),
+          const Text('Send this by Messenger, Viber, text or email:'),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(12),
@@ -88,7 +107,23 @@ Future<void> showInviteCode(
           },
           child: const Text('Copy message'),
         ),
-        FilledButton(
+        FilledButton.icon(
+          onPressed: () async {
+            if (await shareText(message)) return;
+            // No share sheet (most computers): copy instead.
+            await Clipboard.setData(ClipboardData(text: message));
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Message copied. Paste it in a chat.'),
+                ),
+              );
+            }
+          },
+          icon: const Icon(Icons.share),
+          label: const Text('Share'),
+        ),
+        TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Done'),
         ),
