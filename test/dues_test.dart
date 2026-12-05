@@ -3,6 +3,20 @@ import 'package:swimbase/dues.dart';
 import 'package:swimbase/widgets/dues_summary_card.dart';
 
 void main() {
+  test('months a fee charges in, in words', () {
+    expect(chargeMonthsText(null), isNull);
+    expect(chargeMonthsText([]), isNull);
+    expect(chargeMonthsText(List.generate(12, (i) => i + 1)), isNull);
+    expect(chargeMonthsText([6, 4, 5]), 'April to June');
+    expect(chargeMonthsText([4]), 'April');
+    expect(chargeMonthsText([4, 5]), 'April, May');
+    expect(chargeMonthsText([1, 4, 5, 6]), 'January and April to June');
+    expect(
+      chargeMonthsText([1, 3, 4, 5, 9]),
+      'January, March to May and September',
+    );
+  });
+
   test('pesos are written with commas, and cents only when needed', () {
     expect(formatPeso(3000), '₱3,000');
     expect(formatPeso(500), '₱500');

@@ -78,19 +78,33 @@ class _Row {
   bool get free => fee != null && fee! <= 0;
 }
 
-/// A named fee the club made, like "Varsity ₱2,000".
+/// A named fee the club made, like "Varsity ₱2,000", maybe only in some
+/// months ("in April to June", free the other months).
 class FeeType {
-  FeeType(this.id, this.name, this.fee, this.swimmers);
+  FeeType(this.id, this.name, this.fee, this.swimmers, [this.months]);
   factory FeeType.fromRow(Map<String, dynamic> r) => FeeType(
     r['id'] as String,
     r['name'] as String? ?? '',
     (r['monthly_fee'] as num?) ?? 0,
     (r['swimmers'] as num?)?.toInt() ?? 0,
+    (r['charge_months'] as List?)?.map((m) => (m as num).toInt()).toList(),
   );
   final String id;
   final String name;
   final num fee;
   final int swimmers;
+
+  /// Months it charges in (1 = January). Null = every month.
+  final List<int>? months;
+
+  /// "April to June", or null for every month.
+  String? get monthsText => chargeMonthsText(months);
+
+  /// "Varsity  ·  ₱2,000" or "Varsity  ·  ₱2,000 in April to June".
+  String get label {
+    final when = monthsText;
+    return '$name  ·  ${formatPeso(fee)}${when == null ? '' : ' in $when'}';
+  }
 }
 
 /// Everything the Dues screen shows.
@@ -589,9 +603,10 @@ class _DuesScreenState extends State<DuesScreen> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                title: Text(t.label),
                 subtitle: Text(
-                  '${t.swimmers} swimmer${t.swimmers == 1 ? '' : 's'}',
+                  '${t.swimmers} swimmer${t.swimmers == 1 ? '' : 's'}'
+                  '${t.monthsText == null ? '' : '  ·  free the other months'}',
                 ),
                 trailing: IconButton(
                   tooltip: 'Change or delete',
@@ -620,6 +635,8 @@ class _DuesScreenState extends State<DuesScreen> {
       text: type == null ? '' : _plainAmount(type.fee),
     );
     String? error;
+    // Null = every month, else the months it charges in.
+    Set<int>? months = type?.months?.toSet();
     final answer = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -647,6 +664,30 @@ class _DuesScreenState extends State<DuesScreen> {
                   errorText: error,
                 ),
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Only in some months'),
+                subtitle: const Text('Free in the months not picked.'),
+                value: months != null,
+                onChanged: (on) =>
+                    setState(() => months = on ? (months ?? <int>{}) : null),
+              ),
+              if (months != null)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var m = 1; m <= 12; m++)
+                      FilterChip(
+                        label: Text(shortMonthName(m)),
+                        selected: months!.contains(m),
+                        onSelected: (on) => setState(() {
+                          on ? months!.add(m) : months!.remove(m);
+                        }),
+                      ),
+                  ],
+                ),
             ],
           ),
           actions: [
@@ -665,6 +706,14 @@ class _DuesScreenState extends State<DuesScreen> {
                     parsePesos(amount.text) == null) {
                   setState(
                     () => error = 'Type a name and an amount, like 2000.',
+                  );
+                  return;
+                }
+                if (months != null && months!.isEmpty) {
+                  setState(
+                    () => error =
+                        'Pick the months it charges in, or '
+                        'turn off "Only in some months".',
                   );
                   return;
                 }
@@ -704,6 +753,11 @@ class _DuesScreenState extends State<DuesScreen> {
             'p_id': type?.id,
             'p_name': name.text,
             'p_monthly_fee': parsePesos(amount.text),
+            // Months need the newest SQL update; only send them when used.
+            if (months != null || type?.months != null)
+              'p_charge_months': months == null
+                  ? null
+                  : (months!.toList()..sort()),
           },
         ),
         done: 'Fee saved.',
@@ -859,8 +913,12 @@ class _FeeDialogState extends State<_FeeDialog> {
       _picked = 'special';
       if (r.fee != null) _amount.text = _plainAmount(r.fee!);
     } else {
+      const freeMonth = ' (free this month)';
+      final typeName = name.endsWith(freeMonth)
+          ? name.substring(0, name.length - freeMonth.length)
+          : name;
       for (final t in widget.types) {
-        if (t.name == name) _picked = t.id;
+        if (t.name == typeName) _picked = t.id;
       }
     }
   }
@@ -920,7 +978,10 @@ class _FeeDialogState extends State<_FeeDialog> {
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: t.id,
-                  title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                  title: Text(t.label),
+                  subtitle: t.monthsText == null
+                      ? null
+                      : const Text('Free the other months.'),
                 ),
               if (widget.allowSpecial) ...[
                 const RadioListTile<String>(

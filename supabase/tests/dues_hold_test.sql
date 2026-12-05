@@ -71,4 +71,46 @@ reset role;
 select tests.eq('October: only Ana is reminded', public.send_dues_reminders('2027-10-03'), 2);
 update public.swimmers set status = 'active', left_on = null where id = tests.v('ben');
 
+-- A fee that charges only in some months: "Summer Varsity" 2,000 in April-June.
+select set_config('request.jwt.claim.sub', tests.who('duasst')::text, false);
+set role authenticated;
+select tests.fails('a plain assistant can''t set fee months',
+  format('select public.save_dues_fee_type(%L, null, ''Summer'', 2000, array[4,5,6])', tests.v('duclub')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('dusec')::text, false);
+set role authenticated;
+select tests.fails('months must be 1 to 12',
+  format('select public.save_dues_fee_type(%L, null, ''Summer'', 2000, array[13])', tests.v('duclub')));
+select set_config('tests.summer',
+  public.save_dues_fee_type(tests.v('duclub'), null, 'Summer Varsity', 2000, array[6,4,5,5])::text, false);
+select tests.eq('months saved sorted, no repeats',
+  (select count(*) from public.dues_fee_types_get(tests.v('duclub'))
+    where name = 'Summer Varsity' and charge_months = array[4,5,6]), 1);
+select public.set_swimmer_dues_fee(array[tests.v('ben')], current_setting('tests.summer')::uuid, null);
+select tests.eq('May 2028: Ben pays 2,000',
+  (select count(*) from public.dues_list(tests.v('duclub'), '2028-05-01')
+    where first_name = 'Ben' and monthly_fee = 2000 and fee_name = 'Summer Varsity'), 1);
+select tests.eq('August 2028: Ben is free',
+  (select count(*) from public.dues_list(tests.v('duclub'), '2028-08-01')
+    where first_name = 'Ben' and monthly_fee = 0 and fee_name = 'Summer Varsity (free this month)'), 1);
+select tests.eq('August summary: Ben counted as free',
+  (select count(*) from public.dues_summary(tests.v('duclub'), '2028-08-01') where free = 1), 1);
+reset role;
+select tests.eq('August 2028: only Ana is reminded', public.send_dues_reminders('2028-08-03'), 2);
+select tests.eq('May 2028: Ben is in the reminder too',
+  public.send_dues_reminders('2028-05-03'), 2);
+select tests.eq('the May parent reminder has both',
+  (select count(*) from public.notifications
+    where user_id = tests.who('dupar') and group_key = 'dues-2028-05-01-before'
+      and body like '₱6,500 for Ana (₱4,500) and Ben (₱2,000)%'), 1);
+select set_config('request.jwt.claim.sub', tests.who('dusec')::text, false);
+set role authenticated;
+select public.save_dues_fee_type(tests.v('duclub'), current_setting('tests.summer')::uuid, 'Summer Varsity', 2000, array[1,2,3,4,5,6,7,8,9,10,11,12]);
+select tests.eq('all 12 months = every month',
+  (select count(*) from public.dues_fee_types_get(tests.v('duclub'))
+    where name = 'Summer Varsity' and charge_months is null), 1);
+select public.set_swimmer_dues_fee(array[tests.v('ben')], null, null);
+select public.delete_dues_fee_type(current_setting('tests.summer')::uuid);
+reset role;
+
 \echo All dues hold tests passed.

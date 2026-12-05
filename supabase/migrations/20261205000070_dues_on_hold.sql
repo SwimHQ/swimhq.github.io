@@ -12,10 +12,78 @@
 --     reminders, not counted as unpaid. (Reminders and counts already
 --     skipped them; the Dues list now also says "Left the club" if one
 --     shows up because they had paid that month.)
+--   * Other fees can charge only in some months. Example: "Varsity
+--     ₱2,000 in April, May and June", free every other month. Swimmers
+--     on that fee get no dues and no reminders in the free months.
 --
 --   Everything is checked on the server. Safe to run more than once.
 --   Run this once in the Supabase SQL Editor.
 -- =====================================================================
+
+-- ---------- 0. Other fees that charge only in some months ------------
+
+-- Months the fee is charged in (1 = January ... 12 = December).
+-- Empty / null = every month.
+alter table public.dues_fee_types add column if not exists charge_months integer[];
+alter table public.dues_fee_types drop constraint if exists dues_fee_types_charge_months_check;
+alter table public.dues_fee_types add constraint dues_fee_types_charge_months_check
+  check (charge_months is null or charge_months <@ array[1,2,3,4,5,6,7,8,9,10,11,12]);
+
+-- What a named fee costs in a month: its amount in charged months, 0 in
+-- the others. Null when there's no named fee (so the club fee is used).
+create or replace function public.dues_type_fee(p_fee numeric, p_months integer[], p_month date)
+returns numeric language sql immutable set search_path = public as $$
+  select case when p_fee is null then null
+              when p_months is null or cardinality(p_months) = 0
+                or extract(month from p_month)::int = any(p_months) then p_fee
+              else 0 end
+$$;
+revoke execute on function public.dues_type_fee(numeric, integer[], date) from public, anon, authenticated;
+
+-- The Other fees list, now with its months.
+drop function if exists public.dues_fee_types_get(uuid);
+create function public.dues_fee_types_get(p_club_id uuid)
+returns table (id uuid, name text, monthly_fee numeric, swimmers integer, charge_months integer[])
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_signed_in();
+  if not public.can_manage_dues(p_club_id) then
+    raise exception 'Only the head coach or a secretary can see dues.' using errcode = '42501';
+  end if;
+  return query
+    select t.id, t.name, t.monthly_fee,
+           (select count(*)::int from public.dues_swimmer_fees f
+             join public.swimmers s on s.id = f.swimmer_id and s.status = 'active'
+            where f.fee_type_id = t.id),
+           t.charge_months
+      from public.dues_fee_types t
+     where t.club_id = p_club_id
+     order by t.monthly_fee, lower(t.name);
+end;
+$$;
+
+-- Head coach or secretary: add or change a named fee, with the months it
+-- charges in (null or empty = every month). Returns its id.
+create or replace function public.save_dues_fee_type(p_club_id uuid, p_id uuid, p_name text,
+                                                     p_monthly_fee numeric, p_charge_months integer[])
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  v_id uuid;
+  v_months integer[];
+begin
+  if p_charge_months is not null and not (p_charge_months <@ array[1,2,3,4,5,6,7,8,9,10,11,12]) then
+    raise exception 'Pick months from January to December.';
+  end if;
+  select case when count(*) = 0 or count(*) = 12 then null else array_agg(m order by m) end
+    into v_months
+    from (select distinct unnest(p_charge_months) as m) x;
+  v_id := public.save_dues_fee_type(p_club_id, p_id, p_name, p_monthly_fee);
+  update public.dues_fee_types set charge_months = v_months where id = v_id;
+  perform public.write_audit(p_club_id, 'dues_fee_type_months',
+    jsonb_build_object('fee_type', v_id, 'charge_months', to_jsonb(v_months)));
+  return v_id;
+end;
+$$;
 
 -- ---------- 1. Holds ---------------------------------------------------
 
@@ -106,9 +174,12 @@ begin
     select s.id, s.first_name, s.last_name, g.name,
            p.swimmer_id is not null, p.marked_at, nullif(pr.full_name, ''),
            case when s.status = 'left' or h.swimmer_id is not null then 0
-                else coalesce(sf.custom_fee, ft.monthly_fee, d.monthly_fee) end,
+                else coalesce(sf.custom_fee, public.dues_type_fee(ft.monthly_fee, ft.charge_months, v_month), d.monthly_fee) end,
            case when s.status = 'left' then 'Left the club'
                 when h.swimmer_id is not null then 'On hold until ' || trim(to_char(h.until_month, 'FMMonth YYYY'))
+                when sf.custom_fee is null and sf.care_of is null
+                 and public.dues_type_fee(ft.monthly_fee, ft.charge_months, v_month) = 0
+                 and ft.monthly_fee > 0 then ft.name || ' (free this month)'
                 else public.dues_fee_label(sf.custom_fee, sf.care_of, ft.name) end
       from public.swimmers s
       left join public.groups g on g.id = s.current_group_id
@@ -147,7 +218,7 @@ begin
   return query
     select v_month, public.dues_due_date(v_month, d.due_day),
            case when h.swimmer_id is not null then 0::numeric
-                else greatest(coalesce(sf.custom_fee, ft.monthly_fee, d.monthly_fee), 0) end,
+                else greatest(coalesce(sf.custom_fee, public.dues_type_fee(ft.monthly_fee, ft.charge_months, v_month), d.monthly_fee), 0) end,
            exists (select 1 from public.dues_payments p
                     where p.swimmer_id = p_swimmer_id and p.month = v_month),
            sf.care_of, h.until_month
@@ -166,7 +237,7 @@ language sql stable security definer set search_path = public as $$
   with fees as (
     select s.id,
            case when exists (select 1 from public.dues_holds h where h.swimmer_id = s.id and date_trunc('month', p_month)::date between h.from_month and h.until_month) then 0
-                else coalesce(sf.custom_fee, ft.monthly_fee, d.monthly_fee) end as fee,
+                else coalesce(sf.custom_fee, public.dues_type_fee(ft.monthly_fee, ft.charge_months, date_trunc('month', p_month)::date), d.monthly_fee) end as fee,
            exists (select 1 from public.dues_payments p
                     where p.swimmer_id = s.id and p.month = date_trunc('month', p_month)::date) as paid
       from public.swimmers s
@@ -229,12 +300,12 @@ begin
     create temp table if not exists dues_owing (swimmer_id uuid, first_name text, user_id uuid, fee numeric) on commit drop;
     truncate dues_owing;
     insert into dues_owing
-    select s.id, s.first_name, s.user_id, coalesce(sf.custom_fee, ft.monthly_fee, c.monthly_fee)
+    select s.id, s.first_name, s.user_id, coalesce(sf.custom_fee, public.dues_type_fee(ft.monthly_fee, ft.charge_months, v_month), c.monthly_fee)
       from public.swimmers s
       left join public.dues_swimmer_fees sf on sf.swimmer_id = s.id
       left join public.dues_fee_types ft on ft.id = sf.fee_type_id
      where s.club_id = c.club_id and s.status = 'active'
-       and coalesce(sf.custom_fee, ft.monthly_fee, c.monthly_fee) > 0
+       and coalesce(sf.custom_fee, public.dues_type_fee(ft.monthly_fee, ft.charge_months, v_month), c.monthly_fee) > 0
        and not exists (select 1 from public.dues_holds h where h.swimmer_id = s.id and v_month between h.from_month and h.until_month)
        and not exists (select 1 from public.dues_payments p
                         where p.swimmer_id = s.id and p.month = v_month);
@@ -384,6 +455,10 @@ $$;
 -- ---------- 3. Who may call what ----------------------------------------
 
 revoke execute on function public.set_dues_hold(uuid[], date, date) from public, anon;
+revoke execute on function public.dues_fee_types_get(uuid) from public, anon;
+revoke execute on function public.save_dues_fee_type(uuid, uuid, text, numeric, integer[]) from public, anon;
+grant execute on function public.dues_fee_types_get(uuid) to authenticated;
+grant execute on function public.save_dues_fee_type(uuid, uuid, text, numeric, integer[]) to authenticated;
 revoke execute on function public.send_dues_reminders(date) from public, anon, authenticated;
 revoke execute on function public.child_dues_status(uuid) from public, anon;
 revoke execute on function public.dues_list(uuid, date) from public, anon;

@@ -190,7 +190,8 @@ $$;
 revoke execute on function public.dues_fee_for(uuid) from public, anon, authenticated;
 
 -- The club's named fees, with how many swimmers are on each.
-create or replace function public.dues_fee_types_get(p_club_id uuid)
+drop function if exists public.dues_fee_types_get(uuid);
+create function public.dues_fee_types_get(p_club_id uuid)
 returns table (id uuid, name text, monthly_fee numeric, swimmers integer)
 language plpgsql stable security definer set search_path = public as $$
 begin
