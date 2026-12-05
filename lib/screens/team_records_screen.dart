@@ -448,7 +448,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
           if (events.isNotEmpty)
             DropdownMenu<String>(
               key: ValueKey('event-$_relays-$_event-${events.join(',')}'),
-              width: 170,
+              width: _relays ? 240 : 170,
+              // Pick from the list only: typing in it left half-typed
+              // names like "Breast Relay" showing.
+              requestFocusOnTap: false,
               label: const Text('Event'),
               initialSelection: _event,
               dropdownMenuEntries: [
@@ -483,15 +486,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   /// Coaches: change a relay's stroke or gender, for when the meet's
   /// results named it wrongly.
   Future<void> _fixRelay(RelayRecord r) async {
-    var stroke = r.stroke;
+    var stroke = relayStroke(r.stroke);
     var gender = r.gender;
-    const strokes = [
-      ('free', 'Free'),
-      ('medley', 'Medley'),
-      ('back', 'Back'),
-      ('breast', 'Breast'),
-      ('fly', 'Fly'),
-    ];
+    // Relays are only freestyle or medley.
+    const strokes = [('free', 'Freestyle'), ('medley', 'Medley')];
     const genders = [
       ('female', 'Female'),
       ('male', 'Male'),

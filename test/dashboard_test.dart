@@ -265,7 +265,7 @@ void main() {
       course: 'lcm',
       gender: 'female',
     );
-    expect(groups.map((g) => g.$1), ['200 Free Relay', '200 Medley Relay']);
+    expect(groups.map((g) => g.$1), ['4x50 Freestyle Relay', '4x50 Medley Relay']);
     final free = groups.first.$2;
     expect(free.map((r) => '${r.place} ${r.id}'), [
       '1 r2',

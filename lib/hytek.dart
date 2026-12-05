@@ -8,6 +8,8 @@
 /// side-by-side columns already put one after the other).
 library;
 
+import 'models.dart' show relayEventName, relayStroke;
+
 /// One swim read from the results.
 class HytekSwim {
   HytekSwim({
@@ -134,16 +136,8 @@ class HytekRelay {
   /// The swimmers in order. Empty when the PDF doesn't list them.
   final List<HytekLeg> legs;
 
-  /// "200 Medley Relay".
-  String get label =>
-      '$distance ${switch (stroke) {
-        'free' => 'Free',
-        'medley' => 'Medley',
-        'back' => 'Back',
-        'breast' => 'Breast',
-        'fly' => 'Fly',
-        _ => stroke,
-      }} Relay';
+  /// "4x50 Medley Relay".
+  String get label => relayEventName(stroke, distance, legDistance);
 }
 
 /// Everything read from one results PDF.
@@ -363,6 +357,9 @@ _Event? _readEvent(String number, String rest, void Function(String) skipped) {
     skipped(title);
     return null;
   }
+  // There are no back, breast or fly relays: a PDF that says
+  // "Backstroke Relay" means a medley relay.
+  if (relay && stroke != 'free') stroke = relayStroke(stroke);
   final before = body.substring(0, d.start).toLowerCase();
   String? gender;
   final genderRe = RegExp(

@@ -798,7 +798,7 @@ class RelayRecord {
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
     id: row['relay_id'] as String? ?? '',
     course: row['course'] as String,
-    stroke: row['stroke'] as String,
+    stroke: relayStroke(row['stroke'] as String),
     distance: (row['distance'] as num).toInt(),
     legDistance: (row['leg_distance'] as num).toInt(),
     gender: row['gender'] as String,
@@ -843,7 +843,7 @@ class RelayRecord {
     return RelayRecord(
       id: row['id'] as String? ?? '',
       course: row['course'] as String,
-      stroke: row['stroke'] as String,
+      stroke: relayStroke(row['stroke'] as String),
       distance: (row['distance'] as num).toInt(),
       legDistance: (row['leg_distance'] as num).toInt(),
       gender: row['gender'] as String,
@@ -874,16 +874,30 @@ class RelayRecord {
     swimmerIds: swimmerIds,
   );
 
-  /// "200 Free Relay", "200 Medley Relay".
-  String get label =>
-      '$distance ${switch (stroke) {
-        'free' => 'Free',
-        'medley' => 'Medley',
-        'back' => 'Back',
-        'breast' => 'Breast',
-        'fly' => 'Fly',
-        _ => stroke,
-      }} Relay';
+  /// "4x50 Freestyle Relay", "4x100 Medley Relay".
+  String get label => relayEventName(stroke, distance, legDistance);
+}
+
+/// Relays are only Freestyle or Medley. Some results PDFs call a medley
+/// relay "Backstroke Relay" or "Breaststroke Relay", so anything that
+/// isn't free counts as medley.
+String relayStroke(String stroke) => stroke == 'free' ? 'free' : 'medley';
+
+/// How a relay is named in the app: "4x50 Freestyle Relay",
+/// "4x100 Medley Relay". [legDistance] 0 means "not known", then the
+/// relay is taken to have 4 legs.
+String relayEventName(String stroke, int distance, int legDistance) {
+  final leg = legDistance > 0 ? legDistance : distance ~/ 4;
+  final legs = leg > 0 ? distance ~/ leg : 4;
+  final name = switch (stroke) {
+    'free' => 'Freestyle',
+    'medley' => 'Medley',
+    'back' => 'Backstroke',
+    'breast' => 'Breaststroke',
+    'fly' => 'Butterfly',
+    _ => stroke,
+  };
+  return '${legs}x$leg $name Relay';
 }
 
 /// The columns the dashboard reads from relay_results, with the legs.
