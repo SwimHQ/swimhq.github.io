@@ -448,7 +448,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
           if (events.isNotEmpty)
             DropdownMenu<String>(
               key: ValueKey('event-$_relays-$_event-${events.join(',')}'),
-              width: 170,
+              width: _relays ? 240 : 170,
+              // Pick from the list only: typing in it left half-typed
+              // names like "Breast Relay" showing.
+              requestFocusOnTap: false,
               label: const Text('Event'),
               initialSelection: _event,
               dropdownMenuEntries: [

@@ -106,12 +106,22 @@ void main() {
     ];
     final groups = relaysByEvent(relays, course: 'lcm', gender: 'female');
     expect(groups.map((g) => g.$1), [
-      '200 Free Relay',
-      '400 Free Relay',
-      '200 Medley Relay',
+      '4x50 Freestyle Relay',
+      '4x100 Freestyle Relay',
+      '4x50 Medley Relay',
     ]);
     expect(groups.first.$2.map((r) => r.place), [1, 2]);
     expect(groups.first.$2.first.swimmers, ['Ana', 'Bea']);
     expect(relaysByEvent(relays, course: 'lcm', gender: 'mixed').length, 1);
+  });
+
+  test('relay names read 4x50 Freestyle Relay, 4x100 Medley Relay', () {
+    expect(relayEventName('free', 200, 50), '4x50 Freestyle Relay');
+    expect(relayEventName('medley', 200, 50), '4x50 Medley Relay');
+    expect(relayEventName('free', 400, 100), '4x100 Freestyle Relay');
+    expect(relayEventName('medley', 400, 100), '4x100 Medley Relay');
+    expect(relayEventName('free', 800, 200), '4x200 Freestyle Relay');
+    expect(relayEventName('breast', 200, 50), '4x50 Breaststroke Relay');
+    expect(relayEventName('back', 200, 0), '4x50 Backstroke Relay');
   });
 }
