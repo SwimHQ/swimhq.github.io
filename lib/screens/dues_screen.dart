@@ -78,19 +78,33 @@ class _Row {
   bool get free => fee != null && fee! <= 0;
 }
 
-/// A named fee the club made, like "Varsity ₱2,000".
+/// A named fee the club made, like "Varsity ₱2,000", maybe only in some
+/// months ("in April to June", free the other months).
 class FeeType {
-  FeeType(this.id, this.name, this.fee, this.swimmers);
+  FeeType(this.id, this.name, this.fee, this.swimmers, [this.months]);
   factory FeeType.fromRow(Map<String, dynamic> r) => FeeType(
     r['id'] as String,
     r['name'] as String? ?? '',
     (r['monthly_fee'] as num?) ?? 0,
     (r['swimmers'] as num?)?.toInt() ?? 0,
+    (r['charge_months'] as List?)?.map((m) => (m as num).toInt()).toList(),
   );
   final String id;
   final String name;
   final num fee;
   final int swimmers;
+
+  /// Months it charges in (1 = January). Null = every month.
+  final List<int>? months;
+
+  /// "April to June", or null for every month.
+  String? get monthsText => chargeMonthsText(months);
+
+  /// "Varsity  ·  ₱2,000" or "Varsity  ·  ₱2,000 in April to June".
+  String get label {
+    final when = monthsText;
+    return '$name  ·  ${formatPeso(fee)}${when == null ? '' : ' in $when'}';
+  }
 }
 
 /// Everything the Dues screen shows.
@@ -106,12 +120,15 @@ class _DuesData {
 /// What the "Fee" dialog picked: the club fee, a named fee, or a special
 /// amount.
 class _FeeChoice {
-  const _FeeChoice({this.typeId, this.custom, this.careOf});
+  const _FeeChoice({this.typeId, this.custom, this.careOf, this.holdUntil});
   final String? typeId;
   final num? custom;
 
   /// Someone else covers them ("Care of ___").
   final String? careOf;
+
+  /// On hold up to and including this month.
+  final DateTime? holdUntil;
 }
 
 class _DuesScreenState extends State<DuesScreen> {
@@ -586,9 +603,10 @@ class _DuesScreenState extends State<DuesScreen> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                title: Text(t.label),
                 subtitle: Text(
-                  '${t.swimmers} swimmer${t.swimmers == 1 ? '' : 's'}',
+                  '${t.swimmers} swimmer${t.swimmers == 1 ? '' : 's'}'
+                  '${t.monthsText == null ? '' : '  ·  free the other months'}',
                 ),
                 trailing: IconButton(
                   tooltip: 'Change or delete',
@@ -617,6 +635,8 @@ class _DuesScreenState extends State<DuesScreen> {
       text: type == null ? '' : _plainAmount(type.fee),
     );
     String? error;
+    // Null = every month, else the months it charges in.
+    Set<int>? months = type?.months?.toSet();
     final answer = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -644,6 +664,30 @@ class _DuesScreenState extends State<DuesScreen> {
                   errorText: error,
                 ),
               ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Only in some months'),
+                subtitle: const Text('Free in the months not picked.'),
+                value: months != null,
+                onChanged: (on) =>
+                    setState(() => months = on ? (months ?? <int>{}) : null),
+              ),
+              if (months != null)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (var m = 1; m <= 12; m++)
+                      FilterChip(
+                        label: Text(shortMonthName(m)),
+                        selected: months!.contains(m),
+                        onSelected: (on) => setState(() {
+                          on ? months!.add(m) : months!.remove(m);
+                        }),
+                      ),
+                  ],
+                ),
             ],
           ),
           actions: [
@@ -662,6 +706,14 @@ class _DuesScreenState extends State<DuesScreen> {
                     parsePesos(amount.text) == null) {
                   setState(
                     () => error = 'Type a name and an amount, like 2000.',
+                  );
+                  return;
+                }
+                if (months != null && months!.isEmpty) {
+                  setState(
+                    () => error =
+                        'Pick the months it charges in, or '
+                        'turn off "Only in some months".',
                   );
                   return;
                 }
@@ -701,6 +753,11 @@ class _DuesScreenState extends State<DuesScreen> {
             'p_id': type?.id,
             'p_name': name.text,
             'p_monthly_fee': parsePesos(amount.text),
+            // Months need the newest SQL update; only send them when used.
+            if (months != null || type?.months != null)
+              'p_charge_months': months == null
+                  ? null
+                  : (months!.toList()..sort()),
           },
         ),
         done: 'Fee saved.',
@@ -727,13 +784,23 @@ class _DuesScreenState extends State<DuesScreen> {
         clubFee: clubFee,
         allowSpecial: true,
         current: one ? rows.first : null,
+        fromMonth: _month,
       ),
     );
     if (choice == null || !mounted) return;
     setState(() => _bulkBusy = true);
     final ok = await runAction(
       context,
-      () => choice.careOf != null
+      () => choice.holdUntil != null
+          ? db.rpc(
+              'set_dues_hold',
+              params: {
+                'p_swimmer_ids': [for (final r in rows) r.id],
+                'p_from_month': dbDate(_month),
+                'p_until_month': dbDate(choice.holdUntil!),
+              },
+            )
+          : choice.careOf != null
           ? db.rpc(
               'set_swimmer_dues_care_of',
               params: {
@@ -803,8 +870,12 @@ class _FeeDialog extends StatefulWidget {
     required this.clubFee,
     required this.allowSpecial,
     this.current,
+    required this.fromMonth,
   });
   final String title;
+
+  /// The month showing on the Dues list: a hold starts here.
+  final DateTime fromMonth;
 
   /// The one swimmer being changed, to start on their current fee.
   final _Row? current;
@@ -823,6 +894,7 @@ class _FeeDialogState extends State<_FeeDialog> {
   final _amount = TextEditingController();
   final _careOf = TextEditingController();
   String? _error;
+  late DateTime _holdUntil = widget.fromMonth;
 
   @override
   void initState() {
@@ -830,7 +902,9 @@ class _FeeDialogState extends State<_FeeDialog> {
     final r = widget.current;
     final name = r?.feeName;
     if (r == null || name == null) return;
-    if (name == 'Free') {
+    if (name.startsWith('On hold')) {
+      _picked = 'hold';
+    } else if (name == 'Free') {
       _picked = 'free';
     } else if (name.startsWith('Care of ')) {
       _picked = 'careof';
@@ -839,8 +913,12 @@ class _FeeDialogState extends State<_FeeDialog> {
       _picked = 'special';
       if (r.fee != null) _amount.text = _plainAmount(r.fee!);
     } else {
+      const freeMonth = ' (free this month)';
+      final typeName = name.endsWith(freeMonth)
+          ? name.substring(0, name.length - freeMonth.length)
+          : name;
       for (final t in widget.types) {
-        if (t.name == name) _picked = t.id;
+        if (t.name == typeName) _picked = t.id;
       }
     }
   }
@@ -853,7 +931,9 @@ class _FeeDialogState extends State<_FeeDialog> {
   }
 
   void _done() {
-    if (_picked == 'free') {
+    if (_picked == 'hold') {
+      Navigator.pop(context, _FeeChoice(holdUntil: _holdUntil));
+    } else if (_picked == 'free') {
       Navigator.pop(context, const _FeeChoice(custom: 0));
     } else if (_picked == 'careof') {
       final who = _careOf.text.trim();
@@ -898,7 +978,10 @@ class _FeeDialogState extends State<_FeeDialog> {
                 RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: t.id,
-                  title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                  title: Text(t.label),
+                  subtitle: t.monthsText == null
+                      ? null
+                      : const Text('Free the other months.'),
                 ),
               if (widget.allowSpecial) ...[
                 const RadioListTile<String>(
@@ -907,6 +990,34 @@ class _FeeDialogState extends State<_FeeDialog> {
                   title: Text('Free'),
                   subtitle: Text('No dues and no reminders.'),
                 ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'hold',
+                  title: const Text('On hold'),
+                  subtitle: Text(
+                    'Pays nothing from ${monthAndYear(widget.fromMonth)} '
+                    'until the month you pick, then goes back to their fee.',
+                  ),
+                ),
+                if (_picked == 'hold')
+                  DropdownButtonFormField<DateTime>(
+                    initialValue: _holdUntil,
+                    decoration: const InputDecoration(
+                      labelText: 'On hold until (this month included)',
+                    ),
+                    items: [
+                      for (var i = 0; i < 24; i++)
+                        DropdownMenuItem(
+                          value: addMonths(widget.fromMonth, i),
+                          child: Text(
+                            monthAndYear(addMonths(widget.fromMonth, i)),
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _holdUntil = v);
+                    },
+                  ),
                 const RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'careof',

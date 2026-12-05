@@ -24,6 +24,43 @@ String monthName(DateTime month) => _monthNames[month.month - 1];
 /// "December 2026".
 String monthAndYear(DateTime month) => '${monthName(month)} ${month.year}';
 
+/// The months a fee charges in, in words: [4, 5, 6] -> "April to June",
+/// [1, 4, 5, 6] -> "January and April to June". Null or all 12 -> null
+/// (every month).
+String? chargeMonthsText(List<int>? months) {
+  if (months == null) return null;
+  final m = months.where((x) => x >= 1 && x <= 12).toSet().toList()..sort();
+  if (m.isEmpty || m.length == 12) return null;
+  final parts = <String>[];
+  var start = m.first;
+  var prev = m.first;
+  void close() {
+    final a = _monthNames[start - 1];
+    final b = _monthNames[prev - 1];
+    parts.add(
+      start == prev
+          ? a
+          : prev == start + 1
+          ? '$a, $b'
+          : '$a to $b',
+    );
+  }
+
+  for (final x in m.skip(1)) {
+    if (x != prev + 1) {
+      close();
+      start = x;
+    }
+    prev = x;
+  }
+  close();
+  if (parts.length == 1) return parts.single;
+  return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+}
+
+/// Short month names for the month picker ("Jan" ... "Dec").
+String shortMonthName(int month) => _monthNames[month - 1].substring(0, 3);
+
 /// The first day of [d]'s month.
 DateTime firstOfMonth(DateTime d) => DateTime(d.year, d.month);
 
@@ -72,6 +109,7 @@ class ChildDues {
     required this.fee,
     required this.paid,
     this.careOf,
+    this.holdUntil,
   });
 
   factory ChildDues.fromRow(Map<String, dynamic> r) => ChildDues(
@@ -80,6 +118,9 @@ class ChildDues {
     fee: (r['monthly_fee'] as num?) ?? 0,
     paid: r['paid'] == true,
     careOf: r['care_of'] as String?,
+    holdUntil: r['hold_until'] == null
+        ? null
+        : DateTime.parse(r['hold_until'] as String),
   );
 
   final DateTime month;
@@ -90,6 +131,9 @@ class ChildDues {
   /// Who covers this child's dues, if someone else does.
   final String? careOf;
 
+  /// On hold (pays nothing) up to and including this month.
+  final DateTime? holdUntil;
+
   /// Pays nothing (free, or care of someone).
   bool get free => fee <= 0;
 
@@ -99,6 +143,7 @@ class ChildDues {
   /// "Paid for December", "₱3,000 due Sat 5 Dec",
   /// "₱3,000 overdue (was due Sat 5 Dec)", "Free" or "Care of Xavier".
   String line(DateTime today) {
+    if (holdUntil != null) return 'On hold until ${monthAndYear(holdUntil!)}';
     if (free) return careOf == null ? 'Free' : 'Care of $careOf';
     if (paid) return 'Paid for ${monthName(month)}';
     final due = formatDayShort(dueDate);
