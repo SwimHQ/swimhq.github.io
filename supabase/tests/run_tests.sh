@@ -49,9 +49,11 @@ $PSQL -d "$DB" -f supabase/migrations/20261205000067_delete_accounts.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000068_dues_amounts.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000069_dues_free_and_summary.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000070_dues_on_hold.sql
+$PSQL -d "$DB" -f supabase/migrations/20261205000072_attendance_pdf_upload.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_pdf_upload_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/events_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/personal_bests_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_summary_test.sql

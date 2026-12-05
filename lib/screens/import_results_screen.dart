@@ -259,7 +259,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         : likelySwimmers(printed.firstName, printed.lastName, _named(side));
     final picked = await showDialog<String>(
       context: context,
-      builder: (_) => _PickSwimmerDialog(
+      builder: (_) => PickSwimmerDialog(
         printedName: printed?.displayName ?? 'swimmer $leg',
         swimmers: side.swimmers,
         likelyIds: [for (final s in likely) s.id],
@@ -366,7 +366,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final likely = likelySwimmers(p.first.firstName, p.first.lastName, named);
     final picked = await showDialog<String>(
       context: context,
-      builder: (_) => _PickSwimmerDialog(
+      builder: (_) => PickSwimmerDialog(
         printedName: p.first.displayName,
         swimmers: side.swimmers,
         likelyIds: [for (final s in likely) s.id],
@@ -1104,8 +1104,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
 }
 
 /// "Same as...": pick the club swimmer a printed name belongs to.
-class _PickSwimmerDialog extends StatefulWidget {
-  const _PickSwimmerDialog({
+class PickSwimmerDialog extends StatefulWidget {
+  const PickSwimmerDialog({
+    super.key,
     required this.printedName,
     required this.swimmers,
     required this.likelyIds,
@@ -1119,10 +1120,10 @@ class _PickSwimmerDialog extends StatefulWidget {
   final bool allowNone;
 
   @override
-  State<_PickSwimmerDialog> createState() => _PickSwimmerDialogState();
+  State<PickSwimmerDialog> createState() => PickSwimmerDialogState();
 }
 
-class _PickSwimmerDialogState extends State<_PickSwimmerDialog> {
+class PickSwimmerDialogState extends State<PickSwimmerDialog> {
   String _search = '';
 
   @override

@@ -634,6 +634,9 @@ class AttendancePeriod {
       : '${_monthNames[start.month - 1]} ${start.year}';
 }
 
+/// 1 -> "January".
+String monthName(int month) => _monthNames[month - 1];
+
 const _monthNames = [
   'January',
   'February',

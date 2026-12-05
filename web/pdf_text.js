@@ -122,6 +122,11 @@
   }
 
   function readPdf(pdfjsLib, bytes) {
+    return readItems(pdfjsLib, bytes).then(textFromPages);
+  }
+
+  // Every text piece with its place on the page, one list per page.
+  function readItems(pdfjsLib, bytes) {
     return pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise.then(function (doc) {
       var jobs = [];
       for (var p = 1; p <= doc.numPages; p++) {
@@ -139,7 +144,7 @@
           });
         }));
       }
-      return Promise.all(jobs).then(textFromPages);
+      return Promise.all(jobs);
     });
   }
 
@@ -177,10 +182,33 @@
     });
   }
 
+  // For grids such as attendance sheets, where the place of each mark
+  // matters: resolves to { name, json } where json is a list of pages,
+  // each a list of [text, x, y, width] (y counts up from the bottom).
+  function pickPdfWords() {
+    var lib = loadPdfJs();
+    lib.catch(function () {});
+    return pickFile().then(function (file) {
+      if (!file) return null;
+      return Promise.all([lib, file.arrayBuffer()]).then(function (r) {
+        return readItems(r[0], new Uint8Array(r[1])).then(function (pages) {
+          var round = function (n) { return Math.round(n * 10) / 10; };
+          var out = pages.map(function (items) {
+            return items.filter(function (it) { return it.str.trim() !== ''; }).map(function (it) {
+              return [it.str, round(it.x), round(it.y), round(it.w)];
+            });
+          });
+          return { name: file.name, json: JSON.stringify(out) };
+        });
+      });
+    });
+  }
+
   if (typeof window !== 'undefined') {
     window.swimbasePickPdfText = pickPdfText;
+    window.swimbasePickPdfWords = pickPdfWords;
   }
   if (typeof module !== 'undefined') {
-    module.exports = { readPdf: readPdf, textFromPages: textFromPages };
+    module.exports = { readPdf: readPdf, readItems: readItems, textFromPages: textFromPages };
   }
 })();

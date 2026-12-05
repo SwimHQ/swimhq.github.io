@@ -8,6 +8,7 @@ import '../widgets/dues_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import 'attendance_screen.dart';
+import 'import_attendance_screen.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
 Future<List<SessionOverview>> loadOverview(
@@ -193,6 +194,12 @@ class _TodayTabState extends State<TodayTab> {
     if (mounted) _refresh();
   }
 
+  Future<void> _uploadSheet() async {
+    if (await uploadAttendancePdf(context, widget.club) && mounted) {
+      _refresh();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<SessionOverview>>(
@@ -270,10 +277,21 @@ class _TodayTabState extends State<TodayTab> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: _otherDay,
-                    icon: const Icon(Icons.calendar_month),
-                    label: const Text('Attendance for another day'),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _otherDay,
+                        icon: const Icon(Icons.calendar_month),
+                        label: const Text('Attendance for another day'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _uploadSheet,
+                        icon: const Icon(Icons.upload_file),
+                        label: const Text('Upload attendance PDF'),
+                      ),
+                    ],
                   ),
                 ),
               ),
