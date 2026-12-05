@@ -7,6 +7,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'import_results_screen.dart' show PickSwimmerDialog;
+import 'swimmer_form.dart';
 
 /// Lets the coach pick a monthly attendance sheet PDF, then opens the
 /// check screen. Returns true when marks were saved.
@@ -84,6 +85,7 @@ class ImportAttendanceScreen extends StatefulWidget {
 class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
   late Future<List<Swimmer>> _swimmers = _load();
   List<_Line>? _lines;
+  List<Group> _groups = const [];
   late int _year = widget.sheet.year ?? DateTime.now().year;
   late int? _month = widget.sheet.month;
   bool _replace = false;
@@ -104,6 +106,11 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
           .from('swimmer_name_aliases')
           .select('name_key, swimmer_id')
           .eq('club_id', clubId),
+      db.from('groups').select().eq('club_id', clubId),
+    ]);
+    _groups = sortGroups([
+      for (final r in results[2])
+        if (r['archived_at'] == null) Group.fromRow(r),
     ]);
     final swimmers = [for (final r in results[0]) Swimmer.fromRow(r)]
       ..sort(compareSwimmers);
@@ -145,6 +152,71 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
       line.swimmerId = picked.isEmpty ? null : picked;
       line.linked = picked.isNotEmpty;
     });
+  }
+
+  /// Adds a swimmer who isn't in the app yet, with the name from the
+  /// sheet filled in (the coach adds birthday, gender and group).
+  Future<void> _add(List<Swimmer> swimmers, _Line line) async {
+    final parts = line.row.nameParts;
+    final form = await showSwimmerForm(
+      context,
+      groups: _groups,
+      firstName: tidyNamePart(parts.first),
+      lastName: tidyNamePart(parts.last),
+      note: 'From the attendance sheet: ${line.row.printedName}.',
+    );
+    if (form == null || !mounted) return;
+    // Same name and birthday = the swimmer already in the club.
+    for (final x in swimmers) {
+      if (nameKeyOf(x.firstName, x.lastName) ==
+              nameKeyOf(form.firstName, form.lastName) &&
+          dbDate(x.birthDate) == dbDate(form.birthDate)) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '${x.fullName} is already in the club, so this row goes to '
+                'them.',
+              ),
+            ),
+          );
+        setState(() {
+          line.swimmerId = x.id;
+          line.linked = true;
+        });
+        return;
+      }
+    }
+    String? id;
+    final ok = await runAction(context, () async {
+      final row = await db
+          .from('swimmers')
+          .insert({
+            'club_id': widget.club.clubId,
+            'first_name': form.firstName,
+            'last_name': form.lastName,
+            'birth_date': dbDate(form.birthDate),
+            'gender': form.gender,
+            'current_group_id': form.groupId,
+          })
+          .select(swimmerColumns)
+          .single();
+      final added = Swimmer.fromRow(row);
+      swimmers
+        ..add(added)
+        ..sort(compareSwimmers);
+      id = added.id;
+    }, done: '${form.firstName} ${form.lastName} added to the club.');
+    if (ok && mounted) {
+      setState(() {
+        line.swimmerId = id;
+        // Remember the printed name when it differs from the app's.
+        line.linked =
+            nameKeyOf(parts.first, parts.last) !=
+            nameKeyOf(form.firstName, form.lastName);
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -383,10 +455,26 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
       title: Text(l.row.printedName),
       subtitle: Text(
         swimmer == null
-            ? 'Not matched: skipped. Tap to pick the swimmer.'
+            ? 'Not matched: skipped. Pick the swimmer, or add them if new.'
             : '${swimmer.listName} · $counts',
       ),
-      trailing: const Icon(Icons.edit),
+      trailing: swimmer == null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  onPressed: () => _add(swimmers, l),
+                  icon: const Icon(Icons.person_add),
+                  label: const Text('Add swimmer'),
+                ),
+                IconButton(
+                  tooltip: 'Pick the swimmer',
+                  onPressed: () => _pick(swimmers, l),
+                  icon: const Icon(Icons.edit),
+                ),
+              ],
+            )
+          : const Icon(Icons.edit),
       onTap: () => _pick(swimmers, l),
     );
   }

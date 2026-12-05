@@ -409,3 +409,14 @@ String? matchSheetRow(
   if (words.length < 2) return null;
   return matchName(words.sublist(1).join(' '), words.first, swimmers, aliases);
 }
+
+/// A printed name part tidied for the Add swimmer form: "MARCO ANTONIO, P."
+/// -> "Marco Antonio P.". Names already in mixed case keep their capitals.
+String tidyNamePart(String s) {
+  final plain = s.replaceAll(',', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (plain != plain.toUpperCase()) return plain;
+  return plain.toLowerCase().replaceAllMapped(
+    RegExp(r"(^|[\s\-'])([a-z])"),
+    (m) => '${m.group(1)}${m.group(2)!.toUpperCase()}',
+  );
+}
