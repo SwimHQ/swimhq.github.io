@@ -57,9 +57,9 @@ select tests.eq('the secretary manages dues', public.can_manage_dues(tests.v('du
 reset role;
 
 -- ===== 2. Settings =====
-select set_config('request.jwt.claim.sub', tests.who('dusec')::text, false);
+select set_config('request.jwt.claim.sub', tests.who('duasst')::text, false);
 set role authenticated;
-select tests.fails('a secretary can''t set the fee',
+select tests.fails('a plain assistant can''t set the fee',
   format('select public.save_dues_settings(%L, 3000, 5, 3, 3, false, true)', tests.v('duclub')));
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('duhead')::text, false);

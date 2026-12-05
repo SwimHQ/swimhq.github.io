@@ -52,29 +52,100 @@ class DuesSettings {
 }
 
 class _Row {
-  _Row(this.id, this.name, this.group, this.paid, this.markedBy);
+  _Row(
+    this.id,
+    this.name,
+    this.group,
+    this.paid,
+    this.markedBy,
+    this.fee,
+    this.feeName,
+  );
   final String id;
   final String name;
   final String? group;
   bool paid;
   final String? markedBy;
+
+  /// What this swimmer pays a month (null before the amounts update).
+  final num? fee;
+
+  /// The named fee they are on ("Varsity"), "Special amount", or null
+  /// for the club fee.
+  final String? feeName;
+
+  /// A special amount of 0: nothing to pay.
+  bool get free => fee != null && fee! <= 0;
+}
+
+/// A named fee the club made, like "Varsity ₱2,000".
+class FeeType {
+  FeeType(this.id, this.name, this.fee, this.swimmers);
+  factory FeeType.fromRow(Map<String, dynamic> r) => FeeType(
+    r['id'] as String,
+    r['name'] as String? ?? '',
+    (r['monthly_fee'] as num?) ?? 0,
+    (r['swimmers'] as num?)?.toInt() ?? 0,
+  );
+  final String id;
+  final String name;
+  final num fee;
+  final int swimmers;
+}
+
+/// Everything the Dues screen shows.
+class _DuesData {
+  _DuesData(this.settings, this.rows, this.types);
+  final DuesSettings? settings;
+  final List<_Row> rows;
+
+  /// Null when the "different amounts" SQL update hasn't been run yet.
+  final List<FeeType>? types;
+}
+
+/// What the "Fee" dialog picked: the club fee, a named fee, or a special
+/// amount.
+class _FeeChoice {
+  const _FeeChoice({this.typeId, this.custom});
+  final String? typeId;
+  final num? custom;
 }
 
 class _DuesScreenState extends State<DuesScreen> {
   DateTime _month = firstOfMonth(DateTime.now());
-  late Future<(DuesSettings?, List<_Row>)> _data = _load();
+  late Future<_DuesData> _data = _load();
   final Set<String> _saving = {};
 
-  String get _clubId => widget.club.clubId;
-  bool get _isHead => widget.club.isHeadCoach;
+  /// The group showing (its name), or [allGroups]. Null until the list
+  /// first loads, then the first group.
+  String? _group;
+  bool _unpaidOnly = false;
+  bool _bulkBusy = false;
 
-  Future<(DuesSettings?, List<_Row>)> _load() async {
+  String get _clubId => widget.club.clubId;
+  Future<List<FeeType>?> _loadTypes() async {
+    try {
+      final rows = await db.rpc(
+        'dues_fee_types_get',
+        params: {'p_club_id': _clubId},
+      );
+      return [
+        for (final r in rows as List)
+          FeeType.fromRow(Map<String, dynamic>.from(r)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<_DuesData> _load() async {
     final results = await Future.wait<dynamic>([
       db.rpc('dues_settings_get', params: {'p_club_id': _clubId}),
       rpcAllRows(
         'dues_list',
         params: {'p_club_id': _clubId, 'p_month': dbDate(_month)},
       ),
+      _loadTypes(),
     ]);
     final s = results[0] as List;
     final rows = [
@@ -85,13 +156,16 @@ class _DuesScreenState extends State<DuesScreen> {
           r['group_name'] as String?,
           r['paid'] == true,
           r['marked_by_name'] as String?,
+          r['monthly_fee'] as num?,
+          r['fee_name'] as String?,
         ),
     ];
-    return (
+    return _DuesData(
       s.isEmpty
           ? null
           : DuesSettings.fromRow(Map<String, dynamic>.from(s.first)),
       rows,
+      results[2] as List<FeeType>?,
     );
   }
 
@@ -134,23 +208,27 @@ class _DuesScreenState extends State<DuesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Monthly dues')),
-      body: FutureBuilder<(DuesSettings?, List<_Row>)>(
+      body: FutureBuilder<_DuesData>(
         future: _data,
         builder: (context, snapshot) {
           final data = snapshot.data;
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _refresh);
           }
-          final (settings, rows) = data;
+          final settings = data.settings;
+          final rows = data.rows;
+          final types = data.types;
           return RefreshIndicator(
             onRefresh: () async => _refresh(),
             child: ListView(
               padding: const EdgeInsets.only(bottom: 32),
               children: [
                 _settingsCard(context, settings),
+                if (settings != null && types != null)
+                  _typesCard(context, types),
                 if (settings != null) ...[
                   _monthBar(context),
-                  ..._list(context, settings, rows),
+                  ..._list(context, settings, rows, types),
                 ],
               ],
             ),
@@ -164,14 +242,12 @@ class _DuesScreenState extends State<DuesScreen> {
     final text = Theme.of(context).textTheme;
     final lines = s == null
         ? [
-            _isHead
-                ? 'Set the monthly fee and the day it is due. Parents get '
-                      'a reminder before the due day, and another if it is '
-                      'still unpaid after.'
-                : 'The head coach hasn\'t set a monthly fee yet.',
+            'Set the monthly fee and the day it is due. Parents get '
+                'a reminder before the due day, and another if it is '
+                'still unpaid after.',
           ]
         : [
-            '${formatPeso(s.fee)} a month, due on the '
+            'Club fee ${formatPeso(s.fee)} a month, due on the '
                 '${ordinal(s.dueDay)}${s.dueDay > 28 ? ' (or the last day of shorter months)' : ''}.',
             s.enabled
                 ? 'Parents get a reminder ${s.daysBefore == 0 ? 'on the due day' : '${s.daysBefore} day${s.daysBefore == 1 ? '' : 's'} before'}'
@@ -196,7 +272,7 @@ class _DuesScreenState extends State<DuesScreen> {
                 padding: const EdgeInsets.only(bottom: 4, right: 8),
                 child: Text(l),
               ),
-            if (_isHead)
+            if (s == null || s.canEdit)
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -239,7 +315,12 @@ class _DuesScreenState extends State<DuesScreen> {
     );
   }
 
-  List<Widget> _list(BuildContext context, DuesSettings s, List<_Row> rows) {
+  List<Widget> _list(
+    BuildContext context,
+    DuesSettings s,
+    List<_Row> rows,
+    List<FeeType>? types,
+  ) {
     if (_month.isBefore(s.startMonth)) {
       return [
         Padding(
@@ -251,44 +332,468 @@ class _DuesScreenState extends State<DuesScreen> {
         ),
       ];
     }
-    final paid = rows.where((r) => r.paid).length;
+    final groups = duesGroupNames([for (final r in rows) r.group]);
+    // The first time, show the first group rather than the whole team.
+    _group ??= groups.isEmpty ? allGroups : groups.first;
+    if (_group != allGroups && !groups.contains(_group)) _group = allGroups;
+    final inGroup = [
+      for (final r in rows)
+        if (_group == allGroups || (r.group ?? noGroup) == _group) r,
+    ];
+    final shown = [
+      for (final r in inGroup)
+        if (!_unpaidOnly || !r.paid) r,
+    ];
+    final owing = inGroup.where((r) => !r.free).toList();
+    final paid = owing.where((r) => r.paid).length;
+    final unpaidShown = shown.where((r) => !r.paid && !r.free).toList();
+    final canSetFees = s.canEdit && types != null;
+    final text = Theme.of(context).textTheme;
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final g in [allGroups, ...groups])
+              ChoiceChip(
+                label: Text(g),
+                selected: _group == g,
+                onSelected: (_) => setState(() => _group = g),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilterChip(
+              label: const Text('Unpaid only'),
+              selected: _unpaidOnly,
+              onSelected: (v) => setState(() => _unpaidOnly = v),
+            ),
+            if (unpaidShown.isNotEmpty)
+              FilledButton.tonalIcon(
+                onPressed: _bulkBusy
+                    ? null
+                    : () => _markMany(unpaidShown, true),
+                icon: const Icon(Icons.done_all),
+                label: Text('Mark all ${unpaidShown.length} shown as paid'),
+              )
+            else if (shown.any((r) => r.paid))
+              TextButton.icon(
+                onPressed: _bulkBusy
+                    ? null
+                    : () => _markMany([
+                        for (final r in shown)
+                          if (r.paid) r,
+                      ], false),
+                icon: const Icon(Icons.remove_done),
+                label: const Text('Untick all shown'),
+              ),
+            if (canSetFees && shown.isNotEmpty)
+              TextButton.icon(
+                onPressed: _bulkBusy
+                    ? null
+                    : () => _setFee(shown, types, s.fee),
+                icon: const Icon(Icons.sell_outlined),
+                label: Text('Set fee for all ${shown.length} shown'),
+              ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(
-          '$paid of ${rows.length} paid  ·  due '
+          '$paid of ${owing.length} paid'
+          '${_group == allGroups ? '' : ' in $_group'}  ·  due '
           '${formatDayShort(dueDateIn(_month, s.dueDay))}. '
           'Tick a swimmer when their family pays.',
-          style: Theme.of(context).textTheme.bodySmall,
+          style: text.bodySmall,
         ),
       ),
       if (rows.isEmpty)
         const Padding(
           padding: EdgeInsets.all(16),
           child: Text('No swimmers in the club yet.'),
+        )
+      else if (shown.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Everyone shown here has paid.'),
         ),
-      for (final r in rows)
+      for (final r in shown)
         CheckboxListTile(
           value: r.paid,
-          onChanged: _saving.contains(r.id)
+          onChanged: _saving.contains(r.id) || _bulkBusy || r.free
               ? null
               : (v) => _togglePaid(r, v == true),
           title: Text(r.name),
           subtitle: Text(
             [
-              if (r.group != null) r.group!,
-              if (r.paid)
+              if (r.group != null && _group == allGroups) r.group!,
+              if (r.fee != null)
+                r.free
+                    ? 'No dues'
+                    : '${r.feeName ?? 'Club fee'} ${formatPeso(r.fee!)}',
+              if (!r.free && r.paid)
                 'Paid${r.markedBy == null ? '' : ' (ticked by ${r.markedBy})'}',
-              if (!r.paid) 'Not paid',
+              if (!r.free && !r.paid) 'Not paid',
             ].join('  ·  '),
           ),
+          secondary: canSetFees
+              ? IconButton(
+                  tooltip: 'Change fee',
+                  icon: const Icon(Icons.sell_outlined),
+                  onPressed: _bulkBusy
+                      ? null
+                      : () => _setFee([r], types, s.fee),
+                )
+              : null,
           controlAffinity: ListTileControlAffinity.leading,
         ),
     ];
   }
+
+  /// The named fees: what they cost and how many swimmers are on each.
+  Widget _typesCard(BuildContext context, List<FeeType> types) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Other fees', style: text.titleMedium),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Text(
+                types.isEmpty
+                    ? 'Everyone pays the club fee. Add other fees (like '
+                          'Varsity) and put swimmers on them with the tag '
+                          'button on the list below.'
+                    : 'Swimmers not on one of these pay the club fee. Use '
+                          'the tag button on the list below to change a '
+                          'swimmer\'s fee.',
+                style: text.bodySmall,
+              ),
+            ),
+            for (final t in types)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                subtitle: Text(
+                  '${t.swimmers} swimmer${t.swimmers == 1 ? '' : 's'}',
+                ),
+                trailing: IconButton(
+                  tooltip: 'Change or delete',
+                  icon: const Icon(Icons.edit),
+                  onPressed: () => _editType(t),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => _editType(null),
+                icon: const Icon(Icons.add),
+                label: const Text('Add a fee'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Add a named fee ([type] null) or change / delete one.
+  Future<void> _editType(FeeType? type) async {
+    final name = TextEditingController(text: type?.name ?? '');
+    final amount = TextEditingController(
+      text: type == null ? '' : _plainAmount(type.fee),
+    );
+    String? error;
+    final answer = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(type == null ? 'Add a fee' : 'Change fee'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: type == null,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  hintText: 'e.g. Varsity',
+                ),
+              ),
+              TextField(
+                controller: amount,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Fee per month',
+                  prefixText: '₱ ',
+                  errorText: error,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            if (type != null)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'delete'),
+                child: const Text('Delete'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (name.text.trim().isEmpty ||
+                    parsePesos(amount.text) == null) {
+                  setState(
+                    () => error = 'Type a name and an amount, like 2000.',
+                  );
+                  return;
+                }
+                Navigator.pop(context, 'save');
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || answer == null) return;
+    bool ok;
+    if (answer == 'delete') {
+      final yes = await confirm(
+        context,
+        title: 'Delete ${type!.name}?',
+        message: type.swimmers == 0
+            ? 'No swimmer is on this fee.'
+            : 'Its ${type.swimmers} swimmer${type.swimmers == 1 ? '' : 's'} '
+                  'go back to the club fee.',
+        yes: 'Delete',
+      );
+      if (!yes || !mounted) return;
+      ok = await runAction(
+        context,
+        () => db.rpc('delete_dues_fee_type', params: {'p_id': type.id}),
+        done: '${type.name} deleted.',
+      );
+    } else {
+      ok = await runAction(
+        context,
+        () => db.rpc(
+          'save_dues_fee_type',
+          params: {
+            'p_club_id': _clubId,
+            'p_id': type?.id,
+            'p_name': name.text,
+            'p_monthly_fee': parsePesos(amount.text),
+          },
+        ),
+        done: 'Fee saved.',
+      );
+    }
+    if (ok && mounted) _refresh();
+  }
+
+  /// Puts [rows] on the club fee, a named fee or a special amount.
+  Future<void> _setFee(
+    List<_Row> rows,
+    List<FeeType> types,
+    num clubFee,
+  ) async {
+    final one = rows.length == 1;
+    final choice = await showDialog<_FeeChoice>(
+      context: context,
+      builder: (_) => _FeeDialog(
+        title: one
+            ? 'Fee for ${rows.first.name}'
+            : 'Fee for ${rows.length} swimmers'
+                  '${_group == allGroups ? '' : ' in $_group'}',
+        types: types,
+        clubFee: clubFee,
+        allowSpecial: true,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _bulkBusy = true);
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_swimmer_dues_fee',
+        params: {
+          'p_swimmer_ids': [for (final r in rows) r.id],
+          'p_fee_type_id': choice.typeId,
+          'p_custom_fee': choice.custom,
+        },
+      ),
+      done: one ? 'Fee changed.' : 'Fee changed for ${rows.length} swimmers.',
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (ok) _refresh();
+  }
+
+  /// Ticks (or unticks) everyone in [rows] in one go, after asking.
+  Future<void> _markMany(List<_Row> rows, bool paid) async {
+    final where = _group == allGroups ? '' : ' in $_group';
+    final yes = await confirm(
+      context,
+      title: paid
+          ? 'Mark ${rows.length} swimmers$where as paid?'
+          : 'Untick ${rows.length} swimmers$where?',
+      message: paid
+          ? 'They are ticked as paid for ${monthAndYear(_month)} and '
+                'their families stop getting reminders this month.'
+          : 'They go back to not paid for ${monthAndYear(_month)}.',
+      yes: paid ? 'Mark paid' : 'Untick',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _bulkBusy = true);
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_dues_paid_many',
+        params: {
+          'p_swimmer_ids': [for (final r in rows) r.id],
+          'p_month': dbDate(_month),
+          'p_paid': paid,
+        },
+      ),
+      done: paid
+          ? '${rows.length} marked as paid.'
+          : '${rows.length} unticked.',
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (ok) _refresh();
+  }
 }
 
-/// The head coach's fee and reminder settings.
+String _plainAmount(num n) =>
+    n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(2);
+
+/// Pick a fee: the club fee, one of the named fees, or a special amount.
+class _FeeDialog extends StatefulWidget {
+  const _FeeDialog({
+    required this.title,
+    required this.types,
+    required this.clubFee,
+    required this.allowSpecial,
+  });
+  final String title;
+  final List<FeeType> types;
+  final num clubFee;
+  final bool allowSpecial;
+
+  @override
+  State<_FeeDialog> createState() => _FeeDialogState();
+}
+
+class _FeeDialogState extends State<_FeeDialog> {
+  // '' = club fee, 'special' = special amount, else a named fee's id.
+  String _picked = '';
+  final _amount = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    if (_picked == 'special') {
+      final n = parsePesos(_amount.text);
+      if (n == null) {
+        setState(() => _error = 'Type an amount, like 3000 (0 = no dues).');
+        return;
+      }
+      Navigator.pop(context, _FeeChoice(custom: n));
+    } else {
+      Navigator.pop(
+        context,
+        _FeeChoice(typeId: _picked.isEmpty ? null : _picked),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: RadioGroup<String>(
+          groupValue: _picked,
+          onChanged: (v) => setState(() => _picked = v ?? ''),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              RadioListTile<String>(
+                contentPadding: EdgeInsets.zero,
+                value: '',
+                title: Text('Club fee  ·  ${formatPeso(widget.clubFee)}'),
+              ),
+              for (final t in widget.types)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: t.id,
+                  title: Text('${t.name}  ·  ${formatPeso(t.fee)}'),
+                ),
+              if (widget.allowSpecial) ...[
+                const RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'special',
+                  title: Text('Special amount'),
+                  subtitle: Text('A discount or scholarship. 0 = no dues.'),
+                ),
+                if (_picked == 'special')
+                  TextField(
+                    controller: _amount,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'Amount per month',
+                      prefixText: '₱ ',
+                      errorText: _error,
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _done, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
+/// The club fee and reminder settings.
 class _SettingsDialog extends StatefulWidget {
   const _SettingsDialog({required this.clubId, required this.current});
   final String clubId;
@@ -379,13 +884,13 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Monthly fee'),
+      title: const Text('Club fee'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('One fee for every swimmer in the club.'),
+            const Text('What swimmers pay unless you put them on another fee.'),
             const SizedBox(height: 8),
             TextField(
               controller: _fee,
