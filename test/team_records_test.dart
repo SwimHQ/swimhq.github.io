@@ -121,7 +121,13 @@ void main() {
     expect(relayEventName('free', 400, 100), '4x100 Freestyle Relay');
     expect(relayEventName('medley', 400, 100), '4x100 Medley Relay');
     expect(relayEventName('free', 800, 200), '4x200 Freestyle Relay');
-    expect(relayEventName('breast', 200, 50), '4x50 Breaststroke Relay');
-    expect(relayEventName('back', 200, 0), '4x50 Backstroke Relay');
+    expect(relayEventName('medley', 200, 0), '4x50 Medley Relay');
+  });
+
+  test('back and breast relays count as medley relays', () {
+    expect(relayStroke('back'), 'medley');
+    expect(relayStroke('breast'), 'medley');
+    expect(relayStroke('free'), 'free');
+    expect(relay('back', 200, 'mixed', 1, 13000).label, '4x50 Medley Relay');
   });
 }

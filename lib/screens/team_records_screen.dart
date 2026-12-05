@@ -486,15 +486,10 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   /// Coaches: change a relay's stroke or gender, for when the meet's
   /// results named it wrongly.
   Future<void> _fixRelay(RelayRecord r) async {
-    var stroke = r.stroke;
+    var stroke = relayStroke(r.stroke);
     var gender = r.gender;
-    const strokes = [
-      ('free', 'Free'),
-      ('medley', 'Medley'),
-      ('back', 'Back'),
-      ('breast', 'Breast'),
-      ('fly', 'Fly'),
-    ];
+    // Relays are only freestyle or medley.
+    const strokes = [('free', 'Freestyle'), ('medley', 'Medley')];
     const genders = [
       ('female', 'Female'),
       ('male', 'Male'),

@@ -798,7 +798,7 @@ class RelayRecord {
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
     id: row['relay_id'] as String? ?? '',
     course: row['course'] as String,
-    stroke: row['stroke'] as String,
+    stroke: relayStroke(row['stroke'] as String),
     distance: (row['distance'] as num).toInt(),
     legDistance: (row['leg_distance'] as num).toInt(),
     gender: row['gender'] as String,
@@ -843,7 +843,7 @@ class RelayRecord {
     return RelayRecord(
       id: row['id'] as String? ?? '',
       course: row['course'] as String,
-      stroke: row['stroke'] as String,
+      stroke: relayStroke(row['stroke'] as String),
       distance: (row['distance'] as num).toInt(),
       legDistance: (row['leg_distance'] as num).toInt(),
       gender: row['gender'] as String,
@@ -877,6 +877,11 @@ class RelayRecord {
   /// "4x50 Freestyle Relay", "4x100 Medley Relay".
   String get label => relayEventName(stroke, distance, legDistance);
 }
+
+/// Relays are only Freestyle or Medley. Some results PDFs call a medley
+/// relay "Backstroke Relay" or "Breaststroke Relay", so anything that
+/// isn't free counts as medley.
+String relayStroke(String stroke) => stroke == 'free' ? 'free' : 'medley';
 
 /// How a relay is named in the app: "4x50 Freestyle Relay",
 /// "4x100 Medley Relay". [legDistance] 0 means "not known", then the

@@ -263,7 +263,9 @@ void main() {
       final r = meet.relays.first;
       expect(r.gender, 'mixed');
       expect(r.ageGroup, '11 & Under');
-      expect(r.stroke, 'back');
+      // "Backstroke Relay" in the PDF is read as a medley relay.
+      expect(r.stroke, 'medley');
+      expect(r.label, '4x50 Medley Relay');
       expect(r.course, 'lcm');
       expect(r.legs, isEmpty);
     });

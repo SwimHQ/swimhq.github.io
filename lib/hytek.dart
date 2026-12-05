@@ -8,7 +8,7 @@
 /// side-by-side columns already put one after the other).
 library;
 
-import 'models.dart' show relayEventName;
+import 'models.dart' show relayEventName, relayStroke;
 
 /// One swim read from the results.
 class HytekSwim {
@@ -357,6 +357,9 @@ _Event? _readEvent(String number, String rest, void Function(String) skipped) {
     skipped(title);
     return null;
   }
+  // There are no back, breast or fly relays: a PDF that says
+  // "Backstroke Relay" means a medley relay.
+  if (relay && stroke != 'free') stroke = relayStroke(stroke);
   final before = body.substring(0, d.start).toLowerCase();
   String? gender;
   final genderRe = RegExp(
