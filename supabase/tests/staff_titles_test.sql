@@ -19,14 +19,21 @@ select set_config('request.jwt.claim.sub', tests.who('duhead')::text, false);
 set role authenticated;
 select tests.fails('only coach / secretary / both',
   format('select public.set_staff_title(%L, ''boss'')', current_setting('tests.sec_member')));
+select tests.fails('no more Both',
+  format('select public.set_staff_title(%L, ''both'')', current_setting('tests.sec_member')));
+select public.set_coach_secretary(current_setting('tests.sec_member')::uuid, false);
 select public.set_staff_title(current_setting('tests.sec_member')::uuid, 'secretary');
-select tests.eq('Secretary: dues on, not shown as coach',
+select tests.eq('Secretary label does not turn dues on',
+  (select count(*) from public.club_members where id = current_setting('tests.sec_member')::uuid
+     and not is_secretary and not shows_as_coach), 1);
+select public.set_coach_secretary(current_setting('tests.sec_member')::uuid, true);
+select tests.eq('dues switch on keeps the Secretary label',
   (select count(*) from public.club_members where id = current_setting('tests.sec_member')::uuid
      and is_secretary and not shows_as_coach), 1);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('dusec')::text, false);
 set role authenticated;
-select tests.eq('a Secretary can still manage dues',
+select tests.eq('dues switch on: can manage dues',
   (select count(*) from (select public.can_manage_dues(tests.v('duclub')) x) y where x), 1);
 select tests.eq('and still counts as a coach (same access)',
   (select count(*) from (select public.is_coach(tests.v('duclub')) x) y where x), 1);
@@ -34,11 +41,7 @@ reset role;
 select set_config('request.jwt.claim.sub', tests.who('duhead')::text, false);
 set role authenticated;
 select public.set_staff_title(current_setting('tests.sec_member')::uuid, 'coach');
-select tests.eq('Coach: no dues',
-  (select count(*) from public.club_members where id = current_setting('tests.sec_member')::uuid
-     and not is_secretary and shows_as_coach), 1);
-select public.set_coach_secretary(current_setting('tests.sec_member')::uuid, true);
-select tests.eq('old switch on = Both',
+select tests.eq('Assistant coach label keeps dues on',
   (select count(*) from public.club_members where id = current_setting('tests.sec_member')::uuid
      and is_secretary and shows_as_coach), 1);
 reset role;
