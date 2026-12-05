@@ -29,7 +29,10 @@
 alter table public.notifications drop constraint if exists notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check
   check (kind in ('results', 'event', 'session_cancelled', 'session_added',
-                  'session_restored', 'announcement', 'link_request', 'link_answer'));
+                  'session_restored', 'announcement', 'link_request', 'link_answer',
+                  -- Added later by the monthly dues update; listed here so
+                  -- running this file again doesn't turn dues reminders off.
+                  'dues'));
 
 -- ---------- 1. What an invite is for ----------------------------------
 

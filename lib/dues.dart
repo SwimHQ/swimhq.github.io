@@ -126,3 +126,10 @@ int _naturalCompare(String a, String b) {
   }
   return pa.length.compareTo(pb.length);
 }
+
+/// Reads an amount typed in pesos ("3,000", "₱ 2000.50"). Null when it
+/// isn't a number, or is below zero.
+num? parsePesos(String text) {
+  final n = num.tryParse(text.replaceAll(RegExp(r'[,\s₱]'), ''));
+  return n == null || n < 0 ? null : n;
+}

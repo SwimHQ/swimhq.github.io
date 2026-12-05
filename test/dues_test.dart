@@ -78,4 +78,12 @@ void main() {
       ['Developmental Group 2', 'Developmental Group 10', 'Juniors 2', noGroup],
     );
   });
+
+  test('typed amounts', () {
+    expect(parsePesos('3,000'), 3000);
+    expect(parsePesos('₱ 2000.50'), 2000.5);
+    expect(parsePesos('0'), 0);
+    expect(parsePesos('-5'), isNull);
+    expect(parsePesos('abc'), isNull);
+  });
 }
