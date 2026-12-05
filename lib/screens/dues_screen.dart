@@ -125,6 +125,13 @@ class _DuesScreenState extends State<DuesScreen> {
   bool _unpaidOnly = false;
   bool _bulkBusy = false;
 
+  /// Swimmers picked in "Choose swimmers" mode (ids), or null when not
+  /// choosing.
+  Set<String>? _selected;
+
+  /// The last data shown, for the bar at the bottom while choosing.
+  _DuesData? _last;
+
   String get _clubId => widget.club.clubId;
   Future<List<FeeType>?> _loadTypes() async {
     try {
@@ -211,6 +218,7 @@ class _DuesScreenState extends State<DuesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Monthly dues')),
+      bottomNavigationBar: _selected == null ? null : _selectionBar(context),
       body: FutureBuilder<_DuesData>(
         future: _data,
         builder: (context, snapshot) {
@@ -218,6 +226,7 @@ class _DuesScreenState extends State<DuesScreen> {
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _refresh);
           }
+          _last = data;
           final settings = data.settings;
           final rows = data.rows;
           final types = data.types;
@@ -380,33 +389,55 @@ class _DuesScreenState extends State<DuesScreen> {
               selected: _unpaidOnly,
               onSelected: (v) => setState(() => _unpaidOnly = v),
             ),
-            if (unpaidShown.isNotEmpty)
+            if (_selected != null) ...[
               FilledButton.tonalIcon(
-                onPressed: _bulkBusy
-                    ? null
-                    : () => _markMany(unpaidShown, true),
-                icon: const Icon(Icons.done_all),
-                label: Text('Mark all ${unpaidShown.length} shown as paid'),
-              )
-            else if (shown.any((r) => r.paid))
-              TextButton.icon(
-                onPressed: _bulkBusy
-                    ? null
-                    : () => _markMany([
-                        for (final r in shown)
-                          if (r.paid) r,
-                      ], false),
-                icon: const Icon(Icons.remove_done),
-                label: const Text('Untick all shown'),
+                onPressed: () => setState(
+                  () =>
+                      _selected = {..._selected!, for (final r in shown) r.id},
+                ),
+                icon: const Icon(Icons.select_all),
+                label: Text('Select all ${shown.length} shown'),
               ),
-            if (canSetFees && shown.isNotEmpty)
-              TextButton.icon(
-                onPressed: _bulkBusy
-                    ? null
-                    : () => _setFee(shown, types, s.fee),
-                icon: const Icon(Icons.sell_outlined),
-                label: Text('Set fee for all ${shown.length} shown'),
+              TextButton(
+                onPressed: () => setState(() => _selected = {}),
+                child: const Text('Clear'),
               ),
+            ] else ...[
+              OutlinedButton.icon(
+                onPressed: shown.isEmpty
+                    ? null
+                    : () => setState(() => _selected = {}),
+                icon: const Icon(Icons.checklist),
+                label: const Text('Choose swimmers'),
+              ),
+              if (unpaidShown.isNotEmpty)
+                FilledButton.tonalIcon(
+                  onPressed: _bulkBusy
+                      ? null
+                      : () => _markMany(unpaidShown, true),
+                  icon: const Icon(Icons.done_all),
+                  label: Text('Mark all ${unpaidShown.length} shown as paid'),
+                )
+              else if (shown.any((r) => r.paid))
+                TextButton.icon(
+                  onPressed: _bulkBusy
+                      ? null
+                      : () => _markMany([
+                          for (final r in shown)
+                            if (r.paid) r,
+                        ], false),
+                  icon: const Icon(Icons.remove_done),
+                  label: const Text('Untick all shown'),
+                ),
+              if (canSetFees && shown.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _bulkBusy
+                      ? null
+                      : () => _setFee(shown, types, s.fee),
+                  icon: const Icon(Icons.sell_outlined),
+                  label: Text('Set fee for all ${shown.length} shown'),
+                ),
+            ],
           ],
         ),
       ),
@@ -416,7 +447,7 @@ class _DuesScreenState extends State<DuesScreen> {
           '$paid of ${owing.length} paid'
           '${_group == allGroups ? '' : ' in $_group'}  ·  due '
           '${formatDayShort(dueDateIn(_month, s.dueDay))}. '
-          'Tick a swimmer when their family pays.',
+          '${_selected != null ? 'Tick the swimmers you want, then use the buttons at the bottom.' : 'Tick a swimmer when their family pays.'}',
           style: text.bodySmall,
         ),
       ),
@@ -432,8 +463,14 @@ class _DuesScreenState extends State<DuesScreen> {
         ),
       for (final r in shown)
         CheckboxListTile(
-          value: r.paid,
-          onChanged: _saving.contains(r.id) || _bulkBusy || r.free
+          value: _selected != null ? _selected!.contains(r.id) : r.paid,
+          onChanged: _selected != null
+              ? (v) => setState(
+                  () => v == true
+                      ? _selected!.add(r.id)
+                      : _selected!.remove(r.id),
+                )
+              : _saving.contains(r.id) || _bulkBusy || r.free
               ? null
               : (v) => _togglePaid(r, v == true),
           title: Text(r.name),
@@ -449,7 +486,7 @@ class _DuesScreenState extends State<DuesScreen> {
               if (!r.free && !r.paid) 'Not paid',
             ].join('  ·  '),
           ),
-          secondary: canSetFees
+          secondary: canSetFees && _selected == null
               ? IconButton(
                   tooltip: 'Change fee',
                   icon: const Icon(Icons.sell_outlined),
@@ -461,6 +498,63 @@ class _DuesScreenState extends State<DuesScreen> {
           controlAffinity: ListTileControlAffinity.leading,
         ),
     ];
+  }
+
+  /// The bar at the bottom while choosing swimmers: how many are picked,
+  /// and what to do with them.
+  Widget _selectionBar(BuildContext context) {
+    final data = _last;
+    final picked = [
+      if (data != null)
+        for (final r in data.rows)
+          if (_selected!.contains(r.id)) r,
+    ];
+    final s = data?.settings;
+    final types = data?.types;
+    final none = picked.isEmpty || _bulkBusy;
+    return BottomAppBar(
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${picked.length} selected',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          if (s != null && s.canEdit && types != null)
+            FilledButton.icon(
+              onPressed: none
+                  ? null
+                  : () async {
+                      await _setFee(picked, types, s.fee);
+                      if (mounted) setState(() => _selected = null);
+                    },
+              icon: const Icon(Icons.sell_outlined),
+              label: const Text('Set fee'),
+            ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: none
+                ? null
+                : () async {
+                    final owing = [
+                      for (final r in picked)
+                        if (!r.free && !r.paid) r,
+                    ];
+                    if (owing.isEmpty) return;
+                    await _markMany(owing, true);
+                    if (mounted) setState(() => _selected = null);
+                  },
+            child: const Text('Mark paid'),
+          ),
+          IconButton(
+            tooltip: 'Stop choosing',
+            onPressed: () => setState(() => _selected = null),
+            icon: const Icon(Icons.close),
+          ),
+        ],
+      ),
+    );
   }
 
   /// The named fees: what they cost and how many swimmers are on each.
@@ -632,6 +726,7 @@ class _DuesScreenState extends State<DuesScreen> {
         types: types,
         clubFee: clubFee,
         allowSpecial: true,
+        current: one ? rows.first : null,
       ),
     );
     if (choice == null || !mounted) return;
@@ -707,8 +802,12 @@ class _FeeDialog extends StatefulWidget {
     required this.types,
     required this.clubFee,
     required this.allowSpecial,
+    this.current,
   });
   final String title;
+
+  /// The one swimmer being changed, to start on their current fee.
+  final _Row? current;
   final List<FeeType> types;
   final num clubFee;
   final bool allowSpecial;
@@ -724,6 +823,27 @@ class _FeeDialogState extends State<_FeeDialog> {
   final _amount = TextEditingController();
   final _careOf = TextEditingController();
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final r = widget.current;
+    final name = r?.feeName;
+    if (r == null || name == null) return;
+    if (name == 'Free') {
+      _picked = 'free';
+    } else if (name.startsWith('Care of ')) {
+      _picked = 'careof';
+      _careOf.text = name.substring(8);
+    } else if (name == 'Special amount') {
+      _picked = 'special';
+      if (r.fee != null) _amount.text = _plainAmount(r.fee!);
+    } else {
+      for (final t in widget.types) {
+        if (t.name == name) _picked = t.id;
+      }
+    }
+  }
 
   @override
   void dispose() {
