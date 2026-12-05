@@ -524,6 +524,29 @@ Mixed 11&U 200 Back Relay
       expect(back.legs, isEmpty);
     });
 
+    test('a result line it can\'t read doesn\'t add swimmers above', () {
+      const odd = '''
+Relay Top Times
+Show Short Course Only
+Mixed 13&O 100 Medley Relay
+1    1:05.20 S          F      A Relay              SSC              3/1/2026    Spring Meet
+Ana Reyes (13)        Bea Santos (14)        Cara Lim (13)        Dina Uy (15)
+2    1:09.90 S          F      B Relay              SSC
+Eli Cruz (13)        Fred Go (14)        Gab Sy (13)        Hal Tan (15)
+Ian Ong (13)        Jon Li (14)        Kim Ko (13)        Leo Lu (15)
+''';
+      final meet = parseHytekResults(odd, today: DateTime(2026, 12, 5));
+      expect(meet.relays.length, 1);
+      expect(meet.relays.first.label, '4x25 Medley Relay');
+      expect(meet.relays.first.legs.length, 4);
+    });
+
+    test('odd leg counts fall back to 4 legs', () {
+      expect(relayEventName('medley', 100, 8), '4x25 Medley Relay');
+      expect(relayEventName('free', 300, 50), '6x50 Freestyle Relay');
+      expect(relayEventName('free', 200, 0), '4x50 Freestyle Relay');
+    });
+
     test('age categories come from the age tag', () {
       expect(relayAgeCategory('12&U'), '12U');
       expect(relayAgeCategory('10&U'), '12U');
