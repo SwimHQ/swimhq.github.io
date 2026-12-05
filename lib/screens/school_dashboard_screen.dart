@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
+import '../dues.dart';
 import '../export/export.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -50,6 +51,54 @@ class ClubStats {
   final int pbSwims;
   final int pbSwimmers;
   final double? avgDropPct;
+}
+
+/// One club's dues this month on the school dashboard.
+class ClubDues {
+  ClubDues({
+    required this.clubId,
+    required this.clubName,
+    required this.hasDues,
+    required this.owing,
+    required this.paid,
+    required this.free,
+    required this.expected,
+    required this.collected,
+  });
+
+  factory ClubDues.fromRow(Map<String, dynamic> r) => ClubDues(
+    clubId: r['club_id'] as String,
+    clubName: r['club_name'] as String? ?? '',
+    hasDues: r['has_dues'] == true,
+    owing: (r['owing'] as num?)?.toInt() ?? 0,
+    paid: (r['paid'] as num?)?.toInt() ?? 0,
+    free: (r['free'] as num?)?.toInt() ?? 0,
+    expected: (r['expected'] as num?) ?? 0,
+    collected: (r['collected'] as num?) ?? 0,
+  );
+
+  /// The clubs added together, as a "Total" row.
+  factory ClubDues.total(List<ClubDues> clubs) => ClubDues(
+    clubId: '',
+    clubName: 'Total',
+    hasDues: true,
+    owing: clubs.fold(0, (a, c) => a + c.owing),
+    paid: clubs.fold(0, (a, c) => a + c.paid),
+    free: clubs.fold(0, (a, c) => a + c.free),
+    expected: clubs.fold<num>(0, (a, c) => a + c.expected),
+    collected: clubs.fold<num>(0, (a, c) => a + c.collected),
+  );
+
+  final String clubId;
+  final String clubName;
+  final bool hasDues;
+  final int owing;
+  final int paid;
+  final int free;
+  final num expected;
+  final num collected;
+
+  int? get percent => owing == 0 ? null : (paid * 100 / owing).round();
 }
 
 /// All the picked clubs added together. Attendance % and the average drop
@@ -172,6 +221,27 @@ class SchoolDashboardScreen extends StatefulWidget {
 class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
   DashboardRange _range = DashboardRange.last30;
   late Future<List<ClubStats>> _stats = _load();
+  late Future<List<ClubDues>?> _dues = _loadDues();
+
+  /// This month's dues per club, or null before the dues SQL update.
+  Future<List<ClubDues>?> _loadDues() async {
+    try {
+      final rows = await db.rpc(
+        'school_dues_summary',
+        params: {
+          'p_school_id': widget.schoolId,
+          'p_month': _iso(firstOfMonth(DateTime.now())),
+        },
+      );
+      return [
+        for (final r in rows as List)
+          ClubDues.fromRow(Map<String, dynamic>.from(r)),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
   Set<String>? _picked; // null = all clubs
   List<ClubStats> _shown = const [];
 
@@ -213,7 +283,10 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
     return [for (final r in rows as List) ClubStats.fromRow(r)];
   }
 
-  void _reload() => setState(() => _stats = _load());
+  void _reload() => setState(() {
+    _stats = _load();
+    _dues = _loadDues();
+  });
 
   String _pct(double? v) => v == null ? '–' : '${v.toStringAsFixed(1)}%';
 
@@ -306,6 +379,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
                 else
                   _compare(context, shown),
                 const SizedBox(height: 12),
+                _duesSection(context, picked),
+                const SizedBox(height: 12),
                 Text(
                   'Attendance: Present and Competition count as 1, Late, '
                   'Early-Up and DNF as half; Excused is left out. A PB swim '
@@ -317,6 +392,82 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
           );
         },
       ),
+    );
+  }
+
+  /// "Dues this month": paid / owing and pesos for each picked club
+  /// that tracks dues, with a total when there is more than one.
+  Widget _duesSection(BuildContext context, Set<String> picked) {
+    return FutureBuilder<List<ClubDues>?>(
+      future: _dues,
+      builder: (context, snapshot) {
+        final all = snapshot.data;
+        if (all == null) return const SizedBox.shrink();
+        final clubs = [
+          for (final c in all)
+            if (c.hasDues && picked.contains(c.clubId)) c,
+        ];
+        final text = Theme.of(context).textTheme;
+        final total = ClubDues.total(clubs);
+        DataRow line(ClubDues c, {bool bold = false}) {
+          Text t(String v) => Text(
+            v,
+            style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null,
+          );
+          return DataRow(
+            cells: [
+              DataCell(t(c.clubName)),
+              DataCell(t('${c.paid} of ${c.owing}')),
+              DataCell(t(c.percent == null ? '–' : '${c.percent}%')),
+              DataCell(t('${c.free}')),
+              DataCell(t(formatPeso(c.collected))),
+              DataCell(t(formatPeso(c.expected))),
+            ],
+          );
+        }
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    'Payment summary  ·  ${monthAndYear(DateTime.now())}',
+                    style: text.titleMedium,
+                  ),
+                ),
+                if (clubs.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Text('None of these clubs tracks monthly dues yet.'),
+                  )
+                else
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      columnSpacing: 20,
+                      columns: const [
+                        DataColumn(label: Text('Club')),
+                        DataColumn(label: Text('Paid')),
+                        DataColumn(label: Text('%'), numeric: true),
+                        DataColumn(label: Text('Free'), numeric: true),
+                        DataColumn(label: Text('Collected'), numeric: true),
+                        DataColumn(label: Text('Expected'), numeric: true),
+                      ],
+                      rows: [
+                        for (final c in clubs) line(c),
+                        if (clubs.length > 1) line(total, bold: true),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

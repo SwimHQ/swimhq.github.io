@@ -97,12 +97,12 @@ set role authenticated;
 select public.set_swimmer_dues_fee(array[tests.v('ana')], null, 0);
 select tests.eq('special amount shows in the list',
   (select count(*) from public.dues_list(tests.v('duclub'), '2027-04-01')
-    where first_name = 'Ana' and monthly_fee = 0 and fee_name = 'Special amount'), 1);
+    where first_name = 'Ana' and monthly_fee = 0 and fee_name = 'Free'), 1);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('dupar')::text, false);
 set role authenticated;
-select tests.eq('nothing on the card for a child who pays 0',
-  (select count(*) from public.child_dues_status(tests.v('ana'))), 0);
+select tests.eq('the card shows a child who pays 0 as free',
+  (select count(*) from public.child_dues_status(tests.v('ana')) where monthly_fee = 0), 1);
 reset role;
 select tests.eq('April: only Ben''s parent is reminded (Ana pays 0, so no swimmer reminder)',
   public.send_dues_reminders('2027-04-03'), 1);

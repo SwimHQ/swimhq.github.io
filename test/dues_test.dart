@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/dues.dart';
+import 'package:swimbase/widgets/dues_summary_card.dart';
 
 void main() {
   test('pesos are written with commas, and cents only when needed', () {
@@ -85,5 +86,37 @@ void main() {
     expect(parsePesos('0'), 0);
     expect(parsePesos('-5'), isNull);
     expect(parsePesos('abc'), isNull);
+  });
+
+  test('free and care-of children', () {
+    ChildDues dues(String? careOf) => ChildDues.fromRow({
+      'month': '2026-12-01',
+      'due_date': '2026-12-05',
+      'monthly_fee': 0,
+      'paid': false,
+      'care_of': careOf,
+    });
+    expect(dues(null).line(DateTime(2026, 12, 9)), 'Free');
+    expect(
+      dues('Xavier School').line(DateTime(2026, 12, 9)),
+      'Care of Xavier School',
+    );
+    expect(dues(null).overdue(DateTime(2026, 12, 9)), isFalse);
+  });
+
+  test('payment summary numbers', () {
+    final d = DuesSummary.fromRow({
+      'month': '2026-12-01',
+      'due_date': '2026-12-05',
+      'started': true,
+      'owing': 105,
+      'paid': 42,
+      'free': 3,
+      'expected': null,
+      'collected': null,
+    });
+    expect(d.unpaid, 63);
+    expect(d.percent, 40);
+    expect(d.expected, isNull);
   });
 }
