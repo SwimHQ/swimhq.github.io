@@ -312,7 +312,8 @@ class _Preview extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           'For PDF, pick "Save as PDF" as the printer in the window that '
-          'opens.',
+          'opens. On a phone the report opens in a new tab: tap its '
+          '"Save as PDF" button there.',
           style: text.bodySmall,
         ),
         const SizedBox(height: 16),
