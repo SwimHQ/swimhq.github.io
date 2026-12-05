@@ -34,6 +34,7 @@ class _Coach {
     this.email,
     this.groups, {
     this.isSecretary = false,
+    this.showsAsCoach = true,
   });
   final String memberId;
   final String userId;
@@ -46,8 +47,26 @@ class _Coach {
 
   /// Can see the Dues list and tick who has paid.
   final bool isSecretary;
+
+  /// False = shown as "Secretary" only (same access as an assistant).
+  final bool showsAsCoach;
   bool get isHead => role == 'head_coach';
+
+  /// 'coach', 'secretary' or 'both'.
+  String get title => !isSecretary
+      ? 'coach'
+      : showsAsCoach
+      ? 'both'
+      : 'secretary';
 }
+
+/// What an assistant's card says: "Assistant coach", "Secretary" or
+/// "Assistant coach · Secretary".
+String staffTitleLabel(String title) => switch (title) {
+  'secretary' => 'Secretary',
+  'both' => 'Assistant coach · Secretary',
+  _ => 'Assistant coach',
+};
 
 class _ClubInfo {
   _ClubInfo(
@@ -108,6 +127,9 @@ class _ClubTabState extends State<ClubTab> {
   late Future<_ClubInfo> _info = _load();
 
   String get _clubId => widget.club.clubId;
+
+  /// True once the Coach / Secretary / Both SQL update has been run.
+  bool _titlesReady = false;
   bool get _isHead => widget.club.isHeadCoach;
 
   Future<_ClubInfo> _load() async {
@@ -137,14 +159,31 @@ class _ClubTabState extends State<ClubTab> {
     // Secretary switches and the Dues button. Read on their own, so the
     // tab still opens before the monthly dues SQL update is run.
     var secretaries = <String>{};
+    var secretaryOnly = <String>{};
     var canDues = false;
     try {
-      final rows = await db
-          .from('club_members')
-          .select('id, is_secretary')
-          .eq('club_id', _clubId)
-          .eq('is_secretary', true);
+      List rows;
+      try {
+        rows = await db
+            .from('club_members')
+            .select('id, is_secretary, shows_as_coach')
+            .eq('club_id', _clubId)
+            .eq('is_secretary', true);
+        _titlesReady = true;
+      } catch (_) {
+        // Coach / Secretary / Both SQL update not run yet.
+        rows = await db
+            .from('club_members')
+            .select('id, is_secretary')
+            .eq('club_id', _clubId)
+            .eq('is_secretary', true);
+        _titlesReady = false;
+      }
       secretaries = {for (final r in rows) r['id'] as String};
+      secretaryOnly = {
+        for (final r in rows)
+          if (r['shows_as_coach'] == false) r['id'] as String,
+      };
       canDues =
           await db.rpc('can_manage_dues', params: {'p_club_id': _clubId}) ==
           true;
@@ -183,6 +222,7 @@ class _ClubTabState extends State<ClubTab> {
               byId[m['user_id']]?['email'] as String? ?? '',
               groupsOf[m['user_id']] ?? const [],
               isSecretary: secretaries.contains(m['id']),
+              showsAsCoach: !secretaryOnly.contains(m['id']),
             ),
         ]..sort(
           (a, b) => a.isHead != b.isHead
@@ -406,6 +446,22 @@ class _ClubTabState extends State<ClubTab> {
         },
       ),
       done: 'Saved. ${c.name} sees the change next time they open the club.',
+    );
+    if (ok) _refresh();
+  }
+
+  Future<void> _setTitle(_Coach c, String title) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_staff_title',
+        params: {'p_member_id': c.memberId, 'p_title': title},
+      ),
+      done: switch (title) {
+        'secretary' => '${c.name} is now shown as Secretary and can do dues.',
+        'both' => '${c.name} is now Coach and Secretary and can do dues.',
+        _ => '${c.name} is now shown as Coach (no dues).',
+      },
     );
     if (ok) _refresh();
   }
@@ -652,11 +708,7 @@ class _ClubTabState extends State<ClubTab> {
             title: Text(c.name),
             subtitle: Text(
               [
-                c.isHead
-                    ? 'Head coach'
-                    : c.isSecretary
-                    ? 'Assistant coach · Secretary'
-                    : 'Assistant coach',
+                c.isHead ? 'Head coach' : staffTitleLabel(c.title),
                 if (c.email.isNotEmpty) c.email,
                 if (c.groups.isNotEmpty) 'Groups: ${c.groups.join(', ')}',
               ].join('\n'),
@@ -687,13 +739,46 @@ class _ClubTabState extends State<ClubTab> {
                   ? (v) => _setPermissions(c, createGroups: v)
                   : null,
             ),
-            SwitchListTile(
-              dense: true,
-              title: const Text('Secretary'),
-              subtitle: const Text('Can see monthly dues and tick who paid'),
-              value: c.isSecretary,
-              onChanged: _isHead ? (v) => _setSecretary(c, v) : null,
-            ),
+            if (_titlesReady)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Shown as'),
+                    const SizedBox(height: 6),
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'coach', label: Text('Coach')),
+                        ButtonSegment(
+                          value: 'secretary',
+                          label: Text('Secretary'),
+                        ),
+                        ButtonSegment(value: 'both', label: Text('Both')),
+                      ],
+                      selected: {c.title},
+                      onSelectionChanged: _isHead
+                          ? (v) => _setTitle(c, v.first)
+                          : null,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Secretary and Both can see monthly dues and tick who '
+                      'paid. Everyone here can still do what an assistant '
+                      'coach can.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              )
+            else
+              SwitchListTile(
+                dense: true,
+                title: const Text('Secretary'),
+                subtitle: const Text('Can see monthly dues and tick who paid'),
+                value: c.isSecretary,
+                onChanged: _isHead ? (v) => _setSecretary(c, v) : null,
+              ),
           ],
         ],
       ),
