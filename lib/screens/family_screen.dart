@@ -16,10 +16,10 @@ import 'swimmer_form.dart';
 
 /// What a swimmer or parent sees when they open their club.
 ///
-/// A swimmer sees their own page straight away ([SwimmerDetails]).
-/// A parent sees one short card per child (next training, attendance and
-/// next meet) and taps a card to open that child's full page, where the
-/// best times are.
+/// A swimmer sees their own page straight away ([SwimmerDetails]), with
+/// their name at the top. A parent sees their child's full page straight
+/// away too: name and details, attendance, events and best times. With
+/// more than one child, each child gets a tab with their first name.
 class FamilyScreen extends StatefulWidget {
   const FamilyScreen({super.key, required this.club});
   final Membership club;
@@ -83,86 +83,87 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.club.clubName),
-        actions: const [NotificationBell(), ClubLogoBadge()],
-      ),
-      body: FutureBuilder<List<Swimmer>>(
-        future: _swimmers,
-        builder: (context, snapshot) {
-          final swimmers = snapshot.data;
-          if (swimmers == null) {
-            return LoadState(error: snapshot.error, onRetry: _refresh);
-          }
-          if (swimmers.isEmpty) {
-            return const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('No swimmer is linked to your account yet.'),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: _isSwimmer
-                ? SwimmerDetails(
-                    key: ValueKey('me-$_version'),
-                    swimmer: swimmers.first,
-                    club: widget.club,
-                    ownPage: true,
-                  )
-                : ListView(
-                    padding: const EdgeInsets.only(top: 8, bottom: 24),
-                    children: [
-                      for (final s in swimmers)
-                        ChildCard(
-                          key: ValueKey('card-${s.id}-$_version'),
-                          swimmer: s,
-                          onTap: () => Navigator.of(context)
-                              .push(
-                                MaterialPageRoute(
-                                  builder: (_) => ChildProfileScreen(
-                                    club: widget.club,
-                                    swimmer: s,
-                                  ),
-                                ),
-                              )
-                              .then((_) {
-                                if (mounted) _refresh();
-                              }),
-                        ),
-                      const SizedBox(height: 20),
-                      ClubBoards(
-                        key: ValueKey('boards-$_version'),
-                        club: widget.club,
-                        showRankings: false,
-                      ),
-                    ],
-                  ),
+    return FutureBuilder<List<Swimmer>>(
+      future: _swimmers,
+      builder: (context, snapshot) {
+        final swimmers = snapshot.data;
+        Widget body;
+        PreferredSizeWidget? tabs;
+        if (swimmers == null) {
+          body = LoadState(error: snapshot.error, onRetry: _refresh);
+        } else if (swimmers.isEmpty) {
+          body = const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('No swimmer is linked to your account yet.'),
           );
-        },
-      ),
+        } else if (_isSwimmer) {
+          body = RefreshIndicator(
+            onRefresh: () async => _refresh(),
+            child: SwimmerDetails(
+              key: ValueKey('me-$_version'),
+              swimmer: swimmers.first,
+              club: widget.club,
+              ownPage: true,
+            ),
+          );
+        } else if (swimmers.length == 1) {
+          body = ChildPage(
+            key: ValueKey('child-${swimmers.first.id}-$_version'),
+            club: widget.club,
+            swimmer: swimmers.first,
+          );
+        } else {
+          tabs = TabBar(
+            isScrollable: true,
+            tabs: [for (final s in swimmers) Tab(text: s.firstName)],
+          );
+          body = TabBarView(
+            children: [
+              for (final s in swimmers)
+                ChildPage(
+                  key: ValueKey('child-${s.id}-$_version'),
+                  club: widget.club,
+                  swimmer: s,
+                ),
+            ],
+          );
+        }
+        final page = Scaffold(
+          appBar: AppBar(
+            title: Text(widget.club.clubName),
+            actions: const [NotificationBell(), ClubLogoBadge()],
+            bottom: tabs,
+          ),
+          body: body,
+        );
+        return tabs == null
+            ? page
+            : DefaultTabController(length: swimmers!.length, child: page);
+      },
     );
   }
 }
 
-/// A parent's view of one child: everything about them, including their
-/// best times. Opened by tapping the child's card on the home screen.
-class ChildProfileScreen extends StatefulWidget {
-  const ChildProfileScreen({
-    super.key,
-    required this.club,
-    required this.swimmer,
-  });
+/// A parent's view of one child: name and details at the top (with an
+/// Edit button), then everything about them, including their best times.
+/// The Hall of Fame and Leaderboards cards are at the bottom.
+class ChildPage extends StatefulWidget {
+  const ChildPage({super.key, required this.club, required this.swimmer});
   final Membership club;
   final Swimmer swimmer;
 
   @override
-  State<ChildProfileScreen> createState() => _ChildProfileScreenState();
+  State<ChildPage> createState() => _ChildPageState();
 }
 
-class _ChildProfileScreenState extends State<ChildProfileScreen> {
+class _ChildPageState extends State<ChildPage>
+    with AutomaticKeepAliveClientMixin {
   int _version = 0;
   late Swimmer _swimmer = widget.swimmer;
+
+  // Keeps each child's tab loaded when switching between children.
+  @override
+  bool get wantKeepAlive => true;
 
   /// Parents can fix their child's name and birthday (not gender). The
   /// change is logged so the coaches can see it.
@@ -202,231 +203,52 @@ class _ChildProfileScreenState extends State<ChildProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final swimmer = _swimmer;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(swimmer.fullName),
-        actions: [
-          if (widget.club.role == 'parent' && swimmer.active)
-            TextButton.icon(
-              onPressed: _edit,
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Edit details'),
-            ),
-          const ClubLogoBadge(),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: () async => setState(() => _version++),
-        child: SwimmerDetails(
-          key: ValueKey('child-$_version'),
-          swimmer: swimmer,
-          club: widget.club,
-          ownPage: false,
-        ),
+    return RefreshIndicator(
+      onRefresh: () async => setState(() => _version++),
+      child: SwimmerDetails(
+        key: ValueKey('child-$_version'),
+        swimmer: swimmer,
+        club: widget.club,
+        ownPage: false,
+        headerAction: widget.club.role == 'parent' && swimmer.active
+            ? TextButton.icon(
+                onPressed: _edit,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit details'),
+              )
+            : null,
+        footer: ClubBoards(club: widget.club, showRankings: false),
       ),
     );
   }
 }
 
-/// What the child's card loads: the next session, this season's marks and
-/// the next meet.
-class _CardData {
-  _CardData(this.next, this.attendance, this.meet);
-  final ScheduleEntry? next;
-  final AttendanceSummary attendance;
-  final ClubEvent? meet;
-}
-
-/// One child on a parent's home screen: name, next training, attendance
-/// this season ("84%  ·  5 / 6 training days attended") and the next meet.
-class ChildCard extends StatefulWidget {
-  const ChildCard({super.key, required this.swimmer, required this.onTap});
+/// The swimmer's name and details at the top of their page.
+class _NameHeader extends StatelessWidget {
+  const _NameHeader({required this.swimmer, this.action});
   final Swimmer swimmer;
-  final VoidCallback onTap;
-
-  @override
-  State<ChildCard> createState() => _ChildCardState();
-}
-
-class _ChildCardState extends State<ChildCard> {
-  late Future<_CardData>? _data = widget.swimmer.active ? _load() : null;
-
-  Future<_CardData> _load() async {
-    final id = widget.swimmer.id;
-    final today = dateOnly();
-    final results = await Future.wait([
-      db.rpc(
-        'swimmer_schedule',
-        params: {
-          'p_swimmer_id': id,
-          'p_from': dbDate(today),
-          'p_to': dbDate(today.add(const Duration(days: 13))),
-        },
-      ),
-      db.rpc(
-        'swimmer_attendance',
-        params: {
-          'p_swimmer_id': id,
-          'p_from': dbDate(DateTime(today.year, 1, 1)),
-          'p_to': dbDate(today),
-        },
-      ),
-      db.rpc(
-        'swimmer_events',
-        params: {
-          'p_swimmer_id': id,
-          'p_from': dbDate(today),
-          'p_to': dbDate(today.add(const Duration(days: 183))),
-        },
-      ),
-    ]);
-    final schedule =
-        [for (final r in results[0] as List) ScheduleEntry.fromRow(r)]..sort(
-          byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start),
-        );
-    final marks = [
-      for (final r in results[1] as List) AttendanceRecord.fromRow(r),
-    ];
-    final meets =
-        ([for (final r in results[2] as List) ClubEvent.fromRow(r)]..sort(
-              byDayThenStart(
-                (e) => e.startDate.millisecondsSinceEpoch,
-                (e) => e.start,
-              ),
-            ))
-            .where((e) => e.kind == 'meet');
-    return _CardData(
-      nextSession(schedule),
-      AttendanceSummary(marks.map((m) => m.status)),
-      meets.isEmpty ? null : meets.first,
-    );
-  }
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.swimmer.fullName,
-                      style: text.titleLarge,
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-              const SizedBox(height: 4),
-              if (_data == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 4, right: 8),
-                  child: Text(
-                    'Has left the club. Tap to see their best times.',
-                  ),
-                )
-              else
-                FutureBuilder<_CardData>(
-                  future: _data,
-                  builder: (context, snapshot) {
-                    final d = snapshot.data;
-                    if (d == null) {
-                      return LoadState(
-                        error: snapshot.error,
-                        onRetry: () => setState(() => _data = _load()),
-                      );
-                    }
-                    return _details(context, d);
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _details(BuildContext context, _CardData d) {
-    final next = d.next;
-    final meet = d.meet;
-    final a = d.attendance;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _InfoRow(
-          icon: Icons.pool,
-          label: 'Next training',
-          value: next == null
-              ? 'None in the next 2 weeks'
-              : [
-                  formatDayShort(next.date),
-                  timeRange(next.start!, next.end!),
-                  if (next.label != null) next.label!,
-                ].join('  ·  '),
-        ),
-        _InfoRow(
-          icon: Icons.fact_check_outlined,
-          label: 'Attendance this season',
-          value: a.percent == null
-              ? 'No attendance taken yet'
-              : '${a.percent}%  ·  ${attendedLine(a)}',
-        ),
-        _InfoRow(
-          icon: Icons.emoji_events_outlined,
-          label: 'Upcoming meet',
-          value: meet == null
-              ? 'No meet coming up'
-              : [
-                  meet.title,
-                  eventWhen(meet),
-                  if (meet.venue != null) meet.venue!,
-                ].join('  ·  '),
-        ),
-      ],
-    );
-  }
-}
-
-/// A small icon, a grey label and the value under it.
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 10, right: 8),
+      padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: theme.colorScheme.primary),
-          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: theme.textTheme.labelMedium),
-                Text(value, style: theme.textTheme.bodyMedium),
+                Text(swimmer.fullName, style: text.headlineSmall),
+                const SizedBox(height: 2),
+                Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
               ],
             ),
           ),
+          ?action,
         ],
       ),
     );
@@ -437,17 +259,25 @@ class _InfoRow extends StatelessWidget {
 /// next training, recent attendance, upcoming events (with the club's
 /// birthdays next to them) and personal bests. A swimmer sees this as
 /// their home page ([ownPage]), with the Hall of Fame, Team Rankings and
-/// Leaderboards cards; a parent sees it after tapping a child.
+/// Leaderboards cards; a parent sees it for each child ([ChildPage]).
 class SwimmerDetails extends StatelessWidget {
   const SwimmerDetails({
     super.key,
     required this.swimmer,
     required this.club,
     required this.ownPage,
+    this.headerAction,
+    this.footer,
   });
   final Swimmer swimmer;
   final Membership club;
   final bool ownPage;
+
+  /// Shown next to the name at the top, like a parent's Edit button.
+  final Widget? headerAction;
+
+  /// Shown at the very bottom, like the parent's Hall of Fame cards.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -457,6 +287,7 @@ class SwimmerDetails extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        _NameHeader(swimmer: chosen, action: headerAction),
         if (!chosen.active) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -509,6 +340,7 @@ class SwimmerDetails extends StatelessWidget {
           // cards on their home page. Parents see them on their home
           // screen, under the children's cards.
           if (ownPage) ...[const Divider(height: 32), ClubBoards(club: club)],
+          if (footer != null) ...[const Divider(height: 32), footer!],
         ],
       ],
     );

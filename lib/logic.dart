@@ -15,6 +15,13 @@ int ageOn(DateTime birth, [DateTime? on]) {
   return age;
 }
 
+/// "Age 14  ·  Born 8 Dec 2011  ·  Male", under a swimmer's name.
+String swimmerDetailsLine(Swimmer s, [DateTime? today]) => [
+  'Age ${ageOn(s.birthDate, today)}',
+  'Born ${formatDate(s.birthDate)}',
+  s.gender == 'male' ? 'Male' : 'Female',
+].join('  ·  ');
+
 const _months = [
   'Jan',
   'Feb',
