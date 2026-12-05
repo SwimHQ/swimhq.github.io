@@ -18,6 +18,11 @@ import 'school_screen.dart';
 
 /// A simple first home screen: shows your clubs and lets you register a
 /// club or enter an invite code. The real dashboards come in later phases.
+/// The line under a club's name on the home list: "Juan Cruz  ·  Parent",
+/// or just the role when there is no name (coaches).
+String clubRowSubtitle(String role, String? name) =>
+    name == null || name.trim().isEmpty ? role : '${name.trim()}  ·  $role';
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -141,7 +146,51 @@ class _HomeScreenState extends State<HomeScreen> {
         if (r['clubs']?['id'] != null) r['clubs']['id'] as String,
     };
     ClubLogos.setHomeClub(clubIds.length == 1 ? clubIds.first : null);
-    return List<Map<String, dynamic>>.from(rows);
+    final clubs = List<Map<String, dynamic>>.from(rows);
+    await _addNames(clubs);
+    return clubs;
+  }
+
+  /// Puts a name on the parent and swimmer rows: the parent's own name,
+  /// or the swimmer's name in that club. Coach rows keep just the role.
+  Future<void> _addNames(List<Map<String, dynamic>> rows) async {
+    final me = _db.auth.currentUser!.id;
+    final hasParent = rows.any((r) => r['role'] == 'parent');
+    final hasSwimmer = rows.any((r) => r['role'] == 'swimmer');
+    if (!hasParent && !hasSwimmer) return;
+    try {
+      String? myName;
+      if (hasParent) {
+        final p = await _db
+            .from('profiles')
+            .select('full_name')
+            .eq('id', me)
+            .maybeSingle();
+        myName = (p?['full_name'] as String?)?.trim();
+      }
+      final swimmerNames = <String, String>{};
+      if (hasSwimmer) {
+        final swimmers = await _db
+            .from('swimmers')
+            .select('club_id, first_name, last_name')
+            .eq('user_id', me);
+        for (final s in swimmers) {
+          swimmerNames[s['club_id'] as String] =
+              '${s['first_name'] ?? ''} ${s['last_name'] ?? ''}'.trim();
+        }
+      }
+      for (final r in rows) {
+        final clubId = r['clubs']?['id'] as String?;
+        final name = r['role'] == 'parent'
+            ? myName
+            : r['role'] == 'swimmer'
+            ? swimmerNames[clubId]
+            : null;
+        if (name != null && name.isNotEmpty) r['person_name'] = name;
+      }
+    } catch (_) {
+      // Names are a nice extra: the list still works without them.
+    }
   }
 
   late Future<List<Map<String, dynamic>>> _schools = _loadSchools();
@@ -592,7 +641,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           title: Text(row['clubs']?['name'] ?? ''),
                           subtitle: Text(
-                            _roleNames[row['role']] ?? row['role'] ?? '',
+                            clubRowSubtitle(
+                              _roleNames[row['role']] ?? row['role'] ?? '',
+                              row['person_name'] as String?,
+                            ),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
