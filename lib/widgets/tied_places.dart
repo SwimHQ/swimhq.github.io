@@ -13,6 +13,7 @@ class PlaceEntry {
     this.endDate,
     this.detail = '',
     this.onTap,
+    this.icon = Icons.edit_outlined,
   });
   final int place;
   final int timeCs;
@@ -26,6 +27,9 @@ class PlaceEntry {
   /// An extra line above the meet, e.g. the relay swimmers.
   final String detail;
   final VoidCallback? onTap;
+
+  /// Shown next to a tappable entry: a pencil, or a bin for delete.
+  final IconData icon;
 
   String get meetLine =>
       '(${tidyMeetName(meet)} - ${formatDateRange(date, endDate)})';
@@ -91,7 +95,7 @@ class TiedPlaceTile extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: body),
-            const Icon(Icons.edit_outlined, size: 18),
+            Icon(e.icon, size: 18),
           ],
         ),
       );
