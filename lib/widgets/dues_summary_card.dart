@@ -176,7 +176,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                       ? theme.colorScheme.error
                       : null,
                 ),
-                if (d.free > 0) line('Free or care of', '${d.free}'),
+                if (d.free > 0) line('Free, care of or on hold', '${d.free}'),
                 if (money) ...[
                   line('Collected', formatPeso(d.collected ?? 0)),
                   line('Expected this month', formatPeso(d.expected ?? 0)),

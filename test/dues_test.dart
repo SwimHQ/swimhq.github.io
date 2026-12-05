@@ -119,4 +119,16 @@ void main() {
     expect(d.percent, 40);
     expect(d.expected, isNull);
   });
+
+  test('on hold', () {
+    final d = ChildDues.fromRow({
+      'month': '2027-01-01',
+      'due_date': '2027-01-05',
+      'monthly_fee': 0,
+      'paid': false,
+      'hold_until': '2027-03-01',
+    });
+    expect(d.line(DateTime(2027, 1, 9)), 'On hold until March 2027');
+    expect(d.overdue(DateTime(2027, 1, 9)), isFalse);
+  });
 }

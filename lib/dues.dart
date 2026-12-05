@@ -72,6 +72,7 @@ class ChildDues {
     required this.fee,
     required this.paid,
     this.careOf,
+    this.holdUntil,
   });
 
   factory ChildDues.fromRow(Map<String, dynamic> r) => ChildDues(
@@ -80,6 +81,9 @@ class ChildDues {
     fee: (r['monthly_fee'] as num?) ?? 0,
     paid: r['paid'] == true,
     careOf: r['care_of'] as String?,
+    holdUntil: r['hold_until'] == null
+        ? null
+        : DateTime.parse(r['hold_until'] as String),
   );
 
   final DateTime month;
@@ -90,6 +94,9 @@ class ChildDues {
   /// Who covers this child's dues, if someone else does.
   final String? careOf;
 
+  /// On hold (pays nothing) up to and including this month.
+  final DateTime? holdUntil;
+
   /// Pays nothing (free, or care of someone).
   bool get free => fee <= 0;
 
@@ -99,6 +106,7 @@ class ChildDues {
   /// "Paid for December", "₱3,000 due Sat 5 Dec",
   /// "₱3,000 overdue (was due Sat 5 Dec)", "Free" or "Care of Xavier".
   String line(DateTime today) {
+    if (holdUntil != null) return 'On hold until ${monthAndYear(holdUntil!)}';
     if (free) return careOf == null ? 'Free' : 'Care of $careOf';
     if (paid) return 'Paid for ${monthName(month)}';
     final due = formatDayShort(dueDate);

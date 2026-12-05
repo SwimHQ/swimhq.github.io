@@ -106,12 +106,15 @@ class _DuesData {
 /// What the "Fee" dialog picked: the club fee, a named fee, or a special
 /// amount.
 class _FeeChoice {
-  const _FeeChoice({this.typeId, this.custom, this.careOf});
+  const _FeeChoice({this.typeId, this.custom, this.careOf, this.holdUntil});
   final String? typeId;
   final num? custom;
 
   /// Someone else covers them ("Care of ___").
   final String? careOf;
+
+  /// On hold up to and including this month.
+  final DateTime? holdUntil;
 }
 
 class _DuesScreenState extends State<DuesScreen> {
@@ -727,13 +730,23 @@ class _DuesScreenState extends State<DuesScreen> {
         clubFee: clubFee,
         allowSpecial: true,
         current: one ? rows.first : null,
+        fromMonth: _month,
       ),
     );
     if (choice == null || !mounted) return;
     setState(() => _bulkBusy = true);
     final ok = await runAction(
       context,
-      () => choice.careOf != null
+      () => choice.holdUntil != null
+          ? db.rpc(
+              'set_dues_hold',
+              params: {
+                'p_swimmer_ids': [for (final r in rows) r.id],
+                'p_from_month': dbDate(_month),
+                'p_until_month': dbDate(choice.holdUntil!),
+              },
+            )
+          : choice.careOf != null
           ? db.rpc(
               'set_swimmer_dues_care_of',
               params: {
@@ -803,8 +816,12 @@ class _FeeDialog extends StatefulWidget {
     required this.clubFee,
     required this.allowSpecial,
     this.current,
+    required this.fromMonth,
   });
   final String title;
+
+  /// The month showing on the Dues list: a hold starts here.
+  final DateTime fromMonth;
 
   /// The one swimmer being changed, to start on their current fee.
   final _Row? current;
@@ -823,6 +840,7 @@ class _FeeDialogState extends State<_FeeDialog> {
   final _amount = TextEditingController();
   final _careOf = TextEditingController();
   String? _error;
+  late DateTime _holdUntil = widget.fromMonth;
 
   @override
   void initState() {
@@ -830,7 +848,9 @@ class _FeeDialogState extends State<_FeeDialog> {
     final r = widget.current;
     final name = r?.feeName;
     if (r == null || name == null) return;
-    if (name == 'Free') {
+    if (name.startsWith('On hold')) {
+      _picked = 'hold';
+    } else if (name == 'Free') {
       _picked = 'free';
     } else if (name.startsWith('Care of ')) {
       _picked = 'careof';
@@ -853,7 +873,9 @@ class _FeeDialogState extends State<_FeeDialog> {
   }
 
   void _done() {
-    if (_picked == 'free') {
+    if (_picked == 'hold') {
+      Navigator.pop(context, _FeeChoice(holdUntil: _holdUntil));
+    } else if (_picked == 'free') {
       Navigator.pop(context, const _FeeChoice(custom: 0));
     } else if (_picked == 'careof') {
       final who = _careOf.text.trim();
@@ -907,6 +929,34 @@ class _FeeDialogState extends State<_FeeDialog> {
                   title: Text('Free'),
                   subtitle: Text('No dues and no reminders.'),
                 ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'hold',
+                  title: const Text('On hold'),
+                  subtitle: Text(
+                    'Pays nothing from ${monthAndYear(widget.fromMonth)} '
+                    'until the month you pick, then goes back to their fee.',
+                  ),
+                ),
+                if (_picked == 'hold')
+                  DropdownButtonFormField<DateTime>(
+                    initialValue: _holdUntil,
+                    decoration: const InputDecoration(
+                      labelText: 'On hold until (this month included)',
+                    ),
+                    items: [
+                      for (var i = 0; i < 24; i++)
+                        DropdownMenuItem(
+                          value: addMonths(widget.fromMonth, i),
+                          child: Text(
+                            monthAndYear(addMonths(widget.fromMonth, i)),
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _holdUntil = v);
+                    },
+                  ),
                 const RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'careof',
