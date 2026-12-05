@@ -752,15 +752,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
-                    (widget.meet.swims.isEmpty
-                            ? 'This is a Relay Top Times report: the club\'s '
-                                  'best relays, each saved with its own meet '
-                                  'and date'
-                            : 'This is a Top Times report: each swimmer\'s '
-                                  'best times, each saved with its own meet '
-                                  'and date') +
-                            '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
-                            'Times already in the app are not saved twice.',
+                    '${widget.meet.swims.isEmpty ? 'This is a Relay Top Times report: the club\'s best relays' : 'This is a Top Times report: each swimmer\'s best times'}, '
+                    'each saved with its own meet and date'
+                    '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
+                    'Times already in the app are not saved twice.',
                   ),
                 ),
               if (!_topTimes)
