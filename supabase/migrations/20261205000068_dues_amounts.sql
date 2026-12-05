@@ -351,7 +351,8 @@ $$;
 
 -- A parent's view of one child, with that child's own amount. Nothing
 -- when the child doesn't pay dues (special amount 0).
-create or replace function public.child_dues_status(p_swimmer_id uuid)
+drop function if exists public.child_dues_status(uuid);
+create function public.child_dues_status(p_swimmer_id uuid)
 returns table (month date, due_date date, monthly_fee numeric, paid boolean)
 language plpgsql stable security definer set search_path = public as $$
 declare

@@ -71,6 +71,7 @@ class ChildDues {
     required this.dueDate,
     required this.fee,
     required this.paid,
+    this.careOf,
   });
 
   factory ChildDues.fromRow(Map<String, dynamic> r) => ChildDues(
@@ -78,6 +79,7 @@ class ChildDues {
     dueDate: DateTime.parse(r['due_date'] as String),
     fee: (r['monthly_fee'] as num?) ?? 0,
     paid: r['paid'] == true,
+    careOf: r['care_of'] as String?,
   );
 
   final DateTime month;
@@ -85,11 +87,19 @@ class ChildDues {
   final num fee;
   final bool paid;
 
-  bool overdue(DateTime today) => !paid && dateOnly(today).isAfter(dueDate);
+  /// Who covers this child's dues, if someone else does.
+  final String? careOf;
 
-  /// "Paid for December", "₱3,000 due Sat 5 Dec" or
-  /// "₱3,000 overdue (was due Sat 5 Dec)".
+  /// Pays nothing (free, or care of someone).
+  bool get free => fee <= 0;
+
+  bool overdue(DateTime today) =>
+      !paid && !free && dateOnly(today).isAfter(dueDate);
+
+  /// "Paid for December", "₱3,000 due Sat 5 Dec",
+  /// "₱3,000 overdue (was due Sat 5 Dec)", "Free" or "Care of Xavier".
   String line(DateTime today) {
+    if (free) return careOf == null ? 'Free' : 'Care of $careOf';
     if (paid) return 'Paid for ${monthName(month)}';
     final due = formatDayShort(dueDate);
     return overdue(today)

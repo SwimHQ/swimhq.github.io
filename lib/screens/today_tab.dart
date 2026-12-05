@@ -4,6 +4,7 @@ import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_dashboard.dart';
+import '../widgets/dues_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import 'attendance_screen.dart';
@@ -152,6 +153,7 @@ class TodayTab extends StatefulWidget {
 class _TodayTabState extends State<TodayTab> {
   late Future<List<SessionOverview>> _sessions = _load();
   int _refreshCount = 0;
+  final _attendanceKey = GlobalKey();
 
   Future<List<SessionOverview>> _load() {
     final today = dateOnly();
@@ -261,10 +263,18 @@ class _TodayTabState extends State<TodayTab> {
                 ),
               ),
               const Divider(height: 32),
-              // 6. Attendance summary
-              AttendanceDashboard(
+              // 6. Attendance summary, with the payment summary next to
+              // it on wide screens (under it on phones).
+              DuesSummaryCard(
                 club: widget.club,
                 refreshCount: _refreshCount,
+                besides: AttendanceDashboard(
+                  // Keeps its place (week / month picked) when the payment
+                  // summary appears next to it.
+                  key: _attendanceKey,
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
               ),
             ],
           ),

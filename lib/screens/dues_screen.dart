@@ -106,9 +106,12 @@ class _DuesData {
 /// What the "Fee" dialog picked: the club fee, a named fee, or a special
 /// amount.
 class _FeeChoice {
-  const _FeeChoice({this.typeId, this.custom});
+  const _FeeChoice({this.typeId, this.custom, this.careOf});
   final String? typeId;
   final num? custom;
+
+  /// Someone else covers them ("Care of ___").
+  final String? careOf;
 }
 
 class _DuesScreenState extends State<DuesScreen> {
@@ -439,7 +442,7 @@ class _DuesScreenState extends State<DuesScreen> {
               if (r.group != null && _group == allGroups) r.group!,
               if (r.fee != null)
                 r.free
-                    ? 'No dues'
+                    ? (r.feeName ?? 'Free')
                     : '${r.feeName ?? 'Club fee'} ${formatPeso(r.fee!)}',
               if (!r.free && r.paid)
                 'Paid${r.markedBy == null ? '' : ' (ticked by ${r.markedBy})'}',
@@ -635,14 +638,22 @@ class _DuesScreenState extends State<DuesScreen> {
     setState(() => _bulkBusy = true);
     final ok = await runAction(
       context,
-      () => db.rpc(
-        'set_swimmer_dues_fee',
-        params: {
-          'p_swimmer_ids': [for (final r in rows) r.id],
-          'p_fee_type_id': choice.typeId,
-          'p_custom_fee': choice.custom,
-        },
-      ),
+      () => choice.careOf != null
+          ? db.rpc(
+              'set_swimmer_dues_care_of',
+              params: {
+                'p_swimmer_ids': [for (final r in rows) r.id],
+                'p_care_of': choice.careOf,
+              },
+            )
+          : db.rpc(
+              'set_swimmer_dues_fee',
+              params: {
+                'p_swimmer_ids': [for (final r in rows) r.id],
+                'p_fee_type_id': choice.typeId,
+                'p_custom_fee': choice.custom,
+              },
+            ),
       done: one ? 'Fee changed.' : 'Fee changed for ${rows.length} swimmers.',
     );
     if (!mounted) return;
@@ -707,22 +718,34 @@ class _FeeDialog extends StatefulWidget {
 }
 
 class _FeeDialogState extends State<_FeeDialog> {
-  // '' = club fee, 'special' = special amount, else a named fee's id.
+  // '' = club fee, 'free', 'careof', 'special' = special amount, else a
+  // named fee's id.
   String _picked = '';
   final _amount = TextEditingController();
+  final _careOf = TextEditingController();
   String? _error;
 
   @override
   void dispose() {
     _amount.dispose();
+    _careOf.dispose();
     super.dispose();
   }
 
   void _done() {
-    if (_picked == 'special') {
+    if (_picked == 'free') {
+      Navigator.pop(context, const _FeeChoice(custom: 0));
+    } else if (_picked == 'careof') {
+      final who = _careOf.text.trim();
+      if (who.isEmpty) {
+        setState(() => _error = 'Type who covers them.');
+        return;
+      }
+      Navigator.pop(context, _FeeChoice(careOf: who));
+    } else if (_picked == 'special') {
       final n = parsePesos(_amount.text);
       if (n == null) {
-        setState(() => _error = 'Type an amount, like 3000 (0 = no dues).');
+        setState(() => _error = 'Type an amount, like 3000.');
         return;
       }
       Navigator.pop(context, _FeeChoice(custom: n));
@@ -760,9 +783,34 @@ class _FeeDialogState extends State<_FeeDialog> {
               if (widget.allowSpecial) ...[
                 const RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
+                  value: 'free',
+                  title: Text('Free'),
+                  subtitle: Text('No dues and no reminders.'),
+                ),
+                const RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'careof',
+                  title: Text('Care of ...'),
+                  subtitle: Text(
+                    'Someone else covers them (a sponsor, the school). '
+                    'The family pays nothing.',
+                  ),
+                ),
+                if (_picked == 'careof')
+                  TextField(
+                    controller: _careOf,
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      labelText: 'Care of',
+                      hintText: 'e.g. Xavier School',
+                      errorText: _error,
+                    ),
+                  ),
+                const RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
                   value: 'special',
                   title: Text('Special amount'),
-                  subtitle: Text('A discount or scholarship. 0 = no dues.'),
+                  subtitle: Text('A discount or scholarship.'),
                 ),
                 if (_picked == 'special')
                   TextField(

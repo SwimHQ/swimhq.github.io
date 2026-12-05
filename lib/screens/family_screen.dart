@@ -273,7 +273,7 @@ class _DuesLineState extends State<_DuesLine> {
           child: Row(
             children: [
               Icon(
-                dues.paid
+                dues.paid || dues.free
                     ? Icons.check_circle_outline
                     : Icons.payments_outlined,
                 size: 20,

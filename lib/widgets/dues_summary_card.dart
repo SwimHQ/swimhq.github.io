@@ -1,0 +1,214 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../dues.dart';
+import '../logic.dart';
+import '../models.dart';
+import '../screens/dues_screen.dart';
+import 'common.dart';
+
+/// This month's dues in numbers, from the database's dues_summary.
+class DuesSummary {
+  DuesSummary({
+    required this.month,
+    required this.dueDate,
+    required this.started,
+    required this.owing,
+    required this.paid,
+    required this.free,
+    this.expected,
+    this.collected,
+  });
+
+  factory DuesSummary.fromRow(Map<String, dynamic> r) => DuesSummary(
+    month: DateTime.parse(r['month'] as String),
+    dueDate: DateTime.parse(r['due_date'] as String),
+    started: r['started'] == true,
+    owing: (r['owing'] as num?)?.toInt() ?? 0,
+    paid: (r['paid'] as num?)?.toInt() ?? 0,
+    free: (r['free'] as num?)?.toInt() ?? 0,
+    expected: r['expected'] as num?,
+    collected: r['collected'] as num?,
+  );
+
+  final DateTime month;
+  final DateTime dueDate;
+
+  /// False before the month dues start.
+  final bool started;
+
+  /// Swimmers who pay something this month.
+  final int owing;
+  final int paid;
+
+  /// Free or "care of": they pay nothing.
+  final int free;
+
+  /// Pesos: only for the head coach and secretaries (null for others).
+  final num? expected;
+  final num? collected;
+
+  int get unpaid => owing - paid;
+
+  /// 0 to 100, or null when nobody pays.
+  int? get percent => owing == 0 ? null : (paid * 100 / owing).round();
+}
+
+/// "Payment summary" on the Team Dashboard: how many families have paid
+/// this month, shown next to [besides] (the attendance summary) on wide
+/// screens and under it on phones. When the club doesn't track dues (or
+/// the dues SQL update hasn't been run) only [besides] shows, full width.
+class DuesSummaryCard extends StatefulWidget {
+  const DuesSummaryCard({
+    super.key,
+    required this.club,
+    required this.besides,
+    this.refreshCount = 0,
+  });
+  final Membership club;
+  final Widget besides;
+  final int refreshCount;
+
+  @override
+  State<DuesSummaryCard> createState() => _DuesSummaryCardState();
+}
+
+class _DuesSummaryCardState extends State<DuesSummaryCard> {
+  late Future<DuesSummary?> _data = _load();
+
+  Future<DuesSummary?> _load() async {
+    try {
+      final rows = await db.rpc(
+        'dues_summary',
+        params: {
+          'p_club_id': widget.club.clubId,
+          'p_month': dbDate(firstOfMonth(DateTime.now())),
+        },
+      );
+      final list = rows as List;
+      return list.isEmpty
+          ? null
+          : DuesSummary.fromRow(Map<String, dynamic>.from(list.first));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void didUpdateWidget(DuesSummaryCard old) {
+    super.didUpdateWidget(old);
+    if (old.refreshCount != widget.refreshCount) _data = _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<DuesSummary?>(
+      future: _data,
+      builder: (context, snapshot) {
+        final d = snapshot.data;
+        if (d == null) return widget.besides;
+        return SideBySide(left: widget.besides, right: _card(context, d));
+      },
+    );
+  }
+
+  Widget _card(BuildContext context, DuesSummary d) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+    final money = d.expected != null;
+    Widget line(String label, String value, {Color? colour}) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(child: Text(label)),
+          Text(value, style: text.titleSmall?.copyWith(color: colour)),
+        ],
+      ),
+    );
+    final overdue = d.started && dateOnly().isAfter(d.dueDate);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        // Head coach and secretaries can open the Dues list from here.
+        onTap: money
+            ? () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DuesScreen(club: widget.club),
+                ),
+              )
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Payment summary', style: text.titleMedium),
+                  ),
+                  if (money) const Icon(Icons.chevron_right),
+                ],
+              ),
+              Text(
+                '${monthAndYear(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
+                style: text.bodySmall,
+              ),
+              if (!d.started)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('Dues haven\'t started yet this month.'),
+                )
+              else ...[
+                const SizedBox(height: 12),
+                Text('${d.paid} of ${d.owing} paid', style: text.headlineSmall),
+                const SizedBox(height: 6),
+                LinearProgressIndicator(
+                  value: d.owing == 0 ? 0 : d.paid / d.owing,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                const SizedBox(height: 4),
+                line(
+                  overdue ? 'Not paid (overdue)' : 'Not paid yet',
+                  '${d.unpaid}',
+                  colour: overdue && d.unpaid > 0
+                      ? theme.colorScheme.error
+                      : null,
+                ),
+                if (d.free > 0) line('Free or care of', '${d.free}'),
+                if (money) ...[
+                  line('Collected', formatPeso(d.collected ?? 0)),
+                  line('Expected this month', formatPeso(d.expected ?? 0)),
+                ],
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Puts [left] and [right] side by side on wide screens (tablet,
+/// computer) and one under the other on phones.
+class SideBySide extends StatelessWidget {
+  const SideBySide({super.key, required this.left, required this.right});
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 760
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: left),
+                Expanded(child: right),
+              ],
+            )
+          : Column(children: [left, right]),
+    );
+  }
+}
