@@ -912,12 +912,23 @@ String relayAgeCategory(String? ageGroup) {
 /// isn't free counts as medley.
 String relayStroke(String stroke) => stroke == 'free' ? 'free' : 'medley';
 
+/// A relay's legs and leg distance: (4, 50) for 4x50. A leg is 25, 50,
+/// 100 or 200 m, with 4 to 8 legs; anything else (a misread like 12 legs
+/// of 8 m) falls back to 4 legs.
+(int, int) relayLegs(int distance, int legDistance) {
+  const legLengths = [25, 50, 100, 200];
+  if (legLengths.contains(legDistance) && distance % legDistance == 0) {
+    final legs = distance ~/ legDistance;
+    if (legs >= 4 && legs <= 8) return (legs, legDistance);
+  }
+  return (4, distance ~/ 4);
+}
+
 /// How a relay is named in the app: "4x50 Freestyle Relay",
 /// "4x100 Medley Relay". [legDistance] 0 means "not known", then the
 /// relay is taken to have 4 legs.
 String relayEventName(String stroke, int distance, int legDistance) {
-  final leg = legDistance > 0 ? legDistance : distance ~/ 4;
-  final legs = leg > 0 ? distance ~/ leg : 4;
+  final (legs, leg) = relayLegs(distance, legDistance);
   final name = switch (stroke) {
     'free' => 'Freestyle',
     'medley' => 'Medley',

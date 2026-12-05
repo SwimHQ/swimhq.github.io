@@ -8,7 +8,7 @@
 /// side-by-side columns already put one after the other).
 library;
 
-import 'models.dart' show relayEventName, relayStroke;
+import 'models.dart' show relayEventName, relayLegs, relayStroke;
 
 /// One swim read from the results.
 class HytekSwim {
@@ -1090,6 +1090,7 @@ HytekMeet parseRelayTopTimes(String text) {
   var distance = 0;
   final legs = <List<HytekLeg>>[];
   final pending = <HytekRelay>[];
+  var reading = false; // the lines below belong to the last relay
 
   for (final line in lines) {
     if (reportCourse == null) {
@@ -1116,6 +1117,7 @@ HytekMeet parseRelayTopTimes(String text) {
       stroke = relayStroke(
         e.group(4)!.toLowerCase().startsWith('free') ? 'free' : 'medley',
       );
+      reading = false;
       continue;
     }
     if (title == null) continue;
@@ -1138,6 +1140,7 @@ HytekMeet parseRelayTopTimes(String text) {
       final team = m.group(5)!.trim();
       final swimmers = <HytekLeg>[];
       legs.add(swimmers);
+      reading = true;
       pending.add(
         HytekRelay(
           team: team.isEmpty ? 'No team' : team,
@@ -1157,8 +1160,17 @@ HytekMeet parseRelayTopTimes(String text) {
       );
       continue;
     }
+    // A result line this reader can't follow: its swimmers must not be
+    // added to the relay above.
+    if (RegExp(r'^(?:\*?\d+\s+)?[xX*]?(?:\d{1,2}:)?\d{1,2}\.\d{2}\b').hasMatch(line) ||
+        RegExp(r'^(?:\*?\d+\s+)?(?:DQ|NS|DNF|NT|SCR)\b', caseSensitive: false)
+            .hasMatch(line)) {
+      skipped.add('$title (a line that could not be read)');
+      reading = false;
+      continue;
+    }
     // The swimmers of the last relay, a few to a line.
-    if (pending.isEmpty) continue;
+    if (pending.isEmpty || !reading) continue;
     final swimmers = legs.last;
     for (final l in _rtLegRe.allMatches(line)) {
       final split = _splitFullName(l.group(1)!.trim());
@@ -1172,7 +1184,13 @@ HytekMeet parseRelayTopTimes(String text) {
   for (var i = 0; i < pending.length; i++) {
     final r = pending[i];
     // Usually 4 swimmers; a few relays have more (6 x 50 = 300 Free).
-    final count = r.legs.length > 4 ? r.legs.length : 4;
+    // A leg is 25, 50, 100 or 200 m: other counts are a misread, then
+    // it is 4 legs and the swimmers aren't kept.
+    final (count, leg) = relayLegs(
+      r.distance,
+      r.legs.length > 4 ? r.distance ~/ r.legs.length : r.distance ~/ 4,
+    );
+    final swimmers = r.legs.length <= count ? r.legs : const <HytekLeg>[];
     relays.add(
       HytekRelay(
         team: r.team,
@@ -1182,10 +1200,10 @@ HytekMeet parseRelayTopTimes(String text) {
         course: r.course,
         stroke: r.stroke,
         distance: r.distance,
-        legDistance: r.distance ~/ count,
+        legDistance: leg,
         timeCs: r.timeCs,
         eventTitle: r.eventTitle,
-        legs: r.legs,
+        legs: swimmers,
         meetName: r.meetName,
         date: r.date,
       ),
