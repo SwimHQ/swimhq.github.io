@@ -694,22 +694,57 @@ class _ClubTabState extends State<ClubTab> {
   }
 
   Widget _coachCard(_Coach c) {
+    final canEdit = _isHead && !c.isHead;
+    final role = c.isHead ? 'Head coach' : staffTitleLabel(c.title);
+    final primary = Theme.of(context).colorScheme.primary;
+    final details = [
+      if (c.email.isNotEmpty) c.email,
+      if (c.groups.isNotEmpty) 'Groups: ${c.groups.join(', ')}',
+    ];
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
             leading: Icon(c.isHead ? Icons.star : Icons.sports),
             title: Text(c.name),
-            subtitle: Text(
-              [
-                c.isHead ? 'Head coach' : staffTitleLabel(c.title),
-                if (c.email.isNotEmpty) c.email,
-                if (c.groups.isNotEmpty) 'Groups: ${c.groups.join(', ')}',
-              ].join('\n'),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The head coach picks the role right under the name;
+                // everyone else just sees it.
+                if (canEdit && _titlesReady)
+                  PopupMenuButton<String>(
+                    tooltip: 'Change role',
+                    initialValue: c.title,
+                    onSelected: (v) {
+                      if (v != c.title) _setTitle(c, v);
+                    },
+                    itemBuilder: (_) => [
+                      for (final t in const ['coach', 'secretary'])
+                        PopupMenuItem(
+                          value: t,
+                          child: Text(staffTitleLabel(t)),
+                        ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(role, style: TextStyle(color: primary)),
+                          Icon(Icons.arrow_drop_down, color: primary, size: 20),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  Text(role),
+                if (details.isNotEmpty) Text(details.join('\n')),
+              ],
             ),
-            isThreeLine: true,
-            trailing: _isHead && !c.isHead
+            trailing: canEdit
                 ? IconButton(
                     tooltip: 'Remove coach',
                     icon: const Icon(Icons.person_remove_outlined),
@@ -717,56 +752,26 @@ class _ClubTabState extends State<ClubTab> {
                   )
                 : null,
           ),
-          if (!c.isHead) ...[
+          // Only the head coach sees the switches.
+          if (canEdit) ...[
             SwitchListTile(
               dense: true,
               title: const Text('Can move swimmers'),
               value: c.canMoveSwimmers,
-              onChanged: _isHead
-                  ? (v) => _setPermissions(c, moveSwimmers: v)
-                  : null,
+              onChanged: (v) => _setPermissions(c, moveSwimmers: v),
             ),
             SwitchListTile(
               dense: true,
               title: const Text('Can create and edit groups'),
               value: c.canCreateGroups,
-              onChanged: _isHead
-                  ? (v) => _setPermissions(c, createGroups: v)
-                  : null,
+              onChanged: (v) => _setPermissions(c, createGroups: v),
             ),
-            if (_titlesReady)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Role'),
-                    const SizedBox(height: 6),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(
-                          value: 'coach',
-                          label: Text('Assistant coach'),
-                        ),
-                        ButtonSegment(
-                          value: 'secretary',
-                          label: Text('Secretary'),
-                        ),
-                      ],
-                      selected: {c.title},
-                      onSelectionChanged: _isHead
-                          ? (v) => _setTitle(c, v.first)
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
             SwitchListTile(
               dense: true,
               title: const Text('Can see monthly dues'),
               subtitle: const Text('See the dues list and tick who paid'),
               value: c.isSecretary,
-              onChanged: _isHead ? (v) => _setSecretary(c, v) : null,
+              onChanged: (v) => _setSecretary(c, v),
             ),
           ],
         ],
