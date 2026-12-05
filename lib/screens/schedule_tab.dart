@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../month_copy.dart';
 import '../widgets/common.dart';
 import 'schedule_forms.dart';
 
@@ -339,6 +340,187 @@ class _ScheduleTabState extends State<ScheduleTab> {
     }, 'Copied ${from.name}\'s weekly schedule.');
   }
 
+  /// Copies last month's one-off sessions and single-day changes onto the
+  /// same days of this or next month. The weekly sessions repeat by
+  /// themselves, so they are not copied.
+  Future<void> _copyMonth() async {
+    final today = dateOnly();
+    final thisMonth = DateTime(today.year, today.month);
+    final nextMonth = addMonths(thisMonth, 1);
+    final target = await showDialog<DateTime>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Copy from previous month'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Your weekly sessions already repeat every week. This copies '
+              'the extra one-off sessions and single-day changes (time, '
+              'name, pool, notes) onto the same days of the new month, '
+              'e.g. the 2nd Tuesday to the 2nd Tuesday.',
+            ),
+          ),
+          for (final m in [thisMonth, nextMonth])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, m),
+              child: Text(
+                '${monthLabel(addMonths(m, -1))}  →  ${monthLabel(m)}'
+                '${m == thisMonth ? ' (from today on)' : ''}',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    final source = addMonths(target, -1);
+    final targetEnd = addMonths(target, 1).subtract(const Duration(days: 1));
+    final from = target.isBefore(today) ? today : target;
+    List<MonthCopyItem>? items;
+    final loaded = await runAction(context, () async {
+      final groupId = widget.group.id;
+      final rows = await Future.wait<dynamic>([
+        db
+            .from('sessions')
+            .select()
+            .eq('group_id', groupId)
+            .gte('session_date', dbDate(source))
+            .lt('session_date', dbDate(target)),
+        db
+            .from('sessions')
+            .select()
+            .eq('group_id', groupId)
+            .gte('session_date', dbDate(from))
+            .lte('session_date', dbDate(targetEnd)),
+        db.from('weekly_sessions').select().eq('group_id', groupId),
+        db
+            .from('rest_days')
+            .select()
+            .eq('club_id', widget.club.clubId)
+            .or('group_id.is.null,group_id.eq.$groupId')
+            .gte('end_date', dbDate(from))
+            .lte('start_date', dbDate(targetEnd)),
+      ]);
+      items = planMonthCopy(
+        targetMonth: target,
+        today: today,
+        source: [for (final r in rows[0]) TrainingSession.fromRow(r)],
+        target: [for (final r in rows[1]) TrainingSession.fromRow(r)],
+        weekly: [for (final r in rows[2]) WeeklySession.fromRow(r)],
+        restDays: [for (final r in rows[3]) RestDay.fromRow(r)],
+      );
+    });
+    if (!loaded || !mounted || items == null) return;
+    final todo = items!;
+    if (todo.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 8),
+          content: Text(
+            'Nothing to copy. ${monthLabel(source)} had no one-off sessions '
+            'or single-day changes that ${monthLabel(target)} doesn\'t '
+            'already have.',
+          ),
+        ),
+      );
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Copy into ${monthLabel(target)}?'),
+        content: SizedBox(
+          width: 480,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final i in todo)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(i.isNew ? Icons.add : Icons.edit_outlined),
+                  title: Text(monthCopyLine(i)),
+                  subtitle: Text('Like ${formatDayShort(i.from.date)}'),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Copy ${todo.length}'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    await _applyMonthCopy(todo, target);
+  }
+
+  Future<void> _applyMonthCopy(
+    List<MonthCopyItem> todo,
+    DateTime target,
+  ) async {
+    final ok = await runAction(context, () async {
+      for (final i in todo) {
+        final s = i.from;
+        if (i.isNew) {
+          await db.rpc(
+            'add_one_off_session',
+            params: {
+              'p_group_ids': [widget.group.id],
+              'p_date': dbDate(i.date),
+              'p_start_time': dbTime(s.start),
+              'p_end_time': dbTime(s.end),
+              'p_label': s.label,
+              'p_venue': s.venue,
+            },
+          );
+          if (s.notes == null) continue;
+          // One-offs are added without notes; add them to the new day.
+          final made = await db
+              .from('sessions')
+              .select('id')
+              .eq('group_id', widget.group.id)
+              .eq('session_date', dbDate(i.date))
+              .eq('start_time', dbTime(s.start))
+              .isFilter('weekly_session_id', null)
+              .order('created_at', ascending: false)
+              .limit(1);
+          if (made.isEmpty) continue;
+          await db.rpc(
+            'edit_session',
+            params: {
+              'p_session_id': made.first['id'],
+              'p_start_time': dbTime(s.start),
+              'p_end_time': dbTime(s.end),
+              'p_label': s.label,
+              'p_venue': s.venue,
+              'p_notes': s.notes,
+            },
+          );
+        } else {
+          await db.rpc(
+            'edit_session',
+            params: {
+              'p_session_id': i.targetId,
+              'p_start_time': dbTime(s.start),
+              'p_end_time': dbTime(s.end),
+              'p_label': s.label,
+              'p_venue': s.venue,
+              'p_notes': s.notes,
+            },
+          );
+        }
+      }
+    }, done: 'Copied ${todo.length} into ${monthLabel(target)}.');
+    if (ok && mounted) _refresh();
+  }
+
   /// Moves the start of this group's weekly schedule back in time, so
   /// past sessions exist and attendance can be logged for them.
   Future<void> _startEarlier() async {
@@ -608,6 +790,11 @@ class _ScheduleTabState extends State<ScheduleTab> {
                           icon: const Icon(Icons.copy),
                           label: const Text('Copy from a group'),
                         ),
+                      OutlinedButton.icon(
+                        onPressed: _copyMonth,
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Copy from previous month'),
+                      ),
                       if (data.weekly.isNotEmpty)
                         OutlinedButton.icon(
                           onPressed: _startEarlier,
