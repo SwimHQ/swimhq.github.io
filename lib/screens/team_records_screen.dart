@@ -35,9 +35,13 @@ class TeamRecordsScreen extends StatefulWidget {
 }
 
 class _Records {
-  _Records(this.individual, this.relays, [this.ages]);
+  _Records(this.individual, this.relays, [this.ages, this.categoryRelays]);
   final List<TeamRecord> individual;
   final List<RelayRecord> relays;
+
+  /// Club view: the top 3 relays in each age category (12 & Under,
+  /// 13 & Over). Null until the relay categories SQL step has been run.
+  final List<RelayRecord>? categoryRelays;
 
   /// School view only: the ages with records, for the Age picker (the
   /// school's records come one course and age at a time).
@@ -63,6 +67,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   late bool _relays = widget.relays;
   String _gender = 'female';
   int? _age; // null = all-time
+  String? _relayCategory; // '12U' or '13O'; null = all relays
   String _course = 'lcm'; // phones only; wide screens show both
 
   Future<_Records> _load() async {
@@ -98,9 +103,25 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
               ),
             ],
     );
+    List<RelayRecord>? categoryRelays;
+    if (school == null) {
+      try {
+        categoryRelays = [
+          for (final r in await rpcAllRows(
+            'team_relay_category_records',
+            params: {'p_club_id': widget.club.clubId},
+          ))
+            RelayRecord.fromRow(r),
+        ];
+      } on PostgrestException {
+        // The relay categories SQL step hasn't been run yet: no picker.
+      }
+    }
     return _Records(
       [for (final r in results[0]) TeamRecord.fromRow(r)],
       [for (final r in results[1]) RelayRecord.fromRow(r)],
+      null,
+      categoryRelays,
     );
   }
 
@@ -231,7 +252,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    _filters(ages, events, wide: wide),
+                    _filters(
+                      ages,
+                      events,
+                      wide: wide,
+                      categories: data.categoryRelays != null,
+                    ),
                     if (_wholeSchool)
                       ..._schoolTables(data, wide)
                     else if (wide)
@@ -380,7 +406,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     ];
   }
 
-  Widget _filters(List<int> ages, List<String> events, {required bool wide}) {
+  Widget _filters(
+    List<int> ages,
+    List<String> events, {
+    required bool wide,
+    bool categories = false,
+  }) {
     final genders = [
       ('female', 'Female'),
       ('male', 'Male'),
@@ -458,6 +489,20 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 for (final e in events) DropdownMenuEntry(value: e, label: e),
               ],
               onSelected: (v) => setState(() => _event = v ?? _event),
+            ),
+          if (_relays && categories && !_wholeSchool)
+            DropdownMenu<String?>(
+              key: ValueKey('category-$_relayCategory'),
+              width: 160,
+              requestFocusOnTap: false,
+              label: const Text('Age'),
+              initialSelection: _relayCategory,
+              dropdownMenuEntries: [
+                const DropdownMenuEntry(value: null, label: 'All-time'),
+                for (final (value, label) in relayCategories)
+                  DropdownMenuEntry(value: value, label: label),
+              ],
+              onSelected: (v) => setState(() => _relayCategory = v),
             ),
           if (!_relays)
             DropdownMenu<int?>(
@@ -651,8 +696,11 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     );
 
     if (_relays) {
+      final category = _wholeSchool ? null : _relayCategory;
       final groups = relaysByEvent(
-        data.relays,
+        category == null || data.categoryRelays == null
+            ? data.relays
+            : data.categoryRelays!.where((r) => r.category == category),
         course: course,
         gender: gender,
       ).where((g) => g.$1 == _event).toList();

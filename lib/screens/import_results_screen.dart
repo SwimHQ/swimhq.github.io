@@ -469,7 +469,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final chosen = _people.where((p) => p.swimmerId != null).toList();
     final relays = _relays.where((r) => r.include).toList();
     if (_topTimes) {
-      if (chosen.isEmpty) problem = 'There are no swimmers to save times for.';
+      if (chosen.isEmpty && relays.isEmpty) {
+        problem = 'There are no swimmers to save times for.';
+      }
     } else if (_meetName.text.trim().isEmpty) {
       problem = 'Type the meet name.';
     } else if (_date == null) {
@@ -505,12 +507,15 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     if (_topTimes) {
       from = null;
       to = null;
-      for (final p in chosen) {
-        for (final s in p.swims) {
-          final d = s.date!;
-          if (from == null || d.isBefore(from)) from = d;
-          if (to == null || d.isAfter(to)) to = d;
-        }
+      final dates = [
+        for (final p in chosen)
+          for (final s in p.swims) s.date!,
+        for (final r in relays)
+          if (r.relay.date != null) r.relay.date!,
+      ];
+      for (final d in dates) {
+        if (from == null || d.isBefore(from)) from = d;
+        if (to == null || d.isAfter(to)) to = d;
       }
       if (to == from) to = null;
     }
@@ -534,6 +539,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           'age_group': r.relay.ageGroup,
           'relay_letter': r.relay.letter,
           'time_cs': r.relay.timeCs,
+          // A Relay Top Times report: each relay's own meet and date.
+          if (r.relay.meetName != null) 'meet_name': r.relay.meetName,
+          if (r.relay.date != null) 'swim_date': dbDate(r.relay.date!),
           'legs': [
             for (var leg = 1; leg <= r.legCount; leg++)
               if (_printedLeg(r, leg) != null ||
@@ -744,7 +752,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
-                    'This is a Top Times report: each swimmer\'s best times, '
+                    '${widget.meet.swims.isEmpty ? 'This is a Relay Top Times report: the club\'s best relays' : 'This is a Top Times report: each swimmer\'s best times'}, '
                     'each saved with its own meet and date'
                     '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
                     'Times already in the app are not saved twice.',
@@ -964,7 +972,13 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                 '$title  ·  ${x.team} ${x.letter}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(formatSwimTime(x.timeCs)),
+              subtitle: Text(
+                x.meetName == null
+                    ? formatSwimTime(x.timeCs)
+                    : '${formatSwimTime(x.timeCs)}  ·  '
+                          '${tidyMeetName(x.meetName!)}'
+                          '${x.date == null ? '' : ' - ${formatDateRange(x.date!, null)}'}',
+              ),
             ),
             if (x.legs.isEmpty)
               Padding(

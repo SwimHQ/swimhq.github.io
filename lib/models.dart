@@ -793,6 +793,7 @@ class RelayRecord {
     this.swimmers = const [],
     this.swimmerIds = const [],
     this.team = '',
+    this.category,
   });
 
   factory RelayRecord.fromRow(Map<String, dynamic> row) => RelayRecord(
@@ -809,7 +810,12 @@ class RelayRecord {
     endDate: _date(row['end_date']),
     swimmers: [for (final s in (row['swimmers'] as List?) ?? []) s as String],
     team: row['relay_letter'] as String? ?? '',
+    category: row['category'] as String?,
   );
+
+  /// '12U' (12 & Under) or '13O' (13 & Over), from the age tag of the
+  /// relay's event ([relayAgeCategory]). Null when not known.
+  final String? category;
 
   /// The relay team: "A" in a club's Hall of Fame, "Club A" in a school's.
   final String team;
@@ -854,6 +860,7 @@ class RelayRecord {
       endDate: _date(row['end_date']),
       swimmers: [for (final l in legs) l['printed_name'] as String? ?? ''],
       swimmerIds: [for (final l in legs) l['swimmer_id'] as String?],
+      category: relayAgeCategory(row['age_group'] as String?),
     );
   }
 
@@ -872,10 +879,32 @@ class RelayRecord {
     endDate: endDate,
     swimmers: names,
     swimmerIds: swimmerIds,
+    category: category,
   );
 
   /// "4x50 Freestyle Relay", "4x100 Medley Relay".
   String get label => relayEventName(stroke, distance, legDistance);
+}
+
+/// The relay age categories: (value, label).
+const relayCategories = [('12U', '12 & Under'), ('13O', '13 & Over')];
+
+/// A relay's age category from the age tag at the start of its event
+/// name in the results: '12U' when the tag's top age is 12 or less
+/// ("10&U", "12&U", "7-10", "8 & Under"), else '13O' ("13&O", "11&O",
+/// "13&U", "11-14", or no tag). The same rule as relay_age_category in
+/// the database.
+String relayAgeCategory(String? ageGroup) {
+  final tag = (ageGroup ?? '').toLowerCase();
+  int? top;
+  final under = RegExp(r'(\d+)\s*(?:&|and)?\s*(?:u\b|under)').firstMatch(tag);
+  if (under != null) {
+    top = int.parse(under.group(1)!);
+  } else {
+    final range = RegExp(r'\d+\s*-\s*(\d+)').firstMatch(tag);
+    if (range != null) top = int.parse(range.group(1)!);
+  }
+  return top != null && top <= 12 ? '12U' : '13O';
 }
 
 /// Relays are only Freestyle or Medley. Some results PDFs call a medley
@@ -902,7 +931,7 @@ String relayEventName(String stroke, int distance, int legDistance) {
 
 /// The columns the dashboard reads from relay_results, with the legs.
 const relayResultColumns =
-    'id, course, stroke, distance, leg_distance, gender, time_cs, '
+    'id, course, stroke, distance, leg_distance, gender, age_group, time_cs, '
     'meet_name, swim_date, end_date, relay_legs(leg, swimmer_id, printed_name)';
 
 /// One line of a season leaderboard (season_attendance_leaderboard or

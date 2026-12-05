@@ -303,6 +303,23 @@ Widget _switches({
   ),
 );
 
+/// The relay Age picker: All-time, 12 & Under, 13 & Over.
+Widget _relayCategoryPicker(String? value, ValueChanged<String?> onPick) =>
+    DropdownMenu<String?>(
+      key: ValueKey('relay-category-$value'),
+      width: 150,
+      requestFocusOnTap: false,
+      inputDecorationTheme: const InputDecorationTheme(isDense: true),
+      label: const Text('Age'),
+      initialSelection: value,
+      dropdownMenuEntries: [
+        const DropdownMenuEntry(value: null, label: 'All-time'),
+        for (final (v, label) in relayCategories)
+          DropdownMenuEntry(value: v, label: label),
+      ],
+      onSelected: onPick,
+    );
+
 /// A relay's swimmers for a swipe card line: "Ana Lee, Bea Cruz, ...".
 String _relayNames(RelayRecord r) =>
     r.swimmers.isEmpty ? 'Relay team' : r.swimmers.join(', ');
@@ -600,12 +617,27 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
   late Future<List<RelayRecord>> _relays = _load();
   String _course = 'lcm';
   String _gender = 'female';
+  String? _category; // '12U' or '13O'; null = all relays
+
+  /// The top 3 in each age category, or null until that SQL step is run.
+  List<RelayRecord>? _byCategory;
 
   Future<List<RelayRecord>> _load() async {
     final rows = await rpcAllRows(
       'team_relay_records',
       params: {'p_club_id': widget.club.clubId},
     );
+    try {
+      _byCategory = [
+        for (final r in await rpcAllRows(
+          'team_relay_category_records',
+          params: {'p_club_id': widget.club.clubId},
+        ))
+          RelayRecord.fromRow(r),
+      ];
+    } on PostgrestException {
+      _byCategory = null;
+    }
     return [for (final r in rows) RelayRecord.fromRow(r)];
   }
 
@@ -645,10 +677,22 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
                 gender: _gender,
                 onGender: (g) => setState(() => _gender = g),
                 genders: _relayGenders,
+                age: _byCategory == null
+                    ? null
+                    : _relayCategoryPicker(
+                        _category,
+                        (v) => setState(() => _category = v),
+                      ),
               ),
               SwipeEvents(
                 pages: _relayPages(
-                  relaysByEvent(relays, course: _course, gender: _gender),
+                  relaysByEvent(
+                    _category == null || _byCategory == null
+                        ? relays
+                        : _byCategory!.where((r) => r.category == _category),
+                    course: _course,
+                    gender: _gender,
+                  ),
                 ),
                 empty: 'No ${_course.toUpperCase()} relays here yet.',
               ),
@@ -706,6 +750,7 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
   late Future<_RelayData> _data = _load();
   String _course = 'lcm';
   String _gender = 'female';
+  String? _category; // '12U' or '13O'; null = all relays
 
   Future<_RelayData> _load() async {
     final rows = await Future.wait([
@@ -753,6 +798,10 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
                 gender: _gender,
                 onGender: (g) => setState(() => _gender = g),
                 genders: _relayGenders,
+                age: _relayCategoryPicker(
+                  _category,
+                  (v) => setState(() => _category = v),
+                ),
               ),
               SwipeEvents(
                 pages: _relayPages(
@@ -761,6 +810,7 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
                     data.swimmers,
                     course: _course,
                     gender: _gender,
+                    category: _category,
                   ),
                 ),
                 empty:
