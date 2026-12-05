@@ -262,8 +262,6 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
       );
     }
     final club = data.club;
-    final highest = data.highest();
-    final lowest = data.lowest();
     final lateEarly = data.lateOrEarlyUp();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,6 +288,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             ],
           ),
         ),
+        const SizedBox(height: 8),
+        _MarkCounts(summary: club),
         const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -301,42 +301,6 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             subtitle: _marks(g.summary),
             colour: _colour(g.summary.percent, scheme),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text('Highest attendance', style: text.titleSmall),
-        ),
-        if (highest.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text('Nobody yet.'),
-          ),
-        for (final (i, s) in highest.indexed) _swimmerTile(s, scheme, i + 1),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text('Lowest attendance', style: text.titleSmall),
-        ),
-        if (lowest.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text('Nobody yet.'),
-          ),
-        for (final (i, s) in lowest.indexed) _swimmerTile(s, scheme, i + 1),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text('Late / Early-Up', style: text.titleSmall),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text(
-            lateEarly.isEmpty
-                ? 'Nobody was Late or Early-Up $_when.'
-                : '${lateEarly.length} '
-                      '${lateEarly.length == 1 ? 'swimmer was' : 'swimmers were'} '
-                      'Late or Early-Up $_when: '
-                      'Late ${club.count('late')} · '
-                      'Early-Up ${club.count('early_up')}',
-          ),
-        ),
         if (lateEarly.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -354,7 +318,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
               ),
             ),
           ),
-        if (data.swimmers.length > highest.length + lowest.length)
+        if (data.swimmers.isNotEmpty)
           SeeAllButton(
             count: data.swimmers.length,
             title: 'Attendance, $_when',
@@ -376,11 +340,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                       'Early-Up and Did not finish count as present but '
                       'only as half.'} Excused '
             'sessions are not counted. Below $lowAttendancePercent% is '
-            'shown in red. Highest and Lowest only include swimmers with '
-            'at least ${data.minMarksToRank} '
-            '${data.minMarksToRank == 1 ? 'mark' : 'marks'} $_when '
-            '(half of what most swimmers have), so someone with 1 mark '
-            "can't top the list.",
+            'shown in red. Late / Early-Up also counts Did not finish. '
+            'Tap See all for each swimmer.',
             style: text.bodySmall,
           ),
         ),
@@ -412,6 +373,61 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
     return percent < lowAttendancePercent ? scheme.error : BrandColors.success;
+  }
+}
+
+/// Four numbers for the period: Present (with Competition), Late /
+/// Early-Up (with Did not finish), Absent and Excused.
+class _MarkCounts extends StatelessWidget {
+  const _MarkCounts({required this.summary});
+  final AttendanceSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = summary.count;
+    final boxes = [
+      ('Present', c('present') + c('competition'), BrandColors.success),
+      ('Late / Early-Up', c('late') + c('early_up') + c('dnf'), null),
+      ('Absent', c('absent'), theme.colorScheme.error),
+      ('Excused', c('excused'), null),
+    ];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          for (final (label, n, colour) in boxes)
+            Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '$n',
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        color: colour,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
