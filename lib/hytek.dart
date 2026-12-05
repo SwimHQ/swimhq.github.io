@@ -110,9 +110,16 @@ class HytekRelay {
     required this.timeCs,
     required this.eventTitle,
     required this.legs,
+    this.meetName,
+    this.date,
   });
 
   final String team;
+
+  /// Only in a Relay Top Times report, where every relay comes from its
+  /// own meet: that meet and the day of the swim.
+  final String? meetName;
+  final DateTime? date;
 
   /// The club's A, B, ... team in that event.
   final String letter;
@@ -660,6 +667,14 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
       )) {
     return parseTopTimes(text);
   }
+  if (lines
+      .take(40)
+      .any(
+        (l) =>
+            RegExp(r'^\s*Relay Top Times', caseSensitive: false).hasMatch(l),
+      )) {
+    return parseRelayTopTimes(text);
+  }
   String? meetName;
   DateTime? date;
   DateTime? endDate;
@@ -1019,6 +1034,182 @@ HytekMeet parseTopTimes(String text) {
     endDate: last == first ? null : last,
     dateIsGuess: false,
     swims: swims,
+    skippedEvents: skipped,
+    isTopTimes: true,
+  );
+}
+
+// ---- Relay Top Times reports (Team Manager) -----------------------------
+
+// "Women 12&U 200 Medley Relay", "Men 11-14 200 Free Relay", "Mixed 200
+// Free Relay".
+final _rtEventRe = RegExp(
+  r'^(Women|Men|Girls|Boys|Mixed|Female|Male)\b\s*(.*?)\s*(\d{2,4})\s+'
+  r'(Free|Freestyle|Medley|IM|Back|Backstroke|Breast|Breaststroke|Fly|Butterfly)\s+Relay\s*$',
+  caseSensitive: false,
+);
+
+// "1  2:34.73 L  F  A Relay  XSSC  7/25/2026  2026 3rd ALABANG ..."
+final _rtSwimRe = RegExp(
+  r'^(?:\*?\d+\s+)?[xX*]?((?:\d{1,2}:)?\d{1,2}\.\d{2})\s+([LSY])\b\s*'
+  r'(?:([PFS])\s+)?([A-Z])\s+Relay\s+(.*?)\s*'
+  r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s*(.*)$',
+);
+
+// "Noel Garcia (11)", "Mateo Luis Uy, II (11)".
+final _rtLegRe = RegExp(r'([^()]*?[A-Za-z][^()]*?)\s*\((\d{1,2})\)');
+
+/// Reads a Team Manager "Relay Top Times" report: for each relay event
+/// (gender, age group, distance, stroke) the club's best relays, each with
+/// its own meet and date and, usually, its swimmers with their ages.
+HytekMeet parseRelayTopTimes(String text) {
+  final lines = [for (final l in text.split(RegExp(r'\r?\n'))) l.trim()]
+    ..removeWhere((l) => l.isEmpty);
+
+  // Day first or month first, as in [parseTopTimes].
+  var dayFirstVotes = 0;
+  var monthFirstVotes = 0;
+  for (final l in lines) {
+    for (final m in _ttDateRe.allMatches(l)) {
+      final a = int.parse(m.group(1)!);
+      final b = int.parse(m.group(2)!);
+      if (a > 12 && b <= 12) dayFirstVotes++;
+      if (b > 12 && a <= 12) monthFirstVotes++;
+    }
+  }
+  final dayFirst = dayFirstVotes > monthFirstVotes;
+
+  String? reportCourse;
+  final relays = <HytekRelay>[];
+  final skipped = <String>[];
+  // The event being read, and the swimmers of the relay being read.
+  String? title;
+  String? gender;
+  var ageGroup = '';
+  var stroke = '';
+  var distance = 0;
+  final legs = <List<HytekLeg>>[];
+  final pending = <HytekRelay>[];
+
+  for (final line in lines) {
+    if (reportCourse == null) {
+      if (RegExp(r'Long Course Only', caseSensitive: false).hasMatch(line)) {
+        reportCourse = 'lcm';
+      } else if (RegExp(
+        r'Short Course Only',
+        caseSensitive: false,
+      ).hasMatch(line)) {
+        reportCourse = 'scm';
+      }
+    }
+    final e = _rtEventRe.firstMatch(line);
+    if (e != null) {
+      title = line.replaceAll(RegExp(r'\s+'), ' ');
+      gender = switch (e.group(1)!.toLowerCase()) {
+        'women' || 'girls' || 'female' => 'female',
+        'men' || 'boys' || 'male' => 'male',
+        _ => 'mixed',
+      };
+      ageGroup = e.group(2)!.trim().replaceAll(RegExp(r'\s+'), ' ');
+      distance = int.parse(e.group(3)!);
+      // There are no back, breast or fly relays: those are medley relays.
+      stroke = relayStroke(
+        e.group(4)!.toLowerCase().startsWith('free') ? 'free' : 'medley',
+      );
+      continue;
+    }
+    if (title == null) continue;
+    final m = _rtSwimRe.firstMatch(line);
+    if (m != null) {
+      final letter = m.group(2)!;
+      if (letter == 'Y') {
+        skipped.add('$title (yards)');
+        continue;
+      }
+      final time = _readTime(m.group(1)!);
+      final date = _date(
+        int.parse(m.group(6)!),
+        int.parse(m.group(7)!),
+        int.parse(m.group(8)!),
+        dayFirst: dayFirst,
+      );
+      if (time == null || time <= 0 || date == null) continue;
+      final meet = m.group(9)!.trim().replaceAll(RegExp(r'\s+'), ' ');
+      final team = m.group(5)!.trim();
+      final swimmers = <HytekLeg>[];
+      legs.add(swimmers);
+      pending.add(
+        HytekRelay(
+          team: team.isEmpty ? 'No team' : team,
+          letter: m.group(4)!,
+          gender: gender!,
+          ageGroup: ageGroup,
+          course: letter == 'L' ? 'lcm' : 'scm',
+          stroke: stroke,
+          distance: distance,
+          legDistance: 0, // set below, once the swimmers are counted
+          timeCs: time,
+          eventTitle: title,
+          legs: swimmers,
+          meetName: meet.isEmpty ? 'Meet not named' : meet,
+          date: date,
+        ),
+      );
+      continue;
+    }
+    // The swimmers of the last relay, a few to a line.
+    if (pending.isEmpty) continue;
+    final swimmers = legs.last;
+    for (final l in _rtLegRe.allMatches(line)) {
+      final split = _splitFullName(l.group(1)!.trim());
+      if (split == null) continue;
+      swimmers.add(
+        HytekLeg(swimmers.length + 1, split.$1, split.$2, int.parse(l.group(2)!)),
+      );
+    }
+  }
+
+  for (var i = 0; i < pending.length; i++) {
+    final r = pending[i];
+    // Usually 4 swimmers; a few relays have more (6 x 50 = 300 Free).
+    final count = r.legs.length > 4 ? r.legs.length : 4;
+    relays.add(
+      HytekRelay(
+        team: r.team,
+        letter: r.letter,
+        gender: r.gender,
+        ageGroup: r.ageGroup,
+        course: r.course,
+        stroke: r.stroke,
+        distance: r.distance,
+        legDistance: r.distance ~/ count,
+        timeCs: r.timeCs,
+        eventTitle: r.eventTitle,
+        legs: r.legs,
+        meetName: r.meetName,
+        date: r.date,
+      ),
+    );
+  }
+
+  DateTime? first;
+  DateTime? last;
+  for (final r in relays) {
+    final d = r.date!;
+    if (first == null || d.isBefore(first)) first = d;
+    if (last == null || d.isAfter(last)) last = d;
+  }
+  return HytekMeet(
+    meetName: switch (reportCourse) {
+      'lcm' => 'Relay top times report (long course)',
+      'scm' => 'Relay top times report (short course)',
+      _ => 'Relay top times report',
+    },
+    startDate: first,
+    endDate: last == first ? null : last,
+    dateIsGuess: false,
+    swims: const [],
+    relays: relays,
     skippedEvents: skipped,
     isTopTimes: true,
   );

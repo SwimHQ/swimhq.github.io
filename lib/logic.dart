@@ -1160,12 +1160,14 @@ List<(String, List<RelayRecord>)> teamRelayRankings(
   Iterable<Swimmer> swimmers, {
   required String course,
   required String gender,
+  String? category, // '12U' or '13O'; null = every relay
 }) {
   final byId = {for (final s in swimmers) s.id: s};
   // The best swim of each line-up, per relay event.
   final best = <String, RelayRecord>{};
   for (final r in relays) {
     if (r.course != course || r.gender != gender) continue;
+    if (category != null && r.category != category) continue;
     if (r.swimmerIds.isEmpty ||
         r.swimmerIds.any((id) => !byId.containsKey(id))) {
       continue;

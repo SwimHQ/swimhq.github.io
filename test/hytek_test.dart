@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/hytek.dart';
+import 'package:swimbase/models.dart';
 
 // Made-up results in the two Hy-Tek layouts seen so far (names invented).
 const _classic = '''
@@ -461,6 +462,77 @@ Ana Reyes (9) 21/06/2016 W   XSSC
         ], const {}),
         isNull,
       );
+    });
+  });
+
+  group('Relay Top Times reports', () {
+    // Made-up names, laid out the way the app reads a Team Manager
+    // "Relay Top Times" PDF.
+    const report = '''
+Licensed To: Sample Swim School                    HY-TEK's TEAM MANAGER 8.0 12/5/2026 Page 1
+Relay Top Times
+Show Long Course Only
+Time        P/F/S  Relay
+Women 12&U 200 Medley Relay
+1    3:01.20 L          F      A Relay              SSC              7/25/2026    Summer Invitational 2026
+Ana Reyes (11)                      Bea Santos (8)                   Cara Lim (10)              Dina Uy (11)
+Men 13&O 400 Free Relay
+1    4:16.01 L          F      A Relay              SSC              9/19/2026    Age Group LC Meet 2026
+Eli Cruz (13)            Fred Go (16)              Gab Sy, II (16)          Hal Tan (17)
+Men 300 Free Relay
+1    2:47.50 L          F      A Relay              SSC               4/5/2025    Inter-School Games 2025
+Ian Ong (13)       Jon Li (15)       Kim Ko (16)       Leo Lu (18)
+Max Ma (18)        Ned Ng (17)
+Mixed 11&U 200 Back Relay
+1    3:09.01 L          F      A Relay              SSC             11/21/2026    10ft Swim Challenge
+''';
+
+    test('reads each relay with its own meet, date and swimmers', () {
+      final meet = parseHytekResults(report, today: DateTime(2026, 12, 5));
+      expect(meet.isTopTimes, isTrue);
+      expect(meet.swims, isEmpty);
+      expect(meet.relays.length, 4);
+      final first = meet.relays.first;
+      expect(first.gender, 'female');
+      expect(first.ageGroup, '12&U');
+      expect(first.label, '4x50 Medley Relay');
+      expect(first.course, 'lcm');
+      expect(first.timeCs, 18120);
+      expect(first.team, 'SSC');
+      expect(first.letter, 'A');
+      expect(first.meetName, 'Summer Invitational 2026');
+      expect(first.date, DateTime(2026, 7, 25));
+      expect(first.legs.map((l) => '${l.displayName} ${l.age}'), [
+        'Ana Reyes 11',
+        'Bea Santos 8',
+        'Cara Lim 10',
+        'Dina Uy 11',
+      ]);
+      expect(meet.relays[1].label, '4x100 Freestyle Relay');
+      expect(meet.relays[1].legs[2].lastName, 'Sy II');
+      expect(meet.startDate, DateTime(2025, 4, 5));
+      expect(meet.endDate, DateTime(2026, 11, 21));
+    });
+
+    test('swimmers over two lines, and a relay without swimmers', () {
+      final meet = parseHytekResults(report, today: DateTime(2026, 12, 5));
+      expect(meet.relays[2].legs.length, 6);
+      expect(meet.relays[2].label, '6x50 Freestyle Relay');
+      final back = meet.relays[3];
+      expect(back.stroke, 'medley');
+      expect(back.gender, 'mixed');
+      expect(back.legs, isEmpty);
+    });
+
+    test('age categories come from the age tag', () {
+      expect(relayAgeCategory('12&U'), '12U');
+      expect(relayAgeCategory('10&U'), '12U');
+      expect(relayAgeCategory('7-10'), '12U');
+      expect(relayAgeCategory('8 & Under'), '12U');
+      expect(relayAgeCategory('13&U'), '13O');
+      expect(relayAgeCategory('13&O'), '13O');
+      expect(relayAgeCategory('11-14'), '13O');
+      expect(relayAgeCategory(''), '13O');
     });
   });
 }
