@@ -138,10 +138,11 @@ class ReminderGroupTile extends StatelessWidget {
   }
 }
 
-/// The coach's home tab (Team Dashboard), in this order: today's
+/// The coach's home tab (Team Dashboard), in this order: the attendance
+/// and payment summaries, today's
 /// training, Hall of Fame and Team Rankings (swipe through the events), the
 /// next training sessions, sessions still needing attendance (by group),
-/// and the attendance summary.
+/// and the "Attendance for another day" button.
 class TodayTab extends StatefulWidget {
   const TodayTab({super.key, required this.club});
   final Membership club;
@@ -220,6 +221,20 @@ class _TodayTabState extends State<TodayTab> {
           child: ListView(
             padding: const EdgeInsets.only(top: 16, bottom: 24),
             children: [
+              // Attendance and payment summaries first, side by side on wide
+              // screens (one under the other on phones).
+              DuesSummaryCard(
+                club: widget.club,
+                refreshCount: _refreshCount,
+                besides: AttendanceDashboard(
+                  // Keeps its place (week / month picked) when the payment
+                  // summary appears next to it.
+                  key: _attendanceKey,
+                  club: widget.club,
+                  refreshCount: _refreshCount,
+                ),
+              ),
+              const Divider(height: 32),
               // 1. Today
               heading('Today, ${formatDayShort(today)}'),
               if (todays.isEmpty) note('No training today.'),
@@ -260,20 +275,6 @@ class _TodayTabState extends State<TodayTab> {
                     icon: const Icon(Icons.calendar_month),
                     label: const Text('Attendance for another day'),
                   ),
-                ),
-              ),
-              const Divider(height: 32),
-              // 6. Attendance summary, with the payment summary next to
-              // it on wide screens (under it on phones).
-              DuesSummaryCard(
-                club: widget.club,
-                refreshCount: _refreshCount,
-                besides: AttendanceDashboard(
-                  // Keeps its place (week / month picked) when the payment
-                  // summary appears next to it.
-                  key: _attendanceKey,
-                  club: widget.club,
-                  refreshCount: _refreshCount,
                 ),
               ),
             ],
