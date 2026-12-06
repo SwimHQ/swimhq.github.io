@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
 import '../dues.dart';
+import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -13,6 +14,7 @@ import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
 import '../widgets/upcoming_birthdays.dart';
+import 'invite_dialog.dart';
 import 'swimmer_form.dart';
 
 /// What a swimmer or parent sees when they open their club.
@@ -202,6 +204,19 @@ class _ChildPageState extends State<ChildPage>
     });
   }
 
+  /// A parent makes a one-time login link for their own child. For
+  /// children under [ownLoginAge] this is the only way to get a login.
+  Future<void> _makeLogin() async {
+    final s = _swimmer;
+    await createAndShowInvite(
+      context,
+      clubId: widget.club.clubId,
+      role: 'swimmer',
+      swimmerId: s.id,
+      forWhom: s.fullName,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -221,7 +236,29 @@ class _ChildPageState extends State<ChildPage>
               )
             : null,
         underHeader: widget.club.role == 'parent' && swimmer.active
-            ? _DuesLine(swimmerId: swimmer.id)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _DuesLine(swimmerId: swimmer.id),
+                  if (!swimmer.hasLogin)
+                    ListTile(
+                      leading: const Icon(Icons.no_accounts_outlined),
+                      title: Text('${swimmer.firstName} has no login yet'),
+                      subtitle: Text(
+                        ageOn(swimmer.birthDate) < ownLoginAge
+                            ? 'Children under $ownLoginAge get their login '
+                                  'from a parent. Make a one-time link for '
+                                  '${swimmer.firstName} to sign up with.'
+                            : 'Make a one-time link for '
+                                  '${swimmer.firstName} to sign up with.',
+                      ),
+                      trailing: FilledButton.tonal(
+                        onPressed: _makeLogin,
+                        child: const Text('Make login link'),
+                      ),
+                    ),
+                ],
+              )
             : null,
         footer: ClubBoards(club: widget.club, showRankings: false),
       ),

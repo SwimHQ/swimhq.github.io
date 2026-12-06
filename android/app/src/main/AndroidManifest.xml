@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- SwimHQ needs the internet to reach its database. Without this line
+         the release app (the one on Google Play) can't load anything. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="SwimHQ"
         android:name="${applicationName}"

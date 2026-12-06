@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../account_type.dart';
+import '../legal.dart';
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
 import '../invite/invite_link.dart';
@@ -36,6 +37,10 @@ class _SignInScreenState extends State<SignInScreen> {
   late String? _accountType = _invite?.accountType;
   bool _busy = false;
 
+  /// Ticked "I agree to the privacy policy and I'm 13 or older, or a
+  /// parent agreed". Needed to create an account.
+  bool _agreed = false;
+
   /// Set after a sign-up that needs email confirmation: the address the
   /// link went to. While set, the form is hidden and only the
   /// "check your email" note shows.
@@ -65,6 +70,13 @@ class _SignInScreenState extends State<SignInScreen> {
           });
           return;
         }
+        if (!_agreed) {
+          setState(() {
+            _busy = false;
+            _message = 'Tick the box to agree to the privacy policy.';
+          });
+          return;
+        }
         final weak = checkPasswordStrength(_password.text);
         if (weak != null) {
           setState(() {
@@ -79,6 +91,9 @@ class _SignInScreenState extends State<SignInScreen> {
           data: {
             'full_name': _name.text.trim(),
             'account_type': _accountType,
+            // When and which policy they agreed to (see legal.dart).
+            'privacy_accepted_at': DateTime.now().toUtc().toIso8601String(),
+            'privacy_version': privacyPolicyVersion,
             // Kept with the account so the invite still works after the
             // "confirm your email" step, even on another device.
             if (_invite != null) 'invite_code': _invite.code,
@@ -256,6 +271,33 @@ class _SignInScreenState extends State<SignInScreen> {
                         child: const Text('Forgot password?'),
                       ),
                     ),
+                  if (_creating) ...[
+                    const SizedBox(height: 12),
+                    CheckboxListTile(
+                      value: _agreed,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _agreed = v ?? false),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'I agree to the privacy policy, and I am '
+                        '$ownLoginAge or older or my parent or guardian '
+                        'agreed.',
+                      ),
+                      subtitle: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 32),
+                          ),
+                          onPressed: () => openLegalPage(privacyPolicyUrl),
+                          child: const Text('Read the privacy policy'),
+                        ),
+                      ),
+                    ),
+                  ],
                   SizedBox(height: _creating ? 20 : 8),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
@@ -278,7 +320,21 @@ class _SignInScreenState extends State<SignInScreen> {
                     const SizedBox(height: 12),
                     Text(_message!, textAlign: TextAlign.center),
                   ],
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () => openLegalPage(privacyPolicyUrl),
+                        child: const Text('Privacy policy'),
+                      ),
+                      TextButton(
+                        onPressed: () => openLegalPage(deleteAccountUrl),
+                        child: const Text('Delete an account'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   // Shows which Supabase project this build talks to, to
                   // help spot a wrong address. The address is not secret.
                   Text(
