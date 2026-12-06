@@ -93,4 +93,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_records_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relays_free_or_medley_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relay_top_times_test.sql
+# The "which updates ran" check must say true for every file here
+# (daily_moves needs pg_cron, which local Postgres doesn't have).
+not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')
+if [ -n "$not_ran" ]; then echo "check_which_updates_ran.sql is out of date:"; echo "$not_ran"; exit 1; fi
+echo "Update check query is up to date."
 dropdb "$DB"

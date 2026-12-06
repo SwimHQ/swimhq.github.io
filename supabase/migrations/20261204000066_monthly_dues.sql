@@ -205,6 +205,8 @@ $$;
 -- ---------- 6. The Dues list (head coach + secretaries) -----------------
 
 -- Every active swimmer, with whether they've paid for the month.
+-- Safe to run again: later dues updates changed what this returns.
+drop function if exists public.dues_list(uuid, date);
 create or replace function public.dues_list(p_club_id uuid, p_month date)
 returns table (swimmer_id uuid, first_name text, last_name text, group_name text,
                paid boolean, marked_at timestamptz, marked_by_name text)
@@ -261,6 +263,8 @@ $$;
 -- One row for a parent of an active swimmer in a club with dues turned
 -- on. Nothing for anyone else (swimmers included), so the amount only
 -- ever reaches parents.
+-- Safe to run again: later dues updates changed what this returns.
+drop function if exists public.child_dues_status(uuid);
 create or replace function public.child_dues_status(p_swimmer_id uuid)
 returns table (month date, due_date date, monthly_fee numeric, paid boolean)
 language plpgsql stable security definer set search_path = public as $$
