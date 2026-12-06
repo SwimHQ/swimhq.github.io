@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
+import '../legal.dart';
 import 'common.dart';
 import 'delete_account_dialog.dart';
 
@@ -105,18 +106,27 @@ class _MyProfileCardState extends State<MyProfileCard> {
             children: [
               _details(p, name, email, phone, birth),
               if (p != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => openLegalPage(privacyPolicyUrl),
+                        child: const Text('Privacy policy'),
                       ),
-                      onPressed: () => showDeleteAccountDialog(context),
-                      icon: const Icon(Icons.delete_forever_outlined, size: 18),
-                      label: const Text('Delete my account'),
-                    ),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        onPressed: () => showDeleteAccountDialog(context),
+                        icon: const Icon(
+                          Icons.delete_forever_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Delete my account'),
+                      ),
+                    ],
                   ),
                 ),
             ],

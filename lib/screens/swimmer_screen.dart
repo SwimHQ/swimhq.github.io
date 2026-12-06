@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../club_logo/club_logo.dart';
+import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -187,13 +188,32 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
               : Icons.no_accounts_outlined,
         ),
         title: Text(swimmer.hasLogin ? 'Has their own login' : 'No login yet'),
-        subtitle: club.isCoach && club.isPending
+        subtitle:
+            club.isCoach &&
+                !club.isPending &&
+                !swimmer.hasLogin &&
+                ageOn(swimmer.birthDate) < ownLoginAge
+            ? Text(
+                'Under $ownLoginAge, so a parent makes this login from their '
+                'account. Share a parent link below.',
+              )
+            : club.isCoach && club.isPending
             ? const Text(
                 'Invite links for swimmers and parents open once your '
                 'club is approved.',
               )
             : null,
-        trailing: canInvite && !swimmer.hasLogin
+        trailing:
+            canInvite &&
+                !swimmer.hasLogin &&
+                ageOn(swimmer.birthDate) < ownLoginAge
+            ? Tooltip(
+                message:
+                    'Under $ownLoginAge: share a parent link. The parent '
+                    'makes ${swimmer.firstName}\'s login from their account.',
+                child: const Icon(Icons.family_restroom),
+              )
+            : canInvite && !swimmer.hasLogin
             ? FilledButton.tonalIcon(
                 onPressed: () => _invite(swimmer, 'swimmer'),
                 icon: const Icon(Icons.share),
