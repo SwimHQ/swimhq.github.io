@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../screens/race_pace_screen.dart';
 import '../screens/time_form.dart';
 import 'common.dart';
 import 'times_chart.dart';
@@ -35,6 +36,20 @@ class _SwimmerBestsState extends State<SwimmerBests> {
 
   bool get _isCoach => widget.club.isCoach;
   bool get _isParent => widget.club.role == 'parent';
+  bool get _isSwimmer => widget.club.role == 'swimmer';
+
+  /// The swimmer's race pace table (coaches and the swimmer).
+  void _openRacePace(List<SwimResult> all) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => RacePaceScreen(
+          swimmer: widget.swimmer,
+          results: all,
+          course: _course,
+        ),
+      ),
+    );
+  }
 
   Future<List<SwimResult>> _load() async {
     final results = await Future.wait([
@@ -139,13 +154,26 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                       'Tap a time to see every swim in that event.',
                     ),
                   ),
-                if (_isCoach)
+                if (_isCoach || (_isSwimmer && all.isNotEmpty))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: FilledButton.tonalIcon(
-                      onPressed: _add,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Add a time'),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        if (_isCoach)
+                          FilledButton.tonalIcon(
+                            onPressed: _add,
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add a time'),
+                          ),
+                        if (all.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () => _openRacePace(all),
+                            icon: const Icon(Icons.speed),
+                            label: const Text('Race pace'),
+                          ),
+                      ],
                     ),
                   ),
                 ..._unofficialSection(),
