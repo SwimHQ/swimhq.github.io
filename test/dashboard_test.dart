@@ -158,6 +158,34 @@ void main() {
     expect(groups[2].$2.single.date.day, 29);
   });
 
+  test('add group: other groups on the same day, not cancelled', () {
+    final day = DateTime(2026, 11, 28);
+    final gold = session('Gold', 3, day, 960);
+    final groups = addGroupChoices(
+      [
+        gold,
+        session('Gold', 3, day, 360), // same group, other session: offered
+        session('Silver', 2, day, 990),
+        session('Silver', 2, day, 900),
+        session('Bronze', 1, day, 960, cancelled: true), // left out
+        session('Bronze', 1, DateTime(2026, 11, 27), 960), // other day
+      ],
+      [gold],
+    );
+    expect(groups.map((g) => g.$1), ['Gold', 'Silver']);
+    expect(groups[0].$2.single.start, 360);
+    expect(groups[1].$2.map((s) => s.start), [900, 990]);
+  });
+
+  test('session tag adds the time only when a group is on the page twice', () {
+    final day = DateTime(2026, 11, 28);
+    final am = session('Gold', 3, day, 360);
+    final pm = session('Gold', 3, day, 960);
+    final silver = session('Silver', 2, day, 960);
+    expect(sessionTag(silver, [am, silver]), 'Silver');
+    expect(sessionTag(am, [am, pm, silver]), 'Gold ${formatTime(360)}');
+  });
+
   testWidgets('attendance reminder groups start closed', (tester) async {
     final opened = <SessionOverview>[];
     await tester.pumpWidget(
@@ -265,7 +293,10 @@ void main() {
       course: 'lcm',
       gender: 'female',
     );
-    expect(groups.map((g) => g.$1), ['4x50 Freestyle Relay', '4x50 Medley Relay']);
+    expect(groups.map((g) => g.$1), [
+      '4x50 Freestyle Relay',
+      '4x50 Medley Relay',
+    ]);
     final free = groups.first.$2;
     expect(free.map((r) => '${r.place} ${r.id}'), [
       '1 r2',
