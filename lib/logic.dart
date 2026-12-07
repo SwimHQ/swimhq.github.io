@@ -1280,6 +1280,44 @@ List<(String, List<SessionOverview>)> switchGroupChoices(
   return [for (final g in groups) (g.first.groupName, g)];
 }
 
+/// The sessions a coach can add to the take-attendance screen to mark
+/// several groups on one page: other groups' sessions on the same day as
+/// the first one, not cancelled and not already on the page. Grouped by
+/// training group (highest group first, then by name), morning first.
+List<(String, List<SessionOverview>)> addGroupChoices(
+  Iterable<SessionOverview> sessions,
+  List<SessionOverview> onPage,
+) {
+  if (onPage.isEmpty) return [];
+  final day = dateOnly(onPage.first.date);
+  final pageIds = {for (final s in onPage) s.sessionId};
+  final byGroup = <String, List<SessionOverview>>{};
+  for (final s in sessions) {
+    if (s.cancelled || pageIds.contains(s.sessionId)) continue;
+    if (dateOnly(s.date) != day) continue;
+    byGroup.putIfAbsent(s.groupId, () => []).add(s);
+  }
+  final groups = byGroup.values.toList()
+    ..sort((a, b) {
+      final byLevel = b.first.groupLevel.compareTo(a.first.groupLevel);
+      return byLevel != 0
+          ? byLevel
+          : a.first.groupName.compareTo(b.first.groupName);
+    });
+  for (final g in groups) {
+    g.sort((a, b) => a.start.compareTo(b.start));
+  }
+  return [for (final g in groups) (g.first.groupName, g)];
+}
+
+/// The short tag shown beside each swimmer when several groups are on the
+/// take-attendance page: the group name, plus the start time when the same
+/// group has two sessions on the page (e.g. "Gold 6:00 AM").
+String sessionTag(SessionOverview s, List<SessionOverview> onPage) {
+  final twice = onPage.where((o) => o.groupId == s.groupId).length > 1;
+  return twice ? '${s.groupName} ${formatTime(s.start)}' : s.groupName;
+}
+
 // ---------- Season leaderboards ----------------------------------------
 
 /// "92.5%" (no ".0" for whole numbers: "100%").
