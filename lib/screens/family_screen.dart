@@ -23,9 +23,21 @@ import 'swimmer_form.dart';
 /// their name at the top. A parent sees their child's full page straight
 /// away too: name and details, attendance, events and best times. With
 /// more than one child, each child gets a tab with their first name.
+///
+/// The app owner can open this screen as a read-only preview ("View as"):
+/// [previewSwimmers] are then the swimmer (or the parent's children) to
+/// show, [previewName] says whose view it is, a banner with an Exit button
+/// sits on top, and nothing can be changed.
 class FamilyScreen extends StatefulWidget {
-  const FamilyScreen({super.key, required this.club});
+  const FamilyScreen({
+    super.key,
+    required this.club,
+    this.previewSwimmers,
+    this.previewName,
+  });
   final Membership club;
+  final List<Swimmer>? previewSwimmers;
+  final String? previewName;
 
   @override
   State<FamilyScreen> createState() => _FamilyScreenState();
@@ -36,22 +48,27 @@ class _FamilyScreenState extends State<FamilyScreen> {
   int _version = 0;
 
   bool get _isSwimmer => widget.club.role == 'swimmer';
+  bool get _preview => widget.previewSwimmers != null;
 
   // Shows the club's logo in the top right while the club is open.
   @override
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
+    if (_preview) PreviewMode.enter();
   }
 
   @override
   void dispose() {
     ClubLogos.leave(widget.club.clubId);
+    if (_preview) PreviewMode.leave();
     super.dispose();
   }
 
   /// The swimmer's own record, or a parent's linked children.
   Future<List<Swimmer>> _load() async {
+    final preview = widget.previewSwimmers;
+    if (preview != null) return preview;
     final me = db.auth.currentUser!.id;
     final clubId = widget.club.clubId;
     List<dynamic> rows;
@@ -114,6 +131,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             key: ValueKey('child-${swimmers.first.id}-$_version'),
             club: widget.club,
             swimmer: swimmers.first,
+            preview: _preview,
           );
         } else {
           tabs = TabBar(
@@ -127,6 +145,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   key: ValueKey('child-${s.id}-$_version'),
                   club: widget.club,
                   swimmer: s,
+                  preview: _preview,
                 ),
             ],
           );
@@ -134,10 +153,20 @@ class _FamilyScreenState extends State<FamilyScreen> {
         final page = Scaffold(
           appBar: AppBar(
             title: Text(widget.club.clubName),
-            actions: const [NotificationBell(), ClubLogoBadge()],
+            // The bell would show the app owner's own alerts, not theirs.
+            actions: _preview
+                ? const [ClubLogoBadge()]
+                : const [NotificationBell(), ClubLogoBadge()],
             bottom: tabs,
           ),
-          body: body,
+          body: _preview
+              ? Column(
+                  children: [
+                    PreviewBanner(name: widget.previewName ?? ''),
+                    Expanded(child: body),
+                  ],
+                )
+              : body,
         );
         return tabs == null
             ? page
@@ -151,9 +180,18 @@ class _FamilyScreenState extends State<FamilyScreen> {
 /// Edit button), then everything about them, including their best times.
 /// The Hall of Fame and Leaderboards cards are at the bottom.
 class ChildPage extends StatefulWidget {
-  const ChildPage({super.key, required this.club, required this.swimmer});
+  const ChildPage({
+    super.key,
+    required this.club,
+    required this.swimmer,
+    this.preview = false,
+  });
   final Membership club;
   final Swimmer swimmer;
+
+  /// The app owner's read-only "View as" preview: no Edit or login-link
+  /// buttons, and no dues line (only the real parent can read it).
+  final bool preview;
 
   @override
   State<ChildPage> createState() => _ChildPageState();
@@ -221,6 +259,8 @@ class _ChildPageState extends State<ChildPage>
   Widget build(BuildContext context) {
     super.build(context);
     final swimmer = _swimmer;
+    final canEdit =
+        widget.club.role == 'parent' && swimmer.active && !widget.preview;
     return RefreshIndicator(
       onRefresh: () async => setState(() => _version++),
       child: SwimmerDetails(
@@ -228,14 +268,14 @@ class _ChildPageState extends State<ChildPage>
         swimmer: swimmer,
         club: widget.club,
         ownPage: false,
-        headerAction: widget.club.role == 'parent' && swimmer.active
+        headerAction: canEdit
             ? TextButton.icon(
                 onPressed: _edit,
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Edit details'),
               )
             : null,
-        underHeader: widget.club.role == 'parent' && swimmer.active
+        underHeader: canEdit
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -261,6 +301,50 @@ class _ChildPageState extends State<ChildPage>
               )
             : null,
         footer: ClubBoards(club: widget.club, showRankings: false),
+      ),
+    );
+  }
+}
+
+/// The strip on top of the app owner's "View as" preview: whose view it
+/// is, that nothing can be changed, and an Exit button.
+class PreviewBanner extends StatelessWidget {
+  const PreviewBanner({super.key, required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.tertiaryContainer,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.visibility_outlined,
+                color: scheme.onTertiaryContainer,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Preview: you are seeing what $name sees. '
+                  'Nothing can be changed here.',
+                  style: TextStyle(color: scheme.onTertiaryContainer),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+                label: const Text('Exit'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
