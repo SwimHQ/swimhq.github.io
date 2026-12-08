@@ -105,15 +105,37 @@ void main() {
   });
 
   test('printable sheets', () {
-    final html = swimmerPaceHtml(
+    final results = [
+      swim('a', 'free', 50, 3000),
+      swim('a', 'free', 100, 6000),
+      swim('a', 'back', 200, 15000),
+    ];
+    final html = swimmerZonesHtml(
       swimmerName: 'Ana Cruz',
       course: 'lcm',
-      results: [swim('a', 'free', 100, 6000), swim('a', 'back', 200, 15000)],
-      every: 100,
+      results: results,
+      every: 25,
     );
-    expect(html, contains('100 Free: best 1:00.00'));
+    expect(html, contains('<tr class="race"><td>100 m</td>'));
     expect(html, contains('Effort 80%'));
     expect(html, contains('landscape'));
+    // By 25s: the 100 has 15 m + four 25s; the 50 has 15 m + two 25s.
+    final free = goalsByStroke(results, 'lcm').first.$2;
+    expect(
+      [for (final r in goalRows(free[1], 25)) r.label],
+      ['100 m', '15 m', '25 m', '50 m', '75 m', '100 m'],
+    );
+    expect(goalRows(free[1], 25).first.times.first, 6000);
+    // By 50s: a 50 has only its 15 m; a 100 has two 50s.
+    expect([for (final r in goalRows(free[0], 50)) r.label], ['50 m', '15 m']);
+    expect(
+      [for (final r in goalRows(free[1], 50)) r.label],
+      ['100 m', '15 m', '50 m', '100 m'],
+    );
+    // By 50s the zones table drops its 25 m row.
+    final bases = zoneBases(results, 'lcm');
+    expect(swimmerZoneRows(bases, 50).first.label, '50 m');
+    expect(swimmerZoneRows(bases, 25).first.label, '25 m');
     final g = groupPaceHtml(
       groupName: 'Varsity',
       course: 'lcm',
