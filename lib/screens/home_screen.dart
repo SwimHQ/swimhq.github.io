@@ -40,7 +40,36 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _acceptInvite());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final hadInvite = PendingInvite.current != null ||
+          PendingInvite.fromMetadata(_db.auth.currentUser?.userMetadata) !=
+              null;
+      await _acceptInvite();
+      if (!hadInvite) await _openOnlyClubForSwimmer();
+    });
+  }
+
+  /// Who the home screen already jumped to their dashboard for, so going
+  /// back to the home screen does not jump again.
+  static String? _openedDashboardFor;
+
+  /// A swimmer in just one club (and nothing else: no coach, parent or
+  /// school admin role) goes straight to their own dashboard after login.
+  /// The back arrow there brings them to this home screen.
+  Future<void> _openOnlyClubForSwimmer() async {
+    final me = _db.auth.currentUser?.id;
+    if (me == null || _openedDashboardFor == me) return;
+    _openedDashboardFor = me;
+    try {
+      final clubs = await _clubs;
+      if (clubs.length != 1 || clubs.first['role'] != 'swimmer') return;
+      if ((await _schools).isNotEmpty) return;
+      if (await _isSuperadmin) return;
+      if (!mounted) return;
+      _openClub(Membership.fromRow(clubs.first));
+    } catch (_) {
+      // Stay on the home screen.
+    }
   }
 
   /// Offers the invite link this person opened (now, or before they
