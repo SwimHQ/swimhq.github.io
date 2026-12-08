@@ -42,13 +42,6 @@ Widget _eventPicker(
   },
 );
 
-/// The header cell colours: goals green, efforts orange (like the PDF).
-Color? _headerColour(PaceColumn c) => c.isGoal
-    ? const Color(0xFFE3F7EA)
-    : c.isEffort
-    ? const Color(0xFFFFF3DF)
-    : const Color(0xFFEEF4FF);
-
 const _numbers = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
 Widget _cell(
@@ -100,15 +93,16 @@ TableRow _headerRow(String first, {bool fifteen = false}) => TableRow(
     if (fifteen)
       _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
     for (final c in paceColumns)
-      _cell(c.label, colour: _headerColour(c), bold: true),
+      _cell(c.label, colour: Color(c.headerColour), bold: true),
   ],
 );
 
 const _planText =
     'Plan: first 50 a little faster (the dive), then each 50 faster than '
     'the one before (negative splits). Goal columns are 1-5% faster than '
-    'the best time. Effort columns are training speeds (90% effort is '
-    'slower than race pace). 15 m times are estimates.';
+    'the best time. 80-95% columns are training efforts with their '
+    'Urbanchek zone (EN1 White, EN2 Red, EN3 Blue, SP1 Purple); 90% effort '
+    'is slower than race pace. 15 m times are estimates.';
 
 /// A swimmer's race pace table, worked out from their best times.
 /// Opens from the personal bests; [results] are the swimmer's swims, so
