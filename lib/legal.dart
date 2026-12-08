@@ -6,7 +6,7 @@ const ownLoginAge = 13;
 
 /// Saved with each new account, to show which policy was agreed to.
 /// Change it when web/privacy.html changes in an important way.
-const privacyPolicyVersion = '2026-12-06';
+const privacyPolicyVersion = '2026-12-08';
 
 /// The public privacy policy page (web/privacy.html).
 final privacyPolicyUrl = Uri.parse('https://swimhq.github.io/privacy.html');
