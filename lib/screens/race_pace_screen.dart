@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../logic.dart';
@@ -72,7 +73,10 @@ Widget _cell(
       if (under != null)
         Text(
           under,
-          style: _numbers.copyWith(fontSize: 11, color: Colors.grey.shade600),
+          style: _numbers.copyWith(
+            fontSize: 11,
+            color: BrandColors.secondaryText,
+          ),
         ),
     ],
   ),
@@ -84,7 +88,7 @@ Widget _grid(List<TableRow> rows) => SingleChildScrollView(
   padding: const EdgeInsets.symmetric(horizontal: 16),
   child: Table(
     defaultColumnWidth: const IntrinsicColumnWidth(),
-    border: TableBorder.all(color: Colors.grey.shade400),
+    border: TableBorder.all(color: BrandColors.borderStrong),
     defaultVerticalAlignment: TableCellVerticalAlignment.middle,
     children: rows,
   ),
@@ -93,9 +97,9 @@ Widget _grid(List<TableRow> rows) => SingleChildScrollView(
 TableRow _headerRow(String first, {bool fifteen = false, List<int>? cols}) =>
     TableRow(
       children: [
-        _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
+        _cell(first, colour: BrandColors.blueTint, bold: true, left: true),
         if (fifteen)
-          _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
+          _cell('15 m at PB', colour: BrandColors.blueTint, bold: true),
         for (final c in [for (final i in cols ?? allIndexes) paceColumns[i]])
           _cell(c.label, colour: Color(c.headerColour), bold: true),
       ],
@@ -107,7 +111,7 @@ const _planText =
     'the best time. Effort columns are training speeds (90% effort is '
     'slower than race pace). 15 m times are estimates.';
 
-const _zoneBorder = BorderSide(color: Color(0xFFBDBDBD), width: 0.5);
+const _zoneBorder = BorderSide(color: BrandColors.borderStrong, width: 0.5);
 
 Widget _box(
   String text, {
@@ -152,7 +156,6 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
   final firstW = first == 'Distance' ? 70.0 : 150.0;
   const rowH = 30.0;
   final groupW = zoneW * zones.length;
-  const navy = Color(0xFF0B1220);
   return SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -169,7 +172,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
                 first,
                 width: firstW,
                 height: rowH * 2,
-                colour: const Color(0xFFEEF4FF),
+                colour: BrandColors.blueTint,
                 bold: true,
                 left: true,
               ),
@@ -180,8 +183,8 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
                       strokeName(s),
                       width: groupW,
                       height: rowH,
-                      colour: navy,
-                      textColour: Colors.white,
+                      colour: BrandColors.navy,
+                      textColour: BrandColors.white,
                       bold: true,
                       centre: true,
                     ),
@@ -269,7 +272,7 @@ Widget _goalsTable(List<SwimResult> bests, int every, List<int> cols) => _grid([
     for (final r in goalRows(best, every))
       TableRow(
         decoration: r.race
-            ? const BoxDecoration(color: Color(0xFFF5F8FF))
+            ? const BoxDecoration(color: BrandColors.surfaceMuted)
             : null,
         children: [
           _cell(r.race ? r.label : '   ${r.label}', left: true, bold: r.race),

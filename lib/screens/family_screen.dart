@@ -159,14 +159,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 : const [NotificationBell(), ClubLogoBadge()],
             bottom: tabs,
           ),
-          body: _preview
-              ? Column(
-                  children: [
-                    PreviewBanner(name: widget.previewName ?? ''),
-                    Expanded(child: body),
-                  ],
-                )
-              : body,
+          body: PageWidth(
+            child: _preview
+                ? Column(
+                    children: [
+                      PreviewBanner(name: widget.previewName ?? ''),
+                      Expanded(child: body),
+                    ],
+                  )
+                : body,
+          ),
         );
         return tabs == null
             ? page

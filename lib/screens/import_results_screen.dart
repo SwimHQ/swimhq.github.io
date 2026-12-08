@@ -960,7 +960,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       x.label,
     ].join(' ');
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
         child: Column(
@@ -1056,7 +1056,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       if (p.swims.length > shown) 'and ${p.swims.length - shown} more',
     ].join(', ');
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
         child: Column(

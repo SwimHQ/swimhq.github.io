@@ -95,7 +95,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Column(
