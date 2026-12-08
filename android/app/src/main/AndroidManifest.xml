@@ -2,6 +2,8 @@
     <!-- SwimHQ needs the internet to reach its database. Without this line
          the release app (the one on Google Play) can't load anything. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and newer ask before showing notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="SwimHQ"
         android:name="${applicationName}"
@@ -30,6 +32,14 @@
         </activity>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <!-- Notifications (Firebase Cloud Messaging): the small white
+             SwimHQ mark in the status bar, in SwimHQ blue. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_blue" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

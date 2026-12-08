@@ -17,6 +17,29 @@ class AppConfig {
   /// True once both settings have been provided.
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+  // Firebase (phone app notifications only). From Firebase > Project
+  // settings > General > Your apps > the Android app. These are not
+  // passwords: they only say which Firebase project the app belongs to.
+  static final firebaseApiKey = cleanValue(
+    const String.fromEnvironment('FIREBASE_API_KEY'),
+  );
+  static final firebaseAppId = cleanValue(
+    const String.fromEnvironment('FIREBASE_APP_ID'),
+  );
+  static final firebaseSenderId = cleanValue(
+    const String.fromEnvironment('FIREBASE_SENDER_ID'),
+  );
+  static final firebaseProjectId = cleanValue(
+    const String.fromEnvironment('FIREBASE_PROJECT_ID'),
+  );
+
+  /// True once all four Firebase settings have been provided.
+  static bool get hasFirebase =>
+      firebaseApiKey.isNotEmpty &&
+      firebaseAppId.isNotEmpty &&
+      firebaseSenderId.isNotEmpty &&
+      firebaseProjectId.isNotEmpty;
 }
 
 /// Removes spaces, line breaks and wrapping quotes that easily sneak in

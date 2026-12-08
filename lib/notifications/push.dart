@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'push_stub.dart' if (dart.library.js_interop) 'push_web.dart' as impl;
+import 'push_io.dart' if (dart.library.js_interop) 'push_web.dart' as impl;
 
 /// Where phone/browser notifications stand on this device.
 enum PushStatus {
