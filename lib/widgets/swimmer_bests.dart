@@ -18,9 +18,19 @@ import 'times_chart.dart';
 /// the swimmer and their parents see these. Parents get "Add an
 /// unofficial time" and can fix their own; coaches can make one official.
 class SwimmerBests extends StatefulWidget {
-  const SwimmerBests({super.key, required this.swimmer, required this.club});
+  const SwimmerBests({
+    super.key,
+    required this.swimmer,
+    required this.club,
+    this.title,
+    this.titlePadding = const EdgeInsets.fromLTRB(16, 8, 16, 0),
+  });
   final Swimmer swimmer;
   final Membership club;
+
+  /// The heading ("Personal bests"); the Race pace button sits beside it.
+  final String? title;
+  final EdgeInsets titlePadding;
 
   @override
   State<SwimmerBests> createState() => _SwimmerBestsState();
@@ -129,59 +139,92 @@ class _SwimmerBestsState extends State<SwimmerBests> {
     if (changed == true && mounted) _refresh();
   }
 
+  /// The heading, with the Race pace button beside it for coaches and
+  /// the swimmer once there are times.
+  Widget _heading(List<SwimResult>? all) {
+    final canPace = (_isCoach || _isSwimmer) && (all?.isNotEmpty ?? false);
+    return Padding(
+      padding: widget.titlePadding,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(widget.title!, style: Theme.of(context).textTheme.titleMedium),
+          if (canPace)
+            OutlinedButton.icon(
+              onPressed: () => _openRacePace(all!),
+              icon: const Icon(Icons.speed),
+              label: const Text('Race pace'),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<SwimResult>>(
       future: _results,
       builder: (context, snapshot) {
         final all = snapshot.data;
-        if (all == null) {
-          return LoadState(error: snapshot.error, onRetry: _refresh);
-        }
-        return Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ..._table(all),
-                if (all.isNotEmpty)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                    child: Text(
-                      'NEW = best time set in the last 30 days. '
-                      'Tap a time to see every swim in that event.',
-                    ),
-                  ),
-                if (_isCoach || (_isSwimmer && all.isNotEmpty))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        if (_isCoach)
-                          FilledButton.tonalIcon(
-                            onPressed: _add,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add a time'),
-                          ),
-                        if (all.isNotEmpty)
-                          OutlinedButton.icon(
-                            onPressed: () => _openRacePace(all),
-                            icon: const Icon(Icons.speed),
-                            label: const Text('Race pace'),
-                          ),
-                      ],
-                    ),
-                  ),
-                ..._unofficialSection(),
-              ],
-            ),
-          ),
+        final body = _body(all, snapshot.error);
+        if (widget.title == null) return body;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [_heading(all), body],
         );
       },
+    );
+  }
+
+  Widget _body(List<SwimResult>? all, Object? error) {
+    if (all == null) {
+      return LoadState(error: error, onRetry: _refresh);
+    }
+    return Align(
+      alignment: Alignment.topLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ..._table(all),
+            if (all.isNotEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+                child: Text(
+                  'NEW = best time set in the last 30 days. '
+                  'Tap a time to see every swim in that event.',
+                ),
+              ),
+            if (_isCoach ||
+                (_isSwimmer && all.isNotEmpty && widget.title == null))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_isCoach)
+                      FilledButton.tonalIcon(
+                        onPressed: _add,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add a time'),
+                      ),
+                    if (all.isNotEmpty && widget.title == null)
+                      OutlinedButton.icon(
+                        onPressed: () => _openRacePace(all),
+                        icon: const Icon(Icons.speed),
+                        label: const Text('Race pace'),
+                      ),
+                  ],
+                ),
+              ),
+            ..._unofficialSection(),
+          ],
+        ),
+      ),
     );
   }
 
