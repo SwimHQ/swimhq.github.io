@@ -132,10 +132,12 @@ void main() {
       [for (final r in goalRows(free[1], 50)) r.label],
       ['100 m', '15 m', '50 m', '100 m'],
     );
-    // By 50s the zones table drops its 25 m row.
+    // Zones rows: 50 to 1500, like Miguel's sheet.
     final bases = zoneBases(results, 'lcm');
-    expect(swimmerZoneRows(bases, 50).first.label, '50 m');
-    expect(swimmerZoneRows(bases, 25).first.label, '25 m');
+    expect(
+      [for (final r in swimmerZoneRows(bases)) r.label],
+      ['50', '100', '200', '400', '800', '1500'],
+    );
     final g = groupPaceHtml(
       groupName: 'Varsity',
       course: 'lcm',
@@ -157,6 +159,7 @@ void main() {
         '96% (EN2)(RED)',
         '98% (EN3)(BLUE)',
         '102% (SP1)(PURPLE)',
+        '105% (SP2)(GREEN)',
       ],
     );
     final b = zoneBase([swim('a', 'free', 400, 31020)], 'lcm')!;
@@ -188,9 +191,10 @@ void main() {
     expect('<table'.allMatches(html).length, 3);
     expect(html, contains('Goals by stroke'));
     expect(goalsByStroke(results, 'lcm').map((g) => g.$1), ['free', 'back']);
-    expect(html, contains('<th colspan="5" class="stroke">Freestyle'));
-    expect(html, contains('<th colspan="5" class="stroke">Backstroke'));
-    expect(html, contains('96%<br>(EN2)<br>(RED)'));
+    expect(html, contains('<th colspan="6" class="stroke">Freestyle'));
+    expect(html, contains('<th colspan="6" class="stroke">Backstroke'));
+    expect(html, contains('>Red</th>'));
+    expect(html, contains('>Green</th>'));
     expect(html, contains('400 m'));
     expect(html, isNot(contains('Breaststroke')));
     final g = groupZonesHtml(

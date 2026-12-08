@@ -224,7 +224,8 @@ List<GroupPaceLine> groupPaceLines(
 
 const _sheetStyle =
     '@page{size:A4 landscape;margin:12mm}'
-    'body{font-family:Arial,sans-serif;margin:16px;color:#0B1220}'
+    'body{font-family:Arial,sans-serif;margin:16px;color:#0B1220;'
+    '-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     'h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px}'
     'p{margin:0 0 10px;color:#555;font-size:12px}'
     'table{border-collapse:collapse;font-size:11px;margin-bottom:8px}'
@@ -326,6 +327,9 @@ class UrbanchekZone {
   /// "96% (EN2)(RED)".
   String get label => '$percent% ($energy)($colour)';
 
+  /// "White", "Red": the column heading.
+  String get name => colour[0] + colour.substring(1).toLowerCase();
+
   String get css => '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
   /// The zone's time for [metres] from a pace per 100 (hundredths).
@@ -337,16 +341,18 @@ class UrbanchekZone {
 /// charts built from a best 500/400 (Stanford distance chart): White
 /// about 10% slower than 400 pace, Purple about 2.5% faster. Labels: Pink
 /// EN1 (aerobic), Red EN2 (threshold), Blue EN3 (VO2 max), Purple SP1.
+/// Green (SP2, lactate) is about 200 race pace.
 const urbanchekZones = <UrbanchekZone>[
   UrbanchekZone('WHITE', 'REC', 1.102, 0xFFF7F7F7),
   UrbanchekZone('PINK', 'EN1', 1.067, 0xFFFFE0EC),
   UrbanchekZone('RED', 'EN2', 1.047, 0xFFFFD4D4),
   UrbanchekZone('BLUE', 'EN3', 1.017, 0xFFD3E4FF),
   UrbanchekZone('PURPLE', 'SP1', 0.976, 0xFFE6D5FA),
+  UrbanchekZone('GREEN', 'SP2', 0.955, 0xFFD6F5DD),
 ];
 
 /// The distances the zones table shows.
-const zoneDistances = [25, 50, 100, 200, 400];
+const zoneDistances = [50, 100, 200, 400, 800, 1500];
 
 /// The strokes across the zones table, in order.
 const zoneStrokes = ['free', 'back', 'breast', 'fly', 'im'];
@@ -417,11 +423,25 @@ const _goalsNote =
     'splits (first 50 a little faster, then negative splits), with the '
     'running total in grey. 15 m times are estimates.';
 
-const zoneNote =
+/// "White = REC recovery (91%)…": what each colour means.
+final zoneLegend = [
+  for (final z in urbanchekZones)
+    '${z.name} ${z.energy} ${_zoneMeaning[z.energy]} ${z.percent}%',
+].join(' · ');
+
+const _zoneMeaning = {
+  'REC': 'recovery',
+  'EN1': 'aerobic',
+  'EN2': 'threshold',
+  'EN3': 'VO2 max',
+  'SP1': 'race pace',
+  'SP2': 'lactate',
+};
+
+final zoneNote =
     'Urbanchek colour zones: training paces from each stroke\'s 400 pace '
-    '(worked out from a 200 or 100 when there is no 400, marked est.). The '
-    '% is speed compared with 400 pace. REC = recovery, EN1 aerobic, '
-    'EN2 threshold, EN3 VO2 max, SP1 race pace / lactate.';
+    '(worked out from a 200 or 100 when there is no 400, marked est.). '
+    '% = speed compared with 400 pace. $zoneLegend.';
 
 /// One row of the combined zones table: a label in column A and, per
 /// stroke, the 400 pace to work from, at [metres].
@@ -459,10 +479,7 @@ String zonesHtmlTable(
   b.write('</tr><tr>');
   for (var i = 0; i < strokes.length; i++) {
     for (final z in urbanchekZones) {
-      b.write(
-        '<th style="background:${z.css}">${z.percent}%<br>'
-        '(${z.energy})<br>(${z.colour})</th>',
-      );
+      b.write('<th style="background:${z.css}">${z.name}</th>');
     }
   }
   b.write('</tr>');
@@ -475,9 +492,7 @@ String zonesHtmlTable(
         continue;
       }
       for (final z in urbanchekZones) {
-        b.write(
-          '<td>${formatSwimTime(z.timeFor(base.per100Cs, r.metres))}</td>',
-        );
+        b.write('<td>${zoneTime(z.timeFor(base.per100Cs, r.metres))}</td>');
       }
     }
     b.write('</tr>');
@@ -486,13 +501,17 @@ String zonesHtmlTable(
   return b.toString();
 }
 
+/// A zone time for the tables: tenths only from 10 minutes up, so long
+/// times fit ("10:32.6").
+String zoneTime(int cs) {
+  final t = formatSwimTime(cs);
+  return cs >= 60000 ? t.substring(0, t.length - 1) : t;
+}
+
 /// A swimmer's zones table: distances down, strokes and zones across.
-/// With [every] 50 the 25 m row is left out.
-List<ZoneRow> swimmerZoneRows(Map<String, ZoneBase> bases, [int every = 25]) =>
-    [
-      for (final d in zoneDistances)
-        if (d >= every) (label: '$d m', bases: bases, metres: d),
-    ];
+List<ZoneRow> swimmerZoneRows(Map<String, ZoneBase> bases) => [
+  for (final d in zoneDistances) (label: '$d', bases: bases, metres: d),
+];
 
 const _zonesStyle =
     'table.zones{width:100%;table-layout:fixed}'
@@ -500,7 +519,7 @@ const _zonesStyle =
     'table.zones th{text-align:center;white-space:normal;font-size:8px}'
     'table.zones th.stroke{background:#0B1220;color:#fff;font-size:12px}'
     'table.zones th.stroke small{color:#cfd8e3}'
-    'table.zones td{font-size:9px}'
+    'table.zones td{font-size:8.5px}'
     'table.zones th:first-child{width:52px}'
     'table.zones td.none{text-align:center;color:#999}'
     'table.goals tr.race td{background:#f5f8ff;font-weight:bold}'
@@ -528,10 +547,10 @@ String swimmerZonesHtml({
     bases.isEmpty
         ? '<p>No times yet to work the zones out from.</p>'
         : '<h2>Urbanchek training zones</h2>'
-              '${zonesHtmlTable('Distance', swimmerZoneRows(bases, every), baseLine: true)}',
+              '${zonesHtmlTable('Distance', swimmerZoneRows(bases), baseLine: true)}',
   );
   b
-    ..write('<h2 style="margin-top:20px">Goals by stroke</h2>')
+    ..write('<h2 style="break-before:page">Goals by stroke</h2>')
     ..write('<p>${htmlEscape(_goalsNote)}</p>')
     ..write(goalsHtmlTables(results, course, every: every))
     ..write('</body></html>');
