@@ -310,7 +310,16 @@ String groupPaceHtml({
 /// best time in that stroke and distance: [timeFactor] times it (1 = the
 /// best time; more = slower).
 class PaceZone {
-  const PaceZone(this.heading, this.timeFactor, this.argb);
+  const PaceZone(
+    this.heading,
+    this.timeFactor,
+    this.argb, {
+    this.fromEvent = true,
+  });
+
+  /// True: worked out from the best time in that event. False: from the
+  /// stroke's 200/400 pace (the aerobic zones).
+  final bool fromEvent;
 
   /// The column heading: "White", "EN2".
   final String heading;
@@ -324,6 +333,19 @@ class PaceZone {
 
   /// The zone's time from a best time (hundredths).
   int timeFrom(int bestCs) => (bestCs * timeFactor).round();
+
+  /// The zone's time in one cell of the zones table, or null when the
+  /// swimmer has no time to work it out from.
+  int? cell(ZoneRow r, String stroke) {
+    if (fromEvent) {
+      final best = r.bests[stroke];
+      return best == null ? null : timeFrom(best);
+    }
+    final per100 = r.bases[stroke];
+    return per100 == null
+        ? null
+        : (per100 * r.metres / 100 * timeFactor).round();
+  }
 }
 
 const _white = 0xFFF7F7F7;
@@ -333,14 +355,14 @@ const _blue = 0xFFD3E4FF;
 const _purple = 0xFFE6D5FA;
 const _green = 0xFFD6F5DD;
 
-/// Urbanchek's colour zones, easiest first, as a share of the event's
-/// best-time speed. The gaps between colours follow the Urbanchek-style
-/// colour chart (Stanford distance chart), with Green, the fastest
-/// (lactate, all-out) zone, at best-time speed.
+/// Urbanchek's colour zones, easiest first (Miguel, 2026-12-08): White,
+/// Pink and Red from the stroke's 200/400 pace (factors on 400 pace, from
+/// the Urbanchek-style Stanford chart); Blue, Purple and Green from the
+/// best time in that event (Green = the best time).
 const urbanchekZones = <PaceZone>[
-  PaceZone('White', 1.154, _white),
-  PaceZone('Pink', 1.117, _pink),
-  PaceZone('Red', 1.096, _red),
+  PaceZone('White', 1.102, _white, fromEvent: false),
+  PaceZone('Pink', 1.067, _pink, fromEvent: false),
+  PaceZone('Red', 1.047, _red, fromEvent: false),
   PaceZone('Blue', 1.065, _blue),
   PaceZone('Purple', 1.022, _purple),
   PaceZone('Green', 1.0, _green),
@@ -349,10 +371,11 @@ const urbanchekZones = <PaceZone>[
 /// The traditional energy zones (Miguel's chart): REC recovery, EN1 =
 /// White, EN2 = Pink, EN3 = Red/Blue, SP1 = Purple, SP2 = Green, SP3
 /// alactic sprint (a little faster than best-time speed, short reps).
+/// REC to EN2 from the 200/400 pace; EN3 and up from the event best.
 const energyZones = <PaceZone>[
-  PaceZone('REC', 1.25, 0xFFEEEEEE),
-  PaceZone('EN1', 1.154, _white),
-  PaceZone('EN2', 1.117, _pink),
+  PaceZone('REC', 1.15, 0xFFEEEEEE, fromEvent: false),
+  PaceZone('EN1', 1.102, _white, fromEvent: false),
+  PaceZone('EN2', 1.067, _pink, fromEvent: false),
   PaceZone('EN3', 1.08, 0xFFE8D8F0),
   PaceZone('SP1', 1.022, _purple),
   PaceZone('SP2', 1.0, _green),
@@ -380,9 +403,45 @@ const _goalsNote =
     'splits (first 50 a little faster, then negative splits), with the '
     'running total in grey. 15 m times are estimates.';
 
-/// One row of the combined zones table: a label in column A and, per
-/// stroke, the best time (hundredths) the zones in that row come from.
-typedef ZoneRow = ({String label, Map<String, int> bests});
+/// One row of the combined zones table: a label in column A, the
+/// distance, and per stroke the best time at that distance ([bests]) and
+/// the 200/400 pace per 100 ([bases]), both in hundredths.
+typedef ZoneRow = ({
+  String label,
+  int metres,
+  Map<String, int> bests,
+  Map<String, int> bases,
+});
+
+/// Per stroke, its 400 pace per 100 in [course]: from the best 400, or
+/// else the best 200 (a 200 is a bit faster per 100, so x1.045).
+Map<String, int> basesIn(Iterable<SwimResult> results, String course) {
+  final bests = {for (final r in personalBests(results, course)) r.event: r};
+  final out = <String, int>{};
+  for (final s in zoneStrokes) {
+    final b400 = bests[SwimEvent(s, 400)];
+    final b200 = bests[SwimEvent(s, 200)];
+    if (b400 != null) {
+      out[s] = (b400.timeCs / 4).round();
+    } else if (b200 != null) {
+      out[s] = (b200.timeCs / 2 * 1.045).round();
+    }
+  }
+  return out;
+}
+
+/// One zones row for [metres]: event bests and 200/400 bases.
+ZoneRow zoneRow(
+  String label,
+  Iterable<SwimResult> results,
+  String course,
+  int metres,
+) => (
+  label: label,
+  metres: metres,
+  bests: bestsAt(results, course, metres),
+  bases: basesIn(results, course),
+);
 
 /// Per stroke, the best time in [course] over [metres] (strokes with no
 /// time at that distance are left out).
@@ -401,7 +460,7 @@ Map<String, int> bestsAt(
 /// The strokes any row has a time for, in the usual order.
 List<String> zoneStrokesIn(List<ZoneRow> rows) => [
   for (final s in zoneStrokes)
-    if (rows.any((r) => r.bests.containsKey(s))) s,
+    if (rows.any((r) => r.bests.containsKey(s) || r.bases.containsKey(s))) s,
 ];
 
 /// One combined zones table: [first] heads column A (Distance or
@@ -434,9 +493,9 @@ String zonesHtmlTable(
   for (final r in rows) {
     b.write('<tr><td>${htmlEscape(r.label)}</td>');
     for (final s in strokes) {
-      final best = r.bests[s];
       for (final z in zones) {
-        b.write('<td>${best == null ? '' : zoneTime(z.timeFrom(best))}</td>');
+        final t = z.cell(r, s);
+        b.write('<td>${t == null ? '' : zoneTime(t)}</td>');
       }
     }
     b.write('</tr>');
@@ -455,8 +514,7 @@ String zoneTime(int cs) {
 /// A swimmer's zones table: distances down, strokes and zones across,
 /// each row from the best times at that distance.
 List<ZoneRow> swimmerZoneRows(Iterable<SwimResult> results, String course) => [
-  for (final d in zoneDistances)
-    (label: '$d', bests: bestsAt(results, course, d)),
+  for (final d in zoneDistances) zoneRow('$d', results, course, d),
 ];
 
 const _zonesStyle =
@@ -588,7 +646,8 @@ List<GoalRow> goalRows(SwimResult best, int every) {
     }
     return rows;
   }
-  final plan = paceTable(best.timeCs, d, every);
+  // 400 and longer: always by 50s, so the table isn't too long.
+  final plan = paceTable(best.timeCs, d, d >= 400 ? 50 : every);
   final parts = plan.where((r) => r.totals != null).length;
   for (final r in plan) {
     if (r.totals != null && parts < 2) continue;

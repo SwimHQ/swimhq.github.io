@@ -140,6 +140,10 @@ void main() {
       marks[0] < marks[1] && marks[1] < marks[2] && marks[2] < 3000,
       isTrue,
     );
+    // 400 and up: by 50s even when 25s are chosen.
+    final f400 = goalRows(swim('a', 'free', 400, 31020), 25);
+    expect(f400.length, 1 + 8);
+    expect(f400[1].label, '50 m');
     // SCM 50 keeps just its 15 m (by 50s).
     expect(
       [
@@ -181,10 +185,16 @@ void main() {
       [for (final z in energyZones) z.heading],
       ['REC', 'EN1', 'EN2', 'EN3', 'SP1', 'SP2', 'SP3'],
     );
-    // Easiest (slowest) first; Green = the best time itself.
+    // Easiest (slowest) first within each anchor; Green = the best time.
     for (final set in [urbanchekZones, energyZones]) {
-      for (var i = 1; i < set.length; i++) {
-        expect(set[i].timeFactor < set[i - 1].timeFactor, isTrue);
+      for (final fromEvent in [false, true]) {
+        final f = [
+          for (final z in set)
+            if (z.fromEvent == fromEvent) z.timeFactor,
+        ];
+        for (var i = 1; i < f.length; i++) {
+          expect(f[i] < f[i - 1], isTrue);
+        }
       }
     }
     expect(urbanchekZones.last.timeFrom(6000), 6000);
@@ -199,8 +209,21 @@ void main() {
     expect(bestsAt(results, 'lcm', 200), {'back': 15000});
     final rows = swimmerZoneRows(results, 'lcm');
     expect(zoneStrokesIn(rows), ['free', 'back']);
-    // Red 100 Free = 60.00 x 1.096.
-    expect(urbanchekZones[2].timeFrom(6000), 6576);
+    // White-Red come from the 200/400 pace; Blue-Green from the event best.
+    expect(basesIn(results, 'lcm'), {'free': 7755, 'back': 7837});
+    final r100 = rows[1];
+    expect(r100.metres, 100);
+    // Red 100 Free = 400 pace 1:17.55 x 1.047.
+    expect(urbanchekZones[2].cell(r100, 'free'), 8119);
+    // Blue 100 Free = best 100 1:00.00 x 1.065.
+    expect(urbanchekZones[3].cell(r100, 'free'), 6390);
+    // Back: Red from its 200; no 100 Back best, so Blue is blank.
+    expect(urbanchekZones[2].cell(r100, 'back'), 8205);
+    expect(urbanchekZones[3].cell(r100, 'back'), isNull);
+    expect(
+      [for (final z in energyZones) z.fromEvent],
+      [false, false, false, true, true, true, true],
+    );
     final html = swimmerZonesHtml(
       swimmerName: 'Ana',
       course: 'lcm',
@@ -213,7 +236,8 @@ void main() {
     expect(html, isNot(contains('400 Free 5:10.20')));
     expect(html, isNot(contains('Urbanchek colour zones')));
     expect(html, contains('>Red</th>'));
-    expect(html, contains('<td>1:05.76</td>'));
+    expect(html, contains('<td>1:21.19</td>'));
+    expect(html, contains('<td>1:03.90</td>'));
     final energy = swimmerZonesHtml(
       swimmerName: 'Ana',
       course: 'lcm',
@@ -226,12 +250,12 @@ void main() {
       groupName: 'Varsity',
       course: 'lcm',
       rows: [
-        (label: 'Cruz, Ana', bests: bestsAt(results, 'lcm', 100)),
-        (label: 'Bato, Kim', bests: const {}),
+        zoneRow('Cruz, Ana', results, 'lcm', 100),
+        zoneRow('Bato, Kim', const [], 'lcm', 100),
       ],
       per: 100,
     );
     expect(g, contains('Cruz, Ana'));
-    expect(g, contains('1:05.76'));
+    expect(g, contains('1:03.90'));
   });
 }

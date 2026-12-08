@@ -206,9 +206,10 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
                 for (final s in strokes)
                   for (final z in zones)
                     _box(
-                      r.bests[s] == null
-                          ? ''
-                          : zoneTime(z.timeFrom(r.bests[s]!)),
+                      switch (z.cell(r, s)) {
+                        final t? => zoneTime(t),
+                        null => '',
+                      },
                       width: zoneW,
                       height: rowH,
                     ),
@@ -452,13 +453,11 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   /// One line per swimmer with each stroke's best time over [_zonePer].
   List<ZoneRow> _zoneRows(List<SwimResult> all) => [
     for (final s in widget.swimmers)
-      (
-        label: s.listName,
-        bests: bestsAt(
-          all.where((r) => r.swimmerId == s.id),
-          _course,
-          _zonePer,
-        ),
+      zoneRow(
+        s.listName,
+        all.where((r) => r.swimmerId == s.id),
+        _course,
+        _zonePer,
       ),
   ];
 
@@ -562,7 +561,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (rows.every((r) => r.bests.isEmpty))
+        if (zoneStrokesIn(rows).isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text('No $_zonePer m times in this course yet.'),
