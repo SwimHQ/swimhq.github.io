@@ -530,7 +530,7 @@ class MeetReport {
                 ? ''
                 : s.seedCs == null
                 ? 'NT'
-                : '${formatSwimTime(s.seedCs!)}${s.seedFromBest ? '*' : ''}',
+                : formatSwimTime(s.seedCs!),
           ),
           ReportCell(s == null ? '' : formatSwimTime(s.timeCs)),
           ReportCell(drop == null ? '' : '-${formatSwimTime(drop)}'),
@@ -555,17 +555,6 @@ class MeetReport {
         rows: rows,
       ),
     );
-    if (swims.any((s) => s.seedFromBest)) {
-      blocks.add(
-        ReportText(
-          '* No seed time in the results, so the swimmer\'s best time '
-          'before the meet is used.',
-          italic: true,
-          size: 8,
-          spaceBefore: 6,
-        ),
-      );
-    }
 
     return ReportDoc(
       title: '$teamName - Team Performance Report - $meetName',
