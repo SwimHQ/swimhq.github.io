@@ -127,7 +127,30 @@ void main() {
     );
     expect(goalRows(free[1], 25).first.times.first, 6000);
     // By 50s: a 50 has only its 15 m; a 100 has two 50s.
-    expect([for (final r in goalRows(free[0], 50)) r.label], ['50 m', '15 m']);
+    // LCM 50: times at 15, 25 and 40 m whatever the split choice.
+    for (final every in [25, 50]) {
+      expect(
+        [for (final r in goalRows(free[0], every)) r.label],
+        ['50 m', '15 m', '25 m', '40 m'],
+      );
+    }
+    final marks = lcm50Marks(3000);
+    expect(marks[1], splitsPer25(3000, 50).first);
+    expect(
+      marks[0] < marks[1] && marks[1] < marks[2] && marks[2] < 3000,
+      isTrue,
+    );
+    // SCM 50 keeps just its 15 m (by 50s).
+    expect(
+      [
+        for (final r in goalRows(
+          swim('a', 'free', 50, 2700, course: 'scm'),
+          50,
+        ))
+          r.label,
+      ],
+      ['50 m', '15 m'],
+    );
     expect(
       [for (final r in goalRows(free[1], 50)) r.label],
       ['100 m', '15 m', '50 m', '100 m'],
