@@ -559,26 +559,29 @@ class OneOffForm {
 }
 
 /// [groups] are the groups the coach may add to; [groupId] starts ticked.
+/// [date] is the day it starts on (today if not given).
 Future<OneOffForm?> showOneOffForm(
   BuildContext context, {
   required String groupId,
   required List<Group> groups,
+  DateTime? date,
 }) => showDialog<OneOffForm>(
   context: context,
-  builder: (_) => _OneOff(groupId: groupId, groups: groups),
+  builder: (_) => _OneOff(groupId: groupId, groups: groups, date: date),
 );
 
 class _OneOff extends StatefulWidget {
-  const _OneOff({required this.groupId, required this.groups});
+  const _OneOff({required this.groupId, required this.groups, this.date});
   final String groupId;
   final List<Group> groups;
+  final DateTime? date;
   @override
   State<_OneOff> createState() => _OneOffState();
 }
 
 class _OneOffState extends State<_OneOff> {
   late final Set<String> _groups = {widget.groupId};
-  DateTime _date = dateOnly();
+  late DateTime _date = widget.date ?? dateOnly();
   int _start = 7 * 60;
   int _end = 9 * 60;
   final _label = TextEditingController();
