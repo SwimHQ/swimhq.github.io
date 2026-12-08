@@ -267,7 +267,8 @@ void main() {
         swims: out,
       ).toDoc(),
     );
-    expect(html, contains('1:07.00*'));
-    expect(html, contains('best time before the meet'));
+    expect(html, contains('1:07.00'));
+    expect(html, isNot(contains('1:07.00*')));
+    expect(html, isNot(contains('best time before the meet')));
   });
 }
