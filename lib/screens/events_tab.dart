@@ -6,6 +6,7 @@ import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/upcoming_birthdays.dart';
+import 'month_calendar.dart';
 
 /// The club's events, its active groups, and its active swimmers and
 /// coaches' birthdays (for the birthdays card), for the coach screens.
@@ -39,6 +40,7 @@ class EventsTab extends StatefulWidget {
 
 class _EventsTabState extends State<EventsTab> {
   bool _showPast = false;
+  bool _month = false; // month calendar instead of the list
   late Future<_EventsData> _data = _load();
 
   Future<_EventsData> _load() async {
@@ -141,13 +143,18 @@ class _EventsTabState extends State<EventsTab> {
 
   void _refresh() => setState(() => _data = _load());
 
-  Future<void> _openForm(_EventsData data, [ClubEvent? event]) async {
+  Future<void> _openForm(
+    _EventsData data, [
+    ClubEvent? event,
+    DateTime? day,
+  ]) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => EventFormScreen(
           club: widget.club,
           groups: data.groups,
           event: event,
+          initialDate: day,
           swimmers: data.swimmers,
           goingIds: data.going == null
               ? null
@@ -197,45 +204,83 @@ class _EventsTabState extends State<EventsTab> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: FilledButton.icon(
-                    onPressed: () => _openForm(data),
-                    icon: const Icon(Icons.add),
-                    label: const Text('New event'),
-                  ),
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => _openForm(data),
+                      icon: const Icon(Icons.add),
+                      label: const Text('New event'),
+                    ),
+                    SegmentedButton<bool>(
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Icons.view_list),
+                          label: Text('List'),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.calendar_month),
+                          label: Text('Month'),
+                        ),
+                      ],
+                      selected: {_month},
+                      onSelectionChanged: (v) =>
+                          setState(() => _month = v.first),
+                    ),
+                  ],
                 ),
               ),
-              UpcomingBirthdaysCard(
-                swimmers: data.swimmers,
-                coaches: data.coaches,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(
-                  'Upcoming (${upcoming.length})',
-                  style: text.titleMedium,
+              if (_month) ...[
+                MonthCalendarView(
+                  club: widget.club,
+                  groups: data.groups,
+                  swimmers: data.swimmers,
+                  coaches: data.coaches,
+                  onOpenEvent: (e) => _openForm(data, e),
+                  onNewEvent: (day) => _openForm(data, null, day),
                 ),
-              ),
-              if (upcoming.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                const SizedBox(height: 16),
+                UpcomingBirthdaysCard(
+                  swimmers: data.swimmers,
+                  coaches: data.coaches,
+                ),
+              ] else ...[
+                UpcomingBirthdaysCard(
+                  swimmers: data.swimmers,
+                  coaches: data.coaches,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Text(
-                    'No upcoming events. Add a meet, a social or anything '
-                    'else families should know about.',
+                    'Upcoming (${upcoming.length})',
+                    style: text.titleMedium,
                   ),
                 ),
-              for (final e in upcoming) tile(e),
-              const Divider(height: 32),
-              SwitchListTile(
-                title: const Text('Show past events (last 6 months)'),
-                value: _showPast,
-                onChanged: (v) => setState(() {
-                  _showPast = v;
-                  _data = _load();
-                }),
-              ),
-              for (final e in past.toList().reversed) tile(e),
+                if (upcoming.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Text(
+                      'No upcoming events. Add a meet, a social or anything '
+                      'else families should know about.',
+                    ),
+                  ),
+                for (final e in upcoming) tile(e),
+                const Divider(height: 32),
+                SwitchListTile(
+                  title: const Text('Show past events (last 6 months)'),
+                  value: _showPast,
+                  onChanged: (v) => setState(() {
+                    _showPast = v;
+                    _data = _load();
+                  }),
+                ),
+                for (final e in past.toList().reversed) tile(e),
+              ],
             ],
           ),
         );
@@ -254,10 +299,14 @@ class EventFormScreen extends StatefulWidget {
     this.event,
     this.swimmers = const [],
     this.goingIds,
+    this.initialDate,
   });
   final Membership club;
   final List<Group> groups;
   final ClubEvent? event;
+
+  /// The first day of a new event (today if not given).
+  final DateTime? initialDate;
 
   /// The club's active swimmers, to pick who is going to a meet.
   final List<Swimmer> swimmers;
@@ -278,8 +327,9 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final _link = TextEditingController(text: _old?.link);
   late String _kind = _old?.kind ?? 'meet';
   late String? _course = _old?.course;
-  late DateTime _startDate = _old?.startDate ?? dateOnly();
-  late DateTime _endDate = _old?.endDate ?? dateOnly();
+  late DateTime _startDate =
+      _old?.startDate ?? widget.initialDate ?? dateOnly();
+  late DateTime _endDate = _old?.endDate ?? widget.initialDate ?? dateOnly();
   late bool _allDay = _old == null ? false : _old.allDay;
   late int _start = _old?.start ?? 7 * 60;
   late int _end = _old?.end ?? 17 * 60;
