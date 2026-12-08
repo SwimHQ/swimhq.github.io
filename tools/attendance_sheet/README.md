@@ -1,5 +1,12 @@
 # Nightly attendance copy to Google Sheets
 
+> **ARCHIVED (7 Dec 2026).** Switched off for now. The workflow in the
+> private SwimHQ/swimhq-backups repo is disabled, and the Google Sheet
+> tabs were deleted because one tab per group per month was too cluttered.
+> The code is kept here so it can be turned back on later (for example as
+> a separate SwimHQ file, or the current month only). To turn it back on:
+> swimhq-backups > Actions > "attendance-sheet" > Enable workflow.
+
 Every night at 2:30 AM Manila, a GitHub Actions workflow copies the club's
 attendance from SwimHQ into a Google Sheet: one tab per group per month,
 named like `DECEMBER 2026 Varsity (SwimHQ)`, laid out like the old paper

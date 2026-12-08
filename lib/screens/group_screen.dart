@@ -9,6 +9,7 @@ import '../widgets/move_history.dart';
 import 'group_form.dart';
 import 'groups_screen.dart';
 import 'move_sheet.dart';
+import 'race_pace_screen.dart';
 import 'schedule_tab.dart';
 import 'today_tab.dart';
 import 'swimmer_screen.dart';
@@ -289,6 +290,19 @@ class _GroupScreenState extends State<GroupScreen> {
             appBar: AppBar(
               title: Text(title),
               actions: [
+                if (club.isCoach && swimmers.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Race pace sheet',
+                    icon: const Icon(Icons.speed),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => GroupRacePaceScreen(
+                          groupName: unassigned ? 'Unassigned' : group!.name,
+                          swimmers: swimmers,
+                        ),
+                      ),
+                    ),
+                  ),
                 if (!unassigned && club.canManageGroups)
                   IconButton(
                     tooltip: 'Edit group',
