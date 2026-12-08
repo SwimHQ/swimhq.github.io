@@ -97,6 +97,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/relays_free_or_medley_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relay_top_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/children_logins_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_reminders_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')
