@@ -9,39 +9,48 @@ import 'models.dart';
 /// These are planning guides, not exact physics.
 
 /// One column of the pace table: a goal (1-5% faster than the best time)
-/// or a training effort (80-95% of race speed).
+/// or a training effort (80-95% of race speed) with its Urbanchek colour
+/// zone, like "85% (EN2)(RED)".
 class PaceColumn {
-  const PaceColumn(this.label, this.shortLabel, this.factor);
+  const PaceColumn(this.label, this.factor, {this.headerColour = 0xFFEEF4FF});
 
-  /// "Goal -2%", "Effort 90%", "Best time".
+  /// "Goal -2%", "85% (EN2)(RED)", "Best time".
   final String label;
-
-  /// For tight headers: "-2%", "90%", "PB".
-  final String shortLabel;
 
   /// Multiply the best time by this to get the column's time.
   final double factor;
 
+  /// The header's background (ARGB): blue-grey for the best time, green
+  /// for goals, the zone's colour for efforts.
+  final int headerColour;
+
   bool get isGoal => factor < 1;
   bool get isEffort => factor > 1;
+
+  /// The header colour for HTML: "#rrggbb".
+  String get headerCss =>
+      '#${(headerColour & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
 
   /// This column's whole-race time from a best time, in hundredths.
   int timeFrom(int bestCs) => (bestCs * factor).round();
 }
 
+const _goalColour = 0xFFE3F7EA;
+
 /// Best time, the goal columns (1% to 5% faster) and the training effort
-/// columns (95% down to 80% effort, i.e. slower).
+/// columns (95% down to 80% effort, i.e. slower), each effort labelled
+/// with its Urbanchek energy zone and colour.
 const paceColumns = <PaceColumn>[
-  PaceColumn('Best time', 'PB', 1),
-  PaceColumn('Goal -1%', '-1%', 0.99),
-  PaceColumn('Goal -2%', '-2%', 0.98),
-  PaceColumn('Goal -3%', '-3%', 0.97),
-  PaceColumn('Goal -4%', '-4%', 0.96),
-  PaceColumn('Goal -5%', '-5%', 0.95),
-  PaceColumn('Effort 95%', '95%', 100 / 95),
-  PaceColumn('Effort 90%', '90%', 100 / 90),
-  PaceColumn('Effort 85%', '85%', 100 / 85),
-  PaceColumn('Effort 80%', '80%', 100 / 80),
+  PaceColumn('Best time', 1),
+  PaceColumn('Goal -1%', 0.99, headerColour: _goalColour),
+  PaceColumn('Goal -2%', 0.98, headerColour: _goalColour),
+  PaceColumn('Goal -3%', 0.97, headerColour: _goalColour),
+  PaceColumn('Goal -4%', 0.96, headerColour: _goalColour),
+  PaceColumn('Goal -5%', 0.95, headerColour: _goalColour),
+  PaceColumn('95% (SP1)(PURPLE)', 100 / 95, headerColour: 0xFFE6D5FA),
+  PaceColumn('90% (EN3)(BLUE)', 100 / 90, headerColour: 0xFFD3E4FF),
+  PaceColumn('85% (EN2)(RED)', 100 / 85, headerColour: 0xFFFFD4D4),
+  PaceColumn('80% (EN1)(WHITE)', 100 / 80, headerColour: 0xFFF7F7F7),
 ];
 
 /// How much quicker the first 50 is than the rest (the dive).
@@ -223,20 +232,20 @@ const _sheetStyle =
     'th,td{border:1px solid #bbb;padding:4px 6px;text-align:right;'
     'white-space:nowrap}'
     'th:first-child,td:first-child{text-align:left}'
-    'th{background:#eef4ff}th.goal{background:#e3f7ea}'
-    'th.effort{background:#fff3df}td.pb{font-weight:bold}'
+    'th{background:#eef4ff}td.pb{font-weight:bold}'
     'small{color:#777}.event{break-inside:avoid}';
 
 String _headerCells() => [
   for (final c in paceColumns)
-    '<th class="${c.isGoal ? 'goal' : (c.isEffort ? 'effort' : '')}">'
+    '<th style="background:${c.headerCss}">'
         '${htmlEscape(c.label)}</th>',
 ].join();
 
 const _planNote =
     'Plan: first 50 a little faster (dive), then each 50 faster than the '
     'one before (negative splits). Goal = that much faster than the best '
-    'time. Effort = training speed (90% effort is slower than race pace). '
+    'time. 80-95% = training effort with its Urbanchek zone (EN1 White, '
+    'EN2 Red, EN3 Blue, SP1 Purple); 90% effort is slower than race pace. '
     '15 m times are estimates.';
 
 /// A printable page with a swimmer's pace tables for every event in

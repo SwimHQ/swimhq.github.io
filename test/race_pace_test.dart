@@ -112,7 +112,8 @@ void main() {
       every: 100,
     );
     expect(html, contains('100 Free: best 1:00.00'));
-    expect(html, contains('Effort 80%'));
+    expect(html, contains('85% (EN2)(RED)'));
+    expect(html, contains('background:#ffd4d4'));
     expect(html, contains('landscape'));
     final g = groupPaceHtml(
       groupName: 'Varsity',
