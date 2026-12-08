@@ -6,7 +6,7 @@ import 'package:web/web.dart' as web;
 bool get canExport => true;
 
 /// Downloads [text] as a file called [fileName].
-void saveTextFile(String fileName, String text, String mimeType) {
+Future<void> saveTextFile(String fileName, String text, String mimeType) async {
   final blob = web.Blob([text.toJS].toJS, web.BlobPropertyBag(type: mimeType));
   final url = web.URL.createObjectURL(blob);
   final a = web.HTMLAnchorElement()
@@ -19,7 +19,11 @@ void saveTextFile(String fileName, String text, String mimeType) {
 }
 
 /// Downloads [bytes] (e.g. a Word file) as a file called [fileName].
-void saveBytesFile(String fileName, Uint8List bytes, String mimeType) {
+Future<void> saveBytesFile(
+  String fileName,
+  Uint8List bytes,
+  String mimeType,
+) async {
   final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
   final url = web.URL.createObjectURL(blob);
   final a = web.HTMLAnchorElement()
@@ -41,7 +45,7 @@ void saveBytesFile(String fileName, Uint8List bytes, String mimeType) {
 /// On computers a hidden frame is printed, so pop-up blockers don't stop it.
 /// Phones (iPhone Safari, Android Chrome) can't print a hidden frame, so
 /// there the page opens in a new tab with a "Save as PDF" button on top.
-void printHtml(String html) {
+Future<void> printHtml(String html) async {
   if (_isPhoneOrTablet) {
     _openPrintTab(html);
     return;

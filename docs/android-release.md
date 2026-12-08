@@ -58,9 +58,21 @@ The file to upload is `build/app/outputs/bundle/release/app-release.aab`.
    testers. A new personal account must run that test for 14 days in a
    row before it can publish.
 
+## Works on phones too
+
+Hy-Tek results, Top Times and attendance sheet PDF uploads, club and
+school logo pictures, Word and Excel (CSV) saving, and Save as PDF /
+printing (meet report, school dashboard, race pace) work in the phone
+app as well:
+
+- PDFs are read on the phone itself (PDFium, the PDF reader inside
+  Chrome), and put into lines the same way the website does
+  (`lib/import/pdf_lines.dart`), so the results come out the same.
+- Saving a file opens the phone's "Save to" screen (Downloads, Google
+  Drive...). Printing opens the phone's print screen; pick "Save as PDF"
+  as the printer to get a PDF.
+
 ## Not ready on phones yet
 
-These still only work in the web app, so coaches should keep using the
-website for them: Hy-Tek PDF upload, Word/PDF reports and exports, club
-logo upload, and push notifications. Email links (confirm, reset, invite)
-open the website, not the app.
+Push notifications (alerts) only reach the website for now. Email links
+(confirm, reset, invite) open the website, not the app.

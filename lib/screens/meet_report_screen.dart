@@ -142,21 +142,24 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     logo: _logo,
   );
 
-  void _save(List<ReportSwim> swims, String how) {
+  Future<void> _save(List<ReportSwim> swims, String how) async {
     final report = _report(swims);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       if (how == 'word') {
-        saveBytesFile(
+        await saveBytesFile(
           reportFileName(report.meetName, 'docx'),
           reportToDocx(report.toDoc()),
           docxMimeType,
         );
       } else {
-        printHtml(reportToHtml(report.toDoc()));
+        await printHtml(reportToHtml(report.toDoc()));
       }
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Downloading works in the web app.')),
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not save the report. Please try again.'),
+        ),
       );
     }
   }

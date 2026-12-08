@@ -245,16 +245,17 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
   Set<String>? _picked; // null = all clubs
   List<ClubStats> _shown = const [];
 
-  void _export(String how) {
+  Future<void> _export(String how) async {
     if (_shown.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
     final (from, to) = rangeDates(_range, DateTime.now());
     final table = statsTable(_shown);
     final name = '${widget.schoolName} dashboard ${_iso(from)} to ${_iso(to)}';
     try {
       if (how == 'excel') {
-        saveTextFile('$name.csv', toCsv(table), 'text/csv;charset=utf-8');
+        await saveTextFile('$name.csv', toCsv(table), 'text/csv;charset=utf-8');
       } else {
-        printHtml(
+        await printHtml(
           printableTable(
             title: '${widget.schoolName}: dashboard',
             subtitle: rangeLabel(from, to),
@@ -264,8 +265,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
         );
       }
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Export works in the web app.')),
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not export. Please try again.')),
       );
     }
   }
