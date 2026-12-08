@@ -107,11 +107,26 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     final byId = {
       for (final s in swimmers) s['id'] as String: Swimmer.fromRow(s),
     };
-    return [
+    final swims = [
       for (final r in rows)
         if (byId[r['swimmer_id']] != null)
           ReportSwim.fromRow(r, byId[r['swimmer_id']]!),
     ];
+    // No seed time in the results: use the best time from before the meet.
+    final missing = {
+      for (final s in swims)
+        if (s.seedCs == null) s.swimmerId,
+    };
+    if (missing.isEmpty) return swims;
+    final earlier = await selectAllRows(
+      () => db
+          .from('swim_results')
+          .select('swimmer_id, course, stroke, distance, time_cs')
+          .inFilter('swimmer_id', missing.toList())
+          .lt('swim_date', dbDate(meet.start))
+          .order('id'),
+    );
+    return fillSeedsFromBests(swims, earlier);
   }
 
   MeetReport _report(List<ReportSwim> swims) => MeetReport(
@@ -290,6 +305,7 @@ class _Preview extends StatelessWidget {
         .where((s) => s.place != null && s.place! <= 3)
         .length;
     final seeds = report.swims.where((s) => s.seedCs != null).length;
+    final filled = report.swims.where((s) => s.seedFromBest).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -328,10 +344,15 @@ class _Preview extends StatelessWidget {
             'out. If the results PDF has places, upload it again to add '
             'them (the times won\'t be saved twice).',
           ),
+        if (filled > 0)
+          _Note(
+            '$filled swims had no seed time in the results, so their best '
+            'time before the meet is used (marked * in the report).',
+          ),
         if (seeds == 0)
           const _Note(
-            'No seed times are saved for this meet, so Most improved is '
-            'left out. Results that print seed times add them when uploaded.',
+            'No seed times are saved for this meet and the swimmers have no '
+            'earlier best times, so Most improved is left out.',
           ),
         for (final g in MeetReport.genders) ...[
           const SizedBox(height: 16),
