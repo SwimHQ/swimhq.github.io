@@ -7,13 +7,16 @@ import '../models.dart';
 import '../race_pace.dart';
 import '../widgets/common.dart';
 
-/// Shows "Save works in the web app" when printing isn't possible here.
-void _print(BuildContext context, String html) {
+/// Opens the print window; says so when printing didn't work.
+Future<void> _print(BuildContext context, String html) async {
+  final messenger = ScaffoldMessenger.of(context);
   try {
-    printHtml(html);
+    await printHtml(html);
   } catch (_) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Printing works in the web app.')),
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Could not open printing. Please try again.'),
+      ),
     );
   }
 }

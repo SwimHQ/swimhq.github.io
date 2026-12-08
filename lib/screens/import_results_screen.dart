@@ -28,8 +28,8 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
     picked = await pickPdfText();
   } catch (e) {
     say(
-      'Could not read that PDF. Check your internet connection and '
-      'try again.',
+      'Could not read that PDF. Check that it opens on this device and '
+      'that you are online, then try again.',
     );
     return null;
   }
