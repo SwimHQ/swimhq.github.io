@@ -246,59 +246,6 @@ const _planNote =
     'time. Effort = training speed (90% effort is slower than race pace). '
     '15 m times are estimates.';
 
-/// A printable page with a swimmer's pace tables for every event in
-/// [course] they have a best time in, split every [every] metres.
-String swimmerPaceHtml({
-  required String swimmerName,
-  required String course,
-  required List<SwimResult> results,
-  required int every,
-}) {
-  final b = StringBuffer()
-    ..write('<!doctype html><html><head><meta charset="utf-8">')
-    ..write('<title>${htmlEscape('Race pace - $swimmerName')}</title>')
-    ..write('<style>$_sheetStyle</style></head><body>')
-    ..write('<h1>${htmlEscape('Race pace: $swimmerName')}</h1>')
-    ..write(
-      '<p>${htmlEscape('${courseShort(course)} · splits every '
-      '$every m · made ${formatDate(DateTime.now())}')}<br>'
-      '${htmlEscape(_planNote)}</p>',
-    );
-  for (final best in personalBests(results, course)) {
-    final d = best.event.distance;
-    final size = splitChoices(d).lastWhere((s) => s <= every, orElse: () => 25);
-    b
-      ..write('<div class="event"><h2>')
-      ..write(
-        htmlEscape(
-          '${best.event.label}: best ${formatSwimTime(best.timeCs)} '
-          '(${tidyMeetName(best.meetName)}, ${formatDate(best.date)})',
-        ),
-      )
-      ..write('</h2><table><tr><th>Split</th>${_headerCells()}</tr>');
-    for (final row in paceTable(best.timeCs, d, size)) {
-      b.write('<tr><td>${htmlEscape(row.label)}</td>');
-      for (var c = 0; c < paceColumns.length; c++) {
-        final total = row.totals?[c];
-        final showTotal = total != null && total != row.splits[c];
-        b.write(
-          '<td${c == 0 ? ' class="pb"' : ''}>'
-          '${formatSwimTime(row.splits[c])}'
-          '${showTotal ? '<br><small>${formatSwimTime(total)}</small>' : ''}'
-          '</td>',
-        );
-      }
-      b.write('</tr>');
-    }
-    b.write('</table></div>');
-  }
-  b.write(
-    '<p>Small grey numbers are the running total at that distance.</p>'
-    '</body></html>',
-  );
-  return b.toString();
-}
-
 /// A printable group sheet for one event: one line per swimmer, with
 /// their best time, goals and training efforts (race time or average per
 /// [per] metres).
@@ -466,7 +413,9 @@ String zoneBaseShort(ZoneBase b) =>
 
 const _goalsNote =
     'Goal = that much faster than the best time. Effort = training speed '
-    '(90% effort is slower than race pace).';
+    '(90% effort is slower than race pace). Under each race: the planned '
+    'splits (first 50 a little faster, then negative splits), with the '
+    'running total in grey. 15 m times are estimates.';
 
 const zoneNote =
     'Urbanchek colour zones: training paces from each stroke\'s 400 pace '
@@ -538,9 +487,12 @@ String zonesHtmlTable(
 }
 
 /// A swimmer's zones table: distances down, strokes and zones across.
-List<ZoneRow> swimmerZoneRows(Map<String, ZoneBase> bases) => [
-  for (final d in zoneDistances) (label: '$d m', bases: bases, metres: d),
-];
+/// With [every] 50 the 25 m row is left out.
+List<ZoneRow> swimmerZoneRows(Map<String, ZoneBase> bases, [int every = 25]) =>
+    [
+      for (final d in zoneDistances)
+        if (d >= every) (label: '$d m', bases: bases, metres: d),
+    ];
 
 const _zonesStyle =
     'table.zones{width:100%;table-layout:fixed}'
@@ -550,7 +502,9 @@ const _zonesStyle =
     'table.zones th.stroke small{color:#cfd8e3}'
     'table.zones td{font-size:9px}'
     'table.zones th:first-child{width:52px}'
-    'table.zones td.none{text-align:center;color:#999}';
+    'table.zones td.none{text-align:center;color:#999}'
+    'table.goals tr.race td{background:#f5f8ff;font-weight:bold}'
+    'table.goals tr.split td{font-size:10px;color:#333;padding:2px 6px}';
 
 /// A printable training sheet: the swimmer's combined Urbanchek zones
 /// table, then one goals table per stroke.
@@ -558,6 +512,7 @@ String swimmerZonesHtml({
   required String swimmerName,
   required String course,
   required List<SwimResult> results,
+  int every = 50,
 }) {
   final bases = zoneBases(results, course);
   final b = StringBuffer()
@@ -566,19 +521,19 @@ String swimmerZonesHtml({
     ..write('<style>$_sheetStyle$_zonesStyle</style></head><body>')
     ..write('<h1>${htmlEscape('Training sheet: $swimmerName')}</h1>')
     ..write(
-      '<p>${htmlEscape('${courseShort(course)} · made '
+      '<p>${htmlEscape('${courseShort(course)} · splits every $every m · made '
       '${formatDate(DateTime.now())}')}<br>${htmlEscape(zoneNote)}</p>',
     );
   b.write(
     bases.isEmpty
         ? '<p>No times yet to work the zones out from.</p>'
         : '<h2>Urbanchek training zones</h2>'
-              '${zonesHtmlTable('Distance', swimmerZoneRows(bases), baseLine: true)}',
+              '${zonesHtmlTable('Distance', swimmerZoneRows(bases, every), baseLine: true)}',
   );
   b
     ..write('<h2 style="margin-top:20px">Goals by stroke</h2>')
     ..write('<p>${htmlEscape(_goalsNote)}</p>')
-    ..write(goalsHtmlTables(results, course))
+    ..write(goalsHtmlTables(results, course, every: every))
     ..write('</body></html>');
   return b.toString();
 }
@@ -626,23 +581,71 @@ List<(String, List<SwimResult>)> goalsByStroke(
   ];
 }
 
+/// One line of a stroke's goals table: the race ([race] true, whole-race
+/// times) or one of its splits (time for that part, with the running
+/// total), or its 15 m time.
+typedef GoalRow = ({
+  String label,
+  List<int> times,
+  List<int>? totals,
+  bool race,
+});
+
+/// A race's line in the goals table, then its planned splits every
+/// [every] metres (25 or 50) for each column. A 50 split into 50s has no
+/// split lines, just its 15 m.
+List<GoalRow> goalRows(SwimResult best, int every) {
+  final d = best.event.distance;
+  final rows = <GoalRow>[
+    (
+      label: '$d m',
+      times: [for (final c in paceColumns) c.timeFrom(best.timeCs)],
+      totals: null,
+      race: true,
+    ),
+  ];
+  final plan = paceTable(best.timeCs, d, every);
+  final parts = plan.where((r) => r.totals != null).length;
+  for (final r in plan) {
+    if (r.totals != null && parts < 2) continue;
+    rows.add((label: r.label, times: r.splits, totals: r.totals, race: false));
+  }
+  return rows;
+}
+
 /// One goals table per stroke: distance down column A, then best time,
-/// goals and efforts across.
-String goalsHtmlTables(Iterable<SwimResult> results, String course) {
+/// goals and efforts across; under each race its splits every [every]
+/// metres.
+String goalsHtmlTables(
+  Iterable<SwimResult> results,
+  String course, {
+  int every = 50,
+}) {
   final b = StringBuffer();
   for (final (stroke, bests) in goalsByStroke(results, course)) {
     b
       ..write('<div class="event"><h2>${htmlEscape(strokeName(stroke))}</h2>')
-      ..write('<table><tr><th>Distance</th>${_headerCells()}</tr>');
+      ..write(
+        '<table class="goals"><tr><th>Distance</th>${_headerCells()}</tr>',
+      );
     for (final best in bests) {
-      b.write('<tr><td>${best.event.distance} m</td>');
-      for (final c in paceColumns) {
+      for (final r in goalRows(best, every)) {
         b.write(
-          '<td${c.factor == 1 ? ' class="pb"' : ''}>'
-          '${formatSwimTime(c.timeFrom(best.timeCs))}</td>',
+          r.race
+              ? '<tr class="race"><td>${r.label}</td>'
+              : '<tr class="split"><td>&nbsp;&nbsp;${r.label}</td>',
         );
+        for (var c = 0; c < paceColumns.length; c++) {
+          final total = r.totals?[c];
+          b.write(
+            '<td${c == 0 && r.race ? ' class="pb"' : ''}>'
+            '${formatSwimTime(r.times[c])}'
+            '${total != null && total != r.times[c] ? ' <small>${formatSwimTime(total)}</small>' : ''}'
+            '</td>',
+          );
+        }
+        b.write('</tr>');
       }
-      b.write('</tr>');
     }
     b.write('</table></div>');
   }
