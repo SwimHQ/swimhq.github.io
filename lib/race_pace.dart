@@ -264,8 +264,6 @@ String swimmerPaceHtml({
       '$every m · made ${formatDate(DateTime.now())}')}<br>'
       '${htmlEscape(_planNote)}</p>',
     );
-  final base = zoneBase(results, course);
-  if (base != null) b.write(_zonesHtml(base));
   for (final best in personalBests(results, course)) {
     final d = best.event.distance;
     final size = splitChoices(d).lastWhere((s) => s <= every, orElse: () => 25);
@@ -403,112 +401,250 @@ const urbanchekZones = <UrbanchekZone>[
 /// The distances the zones table shows.
 const zoneDistances = [25, 50, 100, 200, 400];
 
-/// Where a swimmer's zone paces come from: the average per 100 and the
+/// The strokes across the zones table, in order.
+const zoneStrokes = ['free', 'back', 'breast', 'fly', 'im'];
+
+String strokeName(String stroke) => switch (stroke) {
+  'free' => 'Freestyle',
+  'back' => 'Backstroke',
+  'breast' => 'Breaststroke',
+  'fly' => 'Butterfly',
+  'im' => 'IM',
+  _ => stroke,
+};
+
+/// Where a stroke's zone paces come from: its 400 pace per 100 and the
 /// best time it was worked out from. [estimated] when it isn't a 400.
 typedef ZoneBase = ({int per100Cs, SwimResult from, bool estimated});
 
-/// The swimmer's 400 pace in [course]: from the best 400 Free, or else
-/// estimated from the best 800 Free (a bit faster per 100) or 200 Free
-/// (a bit slower per 100). Null with none of those.
-ZoneBase? zoneBase(Iterable<SwimResult> results, String course) {
+/// Per stroke, which best times give the 400 pace, in order of
+/// preference, and how to turn their pace per 100 into 400 pace: an 800
+/// is a bit slower per 100, a 200 a bit faster, a 100 faster still.
+const _baseSources = <String, List<(int, double)>>{
+  'free': [(400, 1), (800, 1 / 1.03), (200, 1.045), (100, 1.10)],
+  'im': [(400, 1), (200, 1.045)],
+  'back': [(200, 1.045), (100, 1.10)],
+  'breast': [(200, 1.045), (100, 1.10)],
+  'fly': [(200, 1.045), (100, 1.10)],
+};
+
+/// A stroke's 400 pace in [course] from the swimmer's best times, or null
+/// when they have no time to work it out from.
+ZoneBase? zoneBase(
+  Iterable<SwimResult> results,
+  String course, [
+  String stroke = 'free',
+]) {
   final bests = {for (final r in personalBests(results, course)) r.event: r};
-  final f400 = bests[const SwimEvent('free', 400)];
-  if (f400 != null) {
-    return (per100Cs: (f400.timeCs / 4).round(), from: f400, estimated: false);
-  }
-  final f800 = bests[const SwimEvent('free', 800)];
-  if (f800 != null) {
+  for (final (d, factor) in _baseSources[stroke] ?? const <(int, double)>[]) {
+    final best = bests[SwimEvent(stroke, d)];
+    if (best == null) continue;
     return (
-      per100Cs: (f800.timeCs / 8 / 1.03).round(),
-      from: f800,
-      estimated: true,
-    );
-  }
-  final f200 = bests[const SwimEvent('free', 200)];
-  if (f200 != null) {
-    return (
-      per100Cs: (f200.timeCs / 2 * 1.045).round(),
-      from: f200,
-      estimated: true,
+      per100Cs: (best.timeCs / (d / 100) * factor).round(),
+      from: best,
+      estimated: d != 400,
     );
   }
   return null;
 }
 
-/// "From best 400 Free 5:10.20 (1:17.55 per 100)".
-String zoneBaseLine(ZoneBase b) =>
-    '${b.estimated ? 'Estimated from' : 'From'} best ${b.from.event.label} '
-    '${formatSwimTime(b.from.timeCs)} '
-    '(400 pace ${formatSwimTime(b.per100Cs)} per 100)';
-
-const _zoneNote =
-    'Urbanchek colour zones: training paces from the swimmer\'s 400 Free '
-    'pace. The % is speed compared with 400 pace. REC = recovery, '
-    'EN1 aerobic, EN2 threshold, EN3 VO2 max, SP1 race pace / lactate.';
-
-String _zonesHtml(ZoneBase b) {
-  final s = StringBuffer()
-    ..write('<div class="event"><h2>Urbanchek training zones</h2>')
-    ..write('<p>${htmlEscape(zoneBaseLine(b))}<br>')
-    ..write('${htmlEscape(_zoneNote)}</p><table><tr><th>Distance</th>');
-  for (final z in urbanchekZones) {
-    s.write('<th style="background:${z.css}">${htmlEscape(z.label)}</th>');
+/// Every stroke's 400 pace (strokes with no time are left out).
+Map<String, ZoneBase> zoneBases(Iterable<SwimResult> results, String course) {
+  final out = <String, ZoneBase>{};
+  for (final s in zoneStrokes) {
+    final b = zoneBase(results, course, s);
+    if (b != null) out[s] = b;
   }
-  s.write('</tr>');
-  for (final d in zoneDistances) {
-    s.write('<tr><td>$d m</td>');
+  return out;
+}
+
+/// "400 Free 5:10.20" / "200 Back 2:30.00 (est.)": what a stroke's zones
+/// are worked out from.
+String zoneBaseShort(ZoneBase b) =>
+    '${b.from.event.label} ${formatSwimTime(b.from.timeCs)}'
+    '${b.estimated ? ' (est.)' : ''}';
+
+const _goalsNote =
+    'Goal = that much faster than the best time. Effort = training speed '
+    '(90% effort is slower than race pace).';
+
+const zoneNote =
+    'Urbanchek colour zones: training paces from each stroke\'s 400 pace '
+    '(worked out from a 200 or 100 when there is no 400, marked est.). The '
+    '% is speed compared with 400 pace. REC = recovery, EN1 aerobic, '
+    'EN2 threshold, EN3 VO2 max, SP1 race pace / lactate.';
+
+/// One row of the combined zones table: a label in column A and, per
+/// stroke, the 400 pace to work from, at [metres].
+typedef ZoneRow = ({String label, Map<String, ZoneBase> bases, int metres});
+
+/// The strokes any row has a time for, in the usual order.
+List<String> zoneStrokesIn(List<ZoneRow> rows) => [
+  for (final s in zoneStrokes)
+    if (rows.any((r) => r.bases.containsKey(s))) s,
+];
+
+/// One combined zones table: [first] heads column A (Distance or
+/// Swimmer); across the top each stroke, with its colour zones under it.
+/// [baseLine] adds the time each stroke is worked out from under its name
+/// (when all rows share the same bases).
+String zonesHtmlTable(
+  String first,
+  List<ZoneRow> rows, {
+  bool baseLine = false,
+}) {
+  final strokes = zoneStrokesIn(rows);
+  final n = urbanchekZones.length;
+  final b = StringBuffer()
+    ..write(
+      '<table class="zones"><tr><th rowspan="2">${htmlEscape(first)}</th>',
+    );
+  for (final s in strokes) {
+    final base = baseLine ? rows.first.bases[s] : null;
+    b.write(
+      '<th colspan="$n" class="stroke">${htmlEscape(strokeName(s))}'
+      '${base == null ? '' : '<br><small>${htmlEscape(zoneBaseShort(base))}</small>'}'
+      '</th>',
+    );
+  }
+  b.write('</tr><tr>');
+  for (var i = 0; i < strokes.length; i++) {
     for (final z in urbanchekZones) {
-      s.write('<td>${formatSwimTime(z.timeFor(b.per100Cs, d))}</td>');
+      b.write(
+        '<th style="background:${z.css}">${z.percent}%<br>'
+        '(${z.energy})<br>(${z.colour})</th>',
+      );
     }
-    s.write('</tr>');
   }
-  s.write('</table></div>');
-  return s.toString();
+  b.write('</tr>');
+  for (final r in rows) {
+    b.write('<tr><td>${htmlEscape(r.label)}</td>');
+    for (final s in strokes) {
+      final base = r.bases[s];
+      if (base == null) {
+        b.write('<td colspan="$n" class="none">No time</td>');
+        continue;
+      }
+      for (final z in urbanchekZones) {
+        b.write(
+          '<td>${formatSwimTime(z.timeFor(base.per100Cs, r.metres))}</td>',
+        );
+      }
+    }
+    b.write('</tr>');
+  }
+  b.write('</table>');
+  return b.toString();
+}
+
+/// A swimmer's zones table: distances down, strokes and zones across.
+List<ZoneRow> swimmerZoneRows(Map<String, ZoneBase> bases) => [
+  for (final d in zoneDistances) (label: '$d m', bases: bases, metres: d),
+];
+
+const _zonesStyle =
+    'table.zones{width:100%;table-layout:fixed}'
+    'table.zones th,table.zones td{padding:2px 2px}'
+    'table.zones th{text-align:center;white-space:normal;font-size:8px}'
+    'table.zones th.stroke{background:#0B1220;color:#fff;font-size:12px}'
+    'table.zones th.stroke small{color:#cfd8e3}'
+    'table.zones td{font-size:9px}'
+    'table.zones th:first-child{width:52px}'
+    'table.zones td.none{text-align:center;color:#999}';
+
+/// A printable training sheet: the swimmer's combined Urbanchek zones
+/// table, then one goals table per stroke.
+String swimmerZonesHtml({
+  required String swimmerName,
+  required String course,
+  required List<SwimResult> results,
+}) {
+  final bases = zoneBases(results, course);
+  final b = StringBuffer()
+    ..write('<!doctype html><html><head><meta charset="utf-8">')
+    ..write('<title>${htmlEscape('Training sheet - $swimmerName')}</title>')
+    ..write('<style>$_sheetStyle$_zonesStyle</style></head><body>')
+    ..write('<h1>${htmlEscape('Training sheet: $swimmerName')}</h1>')
+    ..write(
+      '<p>${htmlEscape('${courseShort(course)} · made '
+      '${formatDate(DateTime.now())}')}<br>${htmlEscape(zoneNote)}</p>',
+    );
+  b.write(
+    bases.isEmpty
+        ? '<p>No times yet to work the zones out from.</p>'
+        : '<h2>Urbanchek training zones</h2>'
+              '${zonesHtmlTable('Distance', swimmerZoneRows(bases), baseLine: true)}',
+  );
+  b
+    ..write('<h2 style="margin-top:20px">Goals by stroke</h2>')
+    ..write('<p>${htmlEscape(_goalsNote)}</p>')
+    ..write(goalsHtmlTables(results, course))
+    ..write('</body></html>');
+  return b.toString();
 }
 
 /// A printable group sheet of Urbanchek zone paces: one line per swimmer,
-/// one column per colour, times per [per] metres.
+/// strokes and zones across, times per [per] metres.
 String groupZonesHtml({
   required String groupName,
   required String course,
-  required List<(String, ZoneBase?)> lines,
+  required List<ZoneRow> rows,
   required int per,
 }) {
   final b = StringBuffer()
     ..write('<!doctype html><html><head><meta charset="utf-8">')
-    ..write('<title>${htmlEscape('Urbanchek zones - $groupName')}</title>')
-    ..write('<style>$_sheetStyle</style></head><body>')
+    ..write('<title>${htmlEscape('Training zones - $groupName')}</title>')
+    ..write('<style>$_sheetStyle$_zonesStyle</style></head><body>')
     ..write(
-      '<h1>${htmlEscape('$groupName: Urbanchek zones '
+      '<h1>${htmlEscape('$groupName: training zones '
       '${courseShort(course)}')}</h1>',
     )
     ..write(
       '<p>${htmlEscape('Times per $per m · made ${formatDate(DateTime.now())}')}'
-      '<br>${htmlEscape(_zoneNote)} * = estimated from 200 or 800 Free.</p>',
+      '<br>${htmlEscape(zoneNote)}</p>',
     )
-    ..write('<table><tr><th>Swimmer</th><th>400 pace /100</th>');
-  for (final z in urbanchekZones) {
-    b.write('<th style="background:${z.css}">${htmlEscape(z.label)}</th>');
-  }
-  b.write('</tr>');
-  for (final (name, base) in lines) {
-    b.write('<tr><td>${htmlEscape(name)}</td>');
-    if (base == null) {
-      b.write(
-        '<td colspan="${urbanchekZones.length + 1}" '
-        'style="text-align:left;color:#777">No 200/400/800 Free time yet'
-        '</td></tr>',
-      );
-      continue;
+    ..write(zonesHtmlTable('Swimmer', rows))
+    ..write('</body></html>');
+  return b.toString();
+}
+
+/// Goals by stroke: for each stroke with a best time in [course], its
+/// best times (one per distance, shortest first).
+List<(String, List<SwimResult>)> goalsByStroke(
+  Iterable<SwimResult> results,
+  String course,
+) {
+  final bests = personalBests(results, course);
+  return [
+    for (final s in zoneStrokes)
+      if (bests.any((b) => b.event.stroke == s))
+        (
+          s,
+          bests.where((b) => b.event.stroke == s).toList()
+            ..sort((a, b) => a.event.distance.compareTo(b.event.distance)),
+        ),
+  ];
+}
+
+/// One goals table per stroke: distance down column A, then best time,
+/// goals and efforts across.
+String goalsHtmlTables(Iterable<SwimResult> results, String course) {
+  final b = StringBuffer();
+  for (final (stroke, bests) in goalsByStroke(results, course)) {
+    b
+      ..write('<div class="event"><h2>${htmlEscape(strokeName(stroke))}</h2>')
+      ..write('<table><tr><th>Distance</th>${_headerCells()}</tr>');
+    for (final best in bests) {
+      b.write('<tr><td>${best.event.distance} m</td>');
+      for (final c in paceColumns) {
+        b.write(
+          '<td${c.factor == 1 ? ' class="pb"' : ''}>'
+          '${formatSwimTime(c.timeFrom(best.timeCs))}</td>',
+        );
+      }
+      b.write('</tr>');
     }
-    b.write(
-      '<td>${formatSwimTime(base.per100Cs)}${base.estimated ? '*' : ''}</td>',
-    );
-    for (final z in urbanchekZones) {
-      b.write('<td>${formatSwimTime(z.timeFor(base.per100Cs, per))}</td>');
-    }
-    b.write('</tr>');
+    b.write('</table></div>');
   }
-  b.write('</table></body></html>');
   return b.toString();
 }

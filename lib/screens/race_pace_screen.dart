@@ -103,56 +103,199 @@ const _planText =
     'the best time. Effort columns are training speeds (90% effort is '
     'slower than race pace). 15 m times are estimates.';
 
-const _zoneText =
-    'Training paces from the swimmer\'s 400 Free pace. The % is speed '
-    'compared with 400 pace. REC = recovery, EN1 aerobic, EN2 threshold, '
-    'EN3 VO2 max, SP1 race pace / lactate.';
+const _zoneBorder = BorderSide(color: Color(0xFFBDBDBD), width: 0.5);
 
-TableRow _zoneHeader(String first) => TableRow(
-  children: [
-    _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
-    for (final z in urbanchekZones)
-      _cell(z.label, colour: Color(z.argb), bold: true),
-  ],
+Widget _box(
+  String text, {
+  required double width,
+  double? height,
+  Color? colour,
+  Color? textColour,
+  bool bold = false,
+  bool left = false,
+  bool centre = false,
+  double size = 13,
+}) => Container(
+  width: width,
+  height: height,
+  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+  alignment: left
+      ? Alignment.centerLeft
+      : centre
+      ? Alignment.center
+      : Alignment.centerRight,
+  decoration: BoxDecoration(
+    color: colour,
+    border: const Border(right: _zoneBorder, bottom: _zoneBorder),
+  ),
+  child: Text(
+    text,
+    textAlign: centre ? TextAlign.center : null,
+    style: _numbers.copyWith(
+      fontSize: size,
+      color: textColour,
+      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+    ),
+  ),
 );
 
-/// The Urbanchek colour zones table: one row per distance.
-List<Widget> _zonesSection(BuildContext context, ZoneBase? base) => [
+/// One combined zones table: [first] heads column A (Distance or
+/// Swimmer); across the top each stroke with its colour zones under it.
+/// With [baseLine], each stroke shows the time its zones come from.
+Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
+  final strokes = zoneStrokesIn(rows);
+  const zoneW = 70.0;
+  final firstW = baseLine ? 70.0 : 150.0;
+  final strokeH = baseLine ? 44.0 : 30.0;
+  const zoneH = 56.0;
+  final groupW = zoneW * urbanchekZones.length;
+  const navy = Color(0xFF0B1220);
+  return SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Container(
+      decoration: const BoxDecoration(
+        border: Border(top: _zoneBorder, left: _zoneBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _box(
+                first,
+                width: firstW,
+                height: strokeH + zoneH,
+                colour: const Color(0xFFEEF4FF),
+                bold: true,
+                left: true,
+              ),
+              for (final s in strokes)
+                Column(
+                  children: [
+                    _box(
+                      baseLine && rows.first.bases[s] != null
+                          ? '${strokeName(s)}\n'
+                                '${zoneBaseShort(rows.first.bases[s]!)}'
+                          : strokeName(s),
+                      width: groupW,
+                      height: strokeH,
+                      colour: navy,
+                      textColour: Colors.white,
+                      bold: true,
+                      centre: true,
+                    ),
+                    Row(
+                      children: [
+                        for (final z in urbanchekZones)
+                          _box(
+                            '${z.percent}%\n(${z.energy})\n(${z.colour})',
+                            width: zoneW,
+                            height: zoneH,
+                            colour: Color(z.argb),
+                            bold: true,
+                            centre: true,
+                            size: 11,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          for (final r in rows)
+            Row(
+              children: [
+                _box(r.label, width: firstW, left: true, height: 30),
+                for (final s in strokes)
+                  if (r.bases[s] case final base?)
+                    for (final z in urbanchekZones)
+                      _box(
+                        formatSwimTime(z.timeFor(base.per100Cs, r.metres)),
+                        width: zoneW,
+                        height: 30,
+                      )
+                  else
+                    _box(
+                      'No time',
+                      width: groupW,
+                      height: 30,
+                      centre: true,
+                      textColour: Colors.grey,
+                    ),
+              ],
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Goals by stroke: one table per stroke, distances down, best time,
+/// goals and efforts across.
+List<Widget> _goalsSection(
+  BuildContext context,
+  List<(String, List<SwimResult>)> strokes,
+) => [
+  if (strokes.isNotEmpty) ...[
+    const Divider(height: 32),
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: Text(
+        'Goals by stroke',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+    ),
+    for (final (stroke, bests) in strokes) ...[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+        child: Text(
+          strokeName(stroke),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+      ),
+      _grid([
+        _headerRow('Distance'),
+        for (final best in bests)
+          TableRow(
+            children: [
+              _cell('${best.event.distance} m', left: true),
+              for (final c in paceColumns)
+                _cell(
+                  formatSwimTime(c.timeFrom(best.timeCs)),
+                  bold: c.factor == 1,
+                ),
+            ],
+          ),
+      ]),
+    ],
+  ],
+];
+
+/// The Urbanchek colour zones: one table, distances down, strokes and
+/// zones across.
+List<Widget> _zonesSection(
+  BuildContext context,
+  Map<String, ZoneBase> bases,
+) => [
   const Divider(height: 32),
   Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Text(
       'Urbanchek training zones',
       style: Theme.of(context).textTheme.titleMedium,
     ),
   ),
-  if (base == null)
+  if (bases.isEmpty)
     const Padding(
       padding: EdgeInsets.symmetric(horizontal: 16),
-      child: Text(
-        'Needs a 400 Free time in this course (or a 200 or 800 Free to '
-        'estimate from).',
-      ),
+      child: Text('No times in this course yet to work the zones out from.'),
     )
   else ...[
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Text(zoneBaseLine(base)),
-    ),
-    _grid([
-      _zoneHeader('Distance'),
-      for (final d in zoneDistances)
-        TableRow(
-          children: [
-            _cell('$d m', left: true),
-            for (final z in urbanchekZones)
-              _cell(formatSwimTime(z.timeFor(base.per100Cs, d))),
-          ],
-        ),
-    ]),
+    _zonesGrid('Distance', swimmerZoneRows(bases), baseLine: true),
     const Padding(
       padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Text(_zoneText),
+      child: Text(zoneNote),
     ),
   ],
 ];
@@ -200,18 +343,34 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
         title: Text('Race pace: ${widget.swimmer.fullName}'),
         actions: [
           if (bests.isNotEmpty)
-            IconButton(
+            PopupMenuButton<String>(
               tooltip: 'Print or save as PDF',
               icon: const Icon(Icons.print),
-              onPressed: () => _print(
+              onSelected: (v) => _print(
                 context,
-                swimmerPaceHtml(
-                  swimmerName: widget.swimmer.fullName,
-                  course: _course,
-                  results: widget.results,
-                  every: every,
-                ),
+                v == 'zones'
+                    ? swimmerZonesHtml(
+                        swimmerName: widget.swimmer.fullName,
+                        course: _course,
+                        results: widget.results,
+                      )
+                    : swimmerPaceHtml(
+                        swimmerName: widget.swimmer.fullName,
+                        course: _course,
+                        results: widget.results,
+                        every: every,
+                      ),
               ),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'zones',
+                  child: Text('Training sheet (zones + goals)'),
+                ),
+                PopupMenuItem(
+                  value: 'splits',
+                  child: Text('Race splits (every event)'),
+                ),
+              ],
             ),
           const ClubLogoBadge(),
         ],
@@ -299,7 +458,8 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
               child: Text(_planText),
             ),
           ],
-          ..._zonesSection(context, zoneBase(widget.results, _course)),
+          ..._goalsSection(context, goalsByStroke(widget.results, _course)),
+          ..._zonesSection(context, zoneBases(widget.results, _course)),
         ],
       ),
     );
@@ -333,21 +493,15 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   bool _zones = false;
   int _zonePer = 100;
 
-  /// One line per swimmer with their 400 pace: fastest first, swimmers
-  /// with no 200/400/800 Free last.
-  List<(String, ZoneBase?)> _zoneLines(List<SwimResult> all) {
-    final lines = [
-      for (final s in widget.swimmers)
-        (s.listName, zoneBase(all.where((r) => r.swimmerId == s.id), _course)),
-    ];
-    lines.sort((a, b) {
-      if (a.$2 == null || b.$2 == null) {
-        return (a.$2 == null ? 1 : 0) - (b.$2 == null ? 1 : 0);
-      }
-      return a.$2!.per100Cs.compareTo(b.$2!.per100Cs);
-    });
-    return lines;
-  }
+  /// One line per swimmer with each stroke's 400 pace, by name.
+  List<ZoneRow> _zoneRows(List<SwimResult> all) => [
+    for (final s in widget.swimmers)
+      (
+        label: s.listName,
+        bases: zoneBases(all.where((r) => r.swimmerId == s.id), _course),
+        metres: _zonePer,
+      ),
+  ];
 
   Future<List<SwimResult>> _load() async {
     final ids = [for (final s in widget.swimmers) s.id];
@@ -382,7 +536,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
                         ? groupZonesHtml(
                             groupName: widget.groupName,
                             course: _course,
-                            lines: _zoneLines(all),
+                            rows: _zoneRows(all),
                             per: _zonePer,
                           )
                         : groupPaceHtml(
@@ -422,7 +576,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   );
 
   Widget _zonesBody(List<SwimResult> all) {
-    final lines = _zoneLines(all);
+    final rows = _zoneRows(all);
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
@@ -447,49 +601,16 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        _grid([
-          TableRow(
-            children: [
-              _cell(
-                'Swimmer',
-                colour: const Color(0xFFEEF4FF),
-                bold: true,
-                left: true,
-              ),
-              _cell(
-                '400 pace /100',
-                colour: const Color(0xFFEEF4FF),
-                bold: true,
-              ),
-              for (final z in urbanchekZones)
-                _cell(z.label, colour: Color(z.argb), bold: true),
-            ],
-          ),
-          for (final (name, base) in lines)
-            TableRow(
-              children: [
-                _cell(name, left: true),
-                _cell(
-                  base == null
-                      ? 'No time'
-                      : '${formatSwimTime(base.per100Cs)}'
-                            '${base.estimated ? '*' : ''}',
-                ),
-                for (final z in urbanchekZones)
-                  _cell(
-                    base == null
-                        ? ''
-                        : formatSwimTime(z.timeFor(base.per100Cs, _zonePer)),
-                  ),
-              ],
-            ),
-        ]),
+        if (rows.every((r) => r.bases.isEmpty))
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text('No times in this course yet.'),
+          )
+        else
+          _zonesGrid('Swimmer', rows),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text(
-            '$_zoneText * = estimated from a 200 or 800 Free (no 400 Free '
-            'time yet).',
-          ),
+          child: Text(zoneNote),
         ),
       ],
     );
