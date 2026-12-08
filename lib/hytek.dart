@@ -670,8 +670,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   if (lines
       .take(40)
       .any(
-        (l) =>
-            RegExp(r'^\s*Relay Top Times', caseSensitive: false).hasMatch(l),
+        (l) => RegExp(r'^\s*Relay Top Times', caseSensitive: false).hasMatch(l),
       )) {
     return parseRelayTopTimes(text);
   }
@@ -1162,9 +1161,12 @@ HytekMeet parseRelayTopTimes(String text) {
     }
     // A result line this reader can't follow: its swimmers must not be
     // added to the relay above.
-    if (RegExp(r'^(?:\*?\d+\s+)?[xX*]?(?:\d{1,2}:)?\d{1,2}\.\d{2}\b').hasMatch(line) ||
-        RegExp(r'^(?:\*?\d+\s+)?(?:DQ|NS|DNF|NT|SCR)\b', caseSensitive: false)
-            .hasMatch(line)) {
+    if (RegExp(r'^(?:\*?\d+\s+)?[xX*]?(?:\d{1,2}:)?\d{1,2}\.\d{2}\b')
+            .hasMatch(line) ||
+        RegExp(
+          r'^(?:\*?\d+\s+)?(?:DQ|NS|DNF|NT|SCR)\b',
+          caseSensitive: false,
+        ).hasMatch(line)) {
       skipped.add('$title (a line that could not be read)');
       reading = false;
       continue;
@@ -1176,7 +1178,12 @@ HytekMeet parseRelayTopTimes(String text) {
       final split = _splitFullName(l.group(1)!.trim());
       if (split == null) continue;
       swimmers.add(
-        HytekLeg(swimmers.length + 1, split.$1, split.$2, int.parse(l.group(2)!)),
+        HytekLeg(
+          swimmers.length + 1,
+          split.$1,
+          split.$2,
+          int.parse(l.group(2)!),
+        ),
       );
     }
   }
