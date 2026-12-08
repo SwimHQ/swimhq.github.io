@@ -26,8 +26,8 @@ Future<bool> uploadAttendancePdf(BuildContext context, Membership club) async {
     picked = await pickPdfWords();
   } catch (e) {
     say(
-      'Could not read that PDF. Check your internet connection and '
-      'try again.',
+      'Could not read that PDF. Check that it opens on this device and '
+      'that you are online, then try again.',
     );
     return false;
   }

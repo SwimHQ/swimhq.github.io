@@ -51,6 +51,9 @@ jobs:
             --web-content-hash
           # Open copies of the app read this to know a new version is out.
           echo "${{ github.sha }}" > build/web/build-id.txt
+          # The phone app's PDF reader (pdfrx) also ships a 5 MB web copy
+          # that the website never uses (it has its own, web/pdfjs).
+          rm -rf build/web/assets/packages/pdfrx
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: build/web

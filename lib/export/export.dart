@@ -1,4 +1,4 @@
-export 'save_file_stub.dart' if (dart.library.js_interop) 'save_file_web.dart';
+export 'save_file_io.dart' if (dart.library.js_interop) 'save_file_web.dart';
 
 /// One CSV cell: quoted when it has a comma, quote or new line.
 String csvCell(Object? v) {

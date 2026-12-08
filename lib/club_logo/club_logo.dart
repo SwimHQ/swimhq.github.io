@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'image_picker_stub.dart'
+import 'image_picker_io.dart'
     if (dart.library.js_interop) 'image_picker_web.dart'
     as picker;
 
@@ -166,7 +166,7 @@ class ClubLogos {
     shown.value = key == null ? null : _cache[key];
   }
 
-  /// True where coaches can pick a picture (the web app for now).
+  /// True where coaches can pick a picture (web and phone app).
   static bool get canPick => picker.canPickImages;
 
   /// Lets the coach pick a JPG or PNG and shrinks it to a small PNG.
