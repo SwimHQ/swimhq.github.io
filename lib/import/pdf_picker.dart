@@ -1,4 +1,4 @@
-import 'pdf_picker_stub.dart'
+import 'pdf_picker_io.dart'
     if (dart.library.js_interop) 'pdf_picker_web.dart'
     as impl;
 
@@ -9,7 +9,7 @@ class PickedPdf {
   final String text;
 }
 
-/// True where PDFs can be read (the web app for now).
+/// True where PDFs can be read (the web app and the phone app).
 bool get canReadPdfs => impl.canReadPdfs;
 
 /// Opens the file picker and reads the PDF's text. Null when the coach
