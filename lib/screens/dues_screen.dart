@@ -288,7 +288,7 @@ class _DuesScreenState extends State<DuesScreen> {
             'Dues count from ${monthAndYear(s.startMonth)}.',
           ];
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
         child: Column(
@@ -578,7 +578,7 @@ class _DuesScreenState extends State<DuesScreen> {
   Widget _typesCard(BuildContext context, List<FeeType> types) {
     final text = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
         child: Column(

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../widgets/common.dart';
 import 'club_tab.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
@@ -47,14 +48,16 @@ class _ClubScreenState extends State<ClubScreen> {
         index: _tab,
         children: [
           TodayTab(club: club),
-          GroupsScreen(club: club),
+          PageWidth(child: GroupsScreen(club: club)),
           EventsTab(club: club),
           TimesTab(club: club),
-          ClubTab(
-            club: club,
-            // After a head coach handover, go back to the home screen so
-            // the club opens again with the new permissions.
-            onRoleChanged: () => Navigator.of(context).pop(),
+          PageWidth(
+            child: ClubTab(
+              club: club,
+              // After a head coach handover, go back to the home screen so
+              // the club opens again with the new permissions.
+              onRoleChanged: () => Navigator.of(context).pop(),
+            ),
           ),
         ],
       ),

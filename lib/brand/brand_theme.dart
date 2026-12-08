@@ -221,10 +221,21 @@ ThemeData brandTheme() {
         minimumSize: const WidgetStatePropertyAll(Size(64, 44)),
         shape: const WidgetStatePropertyAll(buttonShape),
         textStyle: WidgetStatePropertyAll(buttonText),
+        // White inside, so they read as buttons on the light grey page.
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? Colors.transparent
+              : BrandColors.surface,
+        ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
               ? BrandColors.disabledText
               : BrandColors.text,
+        ),
+        iconColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? BrandColors.disabledText
+              : BrandColors.secondaryText,
         ),
         side: WidgetStateProperty.resolveWith(
           (states) => BorderSide(
@@ -322,21 +333,41 @@ ThemeData brandTheme() {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
     ),
+    // Toggles like LCM | SCM or week | month: same corners and height as
+    // the other buttons, light blue behind the picked one.
     segmentedButtonTheme: SegmentedButtonThemeData(
+      selectedIcon: const Icon(Icons.check, size: 18),
       style: ButtonStyle(
         textStyle: WidgetStatePropertyAll(text.labelLarge),
+        minimumSize: const WidgetStatePropertyAll(Size(48, 40)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: BrandSpacing.md),
+        ),
+        visualDensity: VisualDensity.standard,
+        shape: const WidgetStatePropertyAll(buttonShape),
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? BrandColors.blueTint
               : BrandColors.surface,
         ),
-        foregroundColor: WidgetStateProperty.resolveWith(
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return BrandColors.disabledText;
+          }
+          return states.contains(WidgetState.selected)
+              ? BrandColors.blue
+              : BrandColors.text;
+        }),
+        iconColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? BrandColors.blue
-              : BrandColors.text,
+              : BrandColors.secondaryText,
         ),
         side: const WidgetStatePropertyAll(
           BorderSide(color: BrandColors.borderStrong),
+        ),
+        overlayColor: WidgetStatePropertyAll(
+          BrandColors.blue.withValues(alpha: 0.06),
         ),
       ),
     ),
