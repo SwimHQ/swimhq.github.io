@@ -35,6 +35,9 @@ class PaceColumn {
 }
 
 const _goalColour = 0xFFE3F7EA;
+
+/// Every column of [paceColumns], in order.
+final allIndexes = [for (var i = 0; i < paceColumns.length; i++) i];
 const _effortColour = 0xFFFFF3DF;
 
 /// Best time, the goal columns (1% to 5% faster) and the training effort
@@ -235,8 +238,32 @@ const _sheetStyle =
     'th{background:#eef4ff}td.pb{font-weight:bold}'
     'small{color:#777}.event{break-inside:avoid}';
 
-String _headerCells() => [
-  for (final c in paceColumns)
+/// The goal columns (Goal -1% to -5%) and effort columns (95% to 80%),
+/// as indexes into [paceColumns].
+const goalColumnChoices = [1, 2, 3, 4, 5];
+const effortColumnChoices = [6, 7, 8, 9];
+
+/// "Show all" and "show none" in the goal and effort dropdowns.
+const allColumns = 0;
+const noColumns = -1;
+
+/// The [paceColumns] to show: best time, then the chosen goal and effort
+/// columns ([allColumns], [noColumns] or one column's index).
+List<int> shownColumns({int goal = allColumns, int effort = allColumns}) {
+  List<int> pick(int v, List<int> all) => switch (v) {
+    allColumns => all,
+    noColumns => const [],
+    _ => [v],
+  };
+  return [
+    0,
+    ...pick(goal, goalColumnChoices),
+    ...pick(effort, effortColumnChoices),
+  ];
+}
+
+String _headerCells([List<int>? cols]) => [
+  for (final c in [for (final i in cols ?? allIndexes) paceColumns[i]])
     '<th style="background:${c.headerCss}">'
         '${htmlEscape(c.label)}</th>',
 ].join();
@@ -536,6 +563,7 @@ String swimmerZonesHtml({
   required List<SwimResult> results,
   int every = 50,
   List<PaceZone> zones = urbanchekZones,
+  List<int>? columns,
 }) {
   final rows = swimmerZoneRows(results, course);
   final b = StringBuffer()
@@ -555,7 +583,7 @@ String swimmerZonesHtml({
   b
     ..write('<h2 style="break-before:page">Goals by stroke</h2>')
     ..write('<p>${htmlEscape(_goalsNote)}</p>')
-    ..write(goalsHtmlTables(results, course, every: every))
+    ..write(goalsHtmlTables(results, course, every: every, columns: columns))
     ..write('</body></html>');
   return b.toString();
 }
@@ -663,13 +691,15 @@ String goalsHtmlTables(
   Iterable<SwimResult> results,
   String course, {
   int every = 50,
+  List<int>? columns,
 }) {
+  final cols = columns ?? allIndexes;
   final b = StringBuffer();
   for (final (stroke, bests) in goalsByStroke(results, course)) {
     b
       ..write('<div class="event"><h2>${htmlEscape(strokeName(stroke))}</h2>')
       ..write(
-        '<table class="goals"><tr><th>Distance</th>${_headerCells()}</tr>',
+        '<table class="goals"><tr><th>Distance</th>${_headerCells(cols)}</tr>',
       );
     for (final best in bests) {
       for (final r in goalRows(best, every)) {
@@ -678,7 +708,7 @@ String goalsHtmlTables(
               ? '<tr class="race"><td>${r.label}</td>'
               : '<tr class="split"><td>&nbsp;&nbsp;${r.label}</td>',
         );
-        for (var c = 0; c < paceColumns.length; c++) {
+        for (final c in cols) {
           final total = r.totals?[c];
           b.write(
             '<td${c == 0 && r.race ? ' class="pb"' : ''}>'

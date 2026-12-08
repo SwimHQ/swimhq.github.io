@@ -258,4 +258,15 @@ void main() {
     expect(g, contains('Cruz, Ana'));
     expect(g, contains('1:03.90'));
   });
+
+  test('goal and effort dropdowns pick the columns', () {
+    expect(shownColumns(), allIndexes);
+    expect(shownColumns(goal: 3, effort: noColumns), [0, 3]);
+    expect(shownColumns(goal: noColumns, effort: 7), [0, 7]);
+    final r = swim('s', 'free', 100, 6000);
+    final html = goalsHtmlTables([r], 'lcm', columns: [0, 3]);
+    expect(html, contains('Goal -3%'));
+    expect(html, isNot(contains('Goal -1%')));
+    expect(html, isNot(contains('Effort')));
+  });
 }
