@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/invite/invite_link.dart';
 import 'package:swimbase/legal.dart';
+import 'package:swimbase/screens/accept_terms_screen.dart';
 import 'package:swimbase/screens/school_screen.dart';
 import 'package:swimbase/screens/sign_in_screen.dart';
 
@@ -73,5 +74,35 @@ void main() {
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
     expect(register().onPressed, isNotNull);
+  });
+
+  test('accounts without the current policy and terms must accept', () {
+    expect(needsToAcceptLegal(null), isTrue);
+    expect(needsToAcceptLegal({'privacy_version': '2026-12-08'}), isTrue);
+    expect(needsToAcceptLegal(legalAcceptance()), isFalse);
+  });
+
+  testWidgets('existing accounts agree before the app opens', (tester) async {
+    Map<String, dynamic>? saved;
+    var accepted = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AcceptTermsScreen(
+          onAccepted: () => accepted = true,
+          save: (data) async => saved = data,
+        ),
+      ),
+    );
+    FilledButton agree() => tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Agree and continue'),
+    );
+    expect(agree().onPressed, isNull);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    await tester.tap(find.text('Agree and continue'));
+    await tester.pump();
+    expect(accepted, isTrue);
+    expect(saved?['terms_version'], termsVersion);
+    expect(saved?['privacy_version'], privacyPolicyVersion);
   });
 }

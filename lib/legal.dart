@@ -9,6 +9,27 @@ const ownLoginAge = 13;
 /// Change it when web/privacy.html changes in an important way.
 const privacyPolicyVersion = '2026-12-08b';
 
+/// Saved with each account that accepts web/terms.html. Change it when the
+/// terms change in an important way; everyone is then asked again.
+const termsVersion = '2026-12-08';
+
+/// True when [metadata] (the signed-in user's metadata) does not show the
+/// current privacy policy and terms as accepted.
+bool needsToAcceptLegal(Map<String, dynamic>? metadata) =>
+    metadata?['privacy_version'] != privacyPolicyVersion ||
+    metadata?['terms_version'] != termsVersion;
+
+/// User metadata that records agreeing to the current policy and terms now.
+Map<String, dynamic> legalAcceptance() {
+  final now = DateTime.now().toUtc().toIso8601String();
+  return {
+    'privacy_accepted_at': now,
+    'privacy_version': privacyPolicyVersion,
+    'terms_accepted_at': now,
+    'terms_version': termsVersion,
+  };
+}
+
 /// Saved when someone registers a club or school, to show which version of
 /// web/club-data-terms.html the club accepted.
 const clubTermsVersion = '2026-12-08';
