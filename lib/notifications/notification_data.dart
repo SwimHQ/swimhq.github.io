@@ -37,6 +37,7 @@ class AppNotification {
     'link_request' => Icons.person_add_alt,
     'link_answer' => Icons.link,
     'dues' => Icons.payments_outlined,
+    'attendance_reminder' => Icons.fact_check_outlined,
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'session_restored' => Icons.event_available,
