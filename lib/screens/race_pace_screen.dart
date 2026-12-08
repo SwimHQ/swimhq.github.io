@@ -147,7 +147,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
   const zoneW = 70.0;
   final firstW = baseLine ? 70.0 : 150.0;
   final strokeH = baseLine ? 44.0 : 30.0;
-  const zoneH = 56.0;
+  const zoneH = 30.0;
   final groupW = zoneW * urbanchekZones.length;
   const navy = Color(0xFF0B1220);
   return SingleChildScrollView(
@@ -189,7 +189,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
                       children: [
                         for (final z in urbanchekZones)
                           _box(
-                            '${z.percent}%\n(${z.energy})\n(${z.colour})',
+                            z.name,
                             width: zoneW,
                             height: zoneH,
                             colour: Color(z.argb),
@@ -211,7 +211,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
                   if (r.bases[s] case final base?)
                     for (final z in urbanchekZones)
                       _box(
-                        formatSwimTime(z.timeFor(base.per100Cs, r.metres)),
+                        zoneTime(z.timeFor(base.per100Cs, r.metres)),
                         width: zoneW,
                         height: 30,
                       )
@@ -231,94 +231,29 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
   );
 }
 
-/// Goals by stroke: one table per stroke, distances down, best time,
-/// goals and efforts across; under each race its splits every [every] m.
-List<Widget> _goalsSection(
-  BuildContext context,
-  List<(String, List<SwimResult>)> strokes,
-  int every,
-) => [
-  if (strokes.isNotEmpty) ...[
-    const Divider(height: 32),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-      child: Text(
-        'Goals by stroke',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-    ),
-    for (final (stroke, bests) in strokes) ...[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-        child: Text(
-          strokeName(stroke),
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-      ),
-      _grid([
-        _headerRow('Distance'),
-        for (final best in bests)
-          for (final r in goalRows(best, every))
-            TableRow(
-              decoration: r.race
-                  ? const BoxDecoration(color: Color(0xFFF5F8FF))
-                  : null,
-              children: [
-                _cell(
-                  r.race ? r.label : '   ${r.label}',
-                  left: true,
-                  bold: r.race,
-                ),
-                for (var c = 0; c < paceColumns.length; c++)
-                  _cell(
-                    formatSwimTime(r.times[c]),
-                    bold: r.race,
-                    under: r.totals == null || r.totals![c] == r.times[c]
-                        ? null
-                        : formatSwimTime(r.totals![c]),
-                  ),
-              ],
+/// One stroke's goals table: distances down, best time, goals and
+/// efforts across; under each race its splits every [every] m.
+Widget _goalsTable(List<SwimResult> bests, int every) => _grid([
+  _headerRow('Distance'),
+  for (final best in bests)
+    for (final r in goalRows(best, every))
+      TableRow(
+        decoration: r.race
+            ? const BoxDecoration(color: Color(0xFFF5F8FF))
+            : null,
+        children: [
+          _cell(r.race ? r.label : '   ${r.label}', left: true, bold: r.race),
+          for (var c = 0; c < paceColumns.length; c++)
+            _cell(
+              formatSwimTime(r.times[c]),
+              bold: r.race,
+              under: r.totals == null || r.totals![c] == r.times[c]
+                  ? null
+                  : formatSwimTime(r.totals![c]),
             ),
-      ]),
-    ],
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Text(
-        '$_planText Bold lines are the race; the lines under them are its '
-        'planned splits, with the running total in grey.',
+        ],
       ),
-    ),
-  ],
-];
-
-/// The Urbanchek colour zones: one table, distances down, strokes and
-/// zones across.
-List<Widget> _zonesSection(
-  BuildContext context,
-  Map<String, ZoneBase> bases,
-  int every,
-) => [
-  const Divider(height: 32),
-  Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-    child: Text(
-      'Urbanchek training zones',
-      style: Theme.of(context).textTheme.titleMedium,
-    ),
-  ),
-  if (bases.isEmpty)
-    const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16),
-      child: Text('No times in this course yet to work the zones out from.'),
-    )
-  else ...[
-    _zonesGrid('Distance', swimmerZoneRows(bases, every), baseLine: true),
-    const Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Text(zoneNote),
-    ),
-  ],
-];
+]);
 
 /// A swimmer's race pace table, worked out from their best times.
 /// Opens from the personal bests; [results] are the swimmer's swims, so
@@ -342,13 +277,24 @@ class RacePaceScreen extends StatefulWidget {
 class _RacePaceScreenState extends State<RacePaceScreen> {
   late String _course = widget.course;
 
-  /// Splits every 25 m or every 50 m.
+  /// Race pace (Urbanchek zones) or Goals.
+  bool _goals = false;
+
+  /// The stroke shown in Goals.
+  String? _stroke;
+
+  /// Goal splits every 25 m or every 50 m.
   int _every = 50;
 
   @override
   Widget build(BuildContext context) {
     final goals = goalsByStroke(widget.results, _course);
     final bases = zoneBases(widget.results, _course);
+    final strokes = [for (final g in goals) g.$1];
+    if (_stroke == null || !strokes.contains(_stroke)) {
+      _stroke = strokes.isEmpty ? null : strokes.first;
+    }
+    final title = Theme.of(context).textTheme.titleMedium;
     return Scaffold(
       appBar: AppBar(
         title: Text('Race pace: ${widget.swimmer.fullName}'),
@@ -380,28 +326,76 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _courseToggle(_course, (c) => setState(() => _course = c)),
-                SegmentedButton<int>(
+                SegmentedButton<bool>(
                   segments: const [
-                    ButtonSegment(value: 25, label: Text('Splits by 25s')),
-                    ButtonSegment(value: 50, label: Text('By 50s only')),
+                    ButtonSegment(value: false, label: Text('Race pace')),
+                    ButtonSegment(value: true, label: Text('Goals')),
                   ],
-                  selected: {_every},
-                  onSelectionChanged: (v) => setState(() => _every = v.first),
+                  selected: {_goals},
+                  onSelectionChanged: (v) => setState(() => _goals = v.first),
                 ),
+                _courseToggle(_course, (c) => setState(() => _course = c)),
               ],
             ),
           ),
+          const SizedBox(height: 16),
           if (goals.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
                 'No best times in ${courseLabel(_course)} yet. The tables '
                 'appear once there is a time.',
               ),
+            )
+          else if (!_goals) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('Urbanchek training zones', style: title),
             ),
-          ..._goalsSection(context, goals, _every),
-          ..._zonesSection(context, bases, _every),
+            _zonesGrid('Distance', swimmerZoneRows(bases), baseLine: true),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(zoneNote),
+            ),
+          ] else ...[
+            // One stroke at a time, like tabs.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  for (final s in strokes)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(strokeName(s)),
+                        selected: s == _stroke,
+                        onSelected: (_) => setState(() => _stroke = s),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: SegmentedButton<int>(
+                segments: const [
+                  ButtonSegment(value: 25, label: Text('Splits by 25s')),
+                  ButtonSegment(value: 50, label: Text('By 50s only')),
+                ],
+                selected: {_every},
+                onSelectionChanged: (v) => setState(() => _every = v.first),
+              ),
+            ),
+            _goalsTable(goals.firstWhere((g) => g.$1 == _stroke).$2, _every),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                '$_planText Bold lines are the race; the lines under them are '
+                'its planned splits, with the running total in grey.',
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -534,7 +528,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
               DropdownButton<int>(
                 value: _zonePer,
                 items: [
-                  for (final d in const [25, 50, 100, 200, 400])
+                  for (final d in zoneDistances)
                     DropdownMenuItem(value: d, child: Text('Per $d m')),
                 ],
                 onChanged: (v) => setState(() => _zonePer = v ?? 100),
@@ -550,8 +544,8 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
           )
         else
           _zonesGrid('Swimmer', rows),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(zoneNote),
         ),
       ],
