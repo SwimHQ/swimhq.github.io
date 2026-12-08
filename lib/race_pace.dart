@@ -553,6 +553,13 @@ typedef GoalRow = ({
   bool race,
 });
 
+/// The planned times at 15 m, 25 m and 40 m of a long course 50 swum in
+/// [totalCs]: 40 m is 15 m into the second 25, at that 25's pace.
+List<int> lcm50Marks(int totalCs) {
+  final s = splitsPer25(totalCs, 50);
+  return [fifteenMetres(totalCs, 50)!, s[0], s[0] + (s[1] * 15 / 25).round()];
+}
+
 /// A race's line in the goals table, then its planned splits every
 /// [every] metres (25 or 50) for each column. A 50 split into 50s has no
 /// split lines, just its 15 m.
@@ -566,6 +573,21 @@ List<GoalRow> goalRows(SwimResult best, int every) {
       race: true,
     ),
   ];
+  // LCM 50s: times at 15 m, 25 m and 40 m (no turn to split at).
+  if (d == 50 && best.course == 'lcm') {
+    final at = [
+      for (final c in paceColumns) lcm50Marks(c.timeFrom(best.timeCs)),
+    ];
+    for (final (i, m) in const [(0, 15), (1, 25), (2, 40)]) {
+      rows.add((
+        label: '$m m',
+        times: [for (final a in at) a[i]],
+        totals: null,
+        race: false,
+      ));
+    }
+    return rows;
+  }
   final plan = paceTable(best.timeCs, d, every);
   final parts = plan.where((r) => r.totals != null).length;
   for (final r in plan) {
