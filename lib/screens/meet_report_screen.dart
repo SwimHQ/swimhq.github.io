@@ -347,7 +347,7 @@ class _Preview extends StatelessWidget {
         if (filled > 0)
           _Note(
             '$filled swims had no seed time in the results, so their best '
-            'time before the meet is used (marked * in the report).',
+            'time before the meet is used.',
           ),
         if (seeds == 0)
           const _Note(
