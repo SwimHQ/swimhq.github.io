@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../club_logo/club_logo.dart';
+import '../legal.dart';
 import '../models.dart';
 import '../school_colour.dart';
 import '../widgets/common.dart' show runAction;
@@ -70,49 +71,76 @@ Future<({String name, List<String> teams})?> askNewClubOrSchool(
 }) async {
   final name = TextEditingController();
   final teams = TextEditingController();
+  var agreed = false;
   final ok = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(school ? 'Register a school' : 'Register a club'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: name,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: school ? 'School Name' : 'Club Name',
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text(school ? 'Register a school' : 'Register a club'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: school ? 'School Name' : 'Club Name',
+                ),
               ),
-            ),
-            if (school) ...[
+              if (school) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'After approval you can add the clubs your school runs '
+                  'and invite a head coach for each.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                TeamNamesField(controller: teams),
+              ],
               const SizedBox(height: 12),
-              Text(
-                'After approval you can add the clubs your school runs '
-                'and invite a head coach for each.',
-                style: Theme.of(context).textTheme.bodySmall,
+              CheckboxListTile(
+                value: agreed,
+                onChanged: (v) => setState(() => agreed = v ?? false),
+                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'I can act for this ${school ? 'school' : 'club'} and '
+                  'accept the club data terms. We will get a parent\'s or '
+                  'guardian\'s consent before adding a swimmer under 18.',
+                ),
+                subtitle: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                    ),
+                    onPressed: () => openLegalPage(clubDataTermsUrl),
+                    child: const Text('Read the club data terms'),
+                  ),
+                ),
               ),
-            ] else ...[
-              const SizedBox(height: 12),
-              TeamNamesField(controller: teams),
             ],
-          ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: agreed ? () => Navigator.pop(context, true) : null,
+            child: const Text('Register'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Register'),
-        ),
-      ],
     ),
   );
   if (ok != true || name.text.trim().isEmpty) return null;
+  await recordClubTermsAccepted();
   return (name: name.text.trim(), teams: splitTeamNames(teams.text));
 }
 

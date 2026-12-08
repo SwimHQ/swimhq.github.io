@@ -73,7 +73,7 @@ class _SignInScreenState extends State<SignInScreen> {
         if (!_agreed) {
           setState(() {
             _busy = false;
-            _message = 'Tick the box to agree to the privacy policy.';
+            _message = 'Tick the box to agree to the terms and privacy policy.';
           });
           return;
         }
@@ -281,20 +281,31 @@ class _SignInScreenState extends State<SignInScreen> {
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                        'I agree to the privacy policy, and I am '
+                        'I agree to the terms of use and privacy policy, '
+                        'and I am '
                         '$ownLoginAge or older or my parent or guardian '
                         'agreed.',
                       ),
-                      subtitle: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
-                            minimumSize: const Size(0, 32),
+                      subtitle: Wrap(
+                        spacing: 16,
+                        children: [
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 32),
+                            ),
+                            onPressed: () => openLegalPage(privacyPolicyUrl),
+                            child: const Text('Read the privacy policy'),
                           ),
-                          onPressed: () => openLegalPage(privacyPolicyUrl),
-                          child: const Text('Read the privacy policy'),
-                        ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 32),
+                            ),
+                            onPressed: () => openLegalPage(termsUrl),
+                            child: const Text('Read the terms of use'),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -327,6 +338,10 @@ class _SignInScreenState extends State<SignInScreen> {
                       TextButton(
                         onPressed: () => openLegalPage(privacyPolicyUrl),
                         child: const Text('Privacy policy'),
+                      ),
+                      TextButton(
+                        onPressed: () => openLegalPage(termsUrl),
+                        child: const Text('Terms of use'),
                       ),
                       TextButton(
                         onPressed: () => openLegalPage(deleteAccountUrl),
