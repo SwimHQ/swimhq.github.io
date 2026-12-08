@@ -23,6 +23,7 @@ class ReportSwim {
     this.place,
     this.division,
     this.eventGroup,
+    this.seedFromBest = false,
   });
 
   /// A swim_results row (read with `*`), with its swimmer.
@@ -56,6 +57,27 @@ class ReportSwim {
 
   /// "Women 11-12" as printed in the results, when it was saved.
   final String? eventGroup;
+
+  /// True when the results had no seed time, so [seedCs] is the swimmer's
+  /// best time in this event from before the meet.
+  final bool seedFromBest;
+
+  /// This swim with [cs] (a best time from before the meet) as its seed.
+  ReportSwim withBestSeed(int cs) => ReportSwim(
+    swimmerId: swimmerId,
+    firstName: firstName,
+    lastName: lastName,
+    gender: gender,
+    course: course,
+    stroke: stroke,
+    distance: distance,
+    timeCs: timeCs,
+    seedCs: cs,
+    place: place,
+    division: division,
+    eventGroup: eventGroup,
+    seedFromBest: true,
+  );
 
   /// "Women 11-12 100 Breast", or "Girls 100 Breast" when the age group
   /// wasn't saved.
@@ -506,7 +528,9 @@ class MeetReport {
           ReportCell(
             s == null
                 ? ''
-                : (s.seedCs == null ? 'NT' : formatSwimTime(s.seedCs!)),
+                : s.seedCs == null
+                ? 'NT'
+                : '${formatSwimTime(s.seedCs!)}${s.seedFromBest ? '*' : ''}',
           ),
           ReportCell(s == null ? '' : formatSwimTime(s.timeCs)),
           ReportCell(drop == null ? '' : '-${formatSwimTime(drop)}'),
@@ -531,6 +555,17 @@ class MeetReport {
         rows: rows,
       ),
     );
+    if (swims.any((s) => s.seedFromBest)) {
+      blocks.add(
+        ReportText(
+          '* No seed time in the results, so the swimmer\'s best time '
+          'before the meet is used.',
+          italic: true,
+          size: 8,
+          spaceBefore: 6,
+        ),
+      );
+    }
 
     return ReportDoc(
       title: '$teamName - Team Performance Report - $meetName',
@@ -539,6 +574,35 @@ class MeetReport {
       logo: logo,
     );
   }
+}
+
+/// Fills in missing seed times with each swimmer's best time in the same
+/// event and course from before the meet. [earlier] are swim_results rows
+/// (swimmer_id, course, stroke, distance, time_cs) swum before the meet.
+/// Swims that already have a seed are left as they are.
+List<ReportSwim> fillSeedsFromBests(
+  List<ReportSwim> swims,
+  List<Map<String, dynamic>> earlier,
+) {
+  final best = <String, int>{};
+  for (final r in earlier) {
+    final key =
+        '${r['swimmer_id']}|${r['course']}|${r['stroke']}|${r['distance']}';
+    final t = (r['time_cs'] as num?)?.toInt();
+    if (t == null || t <= 0) continue;
+    final old = best[key];
+    if (old == null || t < old) best[key] = t;
+  }
+  return [
+    for (final s in swims)
+      if (s.seedCs == null &&
+          best['${s.swimmerId}|${s.course}|${s.stroke}|${s.distance}'] != null)
+        s.withBestSeed(
+          best['${s.swimmerId}|${s.course}|${s.stroke}|${s.distance}']!,
+        )
+      else
+        s,
+  ];
 }
 
 /// A file name for the report: "Team Report - PAI Champs 2026.docx".
