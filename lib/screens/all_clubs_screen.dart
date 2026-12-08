@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../club_logo/club_logo.dart';
+import 'view_as_screen.dart';
 
 /// Every club in the app, for the app owner (superadmin) only. From here a
 /// club can be deleted for good.
@@ -29,6 +30,19 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
         .select('id, name, country, status, created_at, schools(name)')
         .order('name');
     return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Read-only preview of the club as one of its swimmers or parents.
+  void _viewAs(Map<String, dynamic> club) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ViewAsScreen(
+          clubId: club['id'] as String,
+          clubName: '${club['name'] ?? ''}',
+          clubStatus: '${club['status'] ?? 'approved'}',
+        ),
+      ),
+    );
   }
 
   Future<void> _delete(Map<String, dynamic> club) async {
@@ -81,8 +95,10 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                'Only you can see this page. Deleting a club removes it '
-                'and everything in it for good. People\'s logins are kept.',
+                'Only you can see this page. Tap the eye to see a club as '
+                'one of its swimmers or parents (read-only). Deleting a '
+                'club removes it and everything in it for good. People\'s '
+                'logins are kept.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 12),
@@ -112,13 +128,23 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
                         if (c['country'] != null) c['country'],
                       ].join('  ·  '),
                     ),
-                    trailing: IconButton(
-                      tooltip: 'Delete club',
-                      icon: Icon(
-                        Icons.delete_forever,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      onPressed: () => _delete(c),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'View as a parent or swimmer',
+                          icon: const Icon(Icons.visibility_outlined),
+                          onPressed: () => _viewAs(c),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete club',
+                          icon: Icon(
+                            Icons.delete_forever,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          onPressed: () => _delete(c),
+                        ),
+                      ],
                     ),
                   ),
                 ),
