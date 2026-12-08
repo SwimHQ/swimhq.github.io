@@ -87,15 +87,16 @@ Widget _grid(List<TableRow> rows) => SingleChildScrollView(
   ),
 );
 
-TableRow _headerRow(String first, {bool fifteen = false}) => TableRow(
-  children: [
-    _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
-    if (fifteen)
-      _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
-    for (final c in paceColumns)
-      _cell(c.label, colour: Color(c.headerColour), bold: true),
-  ],
-);
+TableRow _headerRow(String first, {bool fifteen = false, List<int>? cols}) =>
+    TableRow(
+      children: [
+        _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
+        if (fifteen)
+          _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
+        for (final c in [for (final i in cols ?? allIndexes) paceColumns[i]])
+          _cell(c.label, colour: Color(c.headerColour), bold: true),
+      ],
+    );
 
 const _planText =
     'Plan: first 50 a little faster (the dive), then each 50 faster than '
@@ -232,10 +233,35 @@ Widget _zoneSystemToggle(bool energy, ValueChanged<bool> onChanged) =>
       onSelectionChanged: (v) => onChanged(v.first),
     );
 
+/// A dropdown that sets which goal (or effort) column shows: all of
+/// them, one, or none.
+Widget _columnDropdown(
+  String label,
+  int value,
+  String allText,
+  List<int> choices,
+  ValueChanged<int> onChanged,
+) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Text('$label: '),
+    DropdownButton<int>(
+      value: value,
+      onChanged: (v) => onChanged(v ?? allColumns),
+      items: [
+        DropdownMenuItem(value: allColumns, child: Text(allText)),
+        for (final i in choices)
+          DropdownMenuItem(value: i, child: Text(paceColumns[i].label)),
+        const DropdownMenuItem(value: noColumns, child: Text('None')),
+      ],
+    ),
+  ],
+);
+
 /// One stroke's goals table: distances down, best time, goals and
 /// efforts across; under each race its splits every [every] m.
-Widget _goalsTable(List<SwimResult> bests, int every) => _grid([
-  _headerRow('Distance'),
+Widget _goalsTable(List<SwimResult> bests, int every, List<int> cols) => _grid([
+  _headerRow('Distance', cols: cols),
   for (final best in bests)
     for (final r in goalRows(best, every))
       TableRow(
@@ -244,7 +270,7 @@ Widget _goalsTable(List<SwimResult> bests, int every) => _grid([
             : null,
         children: [
           _cell(r.race ? r.label : '   ${r.label}', left: true, bold: r.race),
-          for (var c = 0; c < paceColumns.length; c++)
+          for (final c in cols)
             _cell(
               formatSwimTime(r.times[c]),
               bold: r.race,
@@ -290,6 +316,12 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
   /// Energy zones (REC…SP3) instead of Urbanchek colours.
   bool _energy = false;
 
+  /// The goal and effort columns picked in the Goals dropdowns.
+  int _goal = allColumns;
+  int _effort = allColumns;
+
+  List<int> get _cols => shownColumns(goal: _goal, effort: _effort);
+
   @override
   Widget build(BuildContext context) {
     final goals = goalsByStroke(widget.results, _course);
@@ -315,6 +347,7 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
                   results: widget.results,
                   every: _every,
                   zones: zones,
+                  columns: _cols,
                 ),
               ),
             ),
@@ -394,16 +427,41 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 25, label: Text('Splits by 25s')),
-                  ButtonSegment(value: 50, label: Text('By 50s only')),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 25, label: Text('Splits by 25s')),
+                      ButtonSegment(value: 50, label: Text('By 50s only')),
+                    ],
+                    selected: {_every},
+                    onSelectionChanged: (v) => setState(() => _every = v.first),
+                  ),
+                  _columnDropdown(
+                    'Goal',
+                    _goal,
+                    'All goals',
+                    goalColumnChoices,
+                    (v) => setState(() => _goal = v),
+                  ),
+                  _columnDropdown(
+                    'Effort',
+                    _effort,
+                    'All efforts',
+                    effortColumnChoices,
+                    (v) => setState(() => _effort = v),
+                  ),
                 ],
-                selected: {_every},
-                onSelectionChanged: (v) => setState(() => _every = v.first),
               ),
             ),
-            _goalsTable(goals.firstWhere((g) => g.$1 == _stroke).$2, _every),
+            _goalsTable(
+              goals.firstWhere((g) => g.$1 == _stroke).$2,
+              _every,
+              _cols,
+            ),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
