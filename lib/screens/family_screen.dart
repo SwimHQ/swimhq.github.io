@@ -417,11 +417,12 @@ class SwimmerDetails extends StatelessWidget {
             ),
           ),
           const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            child: Text('$whose personal bests', style: title),
+          SwimmerBests(
+            swimmer: chosen,
+            club: club,
+            title: '$whose personal bests',
+            titlePadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           ),
-          SwimmerBests(swimmer: chosen, club: club),
         ] else ...[
           _GroupCard(clubId: club.clubId, groupId: chosen.currentGroupId),
           Padding(
@@ -448,11 +449,12 @@ class SwimmerDetails extends StatelessWidget {
             right: ownPage ? ClubBirthdays(clubId: club.clubId) : null,
           ),
           const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-            child: Text('$whose personal bests', style: title),
+          SwimmerBests(
+            swimmer: chosen,
+            club: club,
+            title: '$whose personal bests',
+            titlePadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           ),
-          SwimmerBests(swimmer: chosen, club: club),
           // Swimmers: Hall of Fame, Team Rankings and Leaderboards
           // cards on their home page. Parents see them on their home
           // screen, under the children's cards.

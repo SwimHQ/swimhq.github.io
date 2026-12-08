@@ -467,17 +467,11 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                   onChanged: () => setState(() => _version++),
                 ),
               const Divider(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  'Personal bests',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
               SwimmerBests(
                 key: ValueKey('bests-$_version'),
                 swimmer: swimmer,
                 club: club,
+                title: 'Personal bests',
               ),
               const Divider(height: 32),
               Padding(
