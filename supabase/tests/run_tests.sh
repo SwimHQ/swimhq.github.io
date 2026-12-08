@@ -54,6 +54,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261205000073_delete_hall_of_fame_records
 $PSQL -d "$DB" -f supabase/migrations/20261205000074_relays_free_or_medley.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000075_relay_top_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261206000076_children_logins.sql
+$PSQL -d "$DB" -f supabase/migrations/20261208000077_attendance_reminders.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -95,6 +96,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_records_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relays_free_or_medley_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relay_top_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/children_logins_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_reminders_test.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')
