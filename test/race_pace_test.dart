@@ -146,22 +146,41 @@ void main() {
     final e = zoneBase([swim('a', 'free', 200, 14000)], 'lcm')!;
     expect(e.estimated, isTrue);
     expect(e.per100Cs, 7315);
+    // Back from its own 200 (estimated); no 400 Back exists.
+    final back = zoneBase([swim('a', 'back', 200, 14000)], 'lcm', 'back')!;
+    expect(back.estimated, isTrue);
     expect(zoneBase([swim('a', 'back', 200, 14000)], 'lcm'), isNull);
-    final html = swimmerPaceHtml(
+    final results = [
+      swim('a', 'free', 400, 31020),
+      swim('a', 'back', 200, 15000),
+    ];
+    final bases = zoneBases(results, 'lcm');
+    expect(bases.keys, ['free', 'back']);
+    final html = swimmerZonesHtml(
       swimmerName: 'Ana',
       course: 'lcm',
-      results: [swim('a', 'free', 400, 31020)],
-      every: 50,
+      results: results,
     );
-    expect(html, contains('Urbanchek training zones'));
-    expect(html, contains('96% (EN2)(RED)'));
+    // One zones table (Distance, then each stroke over its five zones),
+    // then one goals table per stroke.
+    expect('<table'.allMatches(html).length, 3);
+    expect(html, contains('Goals by stroke'));
+    expect(goalsByStroke(results, 'lcm').map((g) => g.$1), ['free', 'back']);
+    expect(html, contains('<th colspan="5" class="stroke">Freestyle'));
+    expect(html, contains('<th colspan="5" class="stroke">Backstroke'));
+    expect(html, contains('96%<br>(EN2)<br>(RED)'));
+    expect(html, contains('400 m'));
+    expect(html, isNot(contains('Breaststroke')));
     final g = groupZonesHtml(
       groupName: 'Varsity',
       course: 'lcm',
-      lines: [('Cruz, Ana', b), ('Bato, Kim', null)],
+      rows: [
+        (label: 'Cruz, Ana', bases: bases, metres: 100),
+        (label: 'Bato, Kim', bases: {'free': b}, metres: 100),
+      ],
       per: 100,
     );
     expect(g, contains('1:21.19'));
-    expect(g, contains('No 200/400/800 Free time yet'));
+    expect(g, contains('No time'));
   });
 }
