@@ -206,7 +206,8 @@ class _PushCardState extends State<PushCard> {
       PushStatus.blocked => (
         Icons.notifications_off,
         'Notifications are blocked for SwimHQ on this device. To get them, '
-            'allow notifications for this site in your browser settings.',
+            'allow notifications for SwimHQ in your browser or phone '
+            'settings.',
         null,
       ),
       PushStatus.iosHomeScreen => (
