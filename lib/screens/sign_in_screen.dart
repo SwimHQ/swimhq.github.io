@@ -91,9 +91,8 @@ class _SignInScreenState extends State<SignInScreen> {
           data: {
             'full_name': _name.text.trim(),
             'account_type': _accountType,
-            // When and which policy they agreed to (see legal.dart).
-            'privacy_accepted_at': DateTime.now().toUtc().toIso8601String(),
-            'privacy_version': privacyPolicyVersion,
+            // When and which policy and terms they agreed to (legal.dart).
+            ...legalAcceptance(),
             // Kept with the account so the invite still works after the
             // "confirm your email" step, even on another device.
             if (_invite != null) 'invite_code': _invite.code,

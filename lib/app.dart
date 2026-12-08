@@ -9,8 +9,10 @@ export 'brand/brand_theme.dart' show brandTheme;
 import 'club_logo/club_logo.dart';
 import 'config.dart';
 import 'invite/browser.dart';
+import 'legal.dart';
 import 'invite/invite_link.dart';
 import 'password_reset.dart';
+import 'screens/accept_terms_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'screens/setup_needed_screen.dart';
@@ -137,6 +139,10 @@ class _AuthGateState extends State<AuthGate> {
       return SetNewPasswordScreen(
         onDone: () => setState(() => _settingPassword = false),
       );
+    }
+    // Accounts made before the current policy and terms agree to them first.
+    if (needsToAcceptLegal(_auth.currentUser?.userMetadata)) {
+      return AcceptTermsScreen(onAccepted: () => setState(() {}));
     }
     return const HomeScreen();
   }

@@ -41,7 +41,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final hadInvite = PendingInvite.current != null ||
+      final hadInvite =
+          PendingInvite.current != null ||
           PendingInvite.fromMetadata(_db.auth.currentUser?.userMetadata) !=
               null;
       await _acceptInvite();
