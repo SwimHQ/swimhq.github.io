@@ -31,10 +31,17 @@ class AttendanceScreen extends StatefulWidget {
 }
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
-  /// The session on screen. The coach can switch to another group's
-  /// session from the title, so this can change.
-  late SessionOverview _session = widget.session;
-  late Future<List<RosterEntry>> _roster = _load();
+  /// The sessions on screen. The first is the one the coach opened; more
+  /// can be added with "Add group" to mark several groups on one page. The
+  /// coach can also switch to another group's session from the title.
+  late List<SessionOverview> _sessions = [widget.session];
+
+  /// Each session's swimmers, by session id.
+  final Map<String, List<RosterEntry>> _rosters = {};
+  late Future<void> _loading = _loadAll();
+
+  /// Marks by "sessionId|swimmerId", so a swimmer is saved to the session
+  /// of the group they were listed under.
   final Map<String, _Mark> _marks = {};
   bool _changed = false;
   bool _saving = false;
@@ -50,32 +57,71 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     super.dispose();
   }
 
-  Future<List<RosterEntry>> _load() async {
+  SessionOverview get _first => _sessions.first;
+  bool get _combined => _sessions.length > 1;
+
+  static String _key(String sessionId, String swimmerId) =>
+      '$sessionId|$swimmerId';
+
+  Future<List<RosterEntry>> _fetch(SessionOverview s) async {
     final rows = await db.rpc(
       'session_roster',
-      params: {'p_session_id': _session.sessionId},
+      params: {'p_session_id': s.sessionId},
     );
-    final roster = [for (final r in rows as List) RosterEntry.fromRow(r)]
-      ..sort(
-        (a, b) =>
-            compareNames(a.firstName, a.lastName, b.firstName, b.lastName),
-      );
-    _marks
-      ..clear()
-      ..addAll({
-        for (final e in roster)
-          e.swimmerId: _Mark(e.status ?? 'absent', e.excuseReason, e.note),
-      });
-    _changed = false;
-    return roster;
+    return [for (final r in rows as List) RosterEntry.fromRow(r)];
   }
 
-  void _reload() => setState(() => _roster = _load());
+  void _keep(SessionOverview s, List<RosterEntry> roster) {
+    _rosters[s.sessionId] = roster;
+    for (final e in roster) {
+      _marks[_key(s.sessionId, e.swimmerId)] = _Mark(
+        e.status ?? 'absent',
+        e.excuseReason,
+        e.note,
+      );
+    }
+  }
 
+  Future<void> _loadAll() async {
+    final lists = await Future.wait(_sessions.map(_fetch));
+    _rosters.clear();
+    _marks.clear();
+    for (var i = 0; i < _sessions.length; i++) {
+      _keep(_sessions[i], lists[i]);
+    }
+    _changed = false;
+  }
+
+  void _reload() => setState(() => _loading = _loadAll());
+
+  /// Every swimmer on the page with their session, "Last, First" A-Z.
+  List<(SessionOverview, RosterEntry)> get _rows {
+    final rows = [
+      for (final s in _sessions)
+        for (final e in _rosters[s.sessionId] ?? const <RosterEntry>[]) (s, e),
+    ];
+    rows.sort((a, b) {
+      final byName = compareNames(
+        a.$2.firstName,
+        a.$2.lastName,
+        b.$2.firstName,
+        b.$2.lastName,
+      );
+      return byName != 0
+          ? byName
+          : _sessions.indexOf(a.$1).compareTo(_sessions.indexOf(b.$1));
+    });
+    return rows;
+  }
+
+  _Mark _markOf(SessionOverview s, RosterEntry e) =>
+      _marks[_key(s.sessionId, e.swimmerId)]!;
+
+  // All sessions on the page are on the same day, so one check covers all.
   bool get _canEdit =>
       widget.club.isCoach &&
-      !_session.cancelled &&
-      canMarkAttendance(_session.date, isHeadCoach: widget.club.isHeadCoach);
+      _sessions.every((s) => !s.cancelled) &&
+      canMarkAttendance(_first.date, isHeadCoach: widget.club.isHeadCoach);
 
   // Swimmers away at a meet keep their Competition mark.
   void _allPresent() => setState(() {
@@ -87,8 +133,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     _changed = true;
   });
 
-  Future<void> _editNote(RosterEntry e) async {
-    final m = _marks[e.swimmerId]!;
+  Future<void> _editNote(_Mark m, RosterEntry e) async {
     final controller = TextEditingController(text: m.note ?? '');
     final note = await showDialog<String>(
       context: context,
@@ -122,11 +167,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     });
   }
 
-  Future<void> _save(List<RosterEntry> roster) async {
+  /// Saves each group's marks to that group's own session, one after the
+  /// other.
+  Future<void> _save() async {
     final missing = [
-      for (final e in roster)
-        if (_marks[e.swimmerId]!.status == 'excused' &&
-            _marks[e.swimmerId]!.reason == null)
+      for (final (s, e) in _rows)
+        if (_markOf(s, e).status == 'excused' && _markOf(s, e).reason == null)
           e.firstName,
     ];
     if (missing.isNotEmpty) {
@@ -143,22 +189,30 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final navigator = Navigator.of(context);
     final ok = await runAction(
       context,
-      () => db.rpc(
-        'save_attendance',
-        params: {
-          'p_session_id': _session.sessionId,
-          'p_marks': [
-            for (final e in roster)
-              {
-                'swimmer_id': e.swimmerId,
-                'status': _marks[e.swimmerId]!.status,
-                'excuse_reason': _marks[e.swimmerId]!.reason,
-                'note': _marks[e.swimmerId]!.note,
-              },
-          ],
-        },
-      ),
-      done: 'Attendance saved.',
+      () async {
+        for (final s in _sessions) {
+          final roster = _rosters[s.sessionId] ?? const <RosterEntry>[];
+          if (roster.isEmpty) continue;
+          await db.rpc(
+            'save_attendance',
+            params: {
+              'p_session_id': s.sessionId,
+              'p_marks': [
+                for (final e in roster)
+                  {
+                    'swimmer_id': e.swimmerId,
+                    'status': _markOf(s, e).status,
+                    'excuse_reason': _markOf(s, e).reason,
+                    'note': _markOf(s, e).note,
+                  },
+              ],
+            },
+          );
+        }
+      },
+      done: _combined
+          ? 'Attendance saved for ${_sessions.length} groups.'
+          : 'Attendance saved.',
     );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -181,7 +235,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       context,
       () => db.rpc(
         'clear_attendance',
-        params: {'p_session_id': _session.sessionId},
+        params: {'p_session_id': _first.sessionId},
       ),
       done: 'Attendance cleared.',
     );
@@ -200,16 +254,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   /// Shows the other groups' sessions (same day, plus any not taken in the
   /// last 7 days) and opens the one the coach picks, without going back.
+  /// With several groups on the page, the page goes back to just that one.
   Future<void> _switchGroup() async {
     final today = dateOnly();
-    final day = dateOnly(_session.date);
+    final day = dateOnly(_first.date);
     final weekAgo = today.subtract(const Duration(days: 7));
     final picked = await showModalBottomSheet<SessionOverview>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => _SwitchGroupSheet(
-        current: _session,
+        current: _first,
         sessions: loadOverview(
           widget.club.clubId,
           day.isBefore(weekAgo) ? day : weekAgo,
@@ -218,20 +273,71 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       ),
     );
     if (picked == null || !mounted) return;
-    if (picked.sessionId == _session.sessionId) return;
+    if (!_combined && picked.sessionId == _first.sessionId) return;
     if (!await _confirmLeave() || !mounted) return;
     setState(() {
-      _session = picked;
+      _sessions = [picked];
       _changed = false;
       _searchBox.clear();
       _search = '';
-      _roster = _load();
+      _loading = _loadAll();
+    });
+  }
+
+  /// Adds one or more other groups' sessions from the same day, so their
+  /// swimmers show on this page too. Marks already picked are kept.
+  Future<void> _addGroups() async {
+    final day = dateOnly(_first.date);
+    final picked = await showModalBottomSheet<List<SessionOverview>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _AddGroupSheet(
+        onPage: _sessions,
+        sessions: loadOverview(widget.club.clubId, day, day),
+      ),
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    await runAction(context, () async {
+      final lists = await Future.wait(picked.map(_fetch));
+      if (!mounted) return;
+      setState(() {
+        for (var i = 0; i < picked.length; i++) {
+          _sessions = [..._sessions, picked[i]];
+          _keep(picked[i], lists[i]);
+        }
+      });
+    });
+  }
+
+  /// Takes a group off the page. Its unsaved marks are dropped.
+  Future<void> _removeGroup(SessionOverview s) async {
+    if (_sessions.length < 2) return;
+    final roster = _rosters[s.sessionId] ?? const <RosterEntry>[];
+    if (_changed && _canEdit && roster.isNotEmpty) {
+      final yes = await confirm(
+        context,
+        title: 'Remove ${s.groupName}?',
+        message:
+            'Marks you picked for ${s.groupName} on this page are not '
+            'saved. Save first if you want to keep them.',
+        yes: 'Remove',
+      );
+      if (!yes || !mounted) return;
+    }
+    setState(() {
+      _sessions = [
+        for (final o in _sessions)
+          if (o.sessionId != s.sessionId) o,
+      ];
+      _rosters.remove(s.sessionId);
+      _marks.removeWhere((k, _) => k.startsWith('${s.sessionId}|'));
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = _session;
+    final s = _first;
     return PopScope(
       canPop: !_changed || !_canEdit,
       onPopInvokedWithResult: (didPop, _) async {
@@ -242,10 +348,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           navigator.pop();
         }
       },
-      child: FutureBuilder<List<RosterEntry>>(
-        future: _roster,
+      child: FutureBuilder<void>(
+        future: _loading,
         builder: (context, snapshot) {
-          final roster = snapshot.data;
+          final loaded =
+              snapshot.connectionState == ConnectionState.done &&
+              !snapshot.hasError;
+          final rows = loaded ? _rows : null;
           return Scaffold(
             appBar: AppBar(
               title: Tooltip(
@@ -260,7 +369,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       children: [
                         Flexible(
                           child: Text(
-                            '${s.groupName}  ·  ${formatDayShort(s.date)}',
+                            _combined
+                                ? '${_sessions.length} groups  ·  '
+                                      '${formatDayShort(s.date)}'
+                                : '${s.groupName}  ·  '
+                                      '${formatDayShort(s.date)}',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -271,7 +384,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ),
               ),
               actions: [
-                if (_canEdit && s.isMarked)
+                if (_canEdit && !_combined && s.isMarked)
                   PopupMenuButton<String>(
                     onSelected: (_) => _clear(),
                     itemBuilder: (_) => const [
@@ -284,47 +397,82 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 const ClubLogoBadge(),
               ],
             ),
-            bottomNavigationBar: roster == null || roster.isEmpty || !_canEdit
+            bottomNavigationBar: rows == null || rows.isEmpty || !_canEdit
                 ? null
                 : SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.all(12),
                       child: FilledButton.icon(
-                        onPressed: _saving ? null : () => _save(roster),
+                        onPressed: _saving ? null : _save,
                         icon: const Icon(Icons.check),
                         label: Text(_saving ? 'Saving...' : 'Save'),
                       ),
                     ),
                   ),
-            body: roster == null
+            body: rows == null
                 ? LoadState(error: snapshot.error, onRetry: _reload)
-                : _body(roster),
+                : _body(rows),
           );
         },
       ),
     );
   }
 
-  Widget _body(List<RosterEntry> roster) {
-    final s = _session;
+  /// One chip per group on the page (tap X to take it off), plus
+  /// "Add group" to bring in another group's session from the same day.
+  Widget _groupChips() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final s in _sessions)
+            InputChip(
+              label: Text(
+                '${sessionTag(s, _sessions)}  ·  ${timeRange(s.start, s.end)}',
+              ),
+              onDeleted: _combined ? () => _removeGroup(s) : null,
+              deleteButtonTooltipMessage: 'Remove from this page',
+            ),
+          if (widget.club.isCoach && !_first.cancelled)
+            ActionChip(
+              avatar: const Icon(Icons.group_add, size: 18),
+              label: const Text('Add group'),
+              tooltip: 'Take attendance for another group on this page',
+              onPressed: _addGroups,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(List<(SessionOverview, RosterEntry)> rows) {
+    final s = _first;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final summary = AttendanceSummary(
-      roster.map((e) => _marks[e.swimmerId]!.status),
+      rows.map((r) => _markOf(r.$1, r.$2).status),
     );
     final shown = [
-      for (final e in roster)
-        if (nameMatchesSearch(_search, e.firstName, e.lastName)) e,
+      for (final r in rows)
+        if (nameMatchesSearch(_search, r.$2.firstName, r.$2.lastName)) r,
     ];
     RosterEntry? last;
-    for (final e in roster) {
+    for (final (_, e) in rows) {
       if (e.markedAt != null &&
           (last == null || e.markedAt!.isAfter(last.markedAt!))) {
         last = e;
       }
     }
-    final notice = s.cancelled
-        ? 'This session was cancelled, so it has no attendance.'
+    final cancelled = _sessions.where((o) => o.cancelled).toList();
+    final notice = cancelled.isNotEmpty
+        ? (_combined
+              ? '${cancelled.map((o) => o.groupName).join(', ')} was '
+                    'cancelled, so it has no attendance. Remove it to mark '
+                    'the others.'
+              : 'This session was cancelled, so it has no attendance.')
         : !widget.club.isCoach
         ? 'Read only.'
         : s.date.isAfter(dateOnly())
@@ -337,25 +485,36 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text(
-            [
-              timeRange(s.start, s.end),
-              if (s.label != null) s.label!,
-              if (s.venue != null) s.venue!,
-            ].join('  ·  '),
-            style: text.titleMedium,
+        if (!_combined)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              [
+                timeRange(s.start, s.end),
+                if (s.label != null) s.label!,
+                if (s.venue != null) s.venue!,
+              ].join('  ·  '),
+              style: text.titleMedium,
+            ),
           ),
-        ),
+        _groupChips(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
-            '${roster.length} swimmers   '
+            '${rows.length} swimmers   '
             '${[for (final st in attendanceStatuses)
               if (summary.count(st) > 0) '${attendanceLetter(st)} ${summary.count(st)}'].join('  ')}',
           ),
         ),
+        if (_combined)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              'Each swimmer\'s mark is saved to their own group\'s session '
+              '(shown under their name).',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
         if (last != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -366,7 +525,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
-        if (s.isMarked == false && _canEdit && roster.isNotEmpty)
+        if (_sessions.any((o) => o.isMarked == false) &&
+            _canEdit &&
+            rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Text(
@@ -381,7 +542,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Text(notice, style: TextStyle(color: scheme.error)),
           ),
-        if (roster.isNotEmpty)
+        if (rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Wrap(
@@ -421,17 +582,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             ),
           ),
         const Divider(height: 16),
-        if (roster.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('No swimmers were in this group on this day.'),
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              _combined
+                  ? 'No swimmers were in these groups on this day.'
+                  : 'No swimmers were in this group on this day.',
+            ),
           ),
-        if (shown.isEmpty && roster.isNotEmpty)
+        if (shown.isEmpty && rows.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
             child: Text('No swimmers match "$_search".'),
           ),
-        for (final e in shown) _swimmerRow(e),
+        for (final (session, e) in shown) _swimmerRow(session, e),
       ],
     );
   }
@@ -458,8 +623,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   };
 
   /// One line per swimmer: name, note button and a dropdown with the mark.
-  Widget _swimmerRow(RosterEntry e) {
-    final m = _marks[e.swimmerId]!;
+  Widget _swimmerRow(SessionOverview session, RosterEntry e) {
+    final m = _markOf(session, e);
     final edit = _canEdit;
     final scheme = Theme.of(context).colorScheme;
     // An Excused mark with no reason yet (from older data) shows as
@@ -475,10 +640,22 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  e.listName,
-                  style: Theme.of(context).textTheme.titleSmall,
-                  overflow: TextOverflow.ellipsis,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      e.listName,
+                      style: Theme.of(context).textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (_combined)
+                      Text(
+                        sessionTag(session, _sessions),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                  ],
                 ),
               ),
               if (edit || m.note != null)
@@ -490,7 +667,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         ? Icons.note_add_outlined
                         : Icons.sticky_note_2,
                   ),
-                  onPressed: edit ? () => _editNote(e) : null,
+                  onPressed: edit ? () => _editNote(m, e) : null,
                 ),
               DropdownButton<String>(
                 value: value,
@@ -614,6 +791,118 @@ class _SwitchGroupSheet extends StatelessWidget {
                             onTap: () => Navigator.pop(context, s),
                           ),
                 ],
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The list behind "Add group": other groups' sessions on the same day.
+/// Tick one or more and tap Add to put their swimmers on the page.
+class _AddGroupSheet extends StatefulWidget {
+  const _AddGroupSheet({required this.onPage, required this.sessions});
+  final List<SessionOverview> onPage;
+  final Future<List<SessionOverview>> sessions;
+
+  @override
+  State<_AddGroupSheet> createState() => _AddGroupSheetState();
+}
+
+class _AddGroupSheetState extends State<_AddGroupSheet> {
+  final List<SessionOverview> _picked = [];
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final day = widget.onPage.first.date;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.8,
+        ),
+        child: FutureBuilder<List<SessionOverview>>(
+          future: widget.sessions,
+          builder: (context, snapshot) {
+            final all = snapshot.data;
+            if (all == null) {
+              return SizedBox(
+                height: 160,
+                child: LoadState(error: snapshot.error),
+              );
+            }
+            final choices = addGroupChoices(all, widget.onPage);
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                        child: Text('Add group', style: text.titleMedium),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Text(
+                          'Sessions on ${formatDayShort(day)}. Their '
+                          'swimmers join this page, and each mark is saved '
+                          'to the swimmer\'s own group session.',
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      if (choices.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                            'No other group has a session on this day.',
+                          ),
+                        ),
+                      for (final (group, list) in choices) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Text(group, style: text.titleSmall),
+                        ),
+                        for (final s in list)
+                          CheckboxListTile(
+                            value: _picked.contains(s),
+                            onChanged: (on) => setState(() {
+                              on == true ? _picked.add(s) : _picked.remove(s);
+                            }),
+                            title: Text(timeRange(s.start, s.end)),
+                            subtitle: Text(
+                              [
+                                '${s.swimmers} swimmers',
+                                if (s.isMarked) 'taken',
+                                if (s.label != null) s.label!,
+                              ].join('  ·  '),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: FilledButton.icon(
+                    onPressed: _picked.isEmpty
+                        ? null
+                        : () => Navigator.pop(context, _picked),
+                    icon: const Icon(Icons.group_add),
+                    label: Text(
+                      _picked.length < 2
+                          ? 'Add group'
+                          : 'Add ${_picked.length} groups',
+                    ),
+                  ),
+                ),
               ],
             );
           },
