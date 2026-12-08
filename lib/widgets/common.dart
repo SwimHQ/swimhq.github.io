@@ -40,6 +40,19 @@ Future<List<Map<String, dynamic>>> selectAllRows(
   }
 }
 
+/// True while the app owner is previewing the app as a parent or swimmer
+/// ("View as"). Every button that saves something goes through
+/// [runAction], which refuses to run while this is on. The database
+/// blocks the app owner's changes inside clubs too, so this is a second
+/// lock, not the only one.
+class PreviewMode {
+  PreviewMode._();
+  static int _depth = 0;
+  static bool get active => _depth > 0;
+  static void enter() => _depth++;
+  static void leave() => _depth = _depth > 0 ? _depth - 1 : 0;
+}
+
 /// Runs a database action and shows the outcome at the bottom of the
 /// screen: [done] when it worked, the database's own message when not
 /// (for example "You don't have permission to move swimmers.").
@@ -51,6 +64,12 @@ Future<bool> runAction(
   SnackBarAction? undo,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
+  if (PreviewMode.active) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Preview only: nothing was changed.')),
+    );
+    return false;
+  }
   try {
     await action();
     if (done != null) {
