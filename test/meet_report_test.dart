@@ -215,4 +215,59 @@ void main() {
       'Team Report - PAI Champs 2026.docx',
     );
   });
+
+  test('missing seeds use the best time from before the meet', () {
+    final swims = [
+      _swim('a', 'Ana', 'Cruz', 'female', 'free', 100, 6500),
+      _swim('a', 'Ana', 'Cruz', 'female', 'back', 50, 3500, seed: 3600),
+      _swim('b', 'Ben', 'Diaz', 'male', 'free', 50, 3000),
+    ];
+    final earlier = [
+      {
+        'swimmer_id': 'a',
+        'course': 'scm',
+        'stroke': 'free',
+        'distance': 100,
+        'time_cs': 6900,
+      },
+      {
+        'swimmer_id': 'a',
+        'course': 'scm',
+        'stroke': 'free',
+        'distance': 100,
+        'time_cs': 6700,
+      },
+      {
+        'swimmer_id': 'a',
+        'course': 'lcm',
+        'stroke': 'free',
+        'distance': 100,
+        'time_cs': 6000,
+      },
+      {
+        'swimmer_id': 'a',
+        'course': 'scm',
+        'stroke': 'back',
+        'distance': 50,
+        'time_cs': 3300,
+      },
+    ];
+    final out = fillSeedsFromBests(swims, earlier);
+    expect(out[0].seedCs, 6700); // fastest same course, not the LCM time
+    expect(out[0].seedFromBest, isTrue);
+    expect(out[0].points, 2.0);
+    expect(out[1].seedCs, 3600); // had a seed: kept
+    expect(out[1].seedFromBest, isFalse);
+    expect(out[2].seedCs, isNull); // no earlier time
+    final html = reportToHtml(
+      MeetReport(
+        teamName: 'T',
+        meetName: 'M',
+        start: DateTime(2026, 10, 3),
+        swims: out,
+      ).toDoc(),
+    );
+    expect(html, contains('1:07.00*'));
+    expect(html, contains('best time before the meet'));
+  });
 }
