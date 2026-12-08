@@ -25,10 +25,9 @@ class ClubData {
           .order('last_name')
           .order('first_name'),
     ]);
-    return ClubData(
-      [for (final r in results[0]) Group.fromRow(r)],
-      [for (final r in results[1]) Swimmer.fromRow(r)]..sort(compareSwimmers),
-    );
+    return ClubData([
+      for (final r in results[0]) Group.fromRow(r),
+    ], [for (final r in results[1]) Swimmer.fromRow(r)]..sort(compareSwimmers));
   }
 
   List<Group> get activeGroups => sortGroups(groups);
