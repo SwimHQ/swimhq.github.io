@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SwimHQ blue (#007BFF), used for the notification icon. -->
+    <color name="notification_blue">#FF007BFF</color>
+</resources>

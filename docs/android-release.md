@@ -37,7 +37,8 @@ test key that Google Play refuses.
 
 In the project folder, copy `env.example.json` to `env.json` and fill in
 your Supabase address and publishable key (Supabase > Project Settings >
-API). `env.json` is in `.gitignore`. Then run:
+API), and the four Firebase values for notifications (see
+`docs/push-notifications-setup.md`, section 5). `env.json` is in `.gitignore`. Then run:
 
 ```
 flutter build appbundle --release --dart-define-from-file=env.json
@@ -74,5 +75,8 @@ app as well:
 
 ## Not ready on phones yet
 
-Push notifications (alerts) only reach the website for now. Email links
-(confirm, reset, invite) open the website, not the app.
+Email links (confirm, reset, invite) open the website, not the app.
+
+Push notifications work on Android once the Firebase steps in
+`docs/push-notifications-setup.md` (section 5) are done. iPhones need an
+Apple developer account first.
