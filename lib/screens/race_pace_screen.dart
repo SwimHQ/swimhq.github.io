@@ -87,15 +87,16 @@ Widget _grid(List<TableRow> rows) => SingleChildScrollView(
   ),
 );
 
-TableRow _headerRow(String first, {bool fifteen = false}) => TableRow(
-  children: [
-    _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
-    if (fifteen)
-      _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
-    for (final c in paceColumns)
-      _cell(c.label, colour: Color(c.headerColour), bold: true),
-  ],
-);
+TableRow _headerRow(String first, {bool fifteen = false, List<int>? cols}) =>
+    TableRow(
+      children: [
+        _cell(first, colour: const Color(0xFFEEF4FF), bold: true, left: true),
+        if (fifteen)
+          _cell('15 m at PB', colour: const Color(0xFFEEF4FF), bold: true),
+        for (final c in [for (final i in cols ?? allIndexes) paceColumns[i]])
+          _cell(c.label, colour: Color(c.headerColour), bold: true),
+      ],
+    );
 
 const _planText =
     'Plan: first 50 a little faster (the dive), then each 50 faster than '
@@ -140,15 +141,14 @@ Widget _box(
 );
 
 /// One combined zones table: [first] heads column A (Distance or
-/// Swimmer); across the top each stroke with its colour zones under it.
-/// With [baseLine], each stroke shows the time its zones come from.
-Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
+/// Swimmer); across the top each stroke with its [zones] under it. A
+/// blank cell means no best time in that stroke and distance.
+Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
   final strokes = zoneStrokesIn(rows);
   const zoneW = 70.0;
-  final firstW = baseLine ? 70.0 : 150.0;
-  final strokeH = baseLine ? 44.0 : 30.0;
-  const zoneH = 30.0;
-  final groupW = zoneW * urbanchekZones.length;
+  final firstW = first == 'Distance' ? 70.0 : 150.0;
+  const rowH = 30.0;
+  final groupW = zoneW * zones.length;
   const navy = Color(0xFF0B1220);
   return SingleChildScrollView(
     scrollDirection: Axis.horizontal,
@@ -165,7 +165,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
               _box(
                 first,
                 width: firstW,
-                height: strokeH + zoneH,
+                height: rowH * 2,
                 colour: const Color(0xFFEEF4FF),
                 bold: true,
                 left: true,
@@ -174,12 +174,9 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
                 Column(
                   children: [
                     _box(
-                      baseLine && rows.first.bases[s] != null
-                          ? '${strokeName(s)}\n'
-                                '${zoneBaseShort(rows.first.bases[s]!)}'
-                          : strokeName(s),
+                      strokeName(s),
                       width: groupW,
-                      height: strokeH,
+                      height: rowH,
                       colour: navy,
                       textColour: Colors.white,
                       bold: true,
@@ -187,11 +184,11 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
                     ),
                     Row(
                       children: [
-                        for (final z in urbanchekZones)
+                        for (final z in zones)
                           _box(
-                            z.name,
+                            z.heading,
                             width: zoneW,
-                            height: zoneH,
+                            height: rowH,
                             colour: Color(z.argb),
                             bold: true,
                             centre: true,
@@ -206,22 +203,16 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
           for (final r in rows)
             Row(
               children: [
-                _box(r.label, width: firstW, left: true, height: 30),
+                _box(r.label, width: firstW, left: true, height: rowH),
                 for (final s in strokes)
-                  if (r.bases[s] case final base?)
-                    for (final z in urbanchekZones)
-                      _box(
-                        zoneTime(z.timeFor(base.per100Cs, r.metres)),
-                        width: zoneW,
-                        height: 30,
-                      )
-                  else
+                  for (final z in zones)
                     _box(
-                      'No time',
-                      width: groupW,
-                      height: 30,
-                      centre: true,
-                      textColour: Colors.grey,
+                      switch (z.cell(r, s)) {
+                        final t? => zoneTime(t),
+                        null => '',
+                      },
+                      width: zoneW,
+                      height: rowH,
                     ),
               ],
             ),
@@ -231,10 +222,46 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, {bool baseLine = false}) {
   );
 }
 
+/// Urbanchek colours or the traditional energy zones.
+Widget _zoneSystemToggle(bool energy, ValueChanged<bool> onChanged) =>
+    SegmentedButton<bool>(
+      segments: const [
+        ButtonSegment(value: false, label: Text('Urbanchek')),
+        ButtonSegment(value: true, label: Text('Energy zones')),
+      ],
+      selected: {energy},
+      onSelectionChanged: (v) => onChanged(v.first),
+    );
+
+/// A dropdown that sets which goal (or effort) column shows: all of
+/// them, one, or none.
+Widget _columnDropdown(
+  String label,
+  int value,
+  String allText,
+  List<int> choices,
+  ValueChanged<int> onChanged,
+) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    Text('$label: '),
+    DropdownButton<int>(
+      value: value,
+      onChanged: (v) => onChanged(v ?? allColumns),
+      items: [
+        DropdownMenuItem(value: allColumns, child: Text(allText)),
+        for (final i in choices)
+          DropdownMenuItem(value: i, child: Text(paceColumns[i].label)),
+        const DropdownMenuItem(value: noColumns, child: Text('None')),
+      ],
+    ),
+  ],
+);
+
 /// One stroke's goals table: distances down, best time, goals and
 /// efforts across; under each race its splits every [every] m.
-Widget _goalsTable(List<SwimResult> bests, int every) => _grid([
-  _headerRow('Distance'),
+Widget _goalsTable(List<SwimResult> bests, int every, List<int> cols) => _grid([
+  _headerRow('Distance', cols: cols),
   for (final best in bests)
     for (final r in goalRows(best, every))
       TableRow(
@@ -243,7 +270,7 @@ Widget _goalsTable(List<SwimResult> bests, int every) => _grid([
             : null,
         children: [
           _cell(r.race ? r.label : '   ${r.label}', left: true, bold: r.race),
-          for (var c = 0; c < paceColumns.length; c++)
+          for (final c in cols)
             _cell(
               formatSwimTime(r.times[c]),
               bold: r.race,
@@ -286,10 +313,19 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
   /// Goal splits every 25 m or every 50 m.
   int _every = 50;
 
+  /// Energy zones (REC…SP3) instead of Urbanchek colours.
+  bool _energy = false;
+
+  /// The goal and effort columns picked in the Goals dropdowns.
+  int _goal = allColumns;
+  int _effort = allColumns;
+
+  List<int> get _cols => shownColumns(goal: _goal, effort: _effort);
+
   @override
   Widget build(BuildContext context) {
     final goals = goalsByStroke(widget.results, _course);
-    final bases = zoneBases(widget.results, _course);
+    final zones = _energy ? energyZones : urbanchekZones;
     final strokes = [for (final g in goals) g.$1];
     if (_stroke == null || !strokes.contains(_stroke)) {
       _stroke = strokes.isEmpty ? null : strokes.first;
@@ -310,6 +346,8 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
                   course: _course,
                   results: widget.results,
                   every: _every,
+                  zones: zones,
+                  columns: _cols,
                 ),
               ),
             ),
@@ -350,12 +388,23 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
           else if (!_goals) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Urbanchek training zones', style: title),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('Training zones', style: title),
+                  _zoneSystemToggle(
+                    _energy,
+                    (v) => setState(() => _energy = v),
+                  ),
+                ],
+              ),
             ),
-            _zonesGrid('Distance', swimmerZoneRows(bases), baseLine: true),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(zoneNote),
+            _zonesGrid(
+              'Distance',
+              swimmerZoneRows(widget.results, _course),
+              zones,
             ),
           ] else ...[
             // One stroke at a time, like tabs.
@@ -378,16 +427,41 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 25, label: Text('Splits by 25s')),
-                  ButtonSegment(value: 50, label: Text('By 50s only')),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 25, label: Text('Splits by 25s')),
+                      ButtonSegment(value: 50, label: Text('By 50s only')),
+                    ],
+                    selected: {_every},
+                    onSelectionChanged: (v) => setState(() => _every = v.first),
+                  ),
+                  _columnDropdown(
+                    'Goal',
+                    _goal,
+                    'All goals',
+                    goalColumnChoices,
+                    (v) => setState(() => _goal = v),
+                  ),
+                  _columnDropdown(
+                    'Effort',
+                    _effort,
+                    'All efforts',
+                    effortColumnChoices,
+                    (v) => setState(() => _effort = v),
+                  ),
                 ],
-                selected: {_every},
-                onSelectionChanged: (v) => setState(() => _every = v.first),
               ),
             ),
-            _goalsTable(goals.firstWhere((g) => g.$1 == _stroke).$2, _every),
+            _goalsTable(
+              goals.firstWhere((g) => g.$1 == _stroke).$2,
+              _every,
+              _cols,
+            ),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
@@ -425,17 +499,23 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   SwimEvent _event = const SwimEvent('free', 50);
   int? _per;
 
-  /// Showing Urbanchek zones instead of one event's race pace.
+  /// Showing training zones instead of one event's race pace.
   bool _zones = false;
   int _zonePer = 100;
 
-  /// One line per swimmer with each stroke's 400 pace, by name.
+  /// Energy zones (REC…SP3) instead of Urbanchek colours.
+  bool _energy = false;
+
+  List<PaceZone> get _zoneSet => _energy ? energyZones : urbanchekZones;
+
+  /// One line per swimmer with each stroke's best time over [_zonePer].
   List<ZoneRow> _zoneRows(List<SwimResult> all) => [
     for (final s in widget.swimmers)
-      (
-        label: s.listName,
-        bases: zoneBases(all.where((r) => r.swimmerId == s.id), _course),
-        metres: _zonePer,
+      zoneRow(
+        s.listName,
+        all.where((r) => r.swimmerId == s.id),
+        _course,
+        _zonePer,
       ),
   ];
 
@@ -474,6 +554,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
                             course: _course,
                             rows: _zoneRows(all),
                             per: _zonePer,
+                            zones: _zoneSet,
                           )
                         : groupPaceHtml(
                             groupName: widget.groupName,
@@ -505,7 +586,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   Widget _modeToggle() => SegmentedButton<bool>(
     segments: const [
       ButtonSegment(value: false, label: Text('Race pace')),
-      ButtonSegment(value: true, label: Text('Urbanchek zones')),
+      ButtonSegment(value: true, label: Text('Training zones')),
     ],
     selected: {_zones},
     onSelectionChanged: (v) => setState(() => _zones = v.first),
@@ -525,11 +606,12 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
             children: [
               _modeToggle(),
               _courseToggle(_course, (c) => setState(() => _course = c)),
+              _zoneSystemToggle(_energy, (v) => setState(() => _energy = v)),
               DropdownButton<int>(
                 value: _zonePer,
                 items: [
                   for (final d in zoneDistances)
-                    DropdownMenuItem(value: d, child: Text('Per $d m')),
+                    DropdownMenuItem(value: d, child: Text('$d m')),
                 ],
                 onChanged: (v) => setState(() => _zonePer = v ?? 100),
               ),
@@ -537,17 +619,13 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (rows.every((r) => r.bases.isEmpty))
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text('No times in this course yet.'),
+        if (zoneStrokesIn(rows).isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text('No $_zonePer m times in this course yet.'),
           )
         else
-          _zonesGrid('Swimmer', rows),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: Text(zoneNote),
-        ),
+          _zonesGrid('Swimmer', rows, _zoneSet),
       ],
     );
   }
