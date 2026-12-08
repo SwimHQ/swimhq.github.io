@@ -112,8 +112,7 @@ void main() {
       every: 100,
     );
     expect(html, contains('100 Free: best 1:00.00'));
-    expect(html, contains('85% (EN2)(RED)'));
-    expect(html, contains('background:#ffd4d4'));
+    expect(html, contains('Effort 80%'));
     expect(html, contains('landscape'));
     final g = groupPaceHtml(
       groupName: 'Varsity',
@@ -125,5 +124,44 @@ void main() {
     expect(g, contains('Cruz, Ana'));
     expect(g, contains('37.50'));
     expect(formatSwimTime(3750), '37.50');
+  });
+
+  test('Urbanchek zones from the best 400 Free', () {
+    expect(
+      [for (final z in urbanchekZones) z.label],
+      [
+        '91% (REC)(WHITE)',
+        '94% (EN1)(PINK)',
+        '96% (EN2)(RED)',
+        '98% (EN3)(BLUE)',
+        '102% (SP1)(PURPLE)',
+      ],
+    );
+    final b = zoneBase([swim('a', 'free', 400, 31020)], 'lcm')!;
+    expect(b.per100Cs, 7755);
+    expect(b.estimated, isFalse);
+    // Red 100 = 77.55 x 1.047.
+    expect(urbanchekZones[2].timeFor(b.per100Cs, 100), 8119);
+    // Estimated from a 200 when there's no 400.
+    final e = zoneBase([swim('a', 'free', 200, 14000)], 'lcm')!;
+    expect(e.estimated, isTrue);
+    expect(e.per100Cs, 7315);
+    expect(zoneBase([swim('a', 'back', 200, 14000)], 'lcm'), isNull);
+    final html = swimmerPaceHtml(
+      swimmerName: 'Ana',
+      course: 'lcm',
+      results: [swim('a', 'free', 400, 31020)],
+      every: 50,
+    );
+    expect(html, contains('Urbanchek training zones'));
+    expect(html, contains('96% (EN2)(RED)'));
+    final g = groupZonesHtml(
+      groupName: 'Varsity',
+      course: 'lcm',
+      lines: [('Cruz, Ana', b), ('Bato, Kim', null)],
+      per: 100,
+    );
+    expect(g, contains('1:21.19'));
+    expect(g, contains('No 200/400/800 Free time yet'));
   });
 }

@@ -9,19 +9,18 @@ import 'models.dart';
 /// These are planning guides, not exact physics.
 
 /// One column of the pace table: a goal (1-5% faster than the best time)
-/// or a training effort (80-95% of race speed) with its Urbanchek colour
-/// zone, like "85% (EN2)(RED)".
+/// or a training effort (80-95% of race speed).
 class PaceColumn {
   const PaceColumn(this.label, this.factor, {this.headerColour = 0xFFEEF4FF});
 
-  /// "Goal -2%", "85% (EN2)(RED)", "Best time".
+  /// "Goal -2%", "Effort 90%", "Best time".
   final String label;
 
   /// Multiply the best time by this to get the column's time.
   final double factor;
 
   /// The header's background (ARGB): blue-grey for the best time, green
-  /// for goals, the zone's colour for efforts.
+  /// for goals, orange for efforts.
   final int headerColour;
 
   bool get isGoal => factor < 1;
@@ -36,10 +35,10 @@ class PaceColumn {
 }
 
 const _goalColour = 0xFFE3F7EA;
+const _effortColour = 0xFFFFF3DF;
 
 /// Best time, the goal columns (1% to 5% faster) and the training effort
-/// columns (95% down to 80% effort, i.e. slower), each effort labelled
-/// with its Urbanchek energy zone and colour.
+/// columns (95% down to 80% effort, i.e. slower).
 const paceColumns = <PaceColumn>[
   PaceColumn('Best time', 1),
   PaceColumn('Goal -1%', 0.99, headerColour: _goalColour),
@@ -47,10 +46,10 @@ const paceColumns = <PaceColumn>[
   PaceColumn('Goal -3%', 0.97, headerColour: _goalColour),
   PaceColumn('Goal -4%', 0.96, headerColour: _goalColour),
   PaceColumn('Goal -5%', 0.95, headerColour: _goalColour),
-  PaceColumn('95% (SP1)(PURPLE)', 100 / 95, headerColour: 0xFFE6D5FA),
-  PaceColumn('90% (EN3)(BLUE)', 100 / 90, headerColour: 0xFFD3E4FF),
-  PaceColumn('85% (EN2)(RED)', 100 / 85, headerColour: 0xFFFFD4D4),
-  PaceColumn('80% (EN1)(WHITE)', 100 / 80, headerColour: 0xFFF7F7F7),
+  PaceColumn('Effort 95%', 100 / 95, headerColour: _effortColour),
+  PaceColumn('Effort 90%', 100 / 90, headerColour: _effortColour),
+  PaceColumn('Effort 85%', 100 / 85, headerColour: _effortColour),
+  PaceColumn('Effort 80%', 100 / 80, headerColour: _effortColour),
 ];
 
 /// How much quicker the first 50 is than the rest (the dive).
@@ -244,8 +243,7 @@ String _headerCells() => [
 const _planNote =
     'Plan: first 50 a little faster (dive), then each 50 faster than the '
     'one before (negative splits). Goal = that much faster than the best '
-    'time. 80-95% = training effort with its Urbanchek zone (EN1 White, '
-    'EN2 Red, EN3 Blue, SP1 Purple); 90% effort is slower than race pace. '
+    'time. Effort = training speed (90% effort is slower than race pace). '
     '15 m times are estimates.';
 
 /// A printable page with a swimmer's pace tables for every event in
@@ -266,6 +264,8 @@ String swimmerPaceHtml({
       '$every m · made ${formatDate(DateTime.now())}')}<br>'
       '${htmlEscape(_planNote)}</p>',
     );
+  final base = zoneBase(results, course);
+  if (base != null) b.write(_zonesHtml(base));
   for (final best in personalBests(results, course)) {
     final d = best.event.distance;
     final size = splitChoices(d).lastWhere((s) => s <= every, orElse: () => 25);
@@ -353,6 +353,159 @@ String groupPaceHtml({
         '<td${c.factor == 1 ? ' class="pb"' : ''}>'
         '${t == null ? '' : formatSwimTime(t)}</td>',
       );
+    }
+    b.write('</tr>');
+  }
+  b.write('</table></body></html>');
+  return b.toString();
+}
+
+/// One Urbanchek colour zone. Paces come from the swimmer's distance
+/// pace: the average per 100 of their best 400 Free (the metric version
+/// of the 500 the colour charts use). [timeFactor] is how much slower
+/// (more than 1) or faster (less than 1) than that pace the zone swims.
+class UrbanchekZone {
+  const UrbanchekZone(this.colour, this.energy, this.timeFactor, this.argb);
+
+  /// "RED".
+  final String colour;
+
+  /// "EN2".
+  final String energy;
+  final double timeFactor;
+  final int argb;
+
+  /// The zone's speed as a share of 400 pace, as a whole percent.
+  int get percent => (100 / timeFactor).round();
+
+  /// "96% (EN2)(RED)".
+  String get label => '$percent% ($energy)($colour)';
+
+  String get css => '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+  /// The zone's time for [metres] from a pace per 100 (hundredths).
+  int timeFor(int per100Cs, int metres) =>
+      (per100Cs * metres / 100 * timeFactor).round();
+}
+
+/// Urbanchek's colour zones, easiest first. The paces follow the colour
+/// charts built from a best 500/400 (Stanford distance chart): White
+/// about 10% slower than 400 pace, Purple about 2.5% faster. Labels: Pink
+/// EN1 (aerobic), Red EN2 (threshold), Blue EN3 (VO2 max), Purple SP1.
+const urbanchekZones = <UrbanchekZone>[
+  UrbanchekZone('WHITE', 'REC', 1.102, 0xFFF7F7F7),
+  UrbanchekZone('PINK', 'EN1', 1.067, 0xFFFFE0EC),
+  UrbanchekZone('RED', 'EN2', 1.047, 0xFFFFD4D4),
+  UrbanchekZone('BLUE', 'EN3', 1.017, 0xFFD3E4FF),
+  UrbanchekZone('PURPLE', 'SP1', 0.976, 0xFFE6D5FA),
+];
+
+/// The distances the zones table shows.
+const zoneDistances = [25, 50, 100, 200, 400];
+
+/// Where a swimmer's zone paces come from: the average per 100 and the
+/// best time it was worked out from. [estimated] when it isn't a 400.
+typedef ZoneBase = ({int per100Cs, SwimResult from, bool estimated});
+
+/// The swimmer's 400 pace in [course]: from the best 400 Free, or else
+/// estimated from the best 800 Free (a bit faster per 100) or 200 Free
+/// (a bit slower per 100). Null with none of those.
+ZoneBase? zoneBase(Iterable<SwimResult> results, String course) {
+  final bests = {for (final r in personalBests(results, course)) r.event: r};
+  final f400 = bests[const SwimEvent('free', 400)];
+  if (f400 != null) {
+    return (per100Cs: (f400.timeCs / 4).round(), from: f400, estimated: false);
+  }
+  final f800 = bests[const SwimEvent('free', 800)];
+  if (f800 != null) {
+    return (
+      per100Cs: (f800.timeCs / 8 / 1.03).round(),
+      from: f800,
+      estimated: true,
+    );
+  }
+  final f200 = bests[const SwimEvent('free', 200)];
+  if (f200 != null) {
+    return (
+      per100Cs: (f200.timeCs / 2 * 1.045).round(),
+      from: f200,
+      estimated: true,
+    );
+  }
+  return null;
+}
+
+/// "From best 400 Free 5:10.20 (1:17.55 per 100)".
+String zoneBaseLine(ZoneBase b) =>
+    '${b.estimated ? 'Estimated from' : 'From'} best ${b.from.event.label} '
+    '${formatSwimTime(b.from.timeCs)} '
+    '(400 pace ${formatSwimTime(b.per100Cs)} per 100)';
+
+const _zoneNote =
+    'Urbanchek colour zones: training paces from the swimmer\'s 400 Free '
+    'pace. The % is speed compared with 400 pace. REC = recovery, '
+    'EN1 aerobic, EN2 threshold, EN3 VO2 max, SP1 race pace / lactate.';
+
+String _zonesHtml(ZoneBase b) {
+  final s = StringBuffer()
+    ..write('<div class="event"><h2>Urbanchek training zones</h2>')
+    ..write('<p>${htmlEscape(zoneBaseLine(b))}<br>')
+    ..write('${htmlEscape(_zoneNote)}</p><table><tr><th>Distance</th>');
+  for (final z in urbanchekZones) {
+    s.write('<th style="background:${z.css}">${htmlEscape(z.label)}</th>');
+  }
+  s.write('</tr>');
+  for (final d in zoneDistances) {
+    s.write('<tr><td>$d m</td>');
+    for (final z in urbanchekZones) {
+      s.write('<td>${formatSwimTime(z.timeFor(b.per100Cs, d))}</td>');
+    }
+    s.write('</tr>');
+  }
+  s.write('</table></div>');
+  return s.toString();
+}
+
+/// A printable group sheet of Urbanchek zone paces: one line per swimmer,
+/// one column per colour, times per [per] metres.
+String groupZonesHtml({
+  required String groupName,
+  required String course,
+  required List<(String, ZoneBase?)> lines,
+  required int per,
+}) {
+  final b = StringBuffer()
+    ..write('<!doctype html><html><head><meta charset="utf-8">')
+    ..write('<title>${htmlEscape('Urbanchek zones - $groupName')}</title>')
+    ..write('<style>$_sheetStyle</style></head><body>')
+    ..write(
+      '<h1>${htmlEscape('$groupName: Urbanchek zones '
+      '${courseShort(course)}')}</h1>',
+    )
+    ..write(
+      '<p>${htmlEscape('Times per $per m · made ${formatDate(DateTime.now())}')}'
+      '<br>${htmlEscape(_zoneNote)} * = estimated from 200 or 800 Free.</p>',
+    )
+    ..write('<table><tr><th>Swimmer</th><th>400 pace /100</th>');
+  for (final z in urbanchekZones) {
+    b.write('<th style="background:${z.css}">${htmlEscape(z.label)}</th>');
+  }
+  b.write('</tr>');
+  for (final (name, base) in lines) {
+    b.write('<tr><td>${htmlEscape(name)}</td>');
+    if (base == null) {
+      b.write(
+        '<td colspan="${urbanchekZones.length + 1}" '
+        'style="text-align:left;color:#777">No 200/400/800 Free time yet'
+        '</td></tr>',
+      );
+      continue;
+    }
+    b.write(
+      '<td>${formatSwimTime(base.per100Cs)}${base.estimated ? '*' : ''}</td>',
+    );
+    for (final z in urbanchekZones) {
+      b.write('<td>${formatSwimTime(z.timeFor(base.per100Cs, per))}</td>');
     }
     b.write('</tr>');
   }
