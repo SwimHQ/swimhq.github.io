@@ -9,6 +9,7 @@ import 'leaderboards_screen.dart';
 import 'meet_report_screen.dart';
 import 'team_records_screen.dart';
 import 'time_form.dart';
+import 'time_standards_screen.dart';
 
 /// The coach's Times tab: add a time for any swimmer, open Team Rankings,
 /// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
@@ -209,6 +210,16 @@ class _TimesTabState extends State<TimesTab> {
                       onPressed: () => _openReport(),
                       icon: const Icon(Icons.summarize_outlined),
                       label: const Text('Meet report'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              TimeStandardsScreen(club: widget.club),
+                        ),
+                      ),
+                      icon: const Icon(Icons.flag_outlined),
+                      label: const Text('Time standards'),
                     ),
                   ],
                 ),
