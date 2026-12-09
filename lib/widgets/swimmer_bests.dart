@@ -5,6 +5,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../screens/race_pace_screen.dart';
 import '../screens/time_form.dart';
+import '../time_standards.dart';
 import 'common.dart';
 import 'times_chart.dart';
 
@@ -41,6 +42,10 @@ class _SwimmerBestsState extends State<SwimmerBests> {
 
   /// Parent-entered times, newest first (empty for teammates).
   List<SwimResult> _unofficial = const [];
+
+  /// The club's time standards, with the cuts for this swimmer's gender
+  /// and ages (empty when the club has none, or before the SQL is run).
+  List<SwimmerStandard> _standards = const [];
   String _course = 'lcm';
   bool _courseChosen = false;
 
@@ -74,6 +79,18 @@ class _SwimmerBestsState extends State<SwimmerBests> {
           .order('created_at', ascending: false),
     ]);
     final list = [for (final r in results[0]) SwimResult.fromRow(r)];
+    try {
+      _standards = SwimmerStandard.fromRows(
+        await rpcAllRows(
+          'swimmer_standard_cuts',
+          params: {'p_swimmer_id': widget.swimmer.id},
+        ),
+        widget.swimmer.gender,
+      );
+    } catch (_) {
+      // Standards are extra: best times still show without them.
+      _standards = const [];
+    }
     _unofficial = [for (final r in results[1]) SwimResult.fromUnofficialRow(r)];
     // Open on the course with times, if only one has any.
     if (!_courseChosen &&
@@ -364,7 +381,8 @@ class _SwimmerBestsState extends State<SwimmerBests> {
     ];
   }
 
-  /// One time in the table: bold time (with NEW), meet and date under it.
+  /// One time in the table: bold time (with NEW), meet and date under it,
+  /// then the time standard level it reaches and what the next needs.
   Widget _cell(
     List<SwimResult> all,
     SwimEvent event,
@@ -428,6 +446,19 @@ class _SwimmerBestsState extends State<SwimmerBests> {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            for (final m in marksForTime(
+              _standards,
+              course,
+              event,
+              widget.swimmer.birthDate,
+              best.date,
+              best.timeCs,
+            ))
+              StandardMarkLine(
+                mark: m,
+                showName:
+                    _standards.where((s) => s.course == course).length > 1,
+              ),
           ],
         ),
       ),
@@ -546,6 +577,66 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One standard under a best time: a level badge ("AA") and the time
+/// needed for the next level: "Next A: 25.80 (drop 0.42)".
+class StandardMarkLine extends StatelessWidget {
+  const StandardMarkLine({
+    super.key,
+    required this.mark,
+    this.showName = false,
+  });
+  final StandardMark mark;
+
+  /// Shows the standard's name too, when the course has more than one.
+  final bool showName;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final small = Theme.of(context).textTheme.bodySmall;
+    final level = mark.level;
+    final next = mark.nextLevel;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (showName) Text(mark.standardName, style: small),
+          if (level != null)
+            Tooltip(
+              message: mark.standardName,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  level,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onPrimaryContainer,
+                  ),
+                ),
+              ),
+            ),
+          if (next != null)
+            Text(
+              'Next $next: ${formatSwimTime(mark.nextTimeCs!)} '
+              '(drop ${formatSwimTime(mark.dropCs!)})',
+              style: small,
+            )
+          else
+            Text('Top level', style: small),
+        ],
       ),
     );
   }

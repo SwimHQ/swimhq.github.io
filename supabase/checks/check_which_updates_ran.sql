@@ -573,7 +573,13 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261209000079', 'club_join_links.sql', 'column', 'public', 'link_requests', 'new_last_name'),
   ('20261209000079', 'club_join_links.sql', 'column', 'public', 'link_requests', 'new_birth_date'),
   ('20261209000079', 'club_join_links.sql', 'column', 'public', 'link_requests', 'new_gender'),
-  ('20261209000079', 'club_join_links.sql', 'constraint', 'public', 'link_requests', 'link_requests_swimmer_or_new')
+  ('20261209000079', 'club_join_links.sql', 'constraint', 'public', 'link_requests', 'link_requests_swimmer_or_new'),
+  ('20261209000080', 'time_standards.sql', 'table', 'public', 'time_standards', null),
+  ('20261209000080', 'time_standards.sql', 'table', 'public', 'time_standard_cuts', null),
+  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'save_time_standard', 'd17c197237aab2f167ca5b6e76d63445'),
+  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'list_time_standards', '1731fef199ce62788e5c10678d399faa'),
+  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'delete_time_standard', '5343102c2708df48762dd6a170fc39b0'),
+  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', 'af8e597a66027efbf390b441f8a3992c')
 ),
 results as (
   select c.*,
