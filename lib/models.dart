@@ -1003,4 +1003,33 @@ class LeaderboardRow {
   final int improvedSwims;
 
   bool get nameHidden => swimmerName == null;
+
+  /// The same place and scores with no name, id or group.
+  LeaderboardRow withoutName() => LeaderboardRow(
+    place: place,
+    onTime: onTime,
+    counted: counted,
+    percent: percent,
+    points: points,
+    meets: meets,
+    improvedSwims: improvedSwims,
+  );
 }
+
+/// Leaderboard lines from the database, ready to show. While the names
+/// are hidden for the awards, only coaches keep them (blurred, tap to
+/// reveal). Everyone else gets no names, even if the database sent them:
+/// the superadmin's "View as" parent/swimmer preview reads with the
+/// superadmin login, which does get names, and must look like a real
+/// parent's screen.
+List<LeaderboardRow> leaderboardRows(
+  List rows, {
+  required bool namesHidden,
+  required bool isCoach,
+}) => [
+  for (final r in rows)
+    if (namesHidden && !isCoach)
+      LeaderboardRow.fromRow(r).withoutName()
+    else
+      LeaderboardRow.fromRow(r),
+];
