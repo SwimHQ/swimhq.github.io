@@ -685,7 +685,7 @@ class _ClubTabState extends State<ClubTab> {
       child: Row(
         children: [
           Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
           ?action,
         ],
@@ -702,7 +702,7 @@ class _ClubTabState extends State<ClubTab> {
       if (c.groups.isNotEmpty) 'Groups: ${c.groups.join(', ')}',
     ];
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -323,7 +323,7 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
         : null;
     final warning = r.include ? _ageWarning(r) : null;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
         child: Column(

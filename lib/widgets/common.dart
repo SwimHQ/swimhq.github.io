@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../brand/brand_colors.dart';
+import '../brand/brand_tokens.dart';
 import '../club_logo/club_logo.dart';
 
 /// The Supabase connection, shared by every screen.
@@ -126,17 +128,44 @@ Future<bool> confirm(
 
 /// The colours a coach can pick for a group, saved by name.
 const groupColours = <String, Color>{
-  'blue': Color(0xFF1E88E5),
-  'green': Color(0xFF43A047),
-  'yellow': Color(0xFFFDD835),
-  'orange': Color(0xFFFB8C00),
-  'red': Color(0xFFE53935),
-  'purple': Color(0xFF8E24AA),
-  'grey': Color(0xFF757575),
+  // Saved by name, so these shades can change without touching any data.
+  // Clear, modern tones that sit well next to the SwimHQ blue.
+  'blue': BrandColors.blue,
+  'green': Color(0xFF16A34A),
+  'yellow': Color(0xFFFACC15),
+  'orange': Color(0xFFF97316),
+  'red': Color(0xFFDC2626),
+  'purple': Color(0xFF7C3AED),
+  'grey': Color(0xFF64748B),
   'gold': Color(0xFFC9A227),
-  'silver': Color(0xFF9E9E9E),
+  'silver': Color(0xFF9CA3AF),
   'bronze': Color(0xFFA0522D),
 };
+
+/// Keeps a page from stretching across a wide computer screen: the
+/// content stops at [maxWidth] and sits in the middle. On phones it
+/// changes nothing.
+class PageWidth extends StatelessWidget {
+  const PageWidth({
+    super.key,
+    required this.child,
+    this.maxWidth = BrandLayout.pageMaxWidth,
+  });
+
+  final Widget child;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
 
 /// A round badge with the group's level number in the group's colour.
 class LevelBadge extends StatelessWidget {

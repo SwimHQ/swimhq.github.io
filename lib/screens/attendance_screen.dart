@@ -409,9 +409,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     ),
                   ),
-            body: rows == null
-                ? LoadState(error: snapshot.error, onRetry: _reload)
-                : _body(rows),
+            body: PageWidth(
+              child: rows == null
+                  ? LoadState(error: snapshot.error, onRetry: _reload)
+                  : _body(rows),
+            ),
           );
         },
       ),

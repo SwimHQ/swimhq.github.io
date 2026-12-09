@@ -129,7 +129,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
     );
     final overdue = d.started && dateOnly().isAfter(d.dueDate);
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         // Head coach and secretaries can open the Dues list from here.

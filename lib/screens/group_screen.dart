@@ -378,30 +378,32 @@ class _GroupScreenState extends State<GroupScreen> {
                     ),
                   )
                 : null,
-            body: unassigned
-                ? swimmerList
-                : TabBarView(
-                    children: [
-                      swimmerList,
-                      ScheduleTab(
-                        club: club,
-                        group: group!,
-                        allGroups: data.activeGroups,
-                        swimmers: data.swimmers,
-                      ),
-                      ListView(
-                        children: [
-                          MoveHistory(
-                            key: ValueKey(_historyVersion),
-                            groups: data.groups,
-                            groupId: group.id,
-                            canCancel: club.canMove,
-                            onChanged: _refresh,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+            body: PageWidth(
+              child: unassigned
+                  ? swimmerList
+                  : TabBarView(
+                      children: [
+                        swimmerList,
+                        ScheduleTab(
+                          club: club,
+                          group: group!,
+                          allGroups: data.activeGroups,
+                          swimmers: data.swimmers,
+                        ),
+                        ListView(
+                          children: [
+                            MoveHistory(
+                              key: ValueKey(_historyVersion),
+                              groups: data.groups,
+                              groupId: group.id,
+                              canCancel: club.canMove,
+                              onChanged: _refresh,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
           ),
         );
       },
