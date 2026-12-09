@@ -209,20 +209,23 @@ returns public.club_join_links language sql stable security definer set search_p
      and c.status = 'approved'
 $$;
 
--- What a link is for: the club's name and who may use it, so the
--- sign-in screen can say "You're joining Xavier School Swim Club".
--- Nothing for a wrong, old or turned-off link. Works before signing in
--- (it only shows the club's name).
+-- What a link is for: the club's name and who may use it. Nothing for
+-- a wrong, old or turned-off link. Only for signed-in people, like every
+-- other app action.
 drop function if exists public.join_link_details(text);
 create function public.join_link_details(p_token text)
 returns table (club_id uuid, club_name text, school_name text,
                for_parents boolean, for_swimmers boolean, for_coaches boolean)
-language sql stable security definer set search_path = public as $$
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public.require_signed_in();
+  return query
   select c.id, c.name, s.name, l.for_parents, l.for_swimmers, l.for_coaches
     from public.live_join_link(p_token) l
     join public.clubs c on c.id = l.club_id
     left join public.schools s on s.id = c.school_id
-   where l.id is not null
+   where l.id is not null;
+end;
 $$;
 
 -- ---------- Asking with a join link ----------------------------------
@@ -561,7 +564,7 @@ revoke execute on function public.make_join_link(uuid, boolean, boolean, boolean
 revoke execute on function public.live_join_link(text) from public, anon, authenticated;
 revoke execute on function public.request_coach_join(text) from public, anon;
 revoke execute on function public.turn_off_join_link(uuid) from public, anon;
-revoke execute on function public.join_link_details(text) from public;
+revoke execute on function public.join_link_details(text) from public, anon;
 revoke execute on function public.request_link_with_join(text, uuid, date, text) from public, anon;
 revoke execute on function public.request_new_swimmer(text, text, text, date, text, text) from public, anon;
 revoke execute on function public.my_link_requests() from public, anon;
@@ -573,7 +576,7 @@ grant execute on function public.list_join_links(uuid) to authenticated;
 grant execute on function public.make_join_link(uuid, boolean, boolean, boolean, integer, text) to authenticated;
 grant execute on function public.request_coach_join(text) to authenticated;
 grant execute on function public.turn_off_join_link(uuid) to authenticated;
-grant execute on function public.join_link_details(text) to anon, authenticated;
+grant execute on function public.join_link_details(text) to authenticated;
 grant execute on function public.request_link_with_join(text, uuid, date, text) to authenticated;
 grant execute on function public.request_new_swimmer(text, text, text, date, text, text) to authenticated;
 grant execute on function public.my_link_requests() to authenticated;

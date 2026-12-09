@@ -33,9 +33,6 @@ class _SignInScreenState extends State<SignInScreen> {
   /// The club join link this page was opened with, if any.
   final PendingJoin? _join = PendingJoin.current;
 
-  /// The club a join link is for ("Xavier School Swim Club"), once known.
-  String? _joinClub;
-
   /// Someone who opened an invite or join link is most likely new.
   late bool _creating = _invite != null || _join != null;
 
@@ -52,29 +49,6 @@ class _SignInScreenState extends State<SignInScreen> {
   /// "check your email" note shows.
   String? _sentTo;
   late String? _message = widget.initialMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadJoinClub();
-  }
-
-  /// Shows which club a join link is for. Safe before signing in: the
-  /// database only gives the club's name.
-  Future<void> _loadJoinClub() async {
-    final join = _join;
-    if (join == null) return;
-    try {
-      final rows = await Supabase.instance.client.rpc(
-        'join_link_details',
-        params: {'p_token': join.token},
-      ) as List<dynamic>;
-      if (!mounted || rows.isEmpty) return;
-      setState(() => _joinClub = (rows.first as Map)['club_name'] as String?);
-    } catch (_) {
-      // Just a nicer title; the link is checked again after signing in.
-    }
-  }
 
   @override
   void dispose() {
@@ -293,11 +267,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.qr_code_2),
-                        title: Text(
-                          _joinClub == null
-                              ? 'Join your swim club'
-                              : 'Join $_joinClub',
-                        ),
+                        title: const Text('Join your swim club'),
                         subtitle: Text(
                           _creating
                               ? 'Create your account first. Then you pick '
