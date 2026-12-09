@@ -8,6 +8,7 @@ import '../models.dart';
 import '../widgets/common.dart';
 import 'dues_screen.dart';
 import 'invite_dialog.dart';
+import 'join_links_screen.dart';
 
 /// The Club tab: the club's coaches with their permission switches, coach
 /// invites, the list of every invite code, the head coach handover, and
@@ -579,6 +580,36 @@ class _ClubTabState extends State<ClubTab> {
                     ),
                     icon: const Icon(Icons.payments_outlined),
                     label: const Text('Open dues list'),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (info.canManageDues) ...[
+                _header(context, 'Join link and QR code'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'One link or QR code for many parents, swimmers or '
+                        'coaches. A coach approves each person.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => JoinLinksScreen(
+                              clubId: _clubId,
+                              clubName: widget.club.clubName,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.qr_code_2),
+                        label: const Text('Open join links'),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),

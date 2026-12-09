@@ -2,7 +2,7 @@ import 'browser_stub.dart'
     if (dart.library.js_interop) 'browser_web.dart'
     as impl;
 
-/// Takes `?invite=...` out of the address bar, so refreshing the page
+/// Takes `?invite=...` (or `?join=...`) out of the address bar, so refreshing the page
 /// doesn't offer the same invite again. Does nothing outside a browser.
 void clearInviteFromAddressBar() => impl.clearInviteFromAddressBar();
 

@@ -13,6 +13,7 @@ import '../widgets/my_profile_card.dart';
 import 'all_clubs_screen.dart';
 import 'club_screen.dart';
 import 'family_screen.dart';
+import 'join_club_screen.dart';
 import 'link_requests.dart';
 import 'school_screen.dart';
 
@@ -41,11 +42,14 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final meta = _db.auth.currentUser?.userMetadata;
       final hadInvite =
           PendingInvite.current != null ||
-          PendingInvite.fromMetadata(_db.auth.currentUser?.userMetadata) !=
-              null;
+          PendingInvite.fromMetadata(meta) != null ||
+          PendingJoin.current != null ||
+          PendingJoin.fromMetadata(meta) != null;
       await _acceptInvite();
+      if (mounted) await _openJoinLink();
       if (!hadInvite) await _openOnlyClubForSwimmer();
     });
   }
@@ -142,6 +146,31 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     await forget();
     if (ok && mounted) _refresh();
+  }
+
+  /// Opens the club join link this person opened (now, or before they
+  /// confirmed their email).
+  Future<void> _openJoinLink() async {
+    final saved = PendingJoin.fromMetadata(_db.auth.currentUser?.userMetadata);
+    final join = PendingJoin.current ?? saved;
+    if (join == null) return;
+    PendingJoin.current = null;
+    if (saved != null) {
+      try {
+        await _db.auth.updateUser(UserAttributes(data: {'join_token': null}));
+      } catch (_) {
+        // Offered again next time; harmless.
+      }
+    }
+    if (!mounted) return;
+    final type = _db.auth.currentUser?.userMetadata?['account_type'];
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            JoinClubScreen(token: join.token, asSwimmer: type == 'swimmer'),
+      ),
+    );
+    if (sent == true && mounted) _refresh();
   }
 
   /// Opens "Find my child's club".
