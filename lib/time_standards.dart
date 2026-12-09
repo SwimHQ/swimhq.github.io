@@ -126,15 +126,47 @@ class ParsedStandard {
 }
 
 final _genderWord = RegExp(
-  r'^\s*(BOYS|GIRLS|MEN|WOMEN|MALE|FEMALE|MALES|FEMALES)\b',
+  r'\b(BOYS|GIRLS|MEN|WOMEN|MALE|FEMALE|MALES|FEMALES)\b',
   caseSensitive: false,
 );
 final _eventToken = RegExp(
   r'(\d{2,4})\s*(FR|FREE|FS|BK|BACK|BR|BREAST|BRST|BU|FL|FLY|BF|IM)\b',
   caseSensitive: false,
 );
-final _timeToken = RegExp(r'^\d{1,2}(:\d{1,2})?[.,]\d{1,2}$|^\d{1,2}:\d{2}$');
-final _blankToken = RegExp(r'^(-+|—|–|NT|N/?A|X)$', caseSensitive: false);
+final _timeToken = RegExp(r'^\d{1,2}(:\d{2})?[.,](\d{1,2})$');
+
+/// How many digits most times have after the point (1 for "00:23.2",
+/// 2 for "23.20"), from the times that stand on their own.
+int _usualDecimals(List<String> lines) {
+  final counts = [0, 0, 0];
+  for (final l in lines) {
+    for (final t in l.trim().split(RegExp(r'\s+'))) {
+      final m = _timeToken.firstMatch(t);
+      if (m != null) counts[m[2]!.length]++;
+    }
+  }
+  return counts[1] > counts[2] ? 1 : 2;
+}
+
+/// Splits the times of one row, also when two are run together.
+/// Null when the text holds anything other than times and blanks.
+List<String>? _splitTimes(String text, int decimals) {
+  final piece = RegExp(
+    '\\s*(\\d{1,2}:\\d{2}[.,]\\d{$decimals}|\\d{1,3}[.,]\\d{$decimals}'
+    '|-+|—|–|NT|N/A|NA|X)(?=\\s|\\d|\$)',
+    caseSensitive: false,
+  );
+  final out = <String>[];
+  var at = 0;
+  while (at < text.length) {
+    if (text.substring(at).trim().isEmpty) break;
+    final m = piece.matchAsPrefix(text, at);
+    if (m == null || m.end == at) return null;
+    out.add(m[1]!);
+    at = m.end;
+  }
+  return out.any((t) => RegExp(r'\d').hasMatch(t)) ? out : null;
+}
 
 String? _stroke(String code) => switch (code.toUpperCase()) {
   'FR' || 'FREE' || 'FS' => 'free',
@@ -175,6 +207,7 @@ bool isSwimEvent(String stroke, int distance, String course) =>
 /// Course: 'scm'/'lcm' from the text or [fileName] if they say which.
 ParsedStandard parseTimeStandards(String text, {String fileName = ''}) {
   final lines = text.split('\n');
+  final decimals = _usualDecimals(lines);
   final tables = <StandardTable>[];
   final cuts = <StandardCut>[];
   final levels = <String>[];
@@ -206,17 +239,15 @@ ParsedStandard parseTimeStandards(String text, {String fileName = ''}) {
       continue;
     }
 
-    final tokens = line.split(RegExp(r'\s+'));
-    final looksLikeRow =
-        tokens.length >= 2 &&
-        !RegExp(r'\d').hasMatch(tokens.first) &&
-        tokens
-            .skip(1)
-            .every((t) => _timeToken.hasMatch(t) || _blankToken.hasMatch(t)) &&
-        tokens.skip(1).any((t) => _timeToken.hasMatch(t));
-    if (looksLikeRow && current != null) {
-      final level = tokens.first.toUpperCase();
-      final values = tokens.sublist(1);
+    // A level row: a word, then only times (or blanks). Times are found
+    // one by one, because the phone's PDF reader can run two times
+    // together ("01:54.104:00.2") when the columns are tight.
+    final first = RegExp(r'^(\S+)\s+(.*)$').firstMatch(line);
+    final values = first == null || RegExp(r'\d').hasMatch(first[1]!)
+        ? null
+        : _splitTimes(first[2]!, decimals);
+    if (values != null && current != null) {
+      final level = first![1]!.toUpperCase();
       if (values.length != current.events.length) continue;
       if (!current.levels.contains(level)) current.levels.add(level);
       if (!levels.contains(level)) levels.add(level);
@@ -390,3 +421,17 @@ List<StandardMark> marksForTime(
     if (s.course == course)
       ?markFor(s, event, seasonAge(birthDate, swimDate), timeCs),
 ];
+
+/// Ages (of the given swims) that [standard] has no times for, smallest
+/// first, e.g. [12] when the PDF skips the age 12 table.
+List<int> agesWithoutCuts(
+  SwimmerStandard standard,
+  DateTime birthDate,
+  Iterable<DateTime> swimDates,
+) {
+  final ages = {for (final d in swimDates) seasonAge(birthDate, d)};
+  return [
+    for (final a in ages)
+      if (!standard.cuts.any((c) => c.coversAge(a))) a,
+  ]..sort();
+}
