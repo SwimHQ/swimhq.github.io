@@ -121,4 +121,22 @@ void main() {
     expect(p.cuts[2].timeCs, 11640);
     expect(p.cuts[4].timeCs, 5420);
   });
+
+  test('age stuck to the first event', () {
+    const text =
+        '19 YEARS OLD AND OVER\n'
+        'BOYS 19&OVER  50FR  100FR\nA  00:25.0  00:55.0\n'
+        'BOYS-1850FR  100FR\nA  00:26.0  00:56.0\n'
+        'GIRLS 10&UNDER50FR 100FR\nA  00:40.0  01:30.0\n'
+        'GIRLS 11-12 50FR 100FR\nA  00:35.0  01:20.0\n';
+    final p = parseTimeStandards(text);
+    expect(p.tables.map((t) => t.label), [
+      'Boys 19 & over',
+      'Boys 18',
+      'Girls 10 & under',
+      'Girls 11-12',
+    ]);
+    expect(p.cuts.length, 8);
+    expect(p.cuts[2].distance, 50);
+  });
 }
