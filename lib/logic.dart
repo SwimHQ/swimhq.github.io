@@ -1338,3 +1338,57 @@ String attendanceBoardLine(LeaderboardRow r) =>
 String improvementBoardLine(LeaderboardRow r) =>
     '${r.meets} ${r.meets == 1 ? 'meet' : 'meets'} · '
     '${r.improvedSwims} faster ${r.improvedSwims == 1 ? 'swim' : 'swims'}';
+
+// ---------- A swimmer's own improvement points --------------------------
+
+/// One swim that earned improvement points: its seed (entry) time, the
+/// time swum and the points, in hundredths of a point (120 = 1.20 pts).
+class ImprovedSwim {
+  const ImprovedSwim({
+    required this.event,
+    required this.course,
+    required this.meetName,
+    required this.date,
+    required this.seedCs,
+    required this.timeCs,
+    required this.pointsX100,
+  });
+  final SwimEvent event;
+  final String course;
+  final String meetName;
+  final DateTime date;
+  final int seedCs;
+  final int timeCs;
+  final int pointsX100;
+
+  double get points => pointsX100 / 100;
+}
+
+/// Improvement points for one swim, in hundredths of a point, using the
+/// same rule as the Most improved leaderboard: (seed - time) seconds
+/// divided by (distance / 100), rounded to 2 decimals. No seed, or not
+/// faster than the seed, earns 0.
+int improvementPointsX100(int? seedCs, int timeCs, int distance) {
+  if (seedCs == null || distance <= 0 || seedCs <= timeCs) return 0;
+  // (seed - time) hundredths / distance, rounded half up to 2 decimals.
+  return ((seedCs - timeCs) * 200 + distance) ~/ (2 * distance);
+}
+
+/// A swimmer's improvement this season: the total and the swims that
+/// earned points, best first (most points, then most recent).
+class SeasonImprovement {
+  SeasonImprovement(List<ImprovedSwim> swims)
+    : swims = [...swims.where((s) => s.pointsX100 > 0)]
+        ..sort((a, b) {
+          final byPoints = b.pointsX100.compareTo(a.pointsX100);
+          return byPoints != 0 ? byPoints : b.date.compareTo(a.date);
+        });
+
+  /// Only the swims that earned points, best first.
+  final List<ImprovedSwim> swims;
+
+  double get total => swims.fold(0, (sum, s) => sum + s.pointsX100) / 100;
+
+  /// The [n] swims with the most points.
+  List<ImprovedSwim> top([int n = 3]) => swims.take(n).toList();
+}

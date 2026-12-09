@@ -9,6 +9,7 @@ import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import '../widgets/group_coaches.dart';
+import '../widgets/improvement_card.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
@@ -517,11 +518,19 @@ class SwimmerDetails extends StatelessWidget {
           ),
           SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
           const Divider(height: 32),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-            child: Text('$whose attendance', style: title),
+          // Attendance next to the swimmer's improvement points on wide
+          // screens. Worked out live from their times each time the page
+          // opens, so new results show up straight away.
+          SideBySide(
+            left: _box(
+              context,
+              '$whose attendance',
+              SwimmerAttendance(swimmerId: chosen.id, recentDays: 3),
+            ),
+            right: ownPage
+                ? ImprovementCard(swimmerId: chosen.id, clubId: club.clubId)
+                : null,
           ),
-          SwimmerAttendance(swimmerId: chosen.id, recentDays: 3),
           const Divider(height: 32),
           // Upcoming events next to the club's birthdays on wide screens.
           // Parents only see their own children in the swimmer list, so
