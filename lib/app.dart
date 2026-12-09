@@ -96,6 +96,12 @@ class _AuthGateState extends State<AuthGate> {
       PendingInvite.current = invite;
       clearInviteFromAddressBar();
     }
+    // A club join link (one link for many people): the same.
+    final join = PendingJoin.fromUri(Uri.base);
+    if (join != null) {
+      PendingJoin.current = join;
+      clearInviteFromAddressBar();
+    }
   }
 
   Future<void> _openResetLink(ResetLink link) async {
