@@ -403,105 +403,110 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
               const ClubLogoBadge(),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              ListTile(
-                leading: LevelBadge(level: group?.level, colour: group?.colour),
-                title: Text(group?.name ?? 'No group yet'),
-                subtitle: const Text('Current group'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.cake_outlined),
-                title: Text('Age ${ageOn(swimmer.birthDate)}'),
-                subtitle: Text(
-                  'Born ${formatDate(swimmer.birthDate)}  ·  '
-                  '${swimmer.gender == 'male' ? 'Male' : 'Female'}',
+          body: PageWidth(
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                ListTile(
+                  leading: LevelBadge(
+                    level: group?.level,
+                    colour: group?.colour,
+                  ),
+                  title: Text(group?.name ?? 'No group yet'),
+                  subtitle: const Text('Current group'),
                 ),
-                trailing: club.isCoach
-                    ? OutlinedButton.icon(
-                        onPressed: () => _edit(swimmer),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Edit'),
-                      )
-                    : null,
-              ),
-              ..._family(swimmer),
-              if (club.canMove)
+                ListTile(
+                  leading: const Icon(Icons.cake_outlined),
+                  title: Text('Age ${ageOn(swimmer.birthDate)}'),
+                  subtitle: Text(
+                    'Born ${formatDate(swimmer.birthDate)}  ·  '
+                    '${swimmer.gender == 'male' ? 'Male' : 'Female'}',
+                  ),
+                  trailing: club.isCoach
+                      ? OutlinedButton.icon(
+                          onPressed: () => _edit(swimmer),
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Edit'),
+                        )
+                      : null,
+                ),
+                ..._family(swimmer),
+                if (club.canMove)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        final moved = await showMoveSheet(
+                          context,
+                          swimmers: [swimmer],
+                          from: group,
+                          groups: data.activeGroups,
+                          onUndone: () {
+                            if (mounted) _refresh();
+                          },
+                        );
+                        if (moved) _refresh();
+                      },
+                      icon: const Icon(Icons.swap_vert),
+                      label: Text(group == null ? 'Put in a group' : 'Move'),
+                    ),
+                  ),
+                const Divider(),
                 Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final moved = await showMoveSheet(
-                        context,
-                        swimmers: [swimmer],
-                        from: group,
-                        groups: data.activeGroups,
-                        onUndone: () {
-                          if (mounted) _refresh();
-                        },
-                      );
-                      if (moved) _refresh();
-                    },
-                    icon: const Icon(Icons.swap_vert),
-                    label: Text(group == null ? 'Put in a group' : 'Move'),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'Next training',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  'Next training',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              SwimmerSchedule(
-                key: ValueKey('schedule-$_version'),
-                swimmerId: swimmer.id,
-                nextOnly: true,
-              ),
-              if (club.isCoach)
-                SwimmerExtraSessions(
-                  key: ValueKey('extra-$_version'),
+                SwimmerSchedule(
+                  key: ValueKey('schedule-$_version'),
                   swimmerId: swimmer.id,
-                  onChanged: () => setState(() => _version++),
+                  nextOnly: true,
                 ),
-              const Divider(),
-              SwimmerBests(
-                key: ValueKey('bests-$_version'),
-                swimmer: swimmer,
-                club: club,
-                title: 'Personal bests',
-              ),
-              const Divider(height: 32),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  'Attendance',
-                  style: Theme.of(context).textTheme.titleMedium,
+                if (club.isCoach)
+                  SwimmerExtraSessions(
+                    key: ValueKey('extra-$_version'),
+                    swimmerId: swimmer.id,
+                    onChanged: () => setState(() => _version++),
+                  ),
+                const Divider(),
+                SwimmerBests(
+                  key: ValueKey('bests-$_version'),
+                  swimmer: swimmer,
+                  club: club,
+                  title: 'Personal bests',
                 ),
-              ),
-              SwimmerAttendance(
-                key: ValueKey('attendance-$_version'),
-                swimmerId: swimmer.id,
-                showGroup: true,
-              ),
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Text(
-                  'Group history',
-                  style: Theme.of(context).textTheme.titleMedium,
+                const Divider(height: 32),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'Attendance',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              MoveHistory(
-                key: ValueKey(_version),
-                groups: data.groups,
-                swimmerId: swimmer.id,
-                canCancel: club.canMove,
-                onChanged: _refresh,
-              ),
-            ],
+                SwimmerAttendance(
+                  key: ValueKey('attendance-$_version'),
+                  swimmerId: swimmer.id,
+                  showGroup: true,
+                ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'Group history',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                MoveHistory(
+                  key: ValueKey(_version),
+                  groups: data.groups,
+                  swimmerId: swimmer.id,
+                  canCancel: club.canMove,
+                  onChanged: _refresh,
+                ),
+              ],
+            ),
           ),
         );
       },

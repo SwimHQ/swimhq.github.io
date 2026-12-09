@@ -249,7 +249,7 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
     return [
       for (final c in coaches)
         Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: ListTile(
             leading: Icon(c.isHead ? Icons.star : Icons.sports),
             title: Text(c.name),

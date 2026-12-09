@@ -16,6 +16,14 @@ abstract final class BrandSpacing {
   static const double xxl = 32;
 }
 
+/// How wide pages get on a computer screen.
+abstract final class BrandLayout {
+  /// Lists, profiles and forms stop growing at this width and sit in the
+  /// middle of the screen, so lines stay easy to read on a big monitor.
+  /// Wide tables (Hall of Fame, race pace, the dashboard) can use more.
+  static const double pageMaxWidth = 960;
+}
+
 /// How round corners are.
 abstract final class BrandRadius {
   /// Chips and small tags.

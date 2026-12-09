@@ -8,7 +8,7 @@ import '../invite/invite_link.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
-import '../widgets/common.dart' show confirm, runAction;
+import '../widgets/common.dart' show PageWidth, confirm, runAction;
 import '../widgets/my_profile_card.dart';
 import 'all_clubs_screen.dart';
 import 'club_screen.dart';
@@ -483,278 +483,285 @@ class _HomeScreenState extends State<HomeScreen> {
           const ClubLogoBadge(),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => _refresh(),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const MyProfileCard(),
-            CoachLinkRequestsCard(
-              key: ValueKey('coach-links-$_linkVersion'),
-              onChanged: _refresh,
-            ),
-            FutureBuilder<bool>(
-              future: _isSuperadmin,
-              builder: (context, snapshot) {
-                if (snapshot.data != true) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: OutlinedButton.icon(
-                    onPressed: _openAllClubs,
-                    icon: const Icon(Icons.admin_panel_settings),
-                    label: const Text('All clubs (app owner)'),
-                  ),
-                );
-              },
-            ),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _pending,
-              builder: (context, snapshot) {
-                final pending = snapshot.data ?? const [];
-                if (pending.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    Text(
-                      'Clubs waiting for your approval',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    for (final c in pending)
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.pending_actions),
-                          title: Text(c['name'] ?? ''),
-                          subtitle: Text(
-                            [
-                              c['country'] ?? '',
-                              if (c['registered_by'] != null)
-                                'by ${c['registered_by']['full_name'] ?? ''} '
-                                    '(${c['registered_by']['email'] ?? ''})',
-                            ].join('  ·  '),
-                          ),
-                          trailing: FilledButton(
-                            onPressed: () => _approve(c),
-                            child: const Text('Approve'),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _pendingSchools,
-              builder: (context, snapshot) {
-                final pending = snapshot.data ?? const [];
-                if (pending.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    Text(
-                      'Schools waiting for your approval',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    for (final s in pending)
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.account_balance),
-                          title: Text(s['name'] ?? ''),
-                          subtitle: Text(
-                            [
-                              s['country'] ?? '',
-                              if (s['registered_by'] != null)
-                                'by ${s['registered_by']['full_name'] ?? ''} '
-                                    '(${s['registered_by']['email'] ?? ''})',
-                            ].join('  ·  '),
-                          ),
-                          trailing: FilledButton(
-                            onPressed: () => _approveSchool(s),
-                            child: const Text('Approve'),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _schools,
-              builder: (context, snapshot) {
-                final schools = snapshot.data ?? const [];
-                if (schools.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 16),
-                    Text(
-                      'Your schools',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    for (final s in schools)
-                      Card(
-                        child: ListTile(
-                          onTap: () => _openSchool(s),
-                          leading: LogoOrIcon(
-                            id: s['id'] as String? ?? '',
-                            school: true,
-                            fallback: Icons.account_balance,
-                          ),
-                          title: Text(s['name'] ?? ''),
-                          subtitle: const Text('School admin'),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (s['status'] == 'pending')
-                                const Chip(label: Text('Waiting for approval')),
-                              const Icon(Icons.chevron_right),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            Text('Your clubs', style: Theme.of(context).textTheme.titleLarge),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _clubs,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
-                  final detail = error is PostgrestException
-                      ? error.message
-                      : '$error';
+      body: PageWidth(
+        child: RefreshIndicator(
+          onRefresh: () async => _refresh(),
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const MyProfileCard(),
+              CoachLinkRequestsCard(
+                key: ValueKey('coach-links-$_linkVersion'),
+                onChanged: _refresh,
+              ),
+              FutureBuilder<bool>(
+                future: _isSuperadmin,
+                builder: (context, snapshot) {
+                  if (snapshot.data != true) return const SizedBox.shrink();
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      'Could not load your clubs. Pull to retry.\n'
-                      'Details: $detail',
+                    padding: const EdgeInsets.only(top: 16),
+                    child: OutlinedButton.icon(
+                      onPressed: _openAllClubs,
+                      icon: const Icon(Icons.admin_panel_settings),
+                      label: const Text('All clubs (app owner)'),
                     ),
                   );
-                }
-                if (!snapshot.hasData) {
-                  return const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                final rows = snapshot.data!;
-                if (rows.isEmpty) {
-                  final type =
-                      _db.auth.currentUser?.userMetadata?['account_type'];
-                  final family = type == 'parent' || type == 'swimmer';
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      family
-                          ? 'You are not in a club yet. Open the invite '
-                                'link your coach sent, or find your club '
-                                'below.'
-                          : 'You are not in a club yet. Open the invite '
-                                'link your coach sent, enter their code, or '
-                                'register your club or school.',
-                    ),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final row in rows)
-                      Card(
-                        child: ListTile(
-                          onTap: () => _openClub(Membership.fromRow(row)),
-                          leading: LogoOrIcon(
-                            id: row['clubs']?['id'] as String? ?? '',
-                            fallback: Icons.groups,
-                          ),
-                          title: Text(row['clubs']?['name'] ?? ''),
-                          subtitle: Text(
-                            clubRowSubtitle(
-                              _roleNames[row['role']] ?? row['role'] ?? '',
-                              row['person_name'] as String?,
+                },
+              ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _pending,
+                builder: (context, snapshot) {
+                  final pending = snapshot.data ?? const [];
+                  if (pending.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      Text(
+                        'Clubs waiting for your approval',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      for (final c in pending)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.pending_actions),
+                            title: Text(c['name'] ?? ''),
+                            subtitle: Text(
+                              [
+                                c['country'] ?? '',
+                                if (c['registered_by'] != null)
+                                  'by ${c['registered_by']['full_name'] ?? ''} '
+                                      '(${c['registered_by']['email'] ?? ''})',
+                              ].join('  ·  '),
+                            ),
+                            trailing: FilledButton(
+                              onPressed: () => _approve(c),
+                              child: const Text('Approve'),
                             ),
                           ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (row['clubs']?['status'] == 'pending')
-                                const Chip(label: Text('Waiting for approval')),
-                              const Icon(Icons.chevron_right),
-                            ],
+                        ),
+                    ],
+                  );
+                },
+              ),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _pendingSchools,
+                builder: (context, snapshot) {
+                  final pending = snapshot.data ?? const [];
+                  if (pending.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      Text(
+                        'Schools waiting for your approval',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      for (final s in pending)
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.account_balance),
+                            title: Text(s['name'] ?? ''),
+                            subtitle: Text(
+                              [
+                                s['country'] ?? '',
+                                if (s['registered_by'] != null)
+                                  'by ${s['registered_by']['full_name'] ?? ''} '
+                                      '(${s['registered_by']['email'] ?? ''})',
+                              ].join('  ·  '),
+                            ),
+                            trailing: FilledButton(
+                              onPressed: () => _approveSchool(s),
+                              child: const Text('Approve'),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            MyLinkRequestsCard(key: ValueKey('my-links-$_linkVersion')),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: _enterCode,
-              icon: const Icon(Icons.vpn_key),
-              label: const Text('Enter an invite code'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _findMyChild,
-              icon: const Icon(Icons.person_search),
-              label: Text(
-                _db.auth.currentUser?.userMetadata?['account_type'] == 'swimmer'
-                    ? 'Find my club'
-                    : "Find my child's club",
+                    ],
+                  );
+                },
               ),
-            ),
-            // "Register a club or school" is for coaches and school
-            // admins. People who signed up as a parent or swimmer never
-            // see it (they can switch to a coach account if that was a
-            // mistake).
-            FutureBuilder<List<List<Map<String, dynamic>>>>(
-              future: Future.wait([_clubs, _schools]),
-              builder: (context, snapshot) {
-                final data = snapshot.data;
-                if (data == null) return const SizedBox.shrink();
-                final rows = data[0];
-                final type =
-                    _db.auth.currentUser?.userMetadata?['account_type']
-                        as String?;
-                final show = showRegisterClub(
-                  accountType: type,
-                  isCoachSomewhere: rows.any(
-                    (r) =>
-                        r['role'] == 'head_coach' ||
-                        r['role'] == 'assistant_coach',
-                  ),
-                  isSchoolAdmin: data[1].isNotEmpty,
-                  inAnyClub: rows.isNotEmpty,
-                );
-                if (show) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: OutlinedButton.icon(
-                      onPressed: _register,
-                      icon: const Icon(Icons.add_business),
-                      label: const Text('Register a club or school'),
-                    ),
-                  );
-                }
-                if (rows.isEmpty && type != null) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: TextButton(
-                      onPressed: _switchToCoach,
-                      child: const Text(
-                        'Are you a coach? Switch to a coach account',
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _schools,
+                builder: (context, snapshot) {
+                  final schools = snapshot.data ?? const [];
+                  if (schools.isEmpty) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      Text(
+                        'Your schools',
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                    ),
+                      for (final s in schools)
+                        Card(
+                          child: ListTile(
+                            onTap: () => _openSchool(s),
+                            leading: LogoOrIcon(
+                              id: s['id'] as String? ?? '',
+                              school: true,
+                              fallback: Icons.account_balance,
+                            ),
+                            title: Text(s['name'] ?? ''),
+                            subtitle: const Text('School admin'),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (s['status'] == 'pending')
+                                  const Chip(
+                                    label: Text('Waiting for approval'),
+                                  ),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   );
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-          ],
+                },
+              ),
+              const SizedBox(height: 16),
+              Text('Your clubs', style: Theme.of(context).textTheme.titleLarge),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _clubs,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    final error = snapshot.error;
+                    final detail = error is PostgrestException
+                        ? error.message
+                        : '$error';
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Could not load your clubs. Pull to retry.\n'
+                        'Details: $detail',
+                      ),
+                    );
+                  }
+                  if (!snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  final rows = snapshot.data!;
+                  if (rows.isEmpty) {
+                    final type =
+                        _db.auth.currentUser?.userMetadata?['account_type'];
+                    final family = type == 'parent' || type == 'swimmer';
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        family
+                            ? 'You are not in a club yet. Open the invite '
+                                  'link your coach sent, or find your club '
+                                  'below.'
+                            : 'You are not in a club yet. Open the invite '
+                                  'link your coach sent, enter their code, or '
+                                  'register your club or school.',
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final row in rows)
+                        Card(
+                          child: ListTile(
+                            onTap: () => _openClub(Membership.fromRow(row)),
+                            leading: LogoOrIcon(
+                              id: row['clubs']?['id'] as String? ?? '',
+                              fallback: Icons.groups,
+                            ),
+                            title: Text(row['clubs']?['name'] ?? ''),
+                            subtitle: Text(
+                              clubRowSubtitle(
+                                _roleNames[row['role']] ?? row['role'] ?? '',
+                                row['person_name'] as String?,
+                              ),
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (row['clubs']?['status'] == 'pending')
+                                  const Chip(
+                                    label: Text('Waiting for approval'),
+                                  ),
+                                const Icon(Icons.chevron_right),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              MyLinkRequestsCard(key: ValueKey('my-links-$_linkVersion')),
+              const SizedBox(height: 24),
+              FilledButton.icon(
+                onPressed: _enterCode,
+                icon: const Icon(Icons.vpn_key),
+                label: const Text('Enter an invite code'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _findMyChild,
+                icon: const Icon(Icons.person_search),
+                label: Text(
+                  _db.auth.currentUser?.userMetadata?['account_type'] ==
+                          'swimmer'
+                      ? 'Find my club'
+                      : "Find my child's club",
+                ),
+              ),
+              // "Register a club or school" is for coaches and school
+              // admins. People who signed up as a parent or swimmer never
+              // see it (they can switch to a coach account if that was a
+              // mistake).
+              FutureBuilder<List<List<Map<String, dynamic>>>>(
+                future: Future.wait([_clubs, _schools]),
+                builder: (context, snapshot) {
+                  final data = snapshot.data;
+                  if (data == null) return const SizedBox.shrink();
+                  final rows = data[0];
+                  final type =
+                      _db.auth.currentUser?.userMetadata?['account_type']
+                          as String?;
+                  final show = showRegisterClub(
+                    accountType: type,
+                    isCoachSomewhere: rows.any(
+                      (r) =>
+                          r['role'] == 'head_coach' ||
+                          r['role'] == 'assistant_coach',
+                    ),
+                    isSchoolAdmin: data[1].isNotEmpty,
+                    inAnyClub: rows.isNotEmpty,
+                  );
+                  if (show) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton.icon(
+                        onPressed: _register,
+                        icon: const Icon(Icons.add_business),
+                        label: const Text('Register a club or school'),
+                      ),
+                    );
+                  }
+                  if (rows.isEmpty && type != null) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: TextButton(
+                        onPressed: _switchToCoach,
+                        child: const Text(
+                          'Are you a coach? Switch to a coach account',
+                        ),
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -273,33 +273,37 @@ Widget _switches({
   Widget? age,
 }) => Padding(
   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-  child: Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    children: [
-      SegmentedButton<String>(
-        style: const ButtonStyle(visualDensity: _compact),
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: 'lcm', label: Text('LCM')),
-          ButtonSegment(value: 'scm', label: Text('SCM')),
-        ],
-        selected: {course},
-        onSelectionChanged: (s) => onCourse(s.first),
-      ),
-      SegmentedButton<String>(
-        style: const ButtonStyle(visualDensity: _compact),
-        showSelectedIcon: false,
-        segments: [
-          for (final (value, label) in genders)
-            ButtonSegment(value: value, label: Text(label)),
-        ],
-        selected: {gender},
-        onSelectionChanged: (s) => onGender(s.first),
-      ),
-      ?age,
-    ],
+  // Full width, so the switches always start at the card's left edge.
+  child: SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        SegmentedButton<String>(
+          style: const ButtonStyle(visualDensity: _compact),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: 'lcm', label: Text('LCM')),
+            ButtonSegment(value: 'scm', label: Text('SCM')),
+          ],
+          selected: {course},
+          onSelectionChanged: (s) => onCourse(s.first),
+        ),
+        SegmentedButton<String>(
+          style: const ButtonStyle(visualDensity: _compact),
+          showSelectedIcon: false,
+          segments: [
+            for (final (value, label) in genders)
+              ButtonSegment(value: value, label: Text(label)),
+          ],
+          selected: {gender},
+          onSelectionChanged: (s) => onGender(s.first),
+        ),
+        ?age,
+      ],
+    ),
   ),
 );
 
