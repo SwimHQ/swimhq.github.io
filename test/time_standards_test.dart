@@ -121,4 +121,52 @@ void main() {
     expect(p.cuts[2].timeCs, 11640);
     expect(p.cuts[4].timeCs, 5420);
   });
+
+  test('age stuck to the first event', () {
+    const text =
+        '19 YEARS OLD AND OVER\n'
+        'BOYS 19&OVER  50FR  100FR\nA  00:25.0  00:55.0\n'
+        'BOYS-1850FR  100FR\nA  00:26.0  00:56.0\n'
+        'GIRLS 10&UNDER50FR 100FR\nA  00:40.0  01:30.0\n'
+        'GIRLS 11-12 50FR 100FR\nA  00:35.0  01:20.0\n';
+    final p = parseTimeStandards(text);
+    expect(p.tables.map((t) => t.label), [
+      'Boys 19 & over',
+      'Boys 18',
+      'Girls 10 & under',
+      'Girls 11-12',
+    ]);
+    expect(p.cuts.length, 8);
+    expect(p.cuts[2].distance, 50);
+  });
+
+  test('tables with only the age: boys first, girls second', () {
+    const text =
+        'AGE BAND NATIONAL TIME STANDARD\n'
+        'BOYS 19&OVER  50FR  100FR\nAAAA  00:22.95  00:51.41\n'
+        'GIRLS 19&OVER  50FR  100FR\nAAAA  00:25.68  00:55.59\n'
+        'AGE BAND NATIONAL TIME STANDARD\n'
+        '18  50FR  100FR\nAAAA  00:23.79  00:52.38\nAAA  00:24.67  00:54.32\n'
+        '18  50FR  100FR\nAAAA  00:26.54  00:56.64\nAAA  00:27.52  00:58.73\n'
+        '12  50FR  100FR\nAAAA  00:27.80  01:01.11\n'
+        '12  50FR  100FR\nAAAA  00:30.00  01:06.07\n';
+    final p = parseTimeStandards(text);
+    expect(p.tables.map((t) => t.label), [
+      'Boys 19 & over',
+      'Girls 19 & over',
+      'Boys 18',
+      'Girls 18',
+      'Boys 12',
+      'Girls 12',
+    ]);
+    expect(p.cuts.length, 16);
+    expect(
+      p.cuts
+          .firstWhere(
+            (c) => c.gender == 'female' && c.ageMin == 18 && c.level == 'AAA',
+          )
+          .timeCs,
+      2752,
+    );
+  });
 }

@@ -129,6 +129,19 @@ final _genderWord = RegExp(
   r'\b(BOYS|GIRLS|MEN|WOMEN|MALE|FEMALE|MALES|FEMALES)\b',
   caseSensitive: false,
 );
+final _ageAfterGender = RegExp(
+  r'\s*[-–_]?\s*(\d{1,2}(\s*[-–]\s*\d{1,2})?(\s*(&|AND)?\s*(OVER|UNDER|OLDER|\+|O\b|U\b))?)?',
+  caseSensitive: false,
+);
+final _ageAfterGender1 = RegExp(r'\s*[-–_]?\s*\d');
+
+/// True when [text] starts with an event such as "50FR" or " 100 FREE".
+bool _startsWithEvent(String text) {
+  final m = _eventToken.matchAsPrefix(text.trimLeft());
+  return m != null &&
+      const [25, 50, 100, 200, 400, 800, 1500].contains(int.parse(m[1]!));
+}
+
 final _eventToken = RegExp(
   r'(\d{2,4})\s*(FR|FREE|FS|BK|BACK|BR|BREAST|BRST|BU|FL|FLY|BF|IM)\b',
   caseSensitive: false,
@@ -220,14 +233,44 @@ ParsedStandard parseTimeStandards(String text, {String fileName = ''}) {
     if (line.isEmpty) continue;
 
     final g = _genderWord.firstMatch(line);
-    final events = _eventToken.allMatches(line).toList();
-    if (g != null && events.length >= 2) {
-      final word = g[1]!.toUpperCase();
-      final gender = const {'BOYS', 'MEN', 'MALE', 'MALES'}.contains(word)
-          ? 'male'
-          : 'female';
-      final ageText = line.substring(g.end, events.first.start);
-      final ages = _ages(ageText) ?? openAge;
+    // Some PDFs print only the age above each table ("18  50FR 100FR"),
+    // boys first and girls second (the gender may be a picture).
+    final ageOnly = g == null && RegExp(r'^\d').hasMatch(line);
+    final start = g?.end ?? 0;
+    // The age right after "BOYS"/"GIRLS": "-18", " 19&OVER", "11-12",
+    // "10 & UNDER". Read on its own so it can't run into the first
+    // event when the PDF reader leaves no space ("BOYS-1850FR").
+    var ageMatch = g == null && !ageOnly
+        ? null
+        : _ageAfterGender.matchAsPrefix(line, start);
+    // "BOYS-950FR": a one-digit age stuck to "50FR", not age 95.
+    if (ageMatch != null &&
+        !_startsWithEvent(line.substring(ageMatch.end)) &&
+        _startsWithEvent(line.substring(ageMatch.end - 1))) {
+      ageMatch = _ageAfterGender1.matchAsPrefix(line, start) ?? ageMatch;
+    }
+    final rest = ageMatch == null ? '' : line.substring(ageMatch.end);
+    final events = _eventToken.allMatches(rest).toList();
+    final ageText = ageMatch == null
+        ? ''
+        : '${ageMatch[0]} ${rest.substring(0, events.isEmpty ? 0 : events.first.start)}';
+    final readAges = _ages(ageText);
+    if ((g != null || readAges != null) && events.length >= 2) {
+      final String gender;
+      if (g != null) {
+        final word = g[1]!.toUpperCase();
+        gender = const {'BOYS', 'MEN', 'MALE', 'MALES'}.contains(word)
+            ? 'male'
+            : 'female';
+      } else if (current != null &&
+          current.ageMin == readAges!.$1 &&
+          current.ageMax == readAges.$2) {
+        // The second table of the same age.
+        gender = current.gender == 'male' ? 'female' : 'male';
+      } else {
+        gender = tables.isEmpty ? 'male' : tables.first.gender;
+      }
+      final ages = readAges ?? openAge;
       current = StandardTable(gender, ages.$1, ages.$2, [
         for (final e in events)
           if (_stroke(e[2]!) case final s?)
