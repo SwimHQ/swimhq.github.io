@@ -48,10 +48,12 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
           .eq('id', widget.club.clubId)
           .maybeSingle(),
     ]);
+    final hidden = (results[2] as Map?)?['leaderboard_names_hidden'] == true;
+    final coach = widget.club.isCoach;
     return _Boards(
-      [for (final r in results[0] as List) LeaderboardRow.fromRow(r)],
-      [for (final r in results[1] as List) LeaderboardRow.fromRow(r)],
-      (results[2] as Map?)?['leaderboard_names_hidden'] == true,
+      leaderboardRows(results[0] as List, namesHidden: hidden, isCoach: coach),
+      leaderboardRows(results[1] as List, namesHidden: hidden, isCoach: coach),
+      hidden,
     );
   }
 
@@ -238,7 +240,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       row: r,
       improved: _improved,
       blurred: r.nameHidden || (namesHidden && !_revealed.contains(key)),
-      onReveal: () => setState(() => _revealed.add(key)),
+      onReveal: widget.club.isCoach
+          ? () => setState(() => _revealed.add(key))
+          : null,
     );
   }
 }
