@@ -3,6 +3,15 @@ import 'package:swimbase/dues.dart';
 import 'package:swimbase/widgets/dues_summary_card.dart';
 
 void main() {
+  test('search matches every word, any order', () {
+    const n = 'Abulencia, Gabrielle Zenn';
+    expect(matchesSearch(n, ''), isTrue);
+    expect(matchesSearch(n, 'abul'), isTrue);
+    expect(matchesSearch(n, 'zenn abul'), isTrue);
+    expect(matchesSearch(n, 'Abulencia, Gab'), isTrue);
+    expect(matchesSearch(n, 'ulrika'), isFalse);
+  });
+
   test('months a fee charges in, in words', () {
     expect(chargeMonthsText(null), isNull);
     expect(chargeMonthsText([]), isNull);
