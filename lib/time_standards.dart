@@ -390,3 +390,17 @@ List<StandardMark> marksForTime(
     if (s.course == course)
       ?markFor(s, event, seasonAge(birthDate, swimDate), timeCs),
 ];
+
+/// Ages (of the given swims) that [standard] has no times for, smallest
+/// first, e.g. [12] when the PDF skips the age 12 table.
+List<int> agesWithoutCuts(
+  SwimmerStandard standard,
+  DateTime birthDate,
+  Iterable<DateTime> swimDates,
+) {
+  final ages = {for (final d in swimDates) seasonAge(birthDate, d)};
+  return [
+    for (final a in ages)
+      if (!standard.cuts.any((c) => c.coversAge(a))) a,
+  ]..sort();
+}

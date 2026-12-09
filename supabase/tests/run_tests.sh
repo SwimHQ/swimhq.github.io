@@ -56,7 +56,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261205000075_relay_top_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261206000076_children_logins.sql
 $PSQL -d "$DB" -f supabase/migrations/20261208000077_attendance_reminders.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000079_club_join_links.sql
-$PSQL -d "$DB" -f supabase/migrations/20261209000080_time_standards.sql
+$PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
+$PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

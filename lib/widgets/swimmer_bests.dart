@@ -215,6 +215,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                   'Tap a time to see every swim in that event.',
                 ),
               ),
+            ..._standardGaps(all),
             if (_isCoach ||
                 (_isSwimmer && all.isNotEmpty && widget.title == null))
               Padding(
@@ -243,6 +244,34 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         ),
       ),
     );
+  }
+
+  /// A line for each standard that has no times for the swimmer's age
+  /// in some of their best times (e.g. a PDF with no age 12 table), so
+  /// the missing letters don't look like a fault.
+  List<Widget> _standardGaps(List<SwimResult> all) {
+    final out = <Widget>[];
+    final rows = bestsTable(all);
+    for (final st in _standards) {
+      final dates = [
+        for (final (_, lcm, scm) in rows)
+          if ((st.course == 'lcm' ? lcm : scm) case final r?) r.date,
+      ];
+      final ages = agesWithoutCuts(st, widget.swimmer.birthDate, dates);
+      if (ages.isEmpty) continue;
+      out.add(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Text(
+            '${st.name} (${courseShort(st.course)}) has no times for age '
+            '${ages.join(', ')}, so ${ages.length == 1 ? 'that age gets' : 'those ages get'} '
+            'no level.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      );
+    }
+    return out;
   }
 
   /// Parent-entered times: a heading, one line each with an UNOFFICIAL

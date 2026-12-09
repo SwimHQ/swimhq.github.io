@@ -96,4 +96,17 @@ void main() {
     expect(p.missingAges, ['Girls 11', 'Girls 12']);
     expect(p.course, isNull);
   });
+
+  test('ages with no table', () {
+    final p = parseTimeStandards(_sample);
+    final s = SwimmerStandard('id', 'National', 'scm', p.levels)
+      ..cuts.addAll(p.cuts.where((c) => c.gender == 'male'));
+    expect(
+      agesWithoutCuts(s, DateTime(2014, 5, 1), [
+        DateTime(2026, 3, 1),
+        DateTime(2030, 3, 1),
+      ]),
+      [12],
+    );
+  });
 }
