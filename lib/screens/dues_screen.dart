@@ -140,6 +140,24 @@ class _DuesScreenState extends State<DuesScreen> {
   /// first loads, then the first group.
   String? _group;
   bool _unpaidOnly = false;
+
+  /// The search box, and whether a search looks in every group.
+  final _search = TextEditingController();
+  bool _searchAllGroups = true;
+
+  /// " in Juniors 1" when the list is one group, else "".
+  String get _inGroupText =>
+      _group == allGroups ||
+          (_search.text.trim().isNotEmpty && _searchAllGroups)
+      ? ''
+      : ' in $_group';
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
   bool _bulkBusy = false;
 
   /// Swimmers picked in "Choose swimmers" mode (ids), or null when not
@@ -365,9 +383,15 @@ class _DuesScreenState extends State<DuesScreen> {
     // The first time, show the first group rather than the whole team.
     _group ??= groups.isEmpty ? allGroups : groups.first;
     if (_group != allGroups && !groups.contains(_group)) _group = allGroups;
+    final query = _search.text.trim();
+    // Searching "all groups" looks past the group chip.
+    final everyGroup =
+        _group == allGroups || (query.isNotEmpty && _searchAllGroups);
     final inGroup = [
       for (final r in rows)
-        if (_group == allGroups || (r.group ?? noGroup) == _group) r,
+        if ((everyGroup || (r.group ?? noGroup) == _group) &&
+            matchesSearch(r.name, query))
+          r,
     ];
     final shown = [
       for (final r in inGroup)
@@ -379,6 +403,41 @@ class _DuesScreenState extends State<DuesScreen> {
     final canSetFees = s.canEdit && types != null;
     final text = Theme.of(context).textTheme;
     return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  isDense: true,
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: 'Search swimmers',
+                  suffixIcon: query.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_search.clear),
+                        ),
+                ),
+              ),
+            ),
+            if (_group != allGroups)
+              FilterChip(
+                label: const Text('Search all groups'),
+                selected: _searchAllGroups,
+                onSelected: (v) => setState(() => _searchAllGroups = v),
+              ),
+          ],
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
         child: Wrap(
@@ -462,7 +521,8 @@ class _DuesScreenState extends State<DuesScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(
           '$paid of ${owing.length} paid'
-          '${_group == allGroups ? '' : ' in $_group'}  ·  due '
+          '${everyGroup ? '' : ' in $_group'}'
+          '${query.isEmpty ? '' : ' matching "$query"'}  ·  due '
           '${formatDayShort(dueDateIn(_month, s.dueDay))}. '
           '${_selected != null ? 'Tick the swimmers you want, then use the buttons at the bottom.' : 'Tick a swimmer when their family pays.'}',
           style: text.bodySmall,
@@ -472,6 +532,14 @@ class _DuesScreenState extends State<DuesScreen> {
         const Padding(
           padding: EdgeInsets.all(16),
           child: Text('No swimmers in the club yet.'),
+        )
+      else if (inGroup.isEmpty && query.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'No swimmer matches "$query"'
+            '${everyGroup ? '' : ' in $_group. Try Search all groups'}.',
+          ),
         )
       else if (shown.isEmpty)
         const Padding(
@@ -493,7 +561,7 @@ class _DuesScreenState extends State<DuesScreen> {
           title: Text(r.name),
           subtitle: Text(
             [
-              if (r.group != null && _group == allGroups) r.group!,
+              if (r.group != null && everyGroup) r.group!,
               if (r.fee != null)
                 r.free
                     ? (r.feeName ?? 'Free')
@@ -779,7 +847,7 @@ class _DuesScreenState extends State<DuesScreen> {
         title: one
             ? 'Fee for ${rows.first.name}'
             : 'Fee for ${rows.length} swimmers'
-                  '${_group == allGroups ? '' : ' in $_group'}',
+                  '$_inGroupText',
         types: types,
         clubFee: clubFee,
         allowSpecial: true,
@@ -825,7 +893,7 @@ class _DuesScreenState extends State<DuesScreen> {
 
   /// Ticks (or unticks) everyone in [rows] in one go, after asking.
   Future<void> _markMany(List<_Row> rows, bool paid) async {
-    final where = _group == allGroups ? '' : ' in $_group';
+    final where = _inGroupText;
     final yes = await confirm(
       context,
       title: paid

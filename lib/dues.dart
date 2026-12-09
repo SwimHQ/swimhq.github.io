@@ -188,3 +188,11 @@ num? parsePesos(String text) {
   final n = num.tryParse(text.replaceAll(RegExp(r'[,\s₱]'), ''));
   return n == null || n < 0 ? null : n;
 }
+
+/// True when every word of [query] is in [name] (any order, any case),
+/// so "zenn abul" finds "Abulencia, Gabrielle Zenn". Empty query = all.
+bool matchesSearch(String name, String query) {
+  final hay = name.toLowerCase().replaceAll(',', ' ');
+  final words = query.toLowerCase().replaceAll(',', ' ').split(RegExp(r'\s+'));
+  return words.where((w) => w.isNotEmpty).every(hay.contains);
+}
