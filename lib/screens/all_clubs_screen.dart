@@ -1,3 +1,5 @@
+import 'join_links_screen.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -96,7 +98,8 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
             children: [
               Text(
                 'Only you can see this page. Tap the eye to see a club as '
-                'one of its swimmers or parents (read-only). Deleting a '
+                'one of its swimmers or parents (read-only). Tap the QR '
+                'code to make or share its join links. Deleting a '
                 'club removes it and everything in it for good. People\'s '
                 'logins are kept.',
                 style: Theme.of(context).textTheme.bodyMedium,
@@ -131,6 +134,18 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        IconButton(
+                          tooltip: 'Join links and QR codes',
+                          icon: const Icon(Icons.qr_code_2),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => JoinLinksScreen(
+                                clubId: c['id'] as String,
+                                clubName: c['name'] as String? ?? '',
+                              ),
+                            ),
+                          ),
+                        ),
                         IconButton(
                           tooltip: 'View as a parent or swimmer',
                           icon: const Icon(Icons.visibility_outlined),

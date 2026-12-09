@@ -7,9 +7,57 @@ import '../widgets/common.dart';
 // request that a coach approves. Everything is checked on the server.
 
 /// What the request is for, in words: "Parent of Lia Santos".
-String linkRequestLabel(String role, String swimmerName) => role == 'swimmer'
-    ? 'Swimmer login for $swimmerName'
-    : 'Parent of $swimmerName';
+String linkRequestLabel(String role, String swimmerName) => switch (role) {
+  'swimmer' => 'Swimmer login for $swimmerName',
+  'assistant_coach' => 'Coach',
+  _ => 'Parent of $swimmerName',
+};
+
+/// What approving a request does, for the coach's "Approve?" box.
+String coachApproveMessage({
+  required String role,
+  required String asker,
+  required String swimmer,
+  required bool isNew,
+}) {
+  final added = isNew
+      ? '$swimmer will be added to the club (in Unassigned, no group yet). '
+      : '';
+  return switch (role) {
+    'assistant_coach' =>
+      'Only approve if you know $asker. They will join as an assistant '
+          'coach and can take attendance, enter times and see every swimmer.',
+    'swimmer' =>
+      '${added}Only approve if you know this is $swimmer. They will log in '
+          'as $swimmer and see the club.',
+    _ =>
+      '${added}Only approve if you know $asker is a parent of $swimmer. '
+          "They will see $swimmer's times, attendance and events.",
+  };
+}
+
+/// The small line on a waiting request: how it was checked.
+String coachRequestNote(Map<String, dynamic> r) {
+  if (r['role'] == 'assistant_coach') return 'Asked with a coach join link';
+  if (r['is_new'] != true) return 'Birthday matched';
+  final born = DateTime.tryParse('${r['new_birth_date'] ?? ''}');
+  final gender = switch (r['new_gender']) {
+    'male' => 'Male',
+    'female' => 'Female',
+    _ => null,
+  };
+  return [
+    'New swimmer, not on your list yet',
+    if (born != null) 'born ${_date(born)}',
+    ?gender,
+  ].join('  ·  ');
+}
+
+/// "2014-01-02" for the database.
+String _dbDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-'
+    '${d.day.toString().padLeft(2, '0')}';
 
 /// The message to show after asking, from request_link()'s answer.
 /// Returns (message, sent).
@@ -68,10 +116,28 @@ String _date(DateTime d) =>
 
 /// The screen where a parent or swimmer finds their club and child.
 class FindMyChildScreen extends StatefulWidget {
-  const FindMyChildScreen({super.key, required this.asSwimmer});
+  const FindMyChildScreen({
+    super.key,
+    required this.asSwimmer,
+    this.joinToken,
+    this.joinClub,
+    this.allowParent = true,
+    this.allowSwimmer = true,
+  });
 
   /// True when the account was made by a swimmer ("Find my club").
   final bool asSwimmer;
+
+  /// Opened from a club join link: the link's code. The club is then
+  /// already picked, and "not on the list" requests are allowed.
+  final String? joinToken;
+
+  /// The join link's club: {'club_id': ..., 'club_name': ...}.
+  final Map<String, dynamic>? joinClub;
+
+  /// Which roles the join link allows.
+  final bool allowParent;
+  final bool allowSwimmer;
 
   @override
   State<FindMyChildScreen> createState() => _FindMyChildScreenState();
@@ -84,7 +150,32 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   Map<String, dynamic>? _club;
   List<Map<String, dynamic>>? _swimmers;
   Map<String, dynamic>? _swimmer;
-  late String _role = widget.asSwimmer ? 'swimmer' : 'parent';
+  late String _role = !widget.allowParent
+      ? 'swimmer'
+      : !widget.allowSwimmer
+      ? 'parent'
+      : widget.asSwimmer
+      ? 'swimmer'
+      : 'parent';
+
+  /// Showing the "not on the list" form (join links only).
+  bool _newSwimmer = false;
+  final _newFirst = TextEditingController();
+  final _newLast = TextEditingController();
+  String? _newGender;
+
+  bool get _fromJoinLink => widget.joinToken != null && widget.joinClub != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_fromJoinLink) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pickClub(widget.joinClub!);
+      });
+    }
+  }
+
   DateTime? _birthday;
   bool _busy = false;
   String? _message;
@@ -94,6 +185,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   void dispose() {
     _clubSearch.dispose();
     _nameSearch.dispose();
+    _newFirst.dispose();
+    _newLast.dispose();
     super.dispose();
   }
 
@@ -165,13 +258,11 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     Object? answer;
     final ok = await runAction(context, () async {
       answer = await db.rpc(
-        'request_link',
+        _fromJoinLink ? 'request_link_with_join' : 'request_link',
         params: {
+          if (_fromJoinLink) 'p_token': widget.joinToken,
           'p_swimmer_id': _swimmer!['swimmer_id'],
-          'p_birth_date':
-              '${d.year.toString().padLeft(4, '0')}-'
-              '${d.month.toString().padLeft(2, '0')}-'
-              '${d.day.toString().padLeft(2, '0')}',
+          'p_birth_date': _dbDate(d),
           'p_role': _role,
         },
       );
@@ -189,6 +280,131 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     }
   }
 
+  /// "Not on the list": asks the coaches to add a new swimmer.
+  Future<void> _sendNew() async {
+    final first = _newFirst.text.trim();
+    final last = _newLast.text.trim();
+    if (first.isEmpty || last.isEmpty) {
+      setState(() => _message = "Type the swimmer's first and last name.");
+      return;
+    }
+    if (_newGender == null || _birthday == null) {
+      setState(() => _message = 'Choose Male or Female and the birthday.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    Object? answer;
+    final ok = await runAction(context, () async {
+      answer = await db.rpc(
+        'request_new_swimmer',
+        params: {
+          'p_token': widget.joinToken,
+          'p_first_name': first,
+          'p_last_name': last,
+          'p_birth_date': _dbDate(_birthday!),
+          'p_gender': _newGender,
+          'p_role': _role,
+        },
+      );
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    final (message, sent) = linkRequestOutcome(answer, '$first $last');
+    if (sent) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      Navigator.pop(context, true);
+    } else {
+      setState(() => _message = message);
+    }
+  }
+
+  /// Parent of the swimmer, or the swimmer: only the roles the link allows.
+  Widget _roleChoice(String firstName) {
+    if (!widget.allowParent || !widget.allowSwimmer) {
+      return Text(
+        _role == 'parent' ? "I am $firstName's parent" : 'I am $firstName',
+      );
+    }
+    return SegmentedButton<String>(
+      segments: [
+        ButtonSegment(value: 'parent', label: Text('Parent of $firstName')),
+        ButtonSegment(value: 'swimmer', label: Text('I am $firstName')),
+      ],
+      selected: {_role},
+      onSelectionChanged: (v) => setState(() => _role = v.first),
+    );
+  }
+
+  Widget _birthdayButton() => OutlinedButton.icon(
+    onPressed: _busy ? null : _pickBirthday,
+    icon: const Icon(Icons.cake_outlined),
+    label: Text(_birthday == null ? 'Enter birthday' : _date(_birthday!)),
+  );
+
+  /// The form for a swimmer who isn't on the club's list yet.
+  List<Widget> _newSwimmerForm(BuildContext context) {
+    final first = _newFirst.text.trim().isEmpty
+        ? 'the swimmer'
+        : _newFirst.text.trim();
+    return [
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.person_add_alt),
+          title: const Text('Swimmer not on the list'),
+          subtitle: const Text(
+            'Type their details. A coach adds them to the club when they '
+            'approve.',
+          ),
+          trailing: TextButton(
+            onPressed: () => setState(() {
+              _newSwimmer = false;
+              _message = null;
+            }),
+            child: const Text('Back to list'),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _newFirst,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'First name'),
+        onChanged: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _newLast,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Last name'),
+      ),
+      const SizedBox(height: 12),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment(value: 'male', label: Text('Male')),
+          ButtonSegment(value: 'female', label: Text('Female')),
+        ],
+        selected: {?_newGender},
+        emptySelectionAllowed: true,
+        onSelectionChanged: (v) =>
+            setState(() => _newGender = v.isEmpty ? null : v.first),
+      ),
+      _step(context, '3. Who are you?'),
+      _roleChoice(first),
+      _step(context, '4. Birthday'),
+      _birthdayButton(),
+      const SizedBox(height: 24),
+      FilledButton(
+        onPressed: _busy || _birthday == null ? null : _sendNew,
+        child: const Text('Ask the coach to add this swimmer'),
+      ),
+    ];
+  }
+
   Widget _step(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8),
     child: Text(text, style: Theme.of(context).textTheme.titleMedium),
@@ -203,7 +419,13 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         : filterSwimmerNames(swimmers, _nameSearch.text);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.asSwimmer ? 'Find my club' : "Find my child's club"),
+        title: Text(
+          _fromJoinLink
+              ? 'Join ${widget.joinClub!['club_name'] ?? 'the club'}'
+              : widget.asSwimmer
+              ? 'Find my club'
+              : "Find my child's club",
+        ),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -211,9 +433,13 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
-                'Find your club and the swimmer, then type their birthday. '
-                'A coach checks your request before you can see anything.',
+              Text(
+                _fromJoinLink
+                    ? 'Find the swimmer, then type their birthday. A coach '
+                          'checks your request before you can see anything.'
+                    : 'Find your club and the swimmer, then type their '
+                          'birthday. A coach checks your request before you '
+                          'can see anything.',
               ),
               _step(context, '1. Club'),
               if (club == null) ...[
@@ -248,14 +474,16 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                   child: ListTile(
                     leading: const Icon(Icons.groups),
                     title: Text(club['club_name'] as String? ?? ''),
-                    trailing: TextButton(
-                      onPressed: () => setState(() {
-                        _club = null;
-                        _swimmers = null;
-                        _swimmer = null;
-                      }),
-                      child: const Text('Change'),
-                    ),
+                    trailing: _fromJoinLink
+                        ? null
+                        : TextButton(
+                            onPressed: () => setState(() {
+                              _club = null;
+                              _swimmers = null;
+                              _swimmer = null;
+                            }),
+                            child: const Text('Change'),
+                          ),
                   ),
                 ),
               if (club != null) ...[
@@ -265,6 +493,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                     padding: EdgeInsets.all(16),
                     child: Center(child: CircularProgressIndicator()),
                   )
+                else if (_newSwimmer)
+                  ..._newSwimmerForm(context)
                 else if (_swimmer == null) ...[
                   TextField(
                     controller: _nameSearch,
@@ -288,6 +518,29 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                       padding: EdgeInsets.all(12),
                       child: Text('Type more of the name to see others.'),
                     ),
+                  if (_fromJoinLink)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: OutlinedButton.icon(
+                        onPressed: () => setState(() {
+                          _newSwimmer = true;
+                          _birthday = null;
+                          _message = null;
+                          final words = _nameSearch.text.trim().split(
+                            RegExp(r'\s+'),
+                          );
+                          if (_newFirst.text.isEmpty &&
+                              words.first.isNotEmpty) {
+                            _newFirst.text = words.first;
+                            if (words.length > 1) {
+                              _newLast.text = words.sublist(1).join(' ');
+                            }
+                          }
+                        }),
+                        icon: const Icon(Icons.person_add_alt),
+                        label: const Text('Swimmer not on the list?'),
+                      ),
+                    ),
                 ] else
                   Card(
                     child: ListTile(
@@ -300,30 +553,11 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                     ),
                   ),
               ],
-              if (_swimmer != null) ...[
+              if (_swimmer != null && !_newSwimmer) ...[
                 _step(context, '3. Who are you?'),
-                SegmentedButton<String>(
-                  segments: [
-                    ButtonSegment(
-                      value: 'parent',
-                      label: Text('Parent of ${_swimmer!['first_name']}'),
-                    ),
-                    ButtonSegment(
-                      value: 'swimmer',
-                      label: Text('I am ${_swimmer!['first_name']}'),
-                    ),
-                  ],
-                  selected: {_role},
-                  onSelectionChanged: (v) => setState(() => _role = v.first),
-                ),
+                _roleChoice('${_swimmer!['first_name']}'),
                 _step(context, "4. ${_swimmer!['first_name']}'s birthday"),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _pickBirthday,
-                  icon: const Icon(Icons.cake_outlined),
-                  label: Text(
-                    _birthday == null ? 'Enter birthday' : _date(_birthday!),
-                  ),
-                ),
+                _birthdayButton(),
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _busy || _birthday == null ? null : _send,
@@ -464,11 +698,12 @@ class _CoachLinkRequestsCardState extends State<CoachLinkRequestsCard> {
       context,
       title: approve ? 'Approve $asker?' : 'Decline $asker?',
       message: approve
-          ? (r['role'] == 'swimmer'
-                ? 'Only approve if you know this is $swimmer. They will log '
-                      'in as $swimmer and see the club.'
-                : 'Only approve if you know $asker is a parent of $swimmer. '
-                      "They will see $swimmer's times, attendance and events.")
+          ? coachApproveMessage(
+              role: r['role'] as String? ?? 'parent',
+              asker: asker,
+              swimmer: swimmer,
+              isNew: r['is_new'] == true,
+            )
           : '$asker will be told the request was declined.',
       yes: approve ? 'Approve' : 'Decline',
     );
@@ -499,7 +734,7 @@ class _CoachLinkRequestsCardState extends State<CoachLinkRequestsCard> {
           children: [
             const SizedBox(height: 16),
             Text(
-              'Families waiting for your approval',
+              'Waiting for your approval',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             for (final r in rows)
@@ -521,7 +756,7 @@ class _CoachLinkRequestsCardState extends State<CoachLinkRequestsCard> {
                         '  ·  ${r['club_name'] ?? ''}',
                       ),
                       Text(
-                        'Birthday matched',
+                        coachRequestNote(r),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Row(

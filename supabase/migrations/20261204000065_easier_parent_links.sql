@@ -266,7 +266,9 @@ $$;
 
 -- Waiting requests in every club where you are a coach, with who is
 -- asking (name and email) so the coach can tell who it is.
-create or replace function public.coach_link_requests()
+-- (Dropped first: the club join links update added columns to it.)
+drop function if exists public.coach_link_requests();
+create function public.coach_link_requests()
 returns table (request_id uuid, club_id uuid, club_name text, swimmer_id uuid, swimmer_name text,
                role text, asker_name text, asker_email text, created_at timestamptz)
 language sql stable security definer set search_path = public as $$

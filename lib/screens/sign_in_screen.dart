@@ -30,8 +30,11 @@ class _SignInScreenState extends State<SignInScreen> {
   /// The invite link this page was opened with, if any.
   final PendingInvite? _invite = PendingInvite.current;
 
-  /// Someone who opened an invite link is most likely new.
-  late bool _creating = _invite != null;
+  /// The club join link this page was opened with, if any.
+  final PendingJoin? _join = PendingJoin.current;
+
+  /// Someone who opened an invite or join link is most likely new.
+  late bool _creating = _invite != null || _join != null;
 
   /// Coach, parent or swimmer: asked when making an account.
   late String? _accountType = _invite?.accountType;
@@ -97,6 +100,7 @@ class _SignInScreenState extends State<SignInScreen> {
             // "confirm your email" step, even on another device.
             if (_invite != null) 'invite_code': _invite.code,
             if (_invite?.role != null) 'invite_role': _invite!.role,
+            if (_join != null) 'join_token': _join.token,
           },
           // On the website, the confirmation email links back here.
           emailRedirectTo: Uri.base.removeFragment().toString(),
@@ -254,6 +258,21 @@ class _SignInScreenState extends State<SignInScreen> {
                               ? 'Create your account. You will be linked '
                                     'once you sign in.'
                               : 'Sign in to accept the invite.',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (_join != null && _invite == null) ...[
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.qr_code_2),
+                        title: const Text('Join your swim club'),
+                        subtitle: Text(
+                          _creating
+                              ? 'Create your account first. Then you pick '
+                                    'your swimmer and a coach approves.'
+                              : 'Sign in to continue joining.',
                         ),
                       ),
                     ),

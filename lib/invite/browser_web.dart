@@ -5,7 +5,8 @@ import 'package:web/web.dart' as web;
 void clearInviteFromAddressBar() {
   try {
     final location = web.window.location;
-    if (!location.search.contains('invite=')) return;
+    final search = location.search;
+    if (!search.contains('invite=') && !search.contains('join=')) return;
     web.window.history.replaceState(
       null,
       '',

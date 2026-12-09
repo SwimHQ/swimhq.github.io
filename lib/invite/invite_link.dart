@@ -87,3 +87,71 @@ String inviteDescription({
   'swimmer' => '${swimmerName ?? 'a swimmer'} at $clubName',
   _ => 'a parent of ${swimmerName ?? 'a swimmer'} at $clubName',
 };
+
+// ---------- Club join links (one link for many people) ---------------
+
+/// The shared link for a club, like
+/// `https://swimhq.github.io/?join=K7P2QD9XMR4T`.
+String joinUrl(Uri current, String token) =>
+    '${appAddress(current)}?join=${cleanJoinToken(token) ?? token}';
+
+/// Takes the letters and numbers out of a join code. Returns null when it
+/// can't be one (join codes have 12).
+String? cleanJoinToken(String? token) {
+  final clean = (token ?? '').replaceAll(RegExp('[^A-Za-z0-9]'), '');
+  if (clean.length != 12) return null;
+  return clean.toUpperCase();
+}
+
+/// A club join link someone opened, waiting until they are signed in.
+class PendingJoin {
+  const PendingJoin(this.token);
+
+  final String token;
+
+  /// The join link in the address the app was opened with, if any.
+  static PendingJoin? fromUri(Uri uri) {
+    final params = <String, String>{...uri.queryParameters};
+    var fragment = uri.fragment;
+    final q = fragment.indexOf('?');
+    if (q >= 0) fragment = fragment.substring(q + 1);
+    if (fragment.startsWith('/')) fragment = fragment.substring(1);
+    if (fragment.contains('=')) {
+      try {
+        params.addAll(Uri.splitQueryString(fragment));
+      } catch (_) {
+        // Not a list of settings; ignore it.
+      }
+    }
+    final token = cleanJoinToken(params['join']);
+    return token == null ? null : PendingJoin(token);
+  }
+
+  /// The join link saved in the account's details at sign-up, so it
+  /// survives the "confirm your email" step.
+  static PendingJoin? fromMetadata(Map<String, dynamic>? data) {
+    final token = cleanJoinToken(data?['join_token'] as String?);
+    return token == null ? null : PendingJoin(token);
+  }
+
+  /// The join link opened in this browser tab, until it is used.
+  static PendingJoin? current;
+}
+
+/// Who a join link is for, in words: "Parents and swimmers".
+String joinLinkAudience({
+  required bool parents,
+  required bool swimmers,
+  required bool coaches,
+}) {
+  final parts = [
+    if (parents) 'parents',
+    if (swimmers) 'swimmers',
+    if (coaches) 'coaches',
+  ];
+  if (parts.isEmpty) return 'Nobody';
+  final text = parts.length == 1
+      ? parts.first
+      : '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
+  return text[0].toUpperCase() + text.substring(1);
+}
