@@ -576,10 +576,17 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261209000079', 'club_join_links.sql', 'constraint', 'public', 'link_requests', 'link_requests_swimmer_or_new'),
   ('20261209000080', 'time_standards.sql', 'table', 'public', 'time_standards', null),
   ('20261209000080', 'time_standards.sql', 'table', 'public', 'time_standard_cuts', null),
-  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'save_time_standard', 'd17c197237aab2f167ca5b6e76d63445'),
-  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'list_time_standards', '1731fef199ce62788e5c10678d399faa'),
-  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'delete_time_standard', '5343102c2708df48762dd6a170fc39b0'),
-  ('20261209000080', 'time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', 'af8e597a66027efbf390b441f8a3992c')
+  ('20261209000080', 'time_standards.sql', 'function', 'public', 'save_time_standard', null),
+  ('20261209000080', 'time_standards.sql', 'function', 'public', 'list_time_standards', null),
+  ('20261209000080', 'time_standards.sql', 'function', 'public', 'delete_time_standard', null),
+  ('20261209000080', 'time_standards.sql', 'function', 'public', 'swimmer_standard_cuts', null),
+  ('20261209000081', 'school_time_standards.sql', 'column', 'public', 'time_standards', 'school_id'),
+  ('20261209000081', 'school_time_standards.sql', 'constraint', 'public', 'time_standards', 'time_standards_club_or_school'),
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'save_time_standard', 'e5b558de96b378b48743854423d2040a'),
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'list_time_standards', '91cc06f26f120eac493f0fde272e5a2c'),
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'list_school_time_standards', '6e608efcf534e5a110c771f627953bf9'),
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'delete_time_standard', '0f344d0f4c5317a354019a3601047bc6'),
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', '330cb3de3be62534063b1e8eb401bb1e')
 ),
 results as (
   select c.*,
