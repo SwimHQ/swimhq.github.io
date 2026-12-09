@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
@@ -81,6 +82,7 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
           schoolId: widget.schoolId,
           parsed: parsed,
           fileName: picked!.fileName,
+          text: picked.text,
         ),
       ),
     );
@@ -186,7 +188,11 @@ class _CheckStandardScreen extends StatefulWidget {
     required this.schoolId,
     required this.parsed,
     required this.fileName,
+    required this.text,
   });
+
+  /// The PDF's text as read, for "Copy what was read".
+  final String text;
   final String? clubId;
   final String? schoolId;
   final ParsedStandard parsed;
@@ -320,7 +326,27 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: widget.text));
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Copied. Paste it to whoever is helping you check '
+                      'the upload.',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Copy what was read'),
+            ),
+          ),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _saving || _course == null || _name.text.trim().isEmpty
                 ? null
