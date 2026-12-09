@@ -96,4 +96,29 @@ void main() {
     expect(p.missingAges, ['Girls 11', 'Girls 12']);
     expect(p.course, isNull);
   });
+
+  test('ages with no table', () {
+    final p = parseTimeStandards(_sample);
+    final s = SwimmerStandard('id', 'National', 'scm', p.levels)
+      ..cuts.addAll(p.cuts.where((c) => c.gender == 'male'));
+    expect(
+      agesWithoutCuts(s, DateTime(2014, 5, 1), [
+        DateTime(2026, 3, 1),
+        DateTime(2030, 3, 1),
+      ]),
+      [12],
+    );
+  });
+
+  test('times run together and a heading on the title line', () {
+    const text =
+        'NATIONAL STANDARD  BOYS-18  50FR  100FR  200FR\n'
+        'AAAA  00:23.6 00:52.301:56.4\n'
+        'AAA  00:24.500:54.2  02:00.7\n';
+    final p = parseTimeStandards(text);
+    expect(p.tables.single.label, 'Boys 18');
+    expect(p.cuts.length, 6);
+    expect(p.cuts[2].timeCs, 11640);
+    expect(p.cuts[4].timeCs, 5420);
+  });
 }

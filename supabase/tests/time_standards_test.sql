@@ -98,3 +98,47 @@ select tests.eq('its cuts went with it',
 select tests.eq('upload and delete are in the club log',
   (select count(*) from public.audit_log where club_id = tests.v('clubB')
     and action in ('time_standard_added', 'time_standard_deleted')), 3);
+
+-- ===== School-wide standards (BL Makati is in the school) =====
+insert into public.swimmers (club_id, first_name, last_name, birth_date, gender)
+values (tests.v('makati'), 'Mia', 'Standard', '2010-04-04', 'female');
+select tests.set_v('mia', (select id from public.swimmers where first_name = 'Mia' and last_name = 'Standard'));
+insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, time_cs, meet_name, swim_date)
+values (tests.v('makati'), tests.v('mia'), 'scm', 'free', 50, 3000, 'Test Meet', '2024-06-01');
+
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, false);
+set role authenticated;
+select tests.fails('a club head coach can''t upload for a school',
+  format('select public.save_time_standard(null, ''X'', ''scm'', array[''AA'',''A''], (select j from cuts_json), null, %L)', tests.v('school')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select tests.fails('pick a club or a school, not both',
+  format('select public.save_time_standard(%L, ''X'', ''scm'', array[''AA'',''A''], (select j from cuts_json), null, %L)', tests.v('makati'), tests.v('school')));
+select tests.set_v('sstd', public.save_time_standard(null, 'School SCM', 'scm',
+  array['AA','A'], (select j from cuts_json), null, tests.v('school')));
+select tests.eq('the school lists its standard',
+  (select count(*) from public.list_school_time_standards(tests.v('school'))), 1);
+select tests.ok('a club in the school sees it as from the school',
+  (select school_wide from public.list_time_standards(tests.v('makati')) where id = tests.v('sstd')));
+select tests.ok('Mia gets the school''s cuts',
+  exists (select 1 from public.swimmer_standard_cuts(tests.v('mia')) where standard_id = tests.v('sstd')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, false);
+set role authenticated;
+select tests.ok('a club outside the school doesn''t get them',
+  not exists (select 1 from public.swimmer_standard_cuts(tests.v('tia')) where standard_id = tests.v('sstd')));
+select tests.fails('a club head coach can''t delete a school standard',
+  format('select public.delete_time_standard(%L)', tests.v('sstd')));
+select tests.fails('outsiders can''t list the school''s standards',
+  format('select * from public.list_school_time_standards(%L)', tests.v('school')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
+set role authenticated;
+select public.delete_time_standard(tests.v('sstd'));
+select tests.eq('the school admin deleted it',
+  (select count(*) from public.list_school_time_standards(tests.v('school'))), 0);
+reset role;

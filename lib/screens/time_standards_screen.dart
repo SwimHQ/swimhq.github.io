@@ -7,12 +7,16 @@ import '../models.dart';
 import '../time_standards.dart';
 import '../widgets/common.dart';
 
-/// The club's time standards (qualifying times). The head coach uploads
+/// A club's time standards (qualifying times). The head coach uploads
 /// a standards PDF (for example the national Age Band Time Standard) or
 /// deletes one. Everyone in the club sees the levels next to best times.
+/// With [schoolId] (and no [club]) it is the school's list instead: the
+/// school's admins upload standards that apply to every club in it.
 class TimeStandardsScreen extends StatefulWidget {
-  const TimeStandardsScreen({super.key, required this.club});
-  final Membership club;
+  const TimeStandardsScreen({super.key, this.club, this.schoolId})
+    : assert((club == null) != (schoolId == null));
+  final Membership? club;
+  final String? schoolId;
 
   @override
   State<TimeStandardsScreen> createState() => _TimeStandardsScreenState();
@@ -21,11 +25,21 @@ class TimeStandardsScreen extends StatefulWidget {
 class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
   late Future<List<Map<String, dynamic>>> _list = _load();
 
+  bool get _forSchool => widget.schoolId != null;
+
+  /// Head coach of the club, or (on the school page) a school admin.
+  bool get _canManage => _forSchool || widget.club!.isHeadCoach;
+
   Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await db.rpc(
-      'list_time_standards',
-      params: {'p_club_id': widget.club.clubId},
-    );
+    final rows = _forSchool
+        ? await db.rpc(
+            'list_school_time_standards',
+            params: {'p_school_id': widget.schoolId},
+          )
+        : await db.rpc(
+            'list_time_standards',
+            params: {'p_club_id': widget.club!.clubId},
+          );
     return List<Map<String, dynamic>>.from(rows as List);
   }
 
@@ -63,7 +77,8 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _CheckStandardScreen(
-          club: widget.club,
+          clubId: widget.club?.clubId,
+          schoolId: widget.schoolId,
           parsed: parsed,
           fileName: picked!.fileName,
         ),
@@ -92,7 +107,7 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final head = widget.club.isHeadCoach;
+    final head = _canManage;
     return Scaffold(
       appBar: AppBar(
         actions: const [ClubLogoBadge()],
@@ -121,7 +136,9 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
                   'Each best time shows the level it reaches (for example '
                   'AA) and the time needed for the next level. The '
                   'swimmer\'s age is their age on Dec 31 of the year of '
-                  'the swim.${head ? '' : ' Only the head coach can upload '
+                  'the swim.${_forSchool ? ' Standards here apply to every '
+                            'club in the school.' : ''}'
+                  '${head ? '' : ' Only the head coach can upload '
                             'or delete standards.'}',
                 ),
               ),
@@ -139,11 +156,13 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
                   leading: const Icon(Icons.flag_outlined),
                   title: Text('${s['name']}'),
                   subtitle: Text(
+                    '${!_forSchool && s['school_wide'] == true ? 'From the school  ·  ' : ''}'
                     '${courseShort(s['course'] as String)}  ·  '
                     '${(s['levels'] as List).join(', ')}  ·  '
                     '${s['cut_count']} times',
                   ),
-                  trailing: head
+                  // School-wide standards are deleted on the school page.
+                  trailing: head && (_forSchool || s['school_wide'] != true)
                       ? IconButton(
                           tooltip: 'Delete',
                           icon: const Icon(Icons.delete_outline),
@@ -163,11 +182,13 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
 /// course and saves.
 class _CheckStandardScreen extends StatefulWidget {
   const _CheckStandardScreen({
-    required this.club,
+    required this.clubId,
+    required this.schoolId,
     required this.parsed,
     required this.fileName,
   });
-  final Membership club;
+  final String? clubId;
+  final String? schoolId;
   final ParsedStandard parsed;
   final String fileName;
 
@@ -215,7 +236,8 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
       () => db.rpc(
         'save_time_standard',
         params: {
-          'p_club_id': widget.club.clubId,
+          'p_club_id': widget.clubId,
+          'p_school_id': widget.schoolId,
           'p_name': name,
           'p_course': course,
           'p_levels': widget.parsed.levels,

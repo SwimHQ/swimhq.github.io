@@ -11,6 +11,7 @@ import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'school_coaches_screen.dart';
 import 'school_dashboard_screen.dart';
 import 'team_records_screen.dart';
+import 'time_standards_screen.dart';
 import 'school_import_screen.dart';
 import 'school_news_screen.dart';
 import 'school_swimmers_screen.dart';
@@ -581,6 +582,12 @@ class _SchoolScreenState extends State<SchoolScreen> {
                   ),
                   icon: const Icon(Icons.swap_horiz),
                   label: const Text('Move swimmers'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      _push(TimeStandardsScreen(schoolId: widget.schoolId)),
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const Text('Time standards'),
                 ),
               ],
             ),
