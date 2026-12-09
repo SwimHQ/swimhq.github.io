@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../club_logo/club_logo.dart';
 import '../legal.dart';
 import '../models.dart';
-import '../school_colour.dart';
 import '../widgets/common.dart' show runAction;
 import 'club_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
@@ -164,13 +163,11 @@ class SchoolScreen extends StatefulWidget {
 class _SchoolScreenState extends State<SchoolScreen> {
   final _db = Supabase.instance.client;
   late Future<List<Map<String, dynamic>>> _clubs = _load();
-  String? _colour;
   String? _shortName;
 
   @override
   void initState() {
     super.initState();
-    _loadColour();
     _loadShortName();
     // The school's logo shows in the top right while the school is open.
     ClubLogos.enterSchool(widget.schoolId);
@@ -326,36 +323,6 @@ class _SchoolScreenState extends State<SchoolScreen> {
     } catch (e) {
       messenger.showSnackBar(
         SnackBar(content: Text('Could not save the short name: $e')),
-      );
-    }
-  }
-
-  Future<void> _loadColour() async {
-    try {
-      final row = await _db
-          .from('schools')
-          .select('brand_colour')
-          .eq('id', widget.schoolId)
-          .maybeSingle();
-      if (mounted) setState(() => _colour = row?['brand_colour'] as String?);
-    } catch (_) {
-      // The school colour update hasn't been run yet: use SwimHQ colours.
-    }
-  }
-
-  Future<void> _pickColour() async {
-    final picked = await pickSchoolColour(context, _colour);
-    if (picked == null || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await _db
-          .from('schools')
-          .update({'brand_colour': picked.isEmpty ? null : picked})
-          .eq('id', widget.schoolId);
-      setState(() => _colour = picked.isEmpty ? null : picked);
-    } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Could not save the colour: $e')),
       );
     }
   }
@@ -519,12 +486,7 @@ class _SchoolScreenState extends State<SchoolScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Theme(
-    data: schoolTheme(Theme.of(context), parseHexColour(_colour)),
-    child: Builder(builder: _page),
-  );
-
-  Widget _page(BuildContext context) {
+  Widget build(BuildContext context) {
     final pending = widget.schoolStatus == 'pending';
     return Scaffold(
       appBar: AppBar(
@@ -536,11 +498,6 @@ class _SchoolScreenState extends State<SchoolScreen> {
                 : 'Short name: $_shortName',
             icon: const Icon(Icons.badge_outlined),
             onPressed: _editShortName,
-          ),
-          IconButton(
-            tooltip: 'School colour',
-            icon: const Icon(Icons.palette_outlined),
-            onPressed: _pickColour,
           ),
           IconButton(
             tooltip: 'School logo',
