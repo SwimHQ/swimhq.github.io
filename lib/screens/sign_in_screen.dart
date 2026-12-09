@@ -102,8 +102,20 @@ class _SignInScreenState extends State<SignInScreen> {
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
         if (result.session == null) {
-          _sentTo = _email.text.trim();
-          _password.clear();
+          final identities = result.user?.identities;
+          if (identities != null && identities.isEmpty) {
+            // The email already has a confirmed account. Supabase hides
+            // this on purpose: no error and no email is sent. Say so,
+            // so people don't wait for a link that never comes.
+            _creating = false;
+            _password.clear();
+            _message =
+                'This email already has a SwimHQ account. Sign in below, '
+                'or tap "Forgot password?" if you don\'t know the password.';
+          } else {
+            _sentTo = _email.text.trim();
+            _password.clear();
+          }
         }
       } else {
         await auth.signInWithPassword(
@@ -119,7 +131,34 @@ class _SignInScreenState extends State<SignInScreen> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// "Send it again" on the check-your-email note.
+  bool _resending = false;
+  String? _resendNote;
+
+  Future<void> _resend() async {
+    final email = _sentTo;
+    if (email == null) return;
+    setState(() {
+      _resending = true;
+      _resendNote = null;
+    });
+    try {
+      await Supabase.instance.client.auth.resend(
+        type: OtpType.signup,
+        email: email,
+        emailRedirectTo: Uri.base.removeFragment().toString(),
+      );
+      _resendNote = 'Sent again. It can take a few minutes.';
+    } on AuthException catch (e) {
+      _resendNote = e.message;
+    } catch (_) {
+      _resendNote = 'Could not send it. Please try again later.';
+    }
+    if (mounted) setState(() => _resending = false);
+  }
+
   void _backToSignIn() => setState(() {
+    _resendNote = null;
     _sentTo = null;
     _creating = false;
     _message = null;
@@ -158,7 +197,18 @@ class _SignInScreenState extends State<SignInScreen> {
             color: theme.colorScheme.outline,
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: _resending ? null : _resend,
+          child: Text(_resending ? 'Sending…' : 'Send the email again'),
+        ),
+        if (_resendNote != null)
+          Text(
+            _resendNote!,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        const SizedBox(height: 16),
         FilledButton(
           onPressed: _backToSignIn,
           child: const Text('Back to sign in'),
