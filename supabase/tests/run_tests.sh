@@ -59,6 +59,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261208000077_attendance_reminders.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000079_club_join_links.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
+$PSQL -d "$DB" -f supabase/migrations/20261210000083_new_swimmers_past_attendance.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -76,6 +77,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/team_records_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/notifications_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swimmer_schedules_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/new_swimmers_past_attendance_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/security_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/parent_edit_child_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/unofficial_times_test.sql
