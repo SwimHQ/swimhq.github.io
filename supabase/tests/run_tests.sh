@@ -50,6 +50,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261205000068_dues_amounts.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000069_dues_free_and_summary.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000070_dues_on_hold.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000072_attendance_pdf_upload.sql
+$PSQL -d "$DB" -f supabase/migrations/20261210000082_attendance_upload_old_days.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000073_delete_hall_of_fame_records.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000074_relays_free_or_medley.sql
 $PSQL -d "$DB" -f supabase/migrations/20261205000075_relay_top_times.sql
