@@ -5,13 +5,20 @@ import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
 import 'club_tab.dart';
+import 'coach_menu.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
+import 'import_attendance_screen.dart';
+import 'leaderboards_screen.dart';
+import 'team_bests_screen.dart';
+import 'team_records_screen.dart';
+import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
 
 /// A coach's view of one club, with Team Dashboard, Training Groups, Team
-/// Calendar, Meet Results and Club Management tabs at the bottom.
+/// Calendar, Meet Results and Club Management tabs at the bottom, and a
+/// menu button in the top right that slides in the side menu.
 class ClubScreen extends StatefulWidget {
   const ClubScreen({super.key, required this.club});
   final Membership club;
@@ -22,6 +29,67 @@ class ClubScreen extends StatefulWidget {
 
 class _ClubScreenState extends State<ClubScreen> {
   int _tab = 0;
+
+  /// Goes up when the side menu changed attendance (another day, PDF), so
+  /// the Team Dashboard loads again.
+  int _dashboardRefresh = 0;
+
+  void _refreshDashboard() {
+    if (mounted) setState(() => _dashboardRefresh++);
+  }
+
+  void _push(Widget Function(BuildContext) builder) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: builder));
+
+  /// Everything in the side menu, by section.
+  List<CoachMenuSection> _menu(Membership club) => [
+    (
+      'Attendance',
+      [
+        (
+          Icons.calendar_month,
+          'Attendance for another day',
+          () async {
+            await attendanceForAnotherDay(context, club);
+            _refreshDashboard();
+          },
+        ),
+        (
+          Icons.upload_file,
+          'Upload attendance PDF',
+          () async {
+            if (await uploadAttendancePdf(context, club)) _refreshDashboard();
+          },
+        ),
+      ],
+    ),
+    ('Reports', reportMenuItems(context, club)),
+    (
+      'Rankings and records',
+      [
+        (
+          Icons.leaderboard_outlined,
+          'Team Rankings',
+          () => _push((_) => TeamBestsScreen(club: club)),
+        ),
+        (
+          Icons.emoji_events_outlined,
+          'Hall of Fame',
+          () => _push((_) => TeamRecordsScreen(club: club)),
+        ),
+        (
+          Icons.military_tech_outlined,
+          'Leaderboards',
+          () => _push((_) => LeaderboardsScreen(club: club)),
+        ),
+        (
+          Icons.flag_outlined,
+          'Time standards',
+          () => _push((_) => TimeStandardsScreen(club: club)),
+        ),
+      ],
+    ),
+  ];
 
   // Shows the club's logo in the top right while the club is open.
   @override
@@ -42,12 +110,21 @@ class _ClubScreenState extends State<ClubScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(club.clubName),
-        actions: const [NotificationBell(), ClubLogoBadge()],
+        actions: const [
+          NotificationBell(),
+          ClubLogoBadge(),
+          // Opens the side menu (attendance tools, reports, rankings).
+          CoachMenuButton(),
+        ],
+      ),
+      endDrawer: CoachMenuDrawer(
+        clubName: club.clubName,
+        sections: _menu(club),
       ),
       body: IndexedStack(
         index: _tab,
         children: [
-          TodayTab(club: club),
+          TodayTab(club: club, refreshCount: _dashboardRefresh),
           PageWidth(child: GroupsScreen(club: club)),
           EventsTab(club: club),
           TimesTab(club: club),
