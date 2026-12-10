@@ -4,17 +4,13 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'import_results_screen.dart';
-import 'team_bests_screen.dart';
-import 'leaderboards_screen.dart';
 import 'meet_report_screen.dart';
-import 'reports_sheet.dart';
-import 'team_records_screen.dart';
 import 'time_form.dart';
-import 'time_standards_screen.dart';
 
-/// The coach's Times tab: add a time for any swimmer, open Team Rankings,
-/// upload a Hy-Tek results PDF (and undo an upload), and see (and fix)
-/// the times added most recently. The Hall of Fame has its own button.
+/// The coach's Times tab: add a time for any swimmer, upload a Hy-Tek
+/// results PDF (and undo an upload), and see (and fix) the times added
+/// most recently. Team Rankings, Hall of Fame, Leaderboards, Time
+/// standards and Reports are in the side menu (coach_menu.dart).
 /// Meet report (or tapping an upload) makes a meet's Team Performance
 /// Report to download as Word or PDF.
 /// Times typed in by parents (unofficial) are listed for the coach to
@@ -179,45 +175,6 @@ class _TimesTabState extends State<TimesTab> {
                           : () => _open(data),
                       icon: const Icon(Icons.add),
                       label: const Text('Add a time'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => TeamBestsScreen(club: widget.club),
-                        ),
-                      ),
-                      icon: const Icon(Icons.leaderboard_outlined),
-                      label: const Text('Team Rankings'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => TeamRecordsScreen(club: widget.club),
-                        ),
-                      ),
-                      icon: const Icon(Icons.emoji_events_outlined),
-                      label: const Text('Hall of Fame'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => LeaderboardsScreen(club: widget.club),
-                        ),
-                      ),
-                      icon: const Icon(Icons.military_tech_outlined),
-                      label: const Text('Leaderboards'),
-                    ),
-                    // Meet report, Attendance report, Race pace sheet...
-                    ReportsButton(club: widget.club),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              TimeStandardsScreen(club: widget.club),
-                        ),
-                      ),
-                      icon: const Icon(Icons.flag_outlined),
-                      label: const Text('Time standards'),
                     ),
                   ],
                 ),

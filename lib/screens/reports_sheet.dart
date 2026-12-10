@@ -7,25 +7,8 @@ import 'attendance_report_screen.dart';
 import 'meet_report_screen.dart';
 import 'race_pace_screen.dart';
 
-/// One "Reports" button for every report a coach can make. Tapping it
-/// opens a list: pick the kind of report, then its own screen opens.
-class ReportsButton extends StatelessWidget {
-  const ReportsButton({super.key, required this.club, this.filled = false});
-  final Membership club;
-
-  /// A filled button (stands out) instead of an outlined one.
-  final bool filled;
-
-  @override
-  Widget build(BuildContext context) {
-    const icon = Icon(Icons.summarize_outlined);
-    const label = Text('Reports');
-    void open() => showReportsSheet(context, club);
-    return filled
-        ? FilledButton.tonalIcon(onPressed: open, icon: icon, label: label)
-        : OutlinedButton.icon(onPressed: open, icon: icon, label: label);
-  }
-}
+/// Every report a coach can make. They open from the side menu
+/// (coach_menu.dart); add future reports to [reportKinds].
 
 /// The kinds of report, in the order they show.
 const reportKinds = [
@@ -78,6 +61,16 @@ Future<void> showReportsSheet(BuildContext context, Membership club) async {
     ),
   );
   if (kind == null || !context.mounted) return;
+  await openReport(context, club, kind);
+}
+
+/// Opens one kind of report ('attendance', 'meet' or 'race_pace').
+/// Used by the Reports list and by the coach's side menu.
+Future<void> openReport(
+  BuildContext context,
+  Membership club,
+  String kind,
+) async {
   final navigator = Navigator.of(context);
   switch (kind) {
     case 'attendance':
