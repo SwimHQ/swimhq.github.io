@@ -36,6 +36,7 @@ class _Coach {
     this.groups, {
     this.isSecretary = false,
     this.showsAsCoach = true,
+    this.canDeleteSwimmers = false,
   });
   final String memberId;
   final String userId;
@@ -51,6 +52,9 @@ class _Coach {
 
   /// False = shown as "Secretary" instead of "Assistant coach".
   final bool showsAsCoach;
+
+  /// Can delete swimmers for good and merge two records of one swimmer.
+  final bool canDeleteSwimmers;
 
   bool get isHead => role == 'head_coach';
 
@@ -124,6 +128,9 @@ class _ClubTabState extends State<ClubTab> {
 
   /// True once the Assistant coach / Secretary SQL update has been run.
   bool _titlesReady = false;
+
+  /// True once the "coaches delete or merge swimmers" SQL update is run.
+  bool _deleteSwitchReady = false;
   bool get _isHead => widget.club.isHeadCoach;
 
   Future<_ClubInfo> _load() async {
@@ -187,6 +194,20 @@ class _ClubTabState extends State<ClubTab> {
     } catch (_) {
       // Monthly dues not set up in the database yet.
     }
+    // "Can delete and merge swimmers" switches. Read on their own, so the
+    // tab still opens before that SQL update is run.
+    var canDelete = <String>{};
+    try {
+      final rows = await db
+          .from('club_members')
+          .select('id, can_delete_swimmers')
+          .eq('club_id', _clubId)
+          .eq('can_delete_swimmers', true);
+      canDelete = {for (final r in rows) r['id'] as String};
+      _deleteSwitchReady = true;
+    } catch (_) {
+      _deleteSwitchReady = false;
+    }
     final ids = [for (final m in members) m['user_id'] as String];
     final people = ids.isEmpty
         ? const <Map<String, dynamic>>[]
@@ -220,6 +241,7 @@ class _ClubTabState extends State<ClubTab> {
               groupsOf[m['user_id']] ?? const [],
               isSecretary: secretaries.contains(m['id']),
               showsAsCoach: !shownAsSecretary.contains(m['id']),
+              canDeleteSwimmers: canDelete.contains(m['id']),
             ),
         ]..sort(
           (a, b) => a.isHead != b.isHead
@@ -472,6 +494,20 @@ class _ClubTabState extends State<ClubTab> {
       done: on
           ? '${c.name} can now see monthly dues and tick who paid.'
           : '${c.name} can no longer see monthly dues.',
+    );
+    if (ok) _refresh();
+  }
+
+  Future<void> _setCanDelete(_Coach c, bool on) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_coach_can_delete_swimmers',
+        params: {'p_member_id': c.memberId, 'p_on': on},
+      ),
+      done: on
+          ? '${c.name} can now delete and merge swimmers.'
+          : '${c.name} can no longer delete or merge swimmers.',
     );
     if (ok) _refresh();
   }
@@ -797,6 +833,17 @@ class _ClubTabState extends State<ClubTab> {
               value: c.canCreateGroups,
               onChanged: (v) => _setPermissions(c, createGroups: v),
             ),
+            if (_deleteSwitchReady)
+              SwitchListTile(
+                dense: true,
+                title: const Text('Can delete and merge swimmers'),
+                subtitle: const Text(
+                  'Remove a swimmer for good, or join two records of the '
+                  'same swimmer',
+                ),
+                value: c.canDeleteSwimmers,
+                onChanged: (v) => _setCanDelete(c, v),
+              ),
             SwitchListTile(
               dense: true,
               title: const Text('Can see monthly dues'),

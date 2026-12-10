@@ -12,6 +12,7 @@ import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_extra_sessions.dart';
 import '../widgets/swimmer_schedule.dart';
 import 'delete_swimmer_dialog.dart';
+import 'merge_swimmer_dialog.dart';
 import 'groups_screen.dart';
 import 'invite_dialog.dart';
 import 'move_sheet.dart';
@@ -32,6 +33,27 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
   late Future<ClubData> _data = ClubData.load(widget.club.clubId);
   late Future<List<Map<String, dynamic>>> _parents = _loadParents();
   int _version = 0;
+
+  /// Head coach, school admin, or an assistant the head coach allowed.
+  late bool _mayDelete = widget.club.isHeadCoach;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_mayDelete && widget.club.isCoach) _checkMayDelete();
+  }
+
+  Future<void> _checkMayDelete() async {
+    try {
+      final yes = await db.rpc(
+        'can_delete_swimmers',
+        params: {'p_club_id': widget.club.clubId},
+      );
+      if (mounted && yes == true) setState(() => _mayDelete = true);
+    } catch (_) {
+      // The "coaches delete or merge swimmers" SQL update isn't run yet.
+    }
+  }
 
   void _refresh() => setState(() {
     _data = ClubData.load(widget.club.clubId);
@@ -343,6 +365,65 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
     if (ok) navigator.pop();
   }
 
+  Future<void> _merge(Swimmer keep) async {
+    final List<Swimmer> others;
+    try {
+      final rows = await selectAllRows(
+        () => db
+            .from('swimmers')
+            .select(
+              'id, first_name, last_name, birth_date, gender, '
+              'current_group_id, user_id, status',
+            )
+            .eq('club_id', widget.club.clubId)
+            .neq('id', keep.id)
+            .order('id'),
+      );
+      others = [for (final r in rows) Swimmer.fromRow(r)];
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not load swimmers: $e')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final copy = await pickSwimmerToMerge(context, keep: keep, others: others);
+    if (copy == null || !mounted) return;
+    if (keep.hasLogin && copy.hasLogin) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Both have a login'),
+          content: Text(
+            '${keep.fullName} and ${copy.fullName} each have their own '
+            'swimmer login, so they can\'t be merged. Unlink one of the '
+            'logins first (on that swimmer\'s page), then merge.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    final yes = await confirmMerge(context, keep: keep, copy: copy);
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'merge_swimmers',
+        params: {'p_keep': keep.id, 'p_copy': copy.id},
+      ),
+      done: '${copy.fullName} merged into ${keep.fullName}.',
+    );
+    if (ok) _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ClubData>(
@@ -377,6 +458,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                   onSelected: (v) => switch (v) {
                     'edit' => _edit(swimmer),
                     'left' => _markLeft(swimmer),
+                    'merge' => _merge(swimmer),
                     _ => _delete(swimmer),
                   },
                   itemBuilder: (_) => [
@@ -388,7 +470,12 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                       value: 'left',
                       child: Text('Mark as left the club'),
                     ),
-                    if (club.isHeadCoach)
+                    if (_mayDelete)
+                      const PopupMenuItem(
+                        value: 'merge',
+                        child: Text('Merge with another swimmer'),
+                      ),
+                    if (_mayDelete)
                       PopupMenuItem(
                         value: 'delete',
                         child: Text(

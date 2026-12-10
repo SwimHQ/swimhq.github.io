@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Asks the head coach to confirm deleting a swimmer for good. The Delete
+/// Asks a coach to confirm deleting a swimmer for good. The Delete
 /// button only works once they type the swimmer's first name, so it can't
 /// be pressed by accident. Returns true if they confirmed.
 Future<bool> confirmDeleteSwimmer(
