@@ -389,8 +389,8 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
             if (!widget.club.isHeadCoach) ...[
               const SizedBox(height: 8),
               Text(
-                'Days more than 7 days ago can only be changed by the head '
-                'coach, so they will be skipped.',
+                'For days more than 7 days ago, only days with no mark yet '
+                'are filled. Changing an older mark is for the head coach.',
                 style: text.bodySmall,
               ),
             ],
@@ -512,7 +512,8 @@ String uploadSummary(Map<String, dynamic> r) {
       '${n('sessions_added')} training sessions were added for days the app '
           'had no session ("From attendance sheet").',
     if (n('too_old') > 0)
-      '${n('too_old')} marks skipped: more than 7 days ago (head coach only).',
+      '${n('too_old')} marks not changed: already marked more than 7 days '
+          'ago (only the head coach can change those).',
     if (n('no_group') > 0)
       '${n('no_group')} marks skipped: the swimmer had no group that day.',
     if (n('not_yet') > 0)
