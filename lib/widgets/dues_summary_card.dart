@@ -63,10 +63,16 @@ class DuesSummaryCard extends StatefulWidget {
     super.key,
     required this.club,
     required this.besides,
+    this.under,
     this.refreshCount = 0,
   });
   final Membership club;
   final Widget besides;
+
+  /// Shown right under the payment summary (on wide screens in the same
+  /// column, next to [besides]). Without a payment card it goes under
+  /// [besides]. The Team Dashboard puts today's training here.
+  final Widget? under;
   final int refreshCount;
 
   @override
@@ -108,8 +114,24 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
         final d = snapshot.data;
         // Only the head coach, secretaries and school admins get the
         // amounts back; other coaches don't see the card at all.
-        if (d == null || d.expected == null) return widget.besides;
-        return SideBySide(left: widget.besides, right: _card(context, d));
+        final under = widget.under;
+        if (d == null || d.expected == null) {
+          if (under == null) return widget.besides;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [widget.besides, const Divider(height: 32), under],
+          );
+        }
+        final card = _card(context, d);
+        return SideBySide(
+          left: widget.besides,
+          right: under == null
+              ? card
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [card, const SizedBox(height: 16), under],
+                ),
+        );
       },
     );
   }
