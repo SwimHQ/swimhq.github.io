@@ -237,7 +237,8 @@ class _TodayTabState extends State<TodayTab> {
             padding: const EdgeInsets.only(top: 16, bottom: 24),
             children: [
               // Attendance and payment summaries first, side by side on wide
-              // screens (one under the other on phones).
+              // screens (one under the other on phones), with today's
+              // training under the payment summary.
               DuesSummaryCard(
                 club: widget.club,
                 refreshCount: _refreshCount,
@@ -248,13 +249,17 @@ class _TodayTabState extends State<TodayTab> {
                   club: widget.club,
                   refreshCount: _refreshCount,
                 ),
+                // 1. Today, right under the payment summary.
+                under: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    heading('Today, ${formatDayShort(today)}'),
+                    if (todays.isEmpty) note('No training today.'),
+                    for (final s in todays)
+                      SessionAttendanceTile(session: s, onTap: () => _open(s)),
+                  ],
+                ),
               ),
-              const Divider(height: 32),
-              // 1. Today
-              heading('Today, ${formatDayShort(today)}'),
-              if (todays.isEmpty) note('No training today.'),
-              for (final s in todays)
-                SessionAttendanceTile(session: s, onTap: () => _open(s)),
               const Divider(height: 32),
               // 2. Hall of Fame and Team Rankings (individual, then
               // relays), side by side on wide screens. 3. Leaderboards
