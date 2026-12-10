@@ -126,7 +126,7 @@ Widget _box(
 }) => Container(
   width: width,
   height: height,
-  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+  padding: EdgeInsets.symmetric(horizontal: width < 64 ? 3 : 6, vertical: 4),
   alignment: left
       ? Alignment.centerLeft
       : centre
@@ -150,15 +150,81 @@ Widget _box(
 /// One combined zones table: [first] heads column A (Distance or
 /// Swimmer); across the top each stroke with its [zones] under it. A
 /// blank cell means no best time in that stroke and distance.
-Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
+Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) =>
+    LayoutBuilder(
+      builder: (context, box) => _zonesGridSized(
+        first,
+        rows,
+        zones,
+        box.maxWidth.isFinite ? box.maxWidth - 32 : double.infinity,
+      ),
+    );
+
+/// The zones table made to fit [avail] wide: zone columns shrink from 70
+/// down to 52; if that's still too wide, a big screen (scale 60% or more)
+/// shrinks the whole table to fit, and phones scroll sideways.
+Widget _zonesGridSized(
+  String first,
+  List<ZoneRow> rows,
+  List<PaceZone> zones,
+  double avail,
+) {
   final strokes = zoneStrokesIn(rows);
-  const zoneW = 70.0;
-  final firstW = first == 'Distance' ? 70.0 : 150.0;
+  final n = strokes.length * zones.length;
+  final firstW = first == 'Distance' ? 70.0 : 140.0;
+  const minZoneW = 52.0;
+  final fitW = n == 0 ? 70.0 : (avail - firstW) / n;
+  final zoneW = fitW.clamp(minZoneW, 70.0).floorToDouble();
+  final tableW = firstW + n * zoneW + 1;
   const rowH = 30.0;
   final groupW = zoneW * zones.length;
+  final small = zoneW < 64;
+  final table = _zonesTable(
+    first,
+    rows,
+    zones,
+    strokes,
+    firstW,
+    zoneW,
+    groupW,
+    rowH,
+    small,
+  );
+  final pad = const EdgeInsets.symmetric(horizontal: 16);
+  if (tableW <= avail) return Padding(padding: pad, child: table);
+  if (avail / tableW >= 0.6) {
+    return Padding(
+      padding: pad,
+      child: SizedBox(
+        width: avail,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.topLeft,
+          child: table,
+        ),
+      ),
+    );
+  }
   return SingleChildScrollView(
     scrollDirection: Axis.horizontal,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
+    padding: pad,
+    child: table,
+  );
+}
+
+Widget _zonesTable(
+  String first,
+  List<ZoneRow> rows,
+  List<PaceZone> zones,
+  List<String> strokes,
+  double firstW,
+  double zoneW,
+  double groupW,
+  double rowH,
+  bool small,
+) {
+  return Align(
+    alignment: Alignment.topLeft,
     child: Container(
       decoration: const BoxDecoration(
         border: Border(top: _zoneBorder, left: _zoneBorder),
@@ -219,6 +285,7 @@ Widget _zonesGrid(String first, List<ZoneRow> rows, List<PaceZone> zones) {
                       },
                       width: zoneW,
                       height: rowH,
+                      size: small ? 12 : 13,
                     ),
               ],
             ),
