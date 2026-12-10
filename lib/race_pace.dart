@@ -499,11 +499,32 @@ String zonesHtmlTable(
   List<PaceZone> zones = urbanchekZones,
 ]) {
   final strokes = zoneStrokesIn(rows);
+  // Up to 3 strokes per table so the times stay readable on A4; the rest
+  // go in a second table under it.
+  const perTable = 3;
+  return [
+    for (var i = 0; i < strokes.length; i += perTable)
+      _zonesHtmlPart(
+        first,
+        rows,
+        zones,
+        strokes.sublist(i, (i + perTable).clamp(0, strokes.length)),
+      ),
+  ].join();
+}
+
+String _zonesHtmlPart(
+  String first,
+  List<ZoneRow> rows,
+  List<PaceZone> zones,
+  List<String> strokes,
+) {
   final n = zones.length;
+  final firstClass = first == 'Swimmer' ? 'name' : 'dist';
   final b = StringBuffer()
     ..write(
       '<table class="zones${n > 6 ? ' tight' : ''}"><tr>'
-      '<th rowspan="2">${htmlEscape(first)}</th>',
+      '<th rowspan="2" class="$firstClass">${htmlEscape(first)}</th>',
     );
   for (final s in strokes) {
     b.write(
@@ -518,7 +539,7 @@ String zonesHtmlTable(
   }
   b.write('</tr>');
   for (final r in rows) {
-    b.write('<tr><td>${htmlEscape(r.label)}</td>');
+    b.write('<tr><td class="$firstClass">${htmlEscape(r.label)}</td>');
     for (final s in strokes) {
       for (final z in zones) {
         final t = z.cell(r, s);
@@ -545,13 +566,15 @@ List<ZoneRow> swimmerZoneRows(Iterable<SwimResult> results, String course) => [
 ];
 
 const _zonesStyle =
-    'table.zones{width:100%;table-layout:fixed}'
-    'table.zones th,table.zones td{padding:2px 2px}'
-    'table.zones th{text-align:center;white-space:normal;font-size:8px}'
-    'table.zones th.stroke{background:#0B1220;color:#fff;font-size:12px}'
-    'table.zones td{font-size:8.5px}'
-    'table.zones th:first-child{width:52px}'
-    'table.zones.tight td{font-size:7.5px;padding:2px 1px}'
+    'table.zones{width:100%;table-layout:fixed;margin-bottom:14px;'
+    'break-inside:avoid}'
+    'table.zones th,table.zones td{padding:3px 3px}'
+    'table.zones th{text-align:center;white-space:normal;font-size:10px}'
+    'table.zones th.stroke{background:#0B1220;color:#fff;font-size:13px}'
+    'table.zones td{font-size:11px}'
+    'table.zones .dist{width:60px}'
+    'table.zones .name{width:150px;white-space:normal;text-align:left}'
+    'table.zones.tight td{font-size:10px;padding:3px 2px}'
     'table.goals tr.race td{background:#f5f8ff;font-weight:bold}'
     'table.goals tr.split td{font-size:10px;color:#333;padding:2px 6px}';
 
@@ -602,8 +625,8 @@ String groupZonesHtml({
     ..write('<title>${htmlEscape('Training zones - $groupName')}</title>')
     ..write('<style>$_sheetStyle$_zonesStyle</style></head><body>')
     ..write(
-      '<h1>${htmlEscape('$groupName: training zones '
-      '${courseShort(course)} $per m')}</h1>',
+      '<h1>${htmlEscape('$groupName: $per m training zones '
+      '(${courseShort(course)})')}</h1>',
     )
     ..write('<p>${htmlEscape('Made ${formatDate(DateTime.now())}')}</p>')
     ..write(zonesHtmlTable('Swimmer', rows, zones))
