@@ -39,6 +39,9 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   /// Groups combined into one result. Empty = the whole club.
   final Set<String> _groups = {};
 
+  /// What the Late / Early-Up box counts: 'both', 'late' or 'early_up'.
+  String _lateFilter = 'both';
+
   Future<List<AttendanceCountRow>> _load() async {
     final today = dateOnly();
     final (from, to) = _period == 'month'
@@ -262,7 +265,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
       );
     }
     final club = data.club;
-    final lateEarly = data.lateOrEarlyUp();
+    final lateEarly = data.lateOrEarlyUp(_lateFilter);
+    final lateLabel = lateFilterLabels[_lateFilter]!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -289,7 +293,26 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
           ),
         ),
         const SizedBox(height: 8),
-        _MarkCounts(summary: club),
+        _MarkCounts(summary: club, lateFilter: _lateFilter),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text('Show:', style: text.bodySmall),
+              for (final f in lateFilterLabels.entries)
+                ChoiceChip(
+                  label: Text(
+                    f.key == 'both' ? 'Late + Early-Up' : '${f.value} only',
+                  ),
+                  selected: _lateFilter == f.key,
+                  onSelected: (_) => setState(() => _lateFilter = f.key),
+                ),
+            ],
+          ),
+        ),
         const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -306,12 +329,13 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: TextButton.icon(
               icon: const Icon(Icons.filter_list),
-              label: const Text('See who was Late / Early-Up'),
+              label: Text('See who was $lateLabel'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => _LateEarlyUpPage(
                     data: data,
                     when: _when,
+                    initialFilter: _lateFilter,
                     tile: (s, i) => _swimmerTile(s, scheme, i),
                   ),
                 ),
@@ -340,7 +364,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                       'Early-Up and Did not finish count as present but '
                       'only as half.'} Excused '
             'sessions are not counted. Below $lowAttendancePercent% is '
-            'shown in red. Late / Early-Up also counts Did not finish. '
+            'shown in red. Late / Early-Up also counts Did not finish '
+            '(pick Late only or Early-Up only to count just that). '
             'Tap See all for each swimmer.',
             style: text.bodySmall,
           ),
@@ -376,11 +401,20 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   }
 }
 
+/// The Late / Early-Up filter's choices and how they read.
+const lateFilterLabels = {
+  'both': 'Late / Early-Up',
+  'late': 'Late',
+  'early_up': 'Early-Up',
+};
+
 /// Four numbers for the period: Present (with Competition), Late /
-/// Early-Up (with Did not finish), Absent and Excused.
+/// Early-Up (with Did not finish), Absent and Excused. With [lateFilter]
+/// 'late' or 'early_up' the second box counts only that mark.
 class _MarkCounts extends StatelessWidget {
-  const _MarkCounts({required this.summary});
+  const _MarkCounts({required this.summary, this.lateFilter = 'both'});
   final AttendanceSummary summary;
+  final String lateFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +422,15 @@ class _MarkCounts extends StatelessWidget {
     final c = summary.count;
     final boxes = [
       ('Present', c('present') + c('competition'), BrandColors.success),
-      ('Late / Early-Up', c('late') + c('early_up') + c('dnf'), null),
+      (
+        lateFilterLabels[lateFilter]!,
+        switch (lateFilter) {
+          'late' => c('late'),
+          'early_up' => c('early_up'),
+          _ => c('late') + c('early_up') + c('dnf'),
+        },
+        null,
+      ),
       ('Absent', c('absent'), theme.colorScheme.error),
       ('Excused', c('excused'), null),
     ];
@@ -490,8 +532,10 @@ class _LateEarlyUpPage extends StatefulWidget {
     required this.data,
     required this.when,
     required this.tile,
+    this.initialFilter = 'both',
   });
   final AttendanceDashboardData data;
+  final String initialFilter;
   final String when;
   final Widget Function(AttendanceRate swimmer, int place) tile;
 
@@ -500,7 +544,7 @@ class _LateEarlyUpPage extends StatefulWidget {
 }
 
 class _LateEarlyUpPageState extends State<_LateEarlyUpPage> {
-  String _which = 'both';
+  late String _which = widget.initialFilter;
 
   static const _filters = {
     'both': 'Late or Early-Up',
