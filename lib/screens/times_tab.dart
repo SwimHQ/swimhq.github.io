@@ -7,6 +7,7 @@ import 'import_results_screen.dart';
 import 'team_bests_screen.dart';
 import 'leaderboards_screen.dart';
 import 'meet_report_screen.dart';
+import 'reports_sheet.dart';
 import 'team_records_screen.dart';
 import 'time_form.dart';
 import 'time_standards_screen.dart';
@@ -115,7 +116,7 @@ class _TimesTabState extends State<TimesTab> {
 
   void _refresh() => setState(() => _data = _load());
 
-  void _openReport([ReportMeet? meet]) => Navigator.of(context).push(
+  void _openReport(ReportMeet meet) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => MeetReportScreen(club: widget.club, meet: meet),
     ),
@@ -206,11 +207,8 @@ class _TimesTabState extends State<TimesTab> {
                       icon: const Icon(Icons.military_tech_outlined),
                       label: const Text('Leaderboards'),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _openReport(),
-                      icon: const Icon(Icons.summarize_outlined),
-                      label: const Text('Meet report'),
-                    ),
+                    // Meet report, Attendance report, Race pace sheet...
+                    ReportsButton(club: widget.club),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
