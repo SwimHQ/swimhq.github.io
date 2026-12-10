@@ -11,7 +11,7 @@ import '../widgets/common.dart';
 
 /// The coach's Attendance report: pick a range of months (and groups),
 /// then save it as a PDF or download it for Excel. One page per month plus
-/// an Overall page, each ranking swimmers by training days attended, with
+/// an Overall page, each ranking swimmers by training sessions attended, with
 /// venue, Late and Early-Up columns.
 class AttendanceReportScreen extends StatefulWidget {
   const AttendanceReportScreen({super.key, required this.club});
@@ -78,23 +78,63 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
 
   DateTime _month(int back) => dashboardMonth(back).$1;
 
+  /// Reads the marks in three quick steps instead of one big joined query
+  /// (a whole year in one query timed out): the sessions in the range,
+  /// then their marks a few sessions at a time, then the swimmers' names.
   Future<List<ReportMark>> _loadMarks() async {
     final from = _month(_fromBack);
     final to = dashboardMonth(_toBack).$2;
-    final rows = await selectAllRows(
+    final clubId = widget.club.clubId;
+    final sessions = await selectAllRows(
       () => db
-          .from('attendance')
-          .select(
-            'id, swimmer_id, status, '
-            'sessions!inner(session_date, venue, group_id), '
-            'swimmers(first_name, last_name)',
-          )
-          .eq('club_id', widget.club.clubId)
-          .gte('sessions.session_date', dbDate(from))
-          .lte('sessions.session_date', dbDate(to))
+          .from('sessions')
+          .select('id, session_date, venue, group_id')
+          .eq('club_id', clubId)
+          .gte('session_date', dbDate(from))
+          .lte('session_date', dbDate(to))
           .order('id'),
     );
-    return [for (final r in rows) ?ReportMark.fromRow(r)];
+    final byId = {for (final s in sessions) s['id'] as String: s};
+    final ids = byId.keys.toList();
+    const chunk = 25; // ~25 sessions x ~40 swimmers stays under 1000 rows
+    final batches = [
+      for (var i = 0; i < ids.length; i += chunk)
+        ids.sublist(i, i + chunk > ids.length ? ids.length : i + chunk),
+    ];
+    final marks = <Map<String, dynamic>>[];
+    // A few batches at a time, so it's quick without flooding the server.
+    for (var i = 0; i < batches.length; i += 6) {
+      final results = await Future.wait([
+        for (final b in batches.skip(i).take(6))
+          selectAllRows(
+            () => db
+                .from('attendance')
+                .select('id, session_id, swimmer_id, status')
+                .eq('club_id', clubId)
+                .inFilter('session_id', b)
+                .order('id'),
+          ),
+      ]);
+      for (final r in results) {
+        marks.addAll(r);
+      }
+    }
+    final swimmers = await selectAllRows(
+      () => db
+          .from('swimmers')
+          .select('id, first_name, last_name')
+          .eq('club_id', clubId)
+          .order('id'),
+    );
+    final names = {for (final s in swimmers) s['id'] as String: s};
+    return [
+      for (final m in marks)
+        ?ReportMark.fromRow({
+          ...m,
+          'sessions': byId[m['session_id']],
+          'swimmers': names[m['swimmer_id']],
+        }),
+    ];
   }
 
   void _reload() => setState(() {
@@ -205,7 +245,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                 children: [
                   const Text(
                     'A page for each month and an Overall page: every '
-                    'swimmer ranked by the training days they came, where '
+                    'swimmer ranked by the training sessions they came to, where '
                     'they trained (venue) and how often they were Late or '
                     'Early-Up. Save it as a PDF to print or share, or '
                     'download it for Excel.',
@@ -330,8 +370,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
         ),
         const SizedBox(height: 8),
         Text(
-          '${page.title}  |  ${page.trainingDays} training '
-          '${page.trainingDays == 1 ? 'day' : 'days'}  ·  '
+          '${page.title}  |  ${page.sessions} training '
+          '${page.sessions == 1 ? 'session' : 'sessions'}  ·  '
           '${page.rows.length} swimmers',
           style: text.titleSmall,
         ),
@@ -360,7 +400,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     DataCell(Text('${r.rank}')),
                     DataCell(Text(r.name)),
                     DataCell(Text('${r.percent}%')),
-                    DataCell(Text('${r.days}/${r.trainingDays}')),
+                    DataCell(Text('${r.attended}/${r.outOf}')),
                     for (final n in r.byVenue) DataCell(Text('$n')),
                     DataCell(_highlight(r.late, const Color(0xFFF6C445))),
                     DataCell(_highlight(r.earlyUp, const Color(0xFF7FB0FF))),

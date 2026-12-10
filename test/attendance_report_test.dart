@@ -8,6 +8,7 @@ ReportMark mark(
   String status, {
   String? venue = 'DBM',
   String? group = 'g1',
+  String? session,
 }) => ReportMark(
   swimmerId: id,
   firstName: 'First$id',
@@ -16,10 +17,11 @@ ReportMark mark(
   status: status,
   venue: venue,
   groupId: group,
+  sessionId: session ?? '$group-$month-$day',
 );
 
 void main() {
-  test('training days, venues, late, early-up and shared ranks', () {
+  test('sessions, venues, late, early-up and ranks', () {
     final page = buildReportPage('August 2026', [
       mark('a', 8, 1, 'present'),
       mark('a', 8, 2, 'late', venue: 'Pool B'),
@@ -29,10 +31,10 @@ void main() {
       mark('b', 8, 3, 'absent'),
       mark('c', 8, 1, 'present'),
       mark('c', 8, 2, 'absent'),
-      mark('c', 8, 3, 'excused'),
+      mark('c', 8, 3, 'excused'), // left out of c's total
       mark('d', 8, 1, 'absent'), // never came: not listed
     ]);
-    expect(page.trainingDays, 3);
+    expect(page.sessions, 3);
     expect(page.venues, ['DBM', 'Pool B', 'Other']); // Other always last
     expect(page.rows.map((r) => r.name), [
       'Lasta, Firsta',
@@ -40,33 +42,54 @@ void main() {
       'Lastc, Firstc',
     ]);
     final a = page.rows[0];
-    expect((a.rank, a.days, a.percent, a.late, a.earlyUp), (1, 3, 100, 1, 1));
+    expect((a.rank, a.attended, a.outOf, a.percent), (1, 3, 3, 100));
+    expect((a.late, a.earlyUp), (1, 1));
     expect(a.byVenue, [2, 1, 0]);
-    expect(page.rows[1].rank, 2);
-    expect(page.rows[1].byVenue, [1, 0, 1]);
-    expect(page.rows[2].rank, 3);
-    expect(page.rows[2].percent, 33);
+    final b = page.rows[1];
+    expect((b.attended, b.outOf), (2, 3));
+    expect(b.byVenue, [1, 0, 1]);
+    final c = page.rows[2];
+    expect((c.attended, c.outOf, c.percent), (1, 2, 50));
+    expect(page.rows.map((r) => r.rank), [1, 2, 3]);
   });
 
-  test('equal days share a rank and the next rank skips (1, 2, 2, 4)', () {
+  test('two sessions in one day count as two', () {
     final page = buildReportPage('x', [
-      for (final d in [1, 2, 3]) mark('a', 8, d, 'present'),
-      for (final d in [1, 2]) mark('b', 8, d, 'present'),
-      for (final d in [1, 2]) mark('c', 8, d, 'present'),
-      mark('d', 8, 1, 'present'),
+      mark('a', 8, 1, 'present', session: 'am'),
+      mark('a', 8, 1, 'late', venue: 'Gym', session: 'pm'),
+      mark('b', 8, 1, 'present', session: 'am'),
+      mark('b', 8, 1, 'absent', session: 'pm'),
     ]);
-    expect(page.rows.map((r) => r.rank), [1, 2, 2, 4]);
+    expect(page.sessions, 2);
+    expect(page.rows[0].attended, 2);
+    expect(page.rows[0].byVenue, [1, 1]);
+    expect(page.rows[1].attended, 1);
+    expect(page.rows[1].outOf, 2);
   });
 
-  test('two sessions on one day count as one training day', () {
+  test(
+    'same attendance shares a rank and the next rank skips (1, 2, 2, 4)',
+    () {
+      final page = buildReportPage('x', [
+        for (final d in [1, 2, 3]) mark('a', 8, d, 'present'),
+        for (final d in [1, 2]) mark('b', 8, d, 'present'),
+        mark('b', 8, 3, 'absent'),
+        for (final d in [1, 2]) mark('c', 8, d, 'present'),
+        mark('c', 8, 3, 'absent'),
+        mark('d', 8, 1, 'present'),
+        for (final d in [2, 3]) mark('d', 8, d, 'absent'),
+      ]);
+      expect(page.rows.map((r) => r.rank), [1, 2, 2, 4]);
+    },
+  );
+
+  test('a group that trains less is not marked down', () {
     final page = buildReportPage('x', [
-      mark('a', 8, 1, 'present'),
-      mark('a', 8, 1, 'late', venue: 'Gym'),
+      for (final d in [1, 2, 3, 4]) mark('a', 8, d, 'present', group: 'g1'),
+      for (final d in [1, 2]) mark('b', 8, d, 'present', group: 'g2'),
     ]);
-    expect(page.trainingDays, 1);
-    expect(page.rows.single.days, 1);
-    expect(page.rows.single.late, 1);
-    expect(page.rows.single.byVenue.reduce((x, y) => x + y), 1);
+    expect(page.rows.map((r) => r.percent), [100, 100]);
+    expect(page.rows.map((r) => r.rank), [1, 1]);
   });
 
   test('a page per month with marks, then Overall', () {
@@ -77,6 +100,7 @@ void main() {
       marks: [
         mark('a', 8, 1, 'present'),
         mark('a', 10, 1, 'present'),
+        mark('a', 10, 2, 'absent'),
         mark('b', 10, 2, 'present'),
       ],
     );
@@ -85,7 +109,7 @@ void main() {
       'October 2026',
       'Overall: August - October 2026',
     ]);
-    expect(report.pages.last.trainingDays, 3);
+    expect(report.pages.last.sessions, 3);
     expect(report.toHtml(), contains('DBM Swim Team Attendance Report'));
     expect(report.toCsv(), contains(' 2/3'));
   });
