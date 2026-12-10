@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import 'attendance_screen.dart';
 import 'import_attendance_screen.dart';
+import 'reports_sheet.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
 Future<List<SessionOverview>> loadOverview(
@@ -291,6 +292,8 @@ class _TodayTabState extends State<TodayTab> {
                         icon: const Icon(Icons.upload_file),
                         label: const Text('Upload attendance PDF'),
                       ),
+                      // Attendance report, Meet report, Race pace sheet...
+                      ReportsButton(club: widget.club),
                     ],
                   ),
                 ),
