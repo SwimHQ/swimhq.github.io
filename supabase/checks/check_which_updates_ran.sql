@@ -326,10 +326,10 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'session_guests', '1cabfb44393c99e0ca348e1341a68993'),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'club_attendance_summary', '83c2afa313f4f1e3328093ad171713d6'),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'notify_session', '003226c3e628151fb648845912170a93'),
-  ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'session_roster', '94f8044260f9d4b1c6fc18810a15439c'),
+  ('20261129000036', 'swimmers_from_other_groups.sql', 'function', 'public', 'session_roster', null),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'notify_weekly_session', '60897013cfcaba7669b1a15b8e04d731'),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'swimmer_schedule', '9862b29250943af058a0d0a7076ed816'),
-  ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'save_attendance', 'c1f7b3bbf9e25244879774ccc1cc1f86'),
+  ('20261129000036', 'swimmers_from_other_groups.sql', 'function', 'public', 'save_attendance', null),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function_body', 'public', 'swimmer_extra_sessions', '7bc1713de97f2540c564eee3298c084c'),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'function', 'public', 'club_attendance_overview', null),
   ('20261129000036', 'swimmers_from_other_groups.sql', 'trigger', 'public', 'weekly_sessions', 'weekly_sessions_notify'),
@@ -587,7 +587,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'list_school_time_standards', '6e608efcf534e5a110c771f627953bf9'),
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'delete_time_standard', '0f344d0f4c5317a354019a3601047bc6'),
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', '330cb3de3be62534063b1e8eb401bb1e'),
-  ('20261210000082', 'attendance_upload_old_days.sql', 'function_body', 'public', 'import_attendance_sheet', '4ce67b580f65dda17f9835c8987a3f18')
+  ('20261210000082', 'attendance_upload_old_days.sql', 'function_body', 'public', 'import_attendance_sheet', '4ce67b580f65dda17f9835c8987a3f18'),
+  ('20261210000083', 'new_swimmers_past_attendance.sql', 'function_body', 'public', 'joined_after_session', '73edd791037e1cfda5cacdac166ed144'),
+  ('20261210000083', 'new_swimmers_past_attendance.sql', 'function_body', 'public', 'session_joined_later', '190216966649fe4affd2fb194dbe9556'),
+  ('20261210000083', 'new_swimmers_past_attendance.sql', 'function_body', 'public', 'session_roster', '1469936f47309b25a126c7d601b86793'),
+  ('20261210000083', 'new_swimmers_past_attendance.sql', 'function_body', 'public', 'save_attendance', '33bdabed5f14c4d137e0d2f81741b3b6')
 ),
 results as (
   select c.*,
