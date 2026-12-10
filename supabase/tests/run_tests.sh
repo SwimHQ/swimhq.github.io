@@ -59,7 +59,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261208000077_attendance_reminders.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000079_club_join_links.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
-$PSQL -d "$DB" -f supabase/migrations/20261210000083_coaches_delete_merge_swimmers.sql
+$PSQL -d "$DB" -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -108,7 +108,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/time_standards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it (it is safe to run twice).
-$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261210000083_coaches_delete_merge_swimmers.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')

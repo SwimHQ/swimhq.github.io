@@ -6,7 +6,7 @@
 set client_min_messages = notice;
 
 -- The duplicate swimmers test just re-ran the older merge.
-\i supabase/migrations/20261210000083_coaches_delete_merge_swimmers.sql
+\i supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
 
 -- Two records of one girl, typed with different spellings.
 insert into public.swimmers (club_id, first_name, last_name, birth_date, gender)
