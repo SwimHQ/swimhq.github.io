@@ -16,7 +16,9 @@ class _Mark {
 }
 
 /// Take attendance for one session. Everyone starts as Absent, so the
-/// coach only taps the exceptions and then Save.
+/// coach only taps the exceptions and then Save. On a past day, swimmers
+/// who joined the group later are listed too ("Joined later"); they start
+/// as Not marked and are only saved if the coach picks a mark.
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({
     super.key,
@@ -39,6 +41,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// Each session's swimmers, by session id.
   final Map<String, List<RosterEntry>> _rosters = {};
   late Future<void> _loading = _loadAll();
+
+  /// Swimmers who joined each session's group after its day, by session
+  /// id. They start as Not marked instead of Absent.
+  final Map<String, Set<String>> _later = {};
 
   /// Marks by "sessionId|swimmerId", so a swimmer is saved to the session
   /// of the group they were listed under.
@@ -63,28 +69,46 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static String _key(String sessionId, String swimmerId) =>
       '$sessionId|$swimmerId';
 
-  Future<List<RosterEntry>> _fetch(SessionOverview s) async {
-    final rows = await db.rpc(
-      'session_roster',
-      params: {'p_session_id': s.sessionId},
+  Future<(List<RosterEntry>, Set<String>)> _fetch(SessionOverview s) async {
+    final params = {'p_session_id': s.sessionId};
+    final results = await Future.wait([
+      db.rpc('session_roster', params: params),
+      // Works only once the "new swimmers on past days" SQL is run; until
+      // then nobody is listed as joined later.
+      db
+          .rpc('session_joined_later', params: params)
+          .then<Object?>((v) => v, onError: (_) => const []),
+    ]);
+    return (
+      [for (final r in results[0] as List) RosterEntry.fromRow(r)],
+      {for (final id in (results[1] as List? ?? const [])) id as String},
     );
-    return [for (final r in rows as List) RosterEntry.fromRow(r)];
   }
 
-  void _keep(SessionOverview s, List<RosterEntry> roster) {
+  bool _isLater(SessionOverview s, RosterEntry e) =>
+      _later[s.sessionId]?.contains(e.swimmerId) ?? false;
+
+  void _keep(SessionOverview s, (List<RosterEntry>, Set<String>) fetched) {
+    final (roster, later) = fetched;
     _rosters[s.sessionId] = roster;
+    _later[s.sessionId] = later;
     for (final e in roster) {
       _marks[_key(s.sessionId, e.swimmerId)] = _Mark(
-        e.status ?? 'absent',
+        e.status ?? (later.contains(e.swimmerId) ? notMarked : 'absent'),
         e.excuseReason,
         e.note,
       );
     }
   }
 
+  /// The mark of a "Joined later" swimmer nobody has marked yet. It is not
+  /// saved.
+  static const notMarked = 'none';
+
   Future<void> _loadAll() async {
     final lists = await Future.wait(_sessions.map(_fetch));
     _rosters.clear();
+    _later.clear();
     _marks.clear();
     for (var i = 0; i < _sessions.length; i++) {
       _keep(_sessions[i], lists[i]);
@@ -123,10 +147,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _sessions.every((s) => !s.cancelled) &&
       canMarkAttendance(_first.date, isHeadCoach: widget.club.isHeadCoach);
 
-  // Swimmers away at a meet keep their Competition mark.
+  // Swimmers away at a meet keep their Competition mark, and "Joined
+  // later" swimmers stay Not marked (they may not have been there yet).
   void _allPresent() => setState(() {
     for (final m in _marks.values) {
-      if (m.status == 'competition') continue;
+      if (m.status == 'competition' || m.status == notMarked) continue;
       m.status = 'present';
       m.reason = null;
     }
@@ -199,12 +224,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               'p_session_id': s.sessionId,
               'p_marks': [
                 for (final e in roster)
-                  {
-                    'swimmer_id': e.swimmerId,
-                    'status': _markOf(s, e).status,
-                    'excuse_reason': _markOf(s, e).reason,
-                    'note': _markOf(s, e).note,
-                  },
+                  if (_markOf(s, e).status != notMarked)
+                    {
+                      'swimmer_id': e.swimmerId,
+                      'status': _markOf(s, e).status,
+                      'excuse_reason': _markOf(s, e).reason,
+                      'note': _markOf(s, e).note,
+                    },
               ],
             },
           );
@@ -331,6 +357,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           if (o.sessionId != s.sessionId) o,
       ];
       _rosters.remove(s.sessionId);
+      _later.remove(s.sessionId);
       _marks.removeWhere((k, _) => k.startsWith('${s.sessionId}|'));
     });
   }
@@ -454,9 +481,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final s = _first;
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final summary = AttendanceSummary(
-      rows.map((r) => _markOf(r.$1, r.$2).status),
-    );
+    final summary = AttendanceSummary([
+      for (final r in rows)
+        if (_markOf(r.$1, r.$2).status != notMarked) _markOf(r.$1, r.$2).status,
+    ]);
+    final anyLater = rows.any((r) => _isLater(r.$1, r.$2));
     final shown = [
       for (final r in rows)
         if (nameMatchesSearch(_search, r.$2.firstName, r.$2.lastName)) r,
@@ -536,6 +565,16 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               'Not taken yet. Everyone starts as Absent: pick a mark for '
               'each swimmer who came (or tap All present), then Save.'
               '${_marks.values.any((m) => m.status == 'competition') ? ' Swimmers going to a meet are already marked Competition.' : ''}',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        if (anyLater && _canEdit)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              'Swimmers marked "Joined later" were added after this day. '
+              'They start as Not marked and are only saved if you pick a '
+              'mark for them.',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
@@ -650,9 +689,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       style: Theme.of(context).textTheme.titleSmall,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (_combined)
+                    if (_combined || _isLater(session, e))
                       Text(
-                        sessionTag(session, _sessions),
+                        [
+                          if (_combined) sessionTag(session, _sessions),
+                          if (_isLater(session, e)) 'Joined later',
+                        ].join('  ·  '),
                         style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
                         overflow: TextOverflow.ellipsis,
@@ -691,6 +733,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       }
                     : null,
                 items: [
+                  if (_isLater(session, e) && e.status == null)
+                    DropdownMenuItem(
+                      value: notMarked,
+                      child: Text(
+                        'Not marked',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
                   for (final c in _choices)
                     DropdownMenuItem(
                       value: c,
