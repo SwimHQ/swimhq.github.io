@@ -57,13 +57,19 @@ select tests.fails('excused can''t come from a sheet',
   format('select public.import_attendance_sheet(%L, %L)', tests.v('clubA'), tests.sheet(array['sh_a', '3', 'excused'])));
 reset role;
 
--- ===== An assistant: only the last 7 days =====
+-- ===== An assistant: old days only where there's no mark yet =====
 select set_config('request.jwt.claim.sub', tests.who('hc1')::text, false);
 set role authenticated;
-select tests.ok('assistant: days over 7 days ago are skipped',
+select tests.ok('assistant: an empty old day is filled, a recent one saved',
   (public.import_attendance_sheet(tests.v('clubA'), tests.sheet(array['sh_b', '10', 'present', 'sh_b', '2', 'present']))
     - 'kept' - 'sessions_added' - 'no_group' - 'not_yet')
-  = jsonb_build_object('saved', 1, 'too_old', 1));
+  = jsonb_build_object('saved', 2, 'too_old', 0));
+select tests.ok('assistant: Replace can''t change a mark over 7 days old',
+  (public.import_attendance_sheet(tests.v('clubA'), tests.sheet(array['sh_a', '10', 'absent']), true)
+    - 'kept' - 'sessions_added' - 'no_group' - 'not_yet')
+  = jsonb_build_object('saved', 0, 'too_old', 1));
+select tests.ok('the old mark is unchanged',
+  (select status::text from public.attendance where session_id = tests.v('s_old') and swimmer_id = tests.v('sh_a')) = 'late');
 reset role;
 
 -- ===== Others can't =====

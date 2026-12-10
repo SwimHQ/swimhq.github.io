@@ -530,7 +530,7 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261205000071', 'staff_titles.sql', 'function_body', 'public', 'set_coach_secretary', '5dba4b8ab7652540198a22af87f597ce'),
   ('20261205000071', 'staff_titles.sql', 'function_body', 'public', 'set_staff_title', '06f566d0b657b1af1035e22db040dbb7'),
   ('20261205000071', 'staff_titles.sql', 'column', 'public', 'club_members', 'shows_as_coach'),
-  ('20261205000072', 'attendance_pdf_upload.sql', 'function_body', 'public', 'import_attendance_sheet', 'df9997b73bc4fff6571a98bc9b204166'),
+  ('20261205000072', 'attendance_pdf_upload.sql', 'function', 'public', 'import_attendance_sheet', null),
   ('20261205000073', 'delete_hall_of_fame_records.sql', 'function_body', 'public', 'delete_relay_result', 'f458d29733ca69512d0e3d8c63d6f974'),
   ('20261205000073', 'delete_hall_of_fame_records.sql', 'function_body', 'public', 'delete_record_swim', 'ee193b353baafc1a734ff892f7f4404f'),
   ('20261205000074', 'relays_free_or_medley.sql', 'function_body', 'public', 'relay_stroke_free_or_medley', 'ecc4d3ffa67bec26b41ce6f80b4506d8'),
@@ -586,7 +586,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'list_time_standards', '91cc06f26f120eac493f0fde272e5a2c'),
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'list_school_time_standards', '6e608efcf534e5a110c771f627953bf9'),
   ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'delete_time_standard', '0f344d0f4c5317a354019a3601047bc6'),
-  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', '330cb3de3be62534063b1e8eb401bb1e')
+  ('20261209000081', 'school_time_standards.sql', 'function_body', 'public', 'swimmer_standard_cuts', '330cb3de3be62534063b1e8eb401bb1e'),
+  ('20261210000082', 'attendance_upload_old_days.sql', 'function_body', 'public', 'import_attendance_sheet', '4ce67b580f65dda17f9835c8987a3f18')
 ),
 results as (
   select c.*,
