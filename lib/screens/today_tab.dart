@@ -8,8 +8,6 @@ import '../widgets/dues_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import 'attendance_screen.dart';
-import 'import_attendance_screen.dart';
-import 'reports_sheet.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
 Future<List<SessionOverview>> loadOverview(
@@ -36,6 +34,28 @@ Future<bool> openAttendance(
     ),
   );
   return saved == true;
+}
+
+/// Asks which past day, then opens every group's sessions on that day to
+/// take or check attendance. Used by the coach's side menu.
+Future<void> attendanceForAnotherDay(
+  BuildContext context,
+  Membership club,
+) async {
+  final today = dateOnly();
+  final day = await showDatePicker(
+    context: context,
+    initialDate: today.subtract(const Duration(days: 1)),
+    firstDate: DateTime(today.year - 1, 1, 1),
+    lastDate: today,
+    helpText: 'Attendance for which day?',
+  );
+  if (day == null || !context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => DayAttendanceScreen(club: club, day: day),
+    ),
+  );
 }
 
 /// One session as a list row, with its attendance status on the right.
@@ -143,11 +163,16 @@ class ReminderGroupTile extends StatelessWidget {
 /// The coach's home tab (Team Dashboard), in this order: the attendance
 /// and payment summaries, today's
 /// training, Hall of Fame and Team Rankings (swipe through the events), the
-/// next training sessions, sessions still needing attendance (by group),
-/// and the "Attendance for another day" button.
+/// next training sessions and sessions still needing attendance (by
+/// group). "Attendance for another day", "Upload attendance PDF" and
+/// Reports are in the side menu (coach_menu.dart).
 class TodayTab extends StatefulWidget {
-  const TodayTab({super.key, required this.club});
+  const TodayTab({super.key, required this.club, this.refreshCount = 0});
   final Membership club;
+
+  /// Goes up by one when the side menu changed attendance, so the
+  /// dashboard loads again.
+  final int refreshCount;
 
   @override
   State<TodayTab> createState() => _TodayTabState();
@@ -173,32 +198,14 @@ class _TodayTabState extends State<TodayTab> {
     _refreshCount++;
   });
 
+  @override
+  void didUpdateWidget(TodayTab old) {
+    super.didUpdateWidget(old);
+    if (old.refreshCount != widget.refreshCount) _refresh();
+  }
+
   Future<void> _open(SessionOverview s) async {
     if (await openAttendance(context, widget.club, s) && mounted) _refresh();
-  }
-
-  Future<void> _otherDay() async {
-    final today = dateOnly();
-    final day = await showDatePicker(
-      context: context,
-      initialDate: today.subtract(const Duration(days: 1)),
-      firstDate: DateTime(today.year - 1, 1, 1),
-      lastDate: today,
-      helpText: 'Attendance for which day?',
-    );
-    if (day == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DayAttendanceScreen(club: widget.club, day: day),
-      ),
-    );
-    if (mounted) _refresh();
-  }
-
-  Future<void> _uploadSheet() async {
-    if (await uploadAttendancePdf(context, widget.club) && mounted) {
-      _refresh();
-    }
   }
 
   @override
@@ -274,30 +281,6 @@ class _TodayTabState extends State<TodayTab> {
                   sessions: list,
                   onOpen: _open,
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _otherDay,
-                        icon: const Icon(Icons.calendar_month),
-                        label: const Text('Attendance for another day'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _uploadSheet,
-                        icon: const Icon(Icons.upload_file),
-                        label: const Text('Upload attendance PDF'),
-                      ),
-                      // Attendance report, Meet report, Race pace sheet...
-                      ReportsButton(club: widget.club),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         );
