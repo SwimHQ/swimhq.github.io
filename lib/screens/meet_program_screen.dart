@@ -36,6 +36,9 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
     TextEditingController(text: '5'),
   ];
   bool _matchRoster = true;
+
+  /// Collated per swimmer instead of program order (event and heat).
+  bool _bySwimmer = false;
   bool _reading = false;
   final _uploads = <_Upload>[];
   List<NamedSwimmer> _roster = const [];
@@ -177,7 +180,7 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
       if (how == 'excel') {
         await saveTextFile(
           '${_titleText.replaceAll(RegExp(r'[^\w\- ]'), '')}.csv',
-          toCsv(summaryRows(sections)),
+          toCsv(summaryRows(sections, bySwimmer: _bySwimmer)),
           'text/csv;charset=utf-8',
         );
       } else {
@@ -187,6 +190,7 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
             subtitle: subtitle,
             sections: sections,
             rule: _rule,
+            bySwimmer: _bySwimmer,
           ),
         );
       }
@@ -336,6 +340,24 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: false,
+                icon: Icon(Icons.format_list_numbered),
+                label: Text('By event and heat'),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: Icon(Icons.person_outline),
+                label: Text('By swimmer'),
+              ),
+            ],
+            selected: {_bySwimmer},
+            onSelectionChanged: (v) => setState(() => _bySwimmer = v.first),
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -361,7 +383,10 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
             summarySubtitle(widget.club.clubName, sections),
             style: theme.textTheme.bodySmall,
           ),
-          for (final sec in sections) ..._sectionList(context, sec),
+          if (_bySwimmer)
+            ..._bySwimmerList(context, sections)
+          else
+            for (final sec in sections) ..._sectionList(context, sec),
           if (note.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 12),
@@ -427,6 +452,50 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
         ),
       ),
     );
+  }
+
+  /// Every swim, a swimmer's swims together (all sessions).
+  List<Widget> _bySwimmerList(
+    BuildContext context,
+    List<ProgramSection> sections,
+  ) {
+    final theme = Theme.of(context);
+    final rows = swimsBySwimmer(sections);
+    final out = <Widget>[];
+    String? last;
+    for (final (sec, s) in rows) {
+      final who = swimmerLabel(s);
+      if (who != last) {
+        last = who;
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 14, bottom: 4),
+            child: Text(who, style: theme.textTheme.titleSmall),
+          ),
+        );
+      }
+      out.add(
+        Card(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          child: ListTile(
+            dense: true,
+            title: Text(eventLabel(s.entry)),
+            subtitle: Text(
+              '${sec.program.session} · ${heatLaneLabel(s.entry)} · '
+              'Seed ${s.entry.seed}\nReady bench: ${benchLabel(s)}',
+            ),
+            isThreeLine: true,
+            trailing: s.raceTime == null
+                ? null
+                : Text(
+                    clockText(s.raceTime!),
+                    style: theme.textTheme.labelLarge,
+                  ),
+          ),
+        ),
+      );
+    }
+    return out;
   }
 
   List<Widget> _sectionList(BuildContext context, ProgramSection sec) {

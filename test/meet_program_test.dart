@@ -250,4 +250,28 @@ void main() {
       '#311 200 Med Relay · Heat 1 · Lane 3 · Our City A',
     );
   });
+
+  test('collated per swimmer', () {
+    final p = parseMeetProgram(_program());
+    final swims = findSwims(p, const ProgramSearch(teamNames: ['Our City']));
+    final sec = ProgramSection(p, swims, null);
+    final rows = swimsBySwimmer([sec]);
+    expect(rows.map((r) => r.$2.swimmer), [
+      'Leo Bautista',
+      'Juan Miguel Dela Cruz',
+      'Juan Miguel Dela Cruz',
+      'Tim Gomez',
+      'Ana Marie Lopez',
+      'Sam Ramos',
+    ]);
+    final html = summaryHtml(
+      title: 'T',
+      subtitle: 'S',
+      sections: [sec],
+      bySwimmer: true,
+    );
+    expect(html, contains('By swimmer · 6 swims'));
+    expect(html, contains('rowspan="2"'));
+    expect(summaryRows([sec], bySwimmer: true)[1][1], 'Leo Bautista (8)');
+  });
 }
