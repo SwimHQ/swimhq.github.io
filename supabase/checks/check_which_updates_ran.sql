@@ -614,7 +614,12 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261218000086', 'meet_files.sql', 'index', 'public', 'event_program_swims_swimmer_idx', null),
   ('20261218000086', 'meet_files.sql', 'index', 'public', 'event_program_swims_file_idx', null),
   ('20261218000086', 'meet_files.sql', 'policy', 'public', 'event_files', 'Club members see meet files'),
-  ('20261218000086', 'meet_files.sql', 'policy', 'public', 'event_program_swims', 'See program swims')
+  ('20261218000086', 'meet_files.sql', 'policy', 'public', 'event_program_swims', 'See program swims'),
+  ('20261218000087', 'meet_splits.sql', 'function_body', 'public', 'save_swim_splits', 'ac272916d24b5d655a2620d77698d109'),
+  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'split_length'),
+  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits'),
+  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits_by'),
+  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits_at')
 ),
 results as (
   select c.*,
