@@ -12,6 +12,7 @@ import 'groups_screen.dart';
 import 'import_attendance_screen.dart';
 import 'leaderboards_screen.dart';
 import 'meet_program_screen.dart';
+import 'meet_splits_screen.dart';
 import 'roster_screen.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
@@ -83,6 +84,11 @@ class _ClubScreenState extends State<ClubScreen> {
           Icons.event_note_outlined,
           'Swimmer events from meet program',
           () => _push((_) => MeetProgramScreen(club: club)),
+        ),
+        (
+          Icons.timer_outlined,
+          'Meet splits',
+          () => _push((_) => MeetSplitsPickScreen(club: club)),
         ),
       ],
     ),
