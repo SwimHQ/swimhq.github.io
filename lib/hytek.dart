@@ -273,7 +273,14 @@ final _distanceRe = RegExp(
   r'(\d+)\s*(?:x\s*\d+\s*)?(LC|SC|L\.C\.|S\.C\.)?\s*(Meters?|Metres?|M\b|LCM|SCM|Yards?|Y\b)',
   caseSensitive: false,
 );
-final _timeRe = RegExp(r'^[xXJj*]?((\d{1,2}):)?(\d{1,2})\.(\d{2})([LSYlsy]?)$');
+// A time, maybe with a mark before it (x = exhibition, J = judged) and
+// marks after it: the course letter Hy-Tek sometimes adds (L, S, Y), then
+// record and qualifying marks ("53.93R" = meet record, "1:05.21q",
+// "29.10*", "30.02AA"). Those marks don't change the time.
+final _timeRe = RegExp(
+  r'^[xXJj*]?((\d{1,2}):)?(\d{1,2})\.(\d{2})([LSYlsy]?)'
+  r'(?:[A-Za-z*#!$^&+@%]{1,4})?$',
+);
 final _statusRe = RegExp(
   r'^(DQ|DSQ|NS|DNS|DNF|SCR|DFS|DNC|NP|NT|X?DQ)$',
   caseSensitive: false,
