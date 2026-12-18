@@ -180,6 +180,10 @@ void main() {
     expect(parseClock('13:15'), 795);
     expect(clockText(805), '1:25 PM');
     expect(fixLetters('Ibanñez'), 'Ibañez');
+    final p = parseMeetProgram(_program());
+    expect(eventLabel(p.entries.first), 'Event 301 Boys 50m Freestyle 8-9');
+    expect(eventLabel(p.entries.last), 'Event 311 Boys 200m Medley Relay 8-11');
+    expect(heatLaneLabel(p.entries.first), 'Heat 1, Lane 1');
     expect(firstLastOf('NG, Hannah Rose'), 'Hannah Rose Ng');
     expect(firstLastOf('DE Guzman, Leo III'), 'Leo III De Guzman');
     expect(
