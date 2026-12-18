@@ -5,6 +5,7 @@ import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../club_logo/club_logo.dart';
 import '../invite/invite_link.dart';
+import '../logic.dart' show opensStraightToClub;
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_setup.dart';
@@ -50,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
           PendingJoin.fromMetadata(meta) != null;
       await _acceptInvite();
       if (mounted) await _openJoinLink();
-      if (!hadInvite) await _openOnlyClubForSwimmer();
+      if (!hadInvite) await _openOnlyClub();
     });
   }
 
@@ -58,16 +59,19 @@ class _HomeScreenState extends State<HomeScreen> {
   /// back to the home screen does not jump again.
   static String? _openedDashboardFor;
 
-  /// A swimmer in just one club (and nothing else: no coach, parent or
-  /// school admin role) goes straight to their own dashboard after login.
-  /// The back arrow there brings them to this home screen.
-  Future<void> _openOnlyClubForSwimmer() async {
+  /// A swimmer or parent in just one club (and nothing else: no coach or
+  /// school admin role) goes straight to their club after login: a swimmer
+  /// to their own dashboard, a parent to their children's Summary (or
+  /// their one child's page). The back arrow brings them to this screen.
+  Future<void> _openOnlyClub() async {
     final me = _db.auth.currentUser?.id;
     if (me == null || _openedDashboardFor == me) return;
     _openedDashboardFor = me;
     try {
       final clubs = await _clubs;
-      if (clubs.length != 1 || clubs.first['role'] != 'swimmer') return;
+      if (!opensStraightToClub([for (final c in clubs) c['role'] as String?])) {
+        return;
+      }
       if ((await _schools).isNotEmpty) return;
       if (await _isSuperadmin) return;
       if (!mounted) return;
