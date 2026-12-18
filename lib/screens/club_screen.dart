@@ -10,6 +10,7 @@ import 'events_tab.dart';
 import 'groups_screen.dart';
 import 'import_attendance_screen.dart';
 import 'leaderboards_screen.dart';
+import 'roster_screen.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
 import 'time_standards_screen.dart';
@@ -43,6 +44,16 @@ class _ClubScreenState extends State<ClubScreen> {
 
   /// Everything in the side menu, by section.
   List<CoachMenuSection> _menu(Membership club) => [
+    (
+      'Swimmers',
+      [
+        (
+          Icons.groups_outlined,
+          'View current roster',
+          () => _push((_) => RosterScreen(club: club)),
+        ),
+      ],
+    ),
     (
       'Attendance',
       [
