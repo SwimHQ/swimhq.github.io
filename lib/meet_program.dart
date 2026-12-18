@@ -1009,6 +1009,7 @@ String summaryHtml({
   required String subtitle,
   required List<ProgramSection> sections,
   BenchRule rule = const BenchRule(),
+  bool bySwimmer = false,
 }) {
   final b = StringBuffer()
     ..write('<!doctype html><html><head><meta charset="utf-8">')
@@ -1022,7 +1023,9 @@ String summaryHtml({
     ..write(
       'table{border-collapse:collapse;width:100%;font-size:12px;page-break-inside:auto}',
     )
-    ..write('tr{page-break-inside:avoid}')
+    ..write(
+      'tr{page-break-inside:avoid}tr.new td{border-top:2px solid #b8c7e0}td[rowspan]{vertical-align:middle}',
+    )
     ..write(
       'th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:center;vertical-align:top}',
     )
@@ -1035,7 +1038,10 @@ String summaryHtml({
     )
     ..write('</style></head><body>')
     ..write('<h1>${_esc(title)}</h1><p class="sub">${_esc(subtitle)}</p>');
-  for (final sec in sections) {
+  if (bySwimmer) {
+    _writeBySwimmer(b, sections);
+  }
+  for (final sec in bySwimmer ? const <ProgramSection>[] : sections) {
     if (sec.swims.isEmpty) continue;
     final n = sec.swims.length;
     b
@@ -1078,10 +1084,87 @@ String summaryHtml({
   return b.toString();
 }
 
-/// The summary as CSV rows (opens in Excel).
-List<List<String>> summaryRows(List<ProgramSection> sections) => [
+/// Every swim with its session, collated per swimmer: by last name, then
+/// first name, then in program order (sessions in upload order).
+List<(ProgramSection, ProgramSwim)> swimsBySwimmer(
+  List<ProgramSection> sections,
+) {
+  final all = <(int, ProgramSection, ProgramSwim)>[
+    for (final (i, sec) in sections.indexed)
+      for (final s in sec.swims) (i, sec, s),
+  ];
+  String key(ProgramSwim s) {
+    final p = splitPrinted(s.entry.isRelay ? s.swimmer : s.entry.name);
+    final last = s.entry.isRelay
+        ? normalizeName(s.swimmer.split(' ').last)
+        : normalizeName(p.last);
+    final first = s.entry.isRelay
+        ? normalizeName(s.swimmer)
+        : normalizeName(p.first);
+    return '$last|$first';
+  }
+
+  all.sort((a, b) {
+    final c = key(a.$3).compareTo(key(b.$3));
+    if (c != 0) return c;
+    if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
+    return a.$3.entry.order.compareTo(b.$3.entry.order);
+  });
+  return [for (final x in all) (x.$2, x.$3)];
+}
+
+/// One table, all sessions, a swimmer's swims together (name shown once).
+void _writeBySwimmer(StringBuffer b, List<ProgramSection> sections) {
+  final rows = swimsBySwimmer(sections);
+  if (rows.isEmpty) return;
+  final times = sections.any((s) => s.hasTimes);
+  final many = sections.where((s) => s.swims.isNotEmpty).length > 1;
+  b
+    ..write('<h2>By swimmer · ${rows.length} swims</h2><table><tr>')
+    ..write('<th>Swimmer</th>')
+    ..write(many ? '<th>Session</th>' : '')
+    ..write('<th>Event</th><th>Heat and lane</th><th>Seed time</th>')
+    ..write(times ? '<th>Est. race time</th>' : '')
+    ..write('</tr>');
+  for (var i = 0; i < rows.length; i++) {
+    final (sec, s) = rows[i];
+    final c = summaryCells(s);
+    final first = i == 0 || summaryCells(rows[i - 1].$2)[0] != c[0];
+    var span = 1;
+    while (first &&
+        i + span < rows.length &&
+        summaryCells(rows[i + span].$2)[0] == c[0]) {
+      span++;
+    }
+    b.write(first ? '<tr class="new">' : '<tr>');
+    if (first) {
+      b.write('<td rowspan="$span"><b>${_esc(c[0])}</b></td>');
+    }
+    if (many) b.write('<td class="t">${_esc(sec.program.session)}</td>');
+    b
+      ..write(
+        '<td>${_esc(c[1])}<small>Go to ready bench: ${_esc(c[4])}</small></td>',
+      )
+      ..write('<td class="t">${_esc(c[2])}</td>')
+      ..write('<td class="t">${_esc(c[3])}</td>');
+    if (times) b.write('<td class="t">${_esc(c[5])}</td>');
+    b.write('</tr>');
+  }
+  b.write('</table>');
+}
+
+/// The summary as CSV rows (opens in Excel), in program order or, with
+/// [bySwimmer], collated per swimmer.
+List<List<String>> summaryRows(
+  List<ProgramSection> sections, {
+  bool bySwimmer = false,
+}) => [
   ['Session', ...summaryCsvColumns, 'Team in program'],
-  for (final sec in sections)
-    for (final s in sec.swims)
-      [sec.program.session, ...summaryCells(s), s.entry.team],
+  if (bySwimmer)
+    for (final (sec, s) in swimsBySwimmer(sections))
+      [sec.program.session, ...summaryCells(s), s.entry.team]
+  else
+    for (final sec in sections)
+      for (final s in sec.swims)
+        [sec.program.session, ...summaryCells(s), s.entry.team],
 ];
