@@ -98,3 +98,42 @@ select tests.ok('deleting returns where the PDF was',
 select tests.eq('its swims go with it',
   (select count(*) from public.event_program_swims where event_id = tests.v('mfMeet')), 0);
 reset role;
+
+
+-- ===== Splits =====
+select set_config('request.jwt.claim.sub', tests.v('mfCoach')::text, false);
+set role authenticated;
+select tests.set_v('mfFile2', public.add_event_file(tests.v('mfMeet'), 'program', 'Day 2.pdf',
+  tests.v('mfClub')::text || '/' || tests.v('mfMeet')::text || '/b.pdf', 'DAY 2',
+  jsonb_build_array(jsonb_build_object('swimmer_id', tests.v('mfSwim'), 'sort', 1,
+    'event_number', '401', 'race', '100 Free', 'heat', 1, 'lane', 4, 'seed', '1:10.00'))));
+select set_config('mf.swim', (select id::text from public.event_program_swims
+  where file_id = tests.v('mfFile2')), false);
+select tests.fails('splits must go up',
+  format('select public.save_swim_splits(%s, 50, array[35.1, 34.0])', current_setting('mf.swim')));
+select tests.fails('splits are every 25, 50 or 100 m',
+  format('select public.save_swim_splits(%s, 30, array[35.1, 70.0])', current_setting('mf.swim')));
+select public.save_swim_splits(current_setting('mf.swim')::bigint, 50, array[33.10, 68.42]);
+select tests.eq('the coach saved the splits',
+  (select count(*) from public.event_program_swims where id = current_setting('mf.swim')::bigint and splits = array[33.10, 68.42]::numeric[] and split_length = 50), 1);
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('mfSwimUser')::text, false);
+set role authenticated;
+select tests.fails('a swimmer can''t enter splits',
+  format('select public.save_swim_splits(%s, 50, array[30.0, 60.0])', current_setting('mf.swim')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('mfOtherCoach')::text, false);
+set role authenticated;
+select tests.fails('another club''s coach can''t enter splits',
+  format('select public.save_swim_splits(%s, 50, array[30.0, 60.0])', current_setting('mf.swim')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('mfCoach')::text, false);
+set role authenticated;
+select public.save_swim_splits(current_setting('mf.swim')::bigint, null, null);
+select tests.eq('no times clears the splits',
+  (select count(*) from public.event_program_swims
+    where id = current_setting('mf.swim')::bigint and splits is null and split_length is null), 1);
+reset role;
