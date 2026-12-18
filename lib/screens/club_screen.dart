@@ -86,9 +86,9 @@ class _ClubScreenState extends State<ClubScreen> {
           () => _push((_) => MeetProgramScreen(club: club)),
         ),
         (
-          Icons.timer_outlined,
-          'Meet splits',
-          () => _push((_) => MeetSplitsPickScreen(club: club)),
+          Icons.pool,
+          'Ongoing meet',
+          () => _push((_) => OngoingMeetScreen(club: club)),
         ),
       ],
     ),

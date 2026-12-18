@@ -619,7 +619,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'split_length'),
   ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits'),
   ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits_by'),
-  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits_at')
+  ('20261218000087', 'meet_splits.sql', 'column', 'public', 'event_program_swims', 'splits_at'),
+  ('20261218000088', 'meet_sheet_rows.sql', 'function_body', 'public', 'meet_sheet_rows', 'a8108424f3ba1c65ca5cfdc06f14e1d8')
 ),
 results as (
   select c.*,
