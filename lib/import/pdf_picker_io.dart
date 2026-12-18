@@ -26,6 +26,27 @@ Future<(String, String)?> pickPdfWords() async {
   return (picked.$1, jsonEncode(wordsFromPages(pages)));
 }
 
+Future<(String, String, Uint8List, String)?> pickMeetFile() async {
+  final file = await FilePicker.pickFile(
+    type: FileType.custom,
+    allowedExtensions: const ['pdf', 'png', 'jpg', 'jpeg'],
+  );
+  if (file == null) return null;
+  final bytes = await file.readAsBytes();
+  final lower = file.name.toLowerCase();
+  if (!lower.endsWith('.pdf')) {
+    final type = lower.endsWith('.png') ? 'image/png' : 'image/jpeg';
+    return (file.name, type, bytes, '');
+  }
+  final pages = await _readPieces(bytes);
+  return (
+    file.name,
+    'application/pdf',
+    bytes,
+    jsonEncode(wordsFromPages(pages)),
+  );
+}
+
 Future<(String, Uint8List)?> _pick() async {
   final file = await FilePicker.pickFile(
     type: FileType.custom,

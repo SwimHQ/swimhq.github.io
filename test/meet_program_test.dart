@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/hytek.dart';
 import 'package:swimbase/meet_program.dart';
+import 'package:swimbase/widgets/meet_files.dart';
 
 // Made-up names only (the repo is public).
 
@@ -188,6 +189,61 @@ void main() {
     expect(
       describeEvent('Mixed 10 & Under 100 SC Meter IM').ageGroup,
       'Mixed 10 & Under',
+    );
+  });
+
+  test('matches the swimmers going, under any team, relay legs too', () {
+    final p = parseMeetProgram(_program());
+    final going = [
+      NamedSwimmer('a', 'Juan', 'Dela Cruz', DateTime(2017, 5, 1)),
+      NamedSwimmer('b', 'Rico', 'Garcia', DateTime(2017, 1, 5)),
+      // Wrong age for the Paolo Reyes in the program.
+      NamedSwimmer('c', 'Paolo', 'Reyes', DateTime(2010, 1, 5)),
+    ];
+    final swims = matchGoingSwimmers(
+      p,
+      going,
+      meetDate: DateTime(2026, 12, 15),
+    );
+    expect(
+      swims.map(
+        (s) =>
+            '${s.swimmerId} ${s.entry.eventNumber} H${s.entry.heat} L${s.entry.lane}',
+      ),
+      ['a 301 H1 L1', 'b 301 H2 L5', 'a 311 H1 L3'],
+    );
+    // No one ticked: the roster, but only lanes of our team names.
+    final ours = matchGoingSwimmers(
+      p,
+      going,
+      teamNames: const ['Our City'],
+      meetDate: DateTime(2026, 12, 15),
+    );
+    expect(ours.map((s) => s.swimmerId), ['a', 'a']);
+  });
+
+  test('meet file helpers', () {
+    expect(safeFileName('Day 3 (AM) program.pdf'), 'Day-3-AM-program.pdf');
+    expect(titleCaseWords('DAY 3 AM'), 'Day 3 AM');
+    expect(
+      meetSwimLine({
+        'session': 'DAY 3 AM',
+        'event_number': '301',
+        'race': '50 Free',
+        'heat': 6,
+        'lane': 5,
+      }),
+      'Day 3 AM · #301 50 Free · Heat 6 · Lane 5',
+    );
+    expect(
+      meetSwimLine({
+        'event_number': '311',
+        'race': '200 Med Relay',
+        'heat': 1,
+        'lane': 3,
+        'relay_team': 'Our City A',
+      }),
+      '#311 200 Med Relay · Heat 1 · Lane 3 · Our City A',
     );
   });
 }

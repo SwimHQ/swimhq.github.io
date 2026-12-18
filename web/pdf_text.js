@@ -148,11 +148,11 @@
     });
   }
 
-  function pickFile() {
+  function pickFile(accept) {
     return new Promise(function (resolve) {
       var input = document.createElement('input');
       input.type = 'file';
-      input.accept = 'application/pdf,.pdf';
+      input.accept = accept || 'application/pdf,.pdf';
       input.style.display = 'none';
       var done = false;
       function finish(file) {
@@ -204,7 +204,37 @@
     });
   }
 
+  // For files on a meet (meet programs, timelines): resolves to
+  // { name, type, bytes, json } where bytes is the whole file and json is
+  // the positioned words (as in pickPdfWords) for a PDF, or '' for a
+  // picture.
+  function pickMeetFile() {
+    var lib = loadPdfJs();
+    lib.catch(function () {});
+    return pickFile('application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg').then(function (file) {
+      if (!file) return null;
+      return file.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        var isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+        if (!isPdf) return { name: file.name, type: file.type || 'image/png', bytes: bytes, json: '' };
+        return lib.then(function (pdfjsLib) {
+          // pdf.js may take over the buffer it reads, so give it a copy.
+          return readItems(pdfjsLib, bytes.slice()).then(function (pages) {
+            var round = function (n) { return Math.round(n * 10) / 10; };
+            var out = pages.map(function (items) {
+              return items.filter(function (it) { return it.str.trim() !== ''; }).map(function (it) {
+                return [it.str, round(it.x), round(it.y), round(it.w)];
+              });
+            });
+            return { name: file.name, type: 'application/pdf', bytes: bytes, json: JSON.stringify(out) };
+          });
+        });
+      });
+    });
+  }
+
   if (typeof window !== 'undefined') {
+    window.swimbasePickMeetFile = pickMeetFile;
     window.swimbasePickPdfText = pickPdfText;
     window.swimbasePickPdfWords = pickPdfWords;
   }

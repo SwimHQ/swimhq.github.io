@@ -6,6 +6,7 @@ import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../widgets/meet_files.dart';
 import '../widgets/child_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
@@ -456,22 +457,48 @@ class _NameHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(swimmer.fullName, style: text.headlineSmall),
+        const SizedBox(height: 2),
+        Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
+      ],
+    );
+    // Their event, heat and lane at the next meet: next to the name on
+    // wide screens, under it on phones.
+    final meet = swimmer.active ? MeetSwimsCard(swimmerId: swimmer.id) : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(swimmer.fullName, style: text.headlineSmall),
-                const SizedBox(height: 2),
-                Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
-              ],
-            ),
-          ),
-          ?action,
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 640;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: name),
+                  if (wide && meet != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: meet,
+                      ),
+                    ),
+                  ?action,
+                ],
+              ),
+              if (!wide && meet != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 8),
+                  child: meet,
+                ),
+            ],
+          );
+        },
       ),
     );
   }

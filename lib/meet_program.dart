@@ -635,17 +635,7 @@ List<ProgramSwim> findSwims(MeetProgram program, ProgramSearch search) {
       if (n.trim().isNotEmpty) splitPrinted(n.trim()),
   ];
 
-  bool ageFits(NamedSwimmer s, int? age) {
-    if (age == null || s.birthDate == null) return true;
-    final b = s.birthDate!;
-    var years = today.year - b.year;
-    if (today.month < b.month ||
-        (today.month == b.month && today.day < b.day)) {
-      years--;
-    }
-    // Meets use age on the first day or on 31 Dec, so allow one year off.
-    return (years - age).abs() <= 1;
-  }
+  bool ageFits(NamedSwimmer s, int? age) => _ageFits(s, age, today);
 
   /// Our swimmer or a named swimmer from another team?
   bool isWanted(String printed, int? age, {required bool ours}) {
@@ -732,6 +722,59 @@ bool _sameName(String first, String last, String pFirst, String pLast) {
       a.every(
         (w) => b.any((p) => p == w || (p.length >= 3 && w.startsWith(p))),
       );
+}
+
+/// True when [s] can be [age] at the meet: meets use the age on the
+/// first day or on 31 Dec, so one year off is fine.
+bool _ageFits(NamedSwimmer s, int? age, DateTime today) {
+  if (age == null || s.birthDate == null) return true;
+  final b = s.birthDate!;
+  var years = today.year - b.year;
+  if (today.month < b.month || (today.month == b.month && today.day < b.day)) {
+    years--;
+  }
+  return (years - age).abs() <= 1;
+}
+
+/// One swim of a club swimmer found in a meet program, for saving on the
+/// meet (the card next to the swimmer's name).
+typedef GoingSwim = ({String swimmerId, ProgramEntry entry});
+
+/// The swims in [program] of [swimmers] (the meet's "Swimmers going"),
+/// in program order. Matched by name and age, whatever team the program
+/// lists them under. Relay legs count too.
+///
+/// With [teamNames], only lanes of those teams are looked at (used when no
+/// one is ticked as going, so the whole roster is matched).
+List<GoingSwim> matchGoingSwimmers(
+  MeetProgram program,
+  List<NamedSwimmer> swimmers, {
+  List<String>? teamNames,
+  DateTime? meetDate,
+}) {
+  final today = meetDate ?? DateTime.now();
+  final byId = {for (final s in swimmers) s.id: s};
+  String? find(String printed, int? age) {
+    final p = splitPrinted(printed);
+    final id = matchName(p.first, p.last, swimmers, const {});
+    if (id == null || !_ageFits(byId[id]!, age, today)) return null;
+    return id;
+  }
+
+  final out = <GoingSwim>[];
+  for (final e in program.entries) {
+    if (teamNames != null && !isOurTeam(e.team, teamNames)) continue;
+    if (e.isRelay) {
+      for (final l in e.legs) {
+        final id = find(l.$1, l.$2);
+        if (id != null) out.add((swimmerId: id, entry: e));
+      }
+    } else {
+      final id = find(e.name, e.age);
+      if (id != null) out.add((swimmerId: id, entry: e));
+    }
+  }
+  return out;
 }
 
 // ---- Race and ready bench times ----------------------------------------
@@ -941,19 +984,21 @@ String summaryHtml({
     ..write('@page{size:landscape;margin:12mm}')
     ..write('body{font-family:Arial,sans-serif;margin:16px;color:#0B1220}')
     ..write(
-      'h1{font-size:20px;margin:0 0 4px}p.sub{margin:0 0 14px;color:#555}',
+      'h1{font-size:20px;margin:0 0 4px;text-align:center}p.sub{margin:0 0 14px;color:#555;text-align:center}',
     )
-    ..write('h2{font-size:15px;margin:18px 0 6px}')
+    ..write('h2{font-size:15px;margin:18px 0 6px;text-align:center}')
     ..write(
       'table{border-collapse:collapse;width:100%;font-size:11px;page-break-inside:auto}',
     )
     ..write('tr{page-break-inside:avoid}')
     ..write(
-      'th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}',
+      'th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:center;vertical-align:top}',
     )
     ..write('th{background:#eef4ff;font-size:10px;text-transform:uppercase}')
-    ..write('td.n{text-align:center}td.t{text-align:right;white-space:nowrap}')
-    ..write('.foot{font-size:10px;color:#555;margin-top:14px;line-height:1.5}')
+    ..write('td.t{white-space:nowrap}')
+    ..write(
+      '.foot{font-size:10px;color:#555;margin-top:14px;line-height:1.5;text-align:center}',
+    )
     ..write('</style></head><body>')
     ..write('<h1>${_esc(title)}</h1><p class="sub">${_esc(subtitle)}</p>');
   for (final sec in sections) {
