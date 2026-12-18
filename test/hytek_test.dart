@@ -558,4 +558,56 @@ Ian Ong (13)        Jon Li (14)        Kim Ko (13)        Leo Lu (15)
       expect(relayAgeCategory(''), '13O');
     });
   });
+
+  group('record and qualifying marks after a time', () {
+    // Made-up lines in the layout of a national championship's results,
+    // where a time that broke the meet record ends in "R".
+    const text = '''
+Sample Aquatics Swim Team HY-TEK's MEET MANAGER 8.0 - 6:00 PM 12/17/2026 Page 1
+SAMPLE NATIONAL CHAMPIONSHIP - 12/13/2026 to 12/17/2026
+Results
+Event 109 Boys 14-15 100 LC Meter Freestyle
+Meet Record: 54.10 R 10/26/2025 Some Swimmer
+Name Age Team Finals Time
+1 Reyes, Juan Paolo 15 Sample City 53.20R
+25.99 27.21
+2 Tan, Marco Luis 14 Sample City 53.93R
+26.35 27.58
+3 Cruz, Ben 14 Other City 55.00
+26.80 28.20
+4 Lim, Andre 15 Other City 55.30q
+5 Uy, Leo 15 Other City 55.41 *
+Event 509 Boys 14-15 200 LC Meter Freestyle
+Name Age Team Finals Time
+3 Tan, Marco Luis 14 Sample City 1:58.98R
+28.45 30.87 30.67 28.99
+''';
+    final meet = parseHytekResults(text, today: DateTime(2026, 12, 18));
+
+    test('a time ending in R (meet record) is still read, with its place', () {
+      final tan = meet.swims.where((s) => s.lastName == 'Tan').toList();
+      expect(tan.length, 2);
+      expect(tan[0].timeCs, 5393);
+      expect(tan[0].place, 2);
+      expect(tan[1].timeCs, 11898);
+      expect(tan[1].place, 3);
+    });
+
+    test('q and other marks are read too, and every swimmer is kept', () {
+      expect(meet.swims.length, 6);
+      expect(meet.swims.firstWhere((s) => s.lastName == 'Lim').timeCs, 5530);
+      expect(meet.swims.firstWhere((s) => s.lastName == 'Uy').timeCs, 5541);
+    });
+
+    test('the course letter is still read before a mark', () {
+      final m = parseHytekResults('''
+Sample - 21/11/2026
+Results
+Event 1 Boys 50 Meter Freestyle
+1 Reyes, Juan 15 Sample City 29.84LR
+''', today: DateTime(2026, 12, 18));
+      expect(m.swims.single.timeCs, 2984);
+      expect(m.swims.single.course, 'lcm');
+    });
+  });
 }
