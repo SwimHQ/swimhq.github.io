@@ -14,7 +14,7 @@
 
 const TAB_HEADER = ['Session', 'Swimmer', 'Event', 'Heat', 'Lane', 'Seed time'];
 
-/** Runs every night (see installNightlyRun). Also fine to run by hand. */
+/** Runs every 30 minutes (see installAutoCopy). Also fine to run by hand. */
 function syncMeets() {
   const now = new Date();
   const year = Number(Utilities.formatDate(now, 'Asia/Manila', 'yyyy'));
@@ -24,13 +24,16 @@ function syncMeets() {
   if (month === 1) syncYear(year - 1);
 }
 
-/** Makes syncMeets run every night around 2 AM. Run this once. */
-function installNightlyRun() {
+/**
+ * Makes syncMeets run every 30 minutes, so splits typed in the app show
+ * in the sheet soon after. Only meets that changed are rewritten. Run
+ * this once.
+ */
+function installAutoCopy() {
   ScriptApp.getProjectTriggers()
     .filter(function (t) { return t.getHandlerFunction() === 'syncMeets'; })
     .forEach(function (t) { ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('syncMeets').timeBased().everyDays(1).atHour(2)
-    .inTimezone('Asia/Manila').create();
+  ScriptApp.newTrigger('syncMeets').timeBased().everyMinutes(30).create();
   syncMeets();
 }
 
@@ -103,13 +106,25 @@ function syncYear(year) {
       })[0] || null;
       if (sheet) sheet.setName(name);
     }
+    const isNew = !sheet;
     if (!sheet) sheet = ss.insertSheet(name, i);
+    // Skip meets that haven't changed since the last copy.
+    const hashKey = 'HASH_' + ss.getId() + '_' + m.info.event_id;
+    const hash = hash_(name + JSON.stringify(m.swims));
+    const props = PropertiesService.getScriptProperties();
+    if (!isNew && props.getProperty(hashKey) === hash) return;
     writeMeet_(sheet, m);
+    props.setProperty(hashKey, hash);
   });
 
   // The empty "Sheet1" a new file comes with.
   const blank = ss.getSheetByName('Sheet1');
   if (blank && ss.getSheets().length > 1 && blank.getLastRow() === 0) ss.deleteSheet(blank);
+}
+
+function hash_(text) {
+  return Utilities.base64Encode(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, text, Utilities.Charset.UTF_8));
 }
 
 /** "Dec 11 Batang Pinoy 2026" (tab names max 100 characters). */
