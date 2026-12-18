@@ -162,7 +162,19 @@ class _CheckTimesScreenState extends State<CheckTimesScreen> {
       swimmers: [swimmer],
       result: result,
     );
-    if (changed && mounted) _refresh();
+    if (!changed || !mounted) return;
+    // A time the coach corrected is off the list: they've checked it.
+    // (Nothing to mark when the form deleted it, or before the
+    // check_times update is run.)
+    if (data.canMarkRight) {
+      try {
+        await db.rpc(
+          'mark_time_checked',
+          params: {'p_result_id': issue.time.id},
+        );
+      } catch (_) {}
+    }
+    if (mounted) _refresh();
   }
 
   Future<void> _delete(TimeIssue issue) async {
@@ -230,7 +242,7 @@ class _CheckTimesScreenState extends State<CheckTimesScreen> {
       ),
       const SizedBox(height: 4),
       Text(
-        'Times are listed when they are faster than the world record, when '
+        'A time you fix here comes off the list. Times are listed when they are faster than the world record, when '
         'two uploads of the same meet give different times, when one is '
         'much faster than every swim after it, or much slower than the '
         'swimmer\'s best.',
