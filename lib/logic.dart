@@ -335,6 +335,13 @@ String attendedLine(AttendanceSummary s) {
       '${s.counted == 1 ? 'day' : 'days'} attended';
 }
 
+/// After login, does the home screen open the person's club straight
+/// away? Yes for a swimmer or parent with exactly one club membership
+/// ([roles] has one entry per club). Coaches and anyone in two or more
+/// clubs pick from the list.
+bool opensStraightToClub(List<String?> roles) =>
+    roles.length == 1 && (roles.first == 'swimmer' || roles.first == 'parent');
+
 /// The Monday of the week [d] is in (weeks run Monday to Sunday).
 DateTime weekStart(DateTime d) =>
     dateOnly(d).subtract(Duration(days: d.weekday - 1));
