@@ -61,6 +61,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261210000083_new_swimmers_past_attendance.sql
 $PSQL -d "$DB" -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
+$PSQL -d "$DB" -f supabase/migrations/20261218000085_check_times.sql
+$PSQL -d "$DB" -f supabase/migrations/20261218000085_check_times.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -101,6 +103,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_hold_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/staff_titles_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_records_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/check_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relays_free_or_medley_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/relay_top_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/children_logins_test.sql
