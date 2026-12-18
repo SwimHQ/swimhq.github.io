@@ -103,4 +103,12 @@ void main() {
       '1.5/4',
     );
   });
+
+  test('swimmers and parents in one club open it straight away', () {
+    expect(opensStraightToClub(['swimmer']), isTrue);
+    expect(opensStraightToClub(['parent']), isTrue);
+    expect(opensStraightToClub(['coach']), isFalse);
+    expect(opensStraightToClub(['parent', 'parent']), isFalse);
+    expect(opensStraightToClub([]), isFalse);
+  });
 }
