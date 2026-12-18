@@ -9,6 +9,8 @@ import 'meet_program.dart' show parseSeconds;
 class SplitSwim {
   SplitSwim({
     required this.id,
+    this.swimmerId = '',
+    this.lastName = '',
     required this.swimmerName,
     required this.eventNumber,
     required this.ageGroup,
@@ -26,6 +28,8 @@ class SplitSwim {
     final s = (r['swimmers'] as Map?) ?? const {};
     return SplitSwim(
       id: (r['id'] as num).toInt(),
+      swimmerId: r['swimmer_id'] as String? ?? '',
+      lastName: s['last_name'] as String? ?? '',
       swimmerName: '${s['first_name'] ?? ''} ${s['last_name'] ?? ''}'.trim(),
       eventNumber: r['event_number'] as String? ?? '',
       ageGroup: r['age_group'] as String? ?? '',
@@ -44,6 +48,8 @@ class SplitSwim {
   }
 
   final int id;
+  final String swimmerId;
+  final String lastName;
   final String swimmerName;
   final String eventNumber;
   final String ageGroup;
@@ -77,6 +83,78 @@ class SplitSwim {
 
   double? get finalTime => splits.isEmpty ? null : splits.last;
   bool get hasSplits => splits.any((t) => t != null);
+}
+
+/// The split lengths a coach can pick: 25 m for 50s, 25 or 50 m for
+/// 100s, 50 or 100 m for 200s and longer.
+List<int> splitChoices(int distance) => distance <= 50
+    ? const [25]
+    : distance <= 100
+    ? const [25, 50]
+    : const [50, 100];
+
+/// Reads the splits box: times from the start separated by spaces,
+/// commas or new lines; "-" or "x" for a split that was missed. Returns
+/// the times and a problem (null when they are fine) for a race of
+/// [distance] split every [length] m. Typing only one time saves just
+/// the final time.
+({List<double?> times, String? problem}) readSplitBox(
+  String text,
+  int distance,
+  int length,
+) {
+  final tokens = [
+    for (final t in text.trim().split(RegExp(r'[\s,;]+')))
+      if (t.isNotEmpty) t,
+  ];
+  if (tokens.isEmpty) return (times: const <double?>[], problem: null);
+  final times = <double?>[];
+  for (final t in tokens) {
+    if (t == '-' || t.toLowerCase() == 'x') {
+      times.add(null);
+      continue;
+    }
+    final v = parseTypedTime(t);
+    if (v == null) {
+      return (
+        times: const <double?>[],
+        problem: '"$t" is not a time. Type times like 32.15 or 1:05.32.',
+      );
+    }
+    times.add(v);
+  }
+  final n = splitCount(distance, length);
+  if (times.length == 1 && n > 1) {
+    return (
+      times: [for (var i = 1; i < n; i++) null, times.first],
+      problem: null,
+    );
+  }
+  if (times.length != n) {
+    return (
+      times: const <double?>[],
+      problem:
+          'Type $n times, one every $length m (the last is the final), '
+          'or just the final time. You typed ${times.length}.',
+    );
+  }
+  if (times.last == null) {
+    return (
+      times: const <double?>[],
+      problem: 'The last time is the final time: type it.',
+    );
+  }
+  return (times: times, problem: checkSplits(times));
+}
+
+/// Saved splits back as box text: "15.20 32.10", or just the final.
+String splitBoxText(List<double?> splits) {
+  if (splits.isEmpty) return '';
+  if (splits.length > 1 &&
+      splits.take(splits.length - 1).every((t) => t == null)) {
+    return splits.last == null ? '' : secondsText(splits.last!);
+  }
+  return [for (final t in splits) t == null ? '-' : secondsText(t)].join(' ');
 }
 
 /// How many splits a [distance] has every [length] m (at least 1).

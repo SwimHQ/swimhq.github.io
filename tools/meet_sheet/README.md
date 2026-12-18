@@ -1,7 +1,7 @@
 # Meets to Google Sheets (one file per year, one tab per meet)
 
 A Google Apps Script copies the club's meets from SwimHQ into Google
-Sheets every night:
+Sheets every 30 minutes (only meets that changed are rewritten):
 
 - **One file per year**, named `SwimHQ Meets 2026 - <club>`. On 1 January
   the script makes a new file for the new year by itself. During January
@@ -35,11 +35,10 @@ your account show up in your Drive like any other.
    | `CLUB_ID` | your club's id (run `select id, name from clubs;` in the Supabase SQL Editor) |
    | `CLUB_NAME` | the name for the file, e.g. `Xavier School Swim Club` |
    | `FOLDER_ID` | optional: a Google Drive folder for the files (the id at the end of the folder's link) |
-4. Go back to **Editor**, pick `installNightlyRun` in the function list at
+4. Go back to **Editor**, pick `installAutoCopy` in the function list at
    the top, and click **Run**. Google asks you to allow access to your
    Sheets, Drive and outside services: click **Allow**. This first run
-   makes this year's file, and from then on it runs every night around
-   2 AM Manila.
+   makes this year's file, and from then on it runs every 30 minutes.
 5. To update the sheet right away at any time, run `syncMeets`.
 
 ## Notes
