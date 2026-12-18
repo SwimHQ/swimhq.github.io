@@ -137,3 +137,16 @@ select tests.eq('no times clears the splits',
   (select count(*) from public.event_program_swims
     where id = current_setting('mf.swim')::bigint and splits is null and split_length is null), 1);
 reset role;
+
+-- ===== Rows for the yearly Google Sheet =====
+select set_config('request.jwt.claim.sub', tests.v('mfCoach')::text, false);
+set role authenticated;
+select tests.fails('app users can''t read the sheet rows',
+  format('select * from public.meet_sheet_rows(%L, %s)', tests.v('mfClub'),
+         extract(year from tests.today())::int));
+reset role;
+select tests.ok('the service key may read the sheet rows',
+  has_function_privilege('service_role', 'public.meet_sheet_rows(uuid, integer)', 'execute'));
+select tests.eq('the sheet rows hold the meet''s swims',
+  (select count(*) from public.meet_sheet_rows(tests.v('mfClub'), extract(year from tests.today())::int)
+    where event_id = tests.v('mfMeet') and race = '100 Free'), 1);
