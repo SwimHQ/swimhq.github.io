@@ -928,25 +928,57 @@ String summarySubtitle(String teamLabel, List<ProgramSection> sections) {
   ].join(' · ');
 }
 
-const summaryColumns = [
-  'Event',
-  'Age group',
-  'Race',
-  'Heat',
-  'Lane',
+const _strokeNames = {
+  'Free': 'Freestyle',
+  'Back': 'Backstroke',
+  'Breast': 'Breaststroke',
+  'Fly': 'Butterfly',
+  'IM': 'IM',
+  'Med Relay': 'Medley Relay',
+  'Free Relay': 'Freestyle Relay',
+};
+
+/// "Event 301 Boys 50m Freestyle 8-9": number, gender, race, then ages.
+String eventLabel(ProgramEntry e) {
+  final d = describeEvent(e.eventTitle);
+  final group = d.ageGroup.trim();
+  final g = RegExp(
+    r'^(Boys|Girls|Men|Women|Mixed|Male|Female|Open)\b\s*(.*)$',
+    caseSensitive: false,
+  ).firstMatch(group);
+  final gender = g?[1] ?? '';
+  final ages = g == null ? group : g[2]!.trim();
+  var race = d.race;
+  final m = RegExp(r'^(\d+)\s+(.*)$').firstMatch(race);
+  if (m != null) race = '${m[1]}m ${_strokeNames[m[2]] ?? m[2]}';
+  return [
+    'Event ${e.eventNumber}',
+    gender,
+    race.isEmpty ? e.eventTitle : race,
+    ages,
+  ].where((p) => p.trim().isNotEmpty).join(' ');
+}
+
+/// "Heat 6, Lane 5".
+String heatLaneLabel(ProgramEntry e) => 'Heat ${e.heat}, Lane ${e.lane}';
+
+/// Columns of the printed summary (the ready bench goes under the event).
+const summaryColumns = ['Swimmer', 'Event', 'Heat and lane', 'Seed time'];
+
+/// Columns of the Excel file.
+const summaryCsvColumns = [
   'Swimmer',
-  'Seed',
+  'Event',
+  'Heat and lane',
+  'Seed time',
   'Go to ready bench',
   'Est. race time',
 ];
 
 List<String> summaryCells(ProgramSwim s) => [
-  s.entry.eventNumber,
-  s.entry.ageGroup,
-  s.entry.race,
-  '${s.entry.heat}',
-  '${s.entry.lane}',
   swimmerLabel(s),
+  eventLabel(s.entry),
+  heatLaneLabel(s.entry),
   s.entry.seed,
   benchLabel(s),
   s.raceTime == null ? '' : clockText(s.raceTime!),
@@ -988,14 +1020,16 @@ String summaryHtml({
     )
     ..write('h2{font-size:15px;margin:18px 0 6px;text-align:center}')
     ..write(
-      'table{border-collapse:collapse;width:100%;font-size:11px;page-break-inside:auto}',
+      'table{border-collapse:collapse;width:100%;font-size:12px;page-break-inside:auto}',
     )
     ..write('tr{page-break-inside:avoid}')
     ..write(
       'th,td{border-bottom:1px solid #ddd;padding:5px 6px;text-align:center;vertical-align:top}',
     )
     ..write('th{background:#eef4ff;font-size:10px;text-transform:uppercase}')
-    ..write('td.t{white-space:nowrap}')
+    ..write(
+      'td.t{white-space:nowrap}td small{display:block;color:#666;font-size:9px;margin-top:2px}',
+    )
     ..write(
       '.foot{font-size:10px;color:#555;margin-top:14px;line-height:1.5;text-align:center}',
     )
@@ -1010,23 +1044,20 @@ String summaryHtml({
       )
       ..write('<table><tr>');
     for (final c in summaryColumns) {
-      if (c == 'Est. race time' && !sec.hasTimes) continue;
       b.write('<th>${_esc(c)}</th>');
     }
+    if (sec.hasTimes) b.write('<th>Est. race time</th>');
     b.write('</tr>');
     for (final s in sec.swims) {
-      final cells = summaryCells(s);
-      b.write('<tr>');
-      for (var i = 0; i < cells.length; i++) {
-        if (summaryColumns[i] == 'Est. race time' && !sec.hasTimes) continue;
-        final cls = (i == 0 || i == 3 || i == 4)
-            ? ' class="n"'
-            : (i == 6 || i == 8)
-            ? ' class="t"'
-            : '';
-        final cell = i == 5 ? '<b>${_esc(cells[i])}</b>' : _esc(cells[i]);
-        b.write('<td$cls>$cell</td>');
-      }
+      final c = summaryCells(s);
+      b
+        ..write('<tr><td><b>${_esc(c[0])}</b></td>')
+        ..write(
+          '<td>${_esc(c[1])}<small>Go to ready bench: ${_esc(c[4])}</small></td>',
+        )
+        ..write('<td class="t">${_esc(c[2])}</td>')
+        ..write('<td class="t">${_esc(c[3])}</td>');
+      if (sec.hasTimes) b.write('<td class="t">${_esc(c[5])}</td>');
       b.write('</tr>');
     }
     b.write('</table>');
@@ -1049,7 +1080,7 @@ String summaryHtml({
 
 /// The summary as CSV rows (opens in Excel).
 List<List<String>> summaryRows(List<ProgramSection> sections) => [
-  ['Session', ...summaryColumns, 'Team in program'],
+  ['Session', ...summaryCsvColumns, 'Team in program'],
   for (final sec in sections)
     for (final s in sec.swims)
       [sec.program.session, ...summaryCells(s), s.entry.team],
