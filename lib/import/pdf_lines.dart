@@ -143,9 +143,25 @@ final _header = RegExp(r'^\(?\s*(#\s*\d+|Event\s+\d+)\b', caseSensitive: false);
 // starts at the x where its event titles start, so the page is cut there
 // and read one column at a time.
 List<double> _columnStarts(List<PdfTextPiece> items) {
+  // On phones the text comes word by word, so "Event 101" is two pieces:
+  // an "Event" followed on the same line by a number counts too.
+  bool isTitle(PdfTextPiece it) {
+    if (_header.hasMatch(it.str)) return true;
+    if (!RegExp(r'^\(?Event$', caseSensitive: false).hasMatch(it.str.trim())) {
+      return false;
+    }
+    return items.any(
+      (n) =>
+          (n.y - it.y).abs() <= 1.5 &&
+          n.x > it.x &&
+          n.x - (it.x + it.w) < 3 * it.size &&
+          RegExp(r'^\d+[A-Z]?$').hasMatch(n.str.trim()),
+    );
+  }
+
   final xs = [
     for (final it in items)
-      if (_header.hasMatch(it.str)) it.x,
+      if (isTitle(it)) it.x,
   ]..sort();
   final starts = <double>[];
   for (final x in xs) {
@@ -154,10 +170,41 @@ List<double> _columnStarts(List<PdfTextPiece> items) {
   return starts;
 }
 
-/// The lines of one page, top to bottom.
-List<String> pageLines(List<PdfTextPiece> pageItems) {
+final _placeNumber = RegExp(r'^\*?\d{1,3}$');
+
+/// True when the page has result rows (a place number) starting at each
+/// column start after the first, so a column layout seen on another page
+/// fits this one too.
+bool _hasRowsAt(List<PdfTextPiece> items, List<double> starts) => starts
+    .skip(1)
+    .every(
+      (s) =>
+          items
+              .where(
+                (it) =>
+                    _placeNumber.hasMatch(it.str.trim()) &&
+                    it.x >= s - 3 &&
+                    it.x <= s + 25,
+              )
+              .length >=
+          3,
+    );
+
+/// The lines of one page, top to bottom. [docStarts] are the columns found
+/// on the page of the PDF with the most of them: most pages of a 2-column
+/// report only have event titles in the left column (the right column
+/// carries on an event), so they use those.
+List<String> pageLines(
+  List<PdfTextPiece> pageItems, [
+  List<double> docStarts = const [],
+]) {
   final items = pageItems.where((it) => it.str.trim().isNotEmpty).toList();
-  final starts = _columnStarts(items);
+  var starts = _columnStarts(items);
+  if (starts.length < 2 &&
+      docStarts.length >= 2 &&
+      _hasRowsAt(items, docStarts)) {
+    starts = docStarts;
+  }
   if (starts.length < 2) return _groupLines(items);
 
   // The page heading spans the whole page, so it is kept together above
@@ -197,8 +244,16 @@ List<String> pageLines(List<PdfTextPiece> pageItems) {
 }
 
 /// The whole text of a PDF, page after page.
-String textFromPages(List<List<PdfTextPiece>> pages) =>
-    pages.map((p) => pageLines(p).join('\n')).join('\n');
+String textFromPages(List<List<PdfTextPiece>> pages) {
+  var docStarts = <double>[];
+  for (final p in pages) {
+    final starts = _columnStarts(
+      p.where((it) => it.str.trim().isNotEmpty).toList(),
+    );
+    if (starts.length > docStarts.length) docStarts = starts;
+  }
+  return pages.map((p) => pageLines(p, docStarts).join('\n')).join('\n');
+}
 
 /// The pieces as JSON-ready lists of [text, x, y, width] per page (what
 /// the attendance sheet reader takes).

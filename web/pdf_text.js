@@ -84,9 +84,28 @@
     return starts;
   }
 
-  function pageLines(items) {
+  // True when the page has result rows (a place number) starting at each
+  // column start after the first, so a column layout seen on another page
+  // fits this one too.
+  function hasRowsAt(items, starts) {
+    return starts.slice(1).every(function (s) {
+      var n = 0;
+      items.forEach(function (it) {
+        if (/^\*?\d{1,3}$/.test(it.str.trim()) && it.x >= s - 3 && it.x <= s + 25) n++;
+      });
+      return n >= 3;
+    });
+  }
+
+  // [docStarts]: the columns found on the page with the most of them.
+  // Most pages of a 2-column report only have event titles in the left
+  // column (the right column carries on an event), so they reuse those.
+  function pageLines(items, docStarts) {
     items = items.filter(function (it) { return it.str.trim() !== ''; });
     var starts = columnStarts(items);
+    if (starts.length < 2 && docStarts && docStarts.length >= 2 && hasRowsAt(items, docStarts)) {
+      starts = docStarts;
+    }
     if (starts.length < 2) return groupLines(items);
 
     // The page heading (club, HY-TEK line, meet name, "Results") spans the
@@ -118,7 +137,15 @@
   }
 
   function textFromPages(pages) {
-    return pages.map(pageLines).map(function (l) { return l.join('\n'); }).join('\n');
+    var docStarts = [];
+    pages.forEach(function (items) {
+      var starts = columnStarts(items.filter(function (it) { return it.str.trim() !== ''; }));
+      if (starts.length > docStarts.length) docStarts = starts;
+    });
+    return pages
+      .map(function (items) { return pageLines(items, docStarts); })
+      .map(function (l) { return l.join('\n'); })
+      .join('\n');
   }
 
   function readPdf(pdfjsLib, bytes) {
