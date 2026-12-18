@@ -4,6 +4,7 @@ import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
+import 'check_times_screen.dart';
 import 'club_tab.dart';
 import 'coach_menu.dart';
 import 'events_tab.dart';
@@ -86,6 +87,11 @@ class _ClubScreenState extends State<ClubScreen> {
           Icons.flag_outlined,
           'Time standards',
           () => _push((_) => TimeStandardsScreen(club: club)),
+        ),
+        (
+          Icons.fact_check_outlined,
+          'Check times',
+          () => _push((_) => CheckTimesScreen(club: club)),
         ),
       ],
     ),
