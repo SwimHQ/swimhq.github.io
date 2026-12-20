@@ -70,4 +70,35 @@ void main() {
     expect(html, contains('1:08.42'));
     expect(html, contains('<small>35.32</small>'));
   });
+
+  test('split choices and the splits box', () {
+    expect(splitChoices(50), [25]);
+    expect(splitChoices(100), [25, 50]);
+    expect(splitChoices(200), [50, 100]);
+    expect(splitChoices(1500), [50, 100]);
+
+    var r = readSplitBox('15.20 32.10', 50, 25);
+    expect(r.problem, isNull);
+    expect(r.times, [15.2, 32.1]);
+    r = readSplitBox('31.5, 1:05.20\n1:39.9 2:12.40', 200, 50);
+    expect(r.problem, isNull);
+    expect(r.times.last, closeTo(132.4, 0.001));
+    r = readSplitBox('1:05.30', 100, 25);
+    expect(r.times, [null, null, null, closeTo(65.3, 0.001)]);
+    r = readSplitBox('31.5 - 1:39.9 2:12.40', 200, 50);
+    expect(r.problem, isNull);
+    expect(r.times[1], isNull);
+    expect(
+      readSplitBox('15.2 32.1 40.0', 50, 25).problem,
+      contains('Type 2 times'),
+    );
+    expect(readSplitBox('15.2 abc', 50, 25).problem, contains('"abc"'));
+    expect(readSplitBox('32.1 15.2', 50, 25).problem, isNotNull);
+    expect(readSplitBox('15.2 -', 50, 25).problem, contains('final'));
+    expect(readSplitBox('  ', 50, 25).times, isEmpty);
+
+    expect(splitBoxText([15.2, 32.1]), '15.20 32.10');
+    expect(splitBoxText([null, null, 65.3]), '1:05.30');
+    expect(splitBoxText([31.5, null, 99.9, 132.4]), '31.50 - 1:39.90 2:12.40');
+  });
 }

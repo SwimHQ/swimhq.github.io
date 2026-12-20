@@ -6,17 +6,19 @@ import '../meet_splits.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 
-/// Coaches pick a meet whose meet program was uploaded, to type splits.
-class MeetSplitsPickScreen extends StatefulWidget {
-  const MeetSplitsPickScreen({super.key, required this.club});
+/// Coach tools > Ongoing meet: opens the meet happening today (with an
+/// uploaded meet program), or lets the coach pick one.
+class OngoingMeetScreen extends StatefulWidget {
+  const OngoingMeetScreen({super.key, required this.club});
   final Membership club;
 
   @override
-  State<MeetSplitsPickScreen> createState() => _MeetSplitsPickScreenState();
+  State<OngoingMeetScreen> createState() => _OngoingMeetScreenState();
 }
 
-class _MeetSplitsPickScreenState extends State<MeetSplitsPickScreen> {
+class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
   late Future<List<ClubEvent>> _meets = _load();
+  bool _opened = false;
 
   /// Meets of the last year and upcoming ones that have program swims,
   /// newest first.
@@ -37,16 +39,53 @@ class _MeetSplitsPickScreenState extends State<MeetSplitsPickScreen> {
         .eq('kind', 'program')
         .inFilter('event_id', [for (final m in meets) m.id]);
     final ids = {for (final r in withSwims) r['event_id'] as String};
-    return [
+    final list = [
       for (final m in meets)
         if (ids.contains(m.id)) m,
     ];
+    // Straight into the meet when exactly one is on today.
+    final today = _todays(list);
+    if (today.length == 1 && !_opened && mounted) {
+      _opened = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open(today.first, replace: true);
+      });
+    }
+    return list;
   }
+
+  static List<ClubEvent> _todays(List<ClubEvent> meets) {
+    final today = dateOnly();
+    return [
+      for (final m in meets)
+        if (!today.isBefore(m.startDate) && !today.isAfter(m.endDate)) m,
+    ];
+  }
+
+  void _open(ClubEvent m, {bool replace = false}) {
+    final route = MaterialPageRoute<void>(
+      builder: (_) => MeetSplitsScreen(club: widget.club, meet: m),
+    );
+    if (replace) {
+      Navigator.of(context).pushReplacement(route);
+    } else {
+      Navigator.of(context).push(route);
+    }
+  }
+
+  Widget _tile(ClubEvent m) => ListTile(
+    leading: const Icon(Icons.pool),
+    title: Text(m.title),
+    subtitle: Text(eventWhen(m)),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => _open(m),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Meet splits')),
+      appBar: AppBar(title: const Text('Ongoing meet')),
       body: FutureBuilder<List<ClubEvent>>(
         future: _meets,
         builder: (context, snap) {
@@ -61,28 +100,41 @@ class _MeetSplitsPickScreenState extends State<MeetSplitsPickScreen> {
             return const Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'No meets with a meet program yet. Open a meet on the Team '
-                'Calendar and tap "Upload meet program" first. Then your '
-                'swimmers\' events show here, ready for splits.',
+                'No meets with a meet program yet. Open the meet on the Team '
+                'Calendar, tag the swimmers going and tap "Upload meet '
+                'program". Their events then show here, ready for splits.',
               ),
             );
           }
+          final today = _todays(meets);
+          final others = [
+            for (final m in meets)
+              if (!today.contains(m)) m,
+          ];
           return PageWidth(
             child: ListView(
               children: [
-                for (final m in meets)
-                  ListTile(
-                    leading: const Icon(Icons.timer_outlined),
-                    title: Text(m.title),
-                    subtitle: Text(eventWhen(m)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            MeetSplitsScreen(club: widget.club, meet: m),
+                if (today.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text('No meet today. Pick a meet:'),
+                  )
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text('Today', style: theme.textTheme.titleMedium),
+                  ),
+                  for (final m in today) _tile(m),
+                  if (others.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Text(
+                        'Other meets',
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
-                  ),
+                ],
+                for (final m in others) _tile(m),
               ],
             ),
           );
@@ -112,7 +164,7 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
       () => db
           .from('event_program_swims')
           .select(
-            'id, event_number, age_group, race, heat, lane, seed, session, '
+            'id, swimmer_id, event_number, age_group, race, heat, lane, seed, session, '
             'relay_team, split_length, splits, sort, '
             'swimmers(first_name, last_name), event_files(uploaded_at)',
           )
@@ -195,31 +247,29 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
         ),
       );
     }
+    // One row per swimmer, A-Z by last name.
+    final bySwimmer = <String, List<SplitSwim>>{};
+    for (final s in swims) {
+      bySwimmer
+          .putIfAbsent(
+            s.swimmerId.isEmpty ? s.swimmerName : s.swimmerId,
+            () => [],
+          )
+          .add(s);
+    }
+    final groups = bySwimmer.values.toList()
+      ..sort((a, b) {
+        final c = a.first.lastName.toLowerCase().compareTo(
+          b.first.lastName.toLowerCase(),
+        );
+        return c != 0 ? c : a.first.swimmerName.compareTo(b.first.swimmerName);
+      });
     final q = _search.trim().toLowerCase();
     final shown = [
-      for (final s in swims)
-        if (q.isEmpty ||
-            s.swimmerName.toLowerCase().contains(q) ||
-            s.eventNumber == q)
-          s,
+      for (final g in groups)
+        if (q.isEmpty || g.first.swimmerName.toLowerCase().contains(q)) g,
     ];
-    final cards = <Widget>[];
-    String? lastSession;
-    for (final s in shown) {
-      if (s.session != lastSession) {
-        lastSession = s.session;
-        cards.add(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
-            child: Text(
-              s.session.isEmpty ? 'Program' : s.session,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-        );
-      }
-      cards.add(_SplitCard(key: ValueKey(s.id), swim: s));
-    }
+    final theme = Theme.of(context);
     return PageWidth(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -228,105 +278,127 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
             decoration: const InputDecoration(
               isDense: true,
               prefixIcon: Icon(Icons.search),
-              hintText: 'Find a swimmer or event number',
+              hintText: 'Find a swimmer',
             ),
             onChanged: (v) => setState(() => _search = v),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Type the time at each split, from the start (as on the '
-            'scoreboard). The last box is the final time. Lap times show '
-            'underneath.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          ...cards,
+          const SizedBox(height: 8),
+          for (final g in shown)
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 3),
+              child: ListTile(
+                title: Text(_listName(g.first)),
+                subtitle: Text(
+                  [for (final s in g) '#${s.eventNumber} ${s.race}'.trim()]
+                      .join(' · '),
+                  style: theme.textTheme.bodySmall,
+                ),
+                trailing: _doneBadge(context, g),
+                onTap: () async {
+                  await showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) => _SwimmerSplitsSheet(swims: g),
+                  );
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  /// "Cruz, Ana" from "Ana Cruz" and the last name.
+  static String _listName(SplitSwim s) {
+    final last = s.lastName.trim();
+    if (last.isEmpty || !s.swimmerName.endsWith(last)) return s.swimmerName;
+    final first = s.swimmerName
+        .substring(0, s.swimmerName.length - last.length)
+        .trim();
+    return first.isEmpty ? last : '$last, $first';
+  }
+
+  static Widget _doneBadge(BuildContext context, List<SplitSwim> g) {
+    final done = g.where((s) => s.hasSplits).length;
+    return Text(
+      '$done/${g.length}',
+      style: TextStyle(
+        color: done == g.length
+            ? Colors.green.shade700
+            : Theme.of(context).hintColor,
+        fontWeight: FontWeight.w600,
       ),
     );
   }
 }
 
-/// One swim: split length, a box per split, lap times, and Save.
-class _SplitCard extends StatefulWidget {
-  const _SplitCard({super.key, required this.swim});
-  final SplitSwim swim;
+/// One swimmer's events at the meet: pick an event, type its splits in
+/// one box, Save.
+class _SwimmerSplitsSheet extends StatefulWidget {
+  const _SwimmerSplitsSheet({required this.swims});
+  final List<SplitSwim> swims;
 
   @override
-  State<_SplitCard> createState() => _SplitCardState();
+  State<_SwimmerSplitsSheet> createState() => _SwimmerSplitsSheetState();
 }
 
-class _SplitCardState extends State<_SplitCard> {
-  late int _length = widget.swim.splitLength ?? widget.swim.defaultSplitLength;
-  late List<TextEditingController> _boxes = _makeBoxes();
-  bool _changed = false;
+class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
+  late SplitSwim _swim = widget.swims.firstWhere(
+    (s) => !s.hasSplits,
+    orElse: () => widget.swims.first,
+  );
+  final _box = TextEditingController();
+  late int _length;
   bool _saving = false;
+  String? _note;
 
-  List<TextEditingController> _makeBoxes() {
-    final n = splitCount(widget.swim.distance, _length);
-    final saved = widget.swim.splitLength == _length
-        ? widget.swim.splits
-        : const <double?>[];
-    return [
-      for (var i = 0; i < n; i++)
-        TextEditingController(
-          text: i < saved.length && saved[i] != null
-              ? secondsText(saved[i]!)
-              : '',
-        ),
-    ];
+  @override
+  void initState() {
+    super.initState();
+    _pick(_swim);
   }
 
   @override
   void dispose() {
-    for (final c in _boxes) {
-      c.dispose();
-    }
+    _box.dispose();
     super.dispose();
   }
 
-  List<double?> get _times => [for (final c in _boxes) parseTypedTime(c.text)];
-
-  bool get _badBox => _boxes.any(
-    (c) => c.text.trim().isNotEmpty && parseTypedTime(c.text) == null,
-  );
-
-  void _setLength(int len) {
-    if (len == _length) return;
-    // Keep the final time when the split length changes.
-    final fin = _boxes.isEmpty ? '' : _boxes.last.text;
-    for (final c in _boxes) {
-      c.dispose();
-    }
-    setState(() {
-      _length = len;
-      _boxes = _makeBoxes();
-      if (_boxes.isNotEmpty && _boxes.last.text.isEmpty) _boxes.last.text = fin;
-      _changed = true;
-    });
+  void _pick(SplitSwim s) {
+    _swim = s;
+    final choices = splitChoices(s.distance);
+    final saved = s.splitLength;
+    _length = saved != null && choices.contains(saved)
+        ? saved
+        : (choices.contains(s.defaultSplitLength)
+              ? s.defaultSplitLength
+              : choices.first);
+    _box.text = saved == _length ? splitBoxText(s.splits) : '';
+    _note = null;
   }
 
   Future<void> _save() async {
-    final messenger = ScaffoldMessenger.of(context);
-    final times = _times;
-    final problem = _badBox
-        ? 'Type times like 32.15 or 1:05.32.'
-        : checkSplits(times);
-    if (problem != null) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(problem)));
+    final read = readSplitBox(_box.text, _swim.distance, _length);
+    if (read.problem != null) {
+      setState(() => _note = read.problem);
       return;
     }
-    final empty = times.every((t) => t == null);
-    setState(() => _saving = true);
+    final empty = read.times.isEmpty;
+    setState(() {
+      _saving = true;
+      _note = null;
+    });
+    final swim = _swim;
     final ok = await runAction(
       context,
       () => db.rpc(
         'save_swim_splits',
         params: {
-          'p_swim_id': widget.swim.id,
+          'p_swim_id': swim.id,
           'p_split_length': empty ? null : _length,
-          'p_splits': empty ? null : times,
+          'p_splits': empty ? null : read.times,
         },
       ),
       done: empty ? 'Splits cleared.' : 'Splits saved.',
@@ -335,88 +407,133 @@ class _SplitCardState extends State<_SplitCard> {
     setState(() {
       _saving = false;
       if (ok) {
-        _changed = false;
-        widget.swim
+        swim
           ..splitLength = empty ? null : _length
-          ..splits = empty ? [] : times;
+          ..splits = empty ? [] : read.times;
+        // Move on to the next event without splits.
+        final next = widget.swims.where((s) => !s.hasSplits).firstOrNull;
+        if (!empty && next != null) _pick(next);
       }
     });
   }
 
+  /// "25 m 15.20 · 50 m 32.10 (16.90)" under the box while typing.
+  String _preview() {
+    final read = readSplitBox(_box.text, _swim.distance, _length);
+    if (read.problem != null || read.times.isEmpty) return '';
+    final laps = lapTimes(read.times);
+    final n = read.times.length;
+    return [
+      for (var i = 0; i < n; i++)
+        if (read.times[i] != null)
+          '${i == n - 1 ? 'Final' : '${(i + 1) * _length} m'} '
+              '${secondsText(read.times[i]!)}'
+              '${i > 0 && laps[i] != null ? ' (${secondsText(laps[i]!)})' : ''}',
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final s = widget.swim;
     final theme = Theme.of(context);
-    final laps = lapTimes(_times);
-    final lengths = [
-      for (final l in const [25, 50, 100])
-        if (l <= s.distance || l == 25) l,
-    ];
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+    final s = _swim;
+    final choices = splitChoices(s.distance);
+    final n = splitCount(s.distance, _length);
+    final preview = _preview();
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        0,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(s.swimmerName, style: theme.textTheme.titleSmall),
+            Text(s.swimmerName, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final e in widget.swims)
+                  ChoiceChip(
+                    avatar: e.hasSplits
+                        ? Icon(
+                            Icons.check,
+                            size: 16,
+                            color: Colors.green.shade700,
+                          )
+                        : null,
+                    label: Text('#${e.eventNumber} ${e.race}'.trim()),
+                    selected: identical(e, s),
+                    onSelected: (_) => setState(() => _pick(e)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Text(
               [
-                '#${s.eventNumber} ${s.ageGroup} ${s.race}'.trim(),
+                '${s.ageGroup} ${s.race}'.trim(),
                 if (s.relayTeam != null) s.relayTeam!,
                 'Heat ${s.heat ?? '-'}, Lane ${s.lane ?? '-'}',
                 if (s.seed.isNotEmpty) 'Seed ${s.seed}',
               ].join(' · '),
               style: theme.textTheme.bodySmall,
             ),
-            const SizedBox(height: 8),
-            if (lengths.length > 1)
+            if (choices.length > 1) ...[
+              const SizedBox(height: 10),
               SegmentedButton<int>(
                 style: const ButtonStyle(
                   visualDensity: VisualDensity(horizontal: -2, vertical: -3),
                 ),
                 showSelectedIcon: false,
                 segments: [
-                  for (final l in lengths)
-                    ButtonSegment(value: l, label: Text('Every $l m')),
+                  for (final l in choices)
+                    ButtonSegment(value: l, label: Text('$l m splits')),
                 ],
                 selected: {_length},
-                onSelectionChanged: (v) => _setLength(v.first),
+                onSelectionChanged: (v) => setState(() {
+                  _length = v.first;
+                  _note = null;
+                }),
               ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < _boxes.length; i++)
-                  SizedBox(
-                    width: 92,
-                    child: TextField(
-                      controller: _boxes[i],
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        labelText: i == _boxes.length - 1
-                            ? 'Final'
-                            : '${(i + 1) * _length} m',
-                        helperText: i > 0 && laps[i] != null
-                            ? secondsText(laps[i]!)
-                            : ' ',
-                        border: const OutlineInputBorder(),
-                      ),
-                      onChanged: (_) => setState(() => _changed = true),
-                      onSubmitted: (_) => _save(),
-                    ),
-                  ),
-              ],
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _box,
+              autofocus: true,
+              minLines: 1,
+              maxLines: 3,
+              keyboardType: TextInputType.text,
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                labelText: 'Splits',
+                hintText: n == 2
+                    ? 'e.g. 15.20 32.10'
+                    : 'e.g. 31.50 1:05.20 ...',
+                helperText:
+                    'Type $n times from the start, one every $_length m, '
+                    'with a space between. The last is the final. '
+                    'Or just the final time.',
+                helperMaxLines: 3,
+                errorText: _note,
+                errorMaxLines: 3,
+              ),
+              onChanged: (_) => setState(() => _note = null),
+              onSubmitted: (_) => _save(),
             ),
+            if (preview.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(preview, style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton.tonal(
-                onPressed: !_changed || _saving ? null : _save,
-                child: Text(!_changed && s.hasSplits ? 'Saved' : 'Save'),
+              child: FilledButton(
+                onPressed: _saving ? null : _save,
+                child: const Text('Save'),
               ),
             ),
           ],
