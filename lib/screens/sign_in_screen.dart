@@ -5,6 +5,7 @@ import '../account_type.dart';
 import '../legal.dart';
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
+import '../email_check.dart';
 import '../invite/invite_link.dart';
 import '../password_reset.dart';
 import 'password_screens.dart';
@@ -36,8 +37,17 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Someone who opened an invite or join link is most likely new.
   late bool _creating = _invite != null || _join != null;
 
-  /// Coach, parent or swimmer: asked when making an account.
-  late String? _accountType = _invite?.accountType;
+  /// The account types offered when making an account. A join link for
+  /// parents and swimmers doesn't offer Coach.
+  late final List<String> _offeredTypes = _invite != null
+      ? accountTypes.keys.toList()
+      : (_join?.accountTypes ?? accountTypes.keys.toList());
+
+  /// Coach, parent or swimmer: asked when making an account. Picked
+  /// already when there is only one choice.
+  late String? _accountType =
+      _invite?.accountType ??
+      (_offeredTypes.length == 1 ? _offeredTypes.first : null);
   bool _busy = false;
 
   /// Ticked "I agree to the privacy policy and I'm 13 or older, or a
@@ -69,7 +79,10 @@ class _SignInScreenState extends State<SignInScreen> {
         if (_accountType == null) {
           setState(() {
             _busy = false;
-            _message = 'Choose whether you are a coach, a parent or a swimmer.';
+            _message = _offeredTypes.length == 2
+                ? 'Choose whether you are a ${_offeredTypes[0]} or a '
+                      '${_offeredTypes[1]}.'
+                : 'Choose whether you are a coach, a parent or a swimmer.';
           });
           return;
         }
@@ -105,7 +118,18 @@ class _SignInScreenState extends State<SignInScreen> {
           // On the website, the confirmation email links back here.
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
-        if (result.session == null) {
+        if (result.session != null) {
+          // Supabase's "Confirm email" is off: they are signed in already.
+          // Send SwimHQ's own confirmation link (email_check.dart). Until
+          // they tap it, parents get a limited home.
+          final email = _email.text.trim();
+          EmailCheck.justSentTo = email;
+          try {
+            await EmailCheck.sendLink(email);
+          } catch (_) {
+            // They can tap "Send the link again" on the home screen.
+          }
+        } else {
           final identities = result.user?.identities;
           if (identities != null && identities.isEmpty) {
             // The email already has a confirmed account. Supabase hides
@@ -271,7 +295,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         subtitle: Text(
                           _creating
                               ? 'Create your account first. Then you pick '
-                                    'your swimmer and a coach approves.'
+                                    'your swimmer and type their birthday.'
                               : 'Sign in to continue joining.',
                         ),
                       ),
@@ -286,8 +310,11 @@ class _SignInScreenState extends State<SignInScreen> {
                     const SizedBox(height: 8),
                     SegmentedButton<String>(
                       segments: [
-                        for (final e in accountTypes.entries)
-                          ButtonSegment(value: e.key, label: Text(e.value)),
+                        for (final type in _offeredTypes)
+                          ButtonSegment(
+                            value: type,
+                            label: Text(accountTypes[type]!),
+                          ),
                       ],
                       selected: {?_accountType},
                       emptySelectionAllowed: true,

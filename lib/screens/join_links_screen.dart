@@ -34,7 +34,7 @@ String joinShareMessage({
     ? 'Join $clubName as a coach on SwimHQ: $url\n'
           'Create your account, then the head coach approves you.'
     : 'Join $clubName on SwimHQ: $url\n'
-          'Create your account, pick your swimmer, and a coach approves you.';
+          'Create your account, pick your swimmer and type their birthday.';
 
 /// For the head coach, a Secretary or the superadmin: the club's join
 /// links. Each link (and its QR code) can be used by many people.
@@ -62,8 +62,13 @@ class _JoinLinksScreenState extends State<JoinLinksScreen> {
 
   void _refresh() => setState(() => _links = _load());
 
-  String _url(Map<String, dynamic> link) =>
-      joinUrl(Uri.base, link['token'] as String);
+  String _url(Map<String, dynamic> link) => joinUrl(
+    Uri.base,
+    link['token'] as String,
+    parents: link['for_parents'] == true,
+    swimmers: link['for_swimmers'] == true,
+    coaches: link['for_coaches'] == true,
+  );
 
   String _audience(Map<String, dynamic> link) => joinLinkAudience(
     parents: link['for_parents'] == true,

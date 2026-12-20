@@ -8,8 +8,8 @@ import 'zip.dart';
 /// printable page (to save as PDF): headings, lines of text and tables,
 /// in order, split into pages.
 ///
-/// Every page starts with the same header: a space for a logo on the
-/// left, [headerLines] in the middle and a space for a logo on the right.
+/// Every page starts with the same header: the school (organisation) logo
+/// on the left, [headerLines] in the middle and the club logo on the right.
 /// In Word the header is the real page header, so a club double-clicks it
 /// to put its logos in.
 class ReportDoc {
@@ -18,6 +18,7 @@ class ReportDoc {
     required this.headerLines,
     required this.blocks,
     this.logo,
+    this.schoolLogo,
   });
 
   /// The file's title (shown in the browser tab / Word's properties).
@@ -25,9 +26,13 @@ class ReportDoc {
   final List<String> headerLines;
   final List<ReportBlock> blocks;
 
-  /// The club's logo (a PNG) for the left of the header, or null to
+  /// The club's logo (a PNG) for the right of the header, or null to
   /// leave the space empty.
   final Uint8List? logo;
+
+  /// The school's (organisation's) logo (a PNG) for the left of the
+  /// header, or null to leave the space empty.
+  final Uint8List? schoolLogo;
 }
 
 /// The width and height in pixels of a PNG, or null if it isn't one.
@@ -128,17 +133,17 @@ const yellow = 'FFFF00';
 // ---------------------------------------------------------------------
 
 String _htmlHeader(ReportDoc doc) {
-  final logo = doc.logo;
-  final img = logo == null
+  String img(Uint8List? png) => png == null
       ? ''
-      : '<img alt="" src="data:image/png;base64,${base64Encode(logo)}">';
+      : '<img alt="" src="data:image/png;base64,${base64Encode(png)}">';
   final b = StringBuffer(
-    '<div class="hdr"><div class="logo">$img</div><div class="mid">',
+    '<div class="hdr"><div class="logo">${img(doc.schoolLogo)}</div>'
+    '<div class="mid">',
   );
   for (final l in doc.headerLines) {
     b.write('<div>${htmlEscape(l)}</div>');
   }
-  b.write('</div><div class="logo"></div></div>');
+  b.write('</div><div class="logo right">${img(doc.logo)}</div></div>');
   return b.toString();
 }
 
@@ -156,7 +161,8 @@ String reportToHtml(ReportDoc doc) {
     ..write(
       '.hdr{display:flex;align-items:center;justify-content:space-between;'
       'margin-bottom:18px}.hdr .logo{width:90px}'
-      '.hdr .logo img{max-width:90px;max-height:72px;display:block}',
+      '.hdr .logo img{max-width:90px;max-height:72px;display:block}'
+      '.hdr .logo.right img{margin-left:auto}',
     )
     ..write('.hdr .mid{text-align:center;font-size:9pt;line-height:2}')
     ..write('.page{page-break-before:always}')
@@ -397,7 +403,7 @@ String _documentXml(ReportDoc doc) {
   return b.toString();
 }
 
-/// The page header: logo space, the header lines, logo space. A table
+/// The page header: school logo, the header lines, club logo. A table
 /// with no lines, so a logo dropped in either side cell stays there.
 String _headerXml(ReportDoc doc) {
   const side = 2200;
@@ -417,9 +423,9 @@ String _headerXml(ReportDoc doc) {
       '<w:tblGrid><w:gridCol w:w="$side"/><w:gridCol w:w="$mid"/>'
       '<w:gridCol w:w="$side"/></w:tblGrid>'
       '<w:tr><w:trPr><w:trHeight w:val="1300"/></w:trPr>'
-      '${cell(side, doc.logo == null ? _para('', align: 'left', after: 0) : _logoPara(doc.logo!))}'
+      '${cell(side, doc.schoolLogo == null ? _para('', align: 'left', after: 0) : _logoPara(doc.schoolLogo!, _schoolLogoId))}'
       '${cell(mid, lines)}'
-      '${cell(side, _para('', align: 'right', after: 0))}'
+      '${cell(side, doc.logo == null ? _para('', align: 'right', after: 0) : _logoPara(doc.logo!, _clubLogoId))}'
       '</w:tr></w:tbl>'
       '${_para('', after: 0)}'
       '</w:hdr>';
@@ -476,35 +482,50 @@ const _drawingNs =
     'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
     'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 
-/// The logo picture inside the header's left cell. Word measures
+/// The two header pictures: (Word id, relationship id, file, name, side).
+const _schoolLogoId = (
+  1,
+  'rIdSchoolLogo',
+  'school_logo.png',
+  'School logo',
+  'left',
+);
+const _clubLogoId = (2, 'rIdLogo', 'logo.png', 'Club logo', 'right');
+
+/// A logo picture inside one of the header's side cells. Word measures
 /// pictures in EMUs: 914400 to an inch.
-String _logoPara(Uint8List png) {
+String _logoPara(Uint8List png, (int, String, String, String, String) which) {
+  final (id, rel, file, name, align) = which;
   const inch = 914400;
   final (cx, cy) = _logoBox(png, inch * 11 ~/ 10, inch * 8 ~/ 10);
-  return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="left"/></w:pPr>'
+  return '<w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:jc w:val="$align"/></w:pPr>'
       '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
-      '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="1" name="Club logo"/>'
+      '<wp:extent cx="$cx" cy="$cy"/><wp:docPr id="$id" name="$name"/>'
       '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-      '<pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr>'
-      '<pic:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+      '<pic:pic><pic:nvPicPr><pic:cNvPr id="$id" name="$file"/><pic:cNvPicPr/></pic:nvPicPr>'
+      '<pic:blipFill><a:blip r:embed="$rel"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
       '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$cx" cy="$cy"/></a:xfrm>'
       '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
       '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
 }
 
-const _headerRels =
-    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-    '<Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>'
-    '</Relationships>';
+String _headerRels(ReportDoc doc) {
+  String rel((int, String, String, String, String) which) =>
+      '<Relationship Id="${which.$2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${which.$3}"/>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '${doc.schoolLogo == null ? '' : rel(_schoolLogoId)}'
+      '${doc.logo == null ? '' : rel(_clubLogoId)}'
+      '</Relationships>';
+}
 
 /// The report as a Word file (.docx), ready to download.
 Uint8List reportToDocx(ReportDoc doc) => makeZip({
   '[Content_Types].xml': _contentTypes,
-  if (doc.logo != null) ...{
-    'word/_rels/header1.xml.rels': _headerRels,
-    'word/media/logo.png': doc.logo!,
-  },
+  if (doc.logo != null || doc.schoolLogo != null)
+    'word/_rels/header1.xml.rels': _headerRels(doc),
+  if (doc.schoolLogo != null) 'word/media/school_logo.png': doc.schoolLogo!,
+  if (doc.logo != null) 'word/media/logo.png': doc.logo!,
   '_rels/.rels': _rootRels,
   'word/document.xml': _documentXml(doc),
   'word/_rels/document.xml.rels': _documentRels,

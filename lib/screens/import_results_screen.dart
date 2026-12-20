@@ -94,6 +94,10 @@ class _Person {
   /// True when the app found the swimmer by itself (decides which list
   /// the person is shown in, even after the coach changes it).
   bool autoMatched = false;
+
+  /// Ticked in step 1: this person's times are checked in step 2 and
+  /// saved. Swimmers found in the app start ticked.
+  bool include = false;
 }
 
 /// One of the club's relays in the results, and what to save.
@@ -140,6 +144,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   List<_Person> _people = [];
   List<_Relay> _relays = [];
   bool _saving = false;
+
+  /// 0 = teams and swimmers, 1 = swimmers and results, 2 = relays.
+  int _step = 0;
 
   @override
   void dispose() {
@@ -219,6 +226,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             (_Person(e.key, e.value)
               ..swimmerId = matchSwimmer(e.value.first, named, side.aliases)
               ..autoMatched =
+                  matchSwimmer(e.value.first, named, side.aliases) != null
+              ..include =
                   matchSwimmer(e.value.first, named, side.aliases) != null),
     ]..sort((a, b) => a.first.displayName.compareTo(b.first.displayName));
 
@@ -383,17 +392,21 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     });
   }
 
-  void _skip(_Person p) => setState(() {
-    p.swimmerId = null;
-    p.linked = false;
-    p.added = false;
-  });
+  /// Unticks the person (step 1 can tick them again).
+  void _skip(_Person p) => setState(() => p.include = false);
 
   /// Names not found yet (in events or relays), once each.
-  List<NewSwimmerCandidate> _candidates(_ClubSide side) {
+  /// [people]: the ticked swimmers from step 1; [relays]: swimmers in the
+  /// ticked relays.
+  List<NewSwimmerCandidate> _candidates(
+    _ClubSide side, {
+    bool people = true,
+    bool relays = true,
+  }) {
     final seen = <String>{};
     final list = <NewSwimmerCandidate>[];
     for (final p in _people) {
+      if (!people || !p.include) continue;
       if (p.swimmerId != null || !seen.add(p.key)) continue;
       final s = p.first;
       list.add(
@@ -409,7 +422,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       );
     }
     final keys = {for (final p in _people) p.key};
-    for (final r in _relays.where((r) => r.include)) {
+    for (final r in _relays.where((r) => relays && r.include)) {
       for (final l in r.relay.legs) {
         if (keys.contains(l.nameKey) || !seen.add(l.nameKey)) continue;
         if (_legSwimmer(side, r, l.leg) != null) continue;
@@ -429,11 +442,15 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     return list;
   }
 
-  Future<void> _addAll(_ClubSide side) async {
+  Future<void> _addAll(
+    _ClubSide side, {
+    bool people = true,
+    bool relays = true,
+  }) async {
     final added = await addSwimmersFromResults(
       context,
       club: widget.club,
-      candidates: _candidates(side),
+      candidates: _candidates(side, people: people, relays: relays),
       groups: side.groups,
       // A Top Times report prints each swimmer's age today.
       meetDate: _topTimes ? DateTime.now() : _date,
@@ -466,28 +483,36 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   /// A Top Times report: every time has its own meet and date.
   bool get _topTimes => widget.meet.isTopTimes;
 
-  Future<void> _save(_ClubSide side) async {
-    final messenger = ScaffoldMessenger.of(context);
-    String? problem;
-    final chosen = _people.where((p) => p.swimmerId != null).toList();
-    final relays = _relays.where((r) => r.include).toList();
-    if (_topTimes) {
-      if (chosen.isEmpty && relays.isEmpty) {
-        problem = 'There are no swimmers to save times for.';
-      }
-    } else if (_meetName.text.trim().isEmpty) {
-      problem = 'Type the meet name.';
-    } else if (_date == null) {
-      problem = 'Pick the date of the meet.';
-    } else if (widget.meet.needsCourse && _course == null) {
-      problem = 'Pick long course or short course.';
-    } else if (chosen.isEmpty && relays.isEmpty) {
-      problem = 'There are no swimmers to save times for.';
+  /// What's missing from the meet details (step 1), if anything.
+  String? _meetProblem() {
+    if (_topTimes) return null;
+    if (_meetName.text.trim().isEmpty) return 'Type the meet name.';
+    if (_date == null) return 'Pick the date of the meet.';
+    if (widget.meet.needsCourse && _course == null) {
+      return 'Pick long course or short course.';
     }
+    return null;
+  }
+
+  void _say(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  /// The ticked swimmers that have an app swimmer to save times to.
+  List<_Person> get _chosen =>
+      _people.where((p) => p.include && p.swimmerId != null).toList();
+
+  Future<void> _save(_ClubSide side) async {
+    final chosen = _chosen;
+    final relays = _relays.where((r) => r.include).toList();
+    final problem =
+        _meetProblem() ??
+        (chosen.isEmpty && relays.isEmpty
+            ? 'There are no swimmers to save times for.'
+            : null);
     if (problem != null) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(problem)));
+      if (_meetProblem() != null) setState(() => _step = 0);
+      _say(problem);
       return;
     }
     final rows = [
@@ -756,219 +781,441 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   }
 
   Widget _body(BuildContext context, _ClubSide side) {
-    final text = Theme.of(context).textTheme;
-    final found = _people.where((p) => p.autoMatched).toList();
-    final others = _people.where((p) => !p.autoMatched).toList();
-    final count = _people
-        .where((p) => p.swimmerId != null)
-        .fold<int>(0, (n, p) => n + p.swims.length);
+    final count = _chosen.fold<int>(0, (n, p) => n + p.swims.length);
     final relayCount = _relays.where((r) => r.include).length;
     final saveLabel = [
       if (count > 0) '$count ${count == 1 ? 'time' : 'times'}',
       if (relayCount > 0) '$relayCount ${relayCount == 1 ? 'relay' : 'relays'}',
     ].join(' and ');
+    final ticked = _people.where((p) => p.include).length;
+    final page = switch (_step) {
+      0 => _stepTeams(context, side),
+      1 => _stepResults(context, side),
+      _ => _stepRelays(context, side),
+    };
+    final Widget next = switch (_step) {
+      0 => FilledButton.icon(
+        onPressed: () {
+          final problem = _meetProblem();
+          if (problem != null) return _say(problem);
+          setState(() => _step = 1);
+        },
+        icon: const Icon(Icons.arrow_forward),
+        label: Text(
+          'Next: check $ticked ${ticked == 1 ? 'swimmer' : 'swimmers'}',
+        ),
+      ),
+      1 => FilledButton.icon(
+        onPressed: () => setState(() => _step = 2),
+        icon: const Icon(Icons.arrow_forward),
+        label: Text('Next: relays (${_relays.length})'),
+      ),
+      _ => FilledButton.icon(
+        onPressed: _saving || saveLabel.isEmpty ? null : () => _save(side),
+        icon: _saving
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.save_alt),
+        label: Text(
+          saveLabel.isEmpty ? 'No times to save yet' : 'Save $saveLabel',
+        ),
+      ),
+    };
     return Column(
       children: [
+        _stepBar(context),
+        const Divider(height: 1),
         Expanded(
           child: ListView(
+            key: ValueKey(_step), // start each step at the top
             padding: const EdgeInsets.only(bottom: 24),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  'From ${widget.fileName}. Check the details, then save.',
-                ),
-              ),
-              if (_topTimes)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Text(
-                    '${widget.meet.swims.isEmpty ? 'This is a Relay Top Times report: the club\'s best relays' : 'This is a Top Times report: each swimmer\'s best times'}, '
-                    'each saved with its own meet and date'
-                    '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
-                    'Times already in the app are not saved twice.',
-                  ),
-                ),
-              if (!_topTimes)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: TextField(
-                    controller: _meetName,
-                    decoration: const InputDecoration(labelText: 'Meet name'),
-                  ),
-                ),
-              if (!_topTimes)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _pickDate,
-                        icon: const Icon(Icons.event),
-                        label: Text(
-                          _date == null
-                              ? 'Pick the dates'
-                              : formatDateRange(_date!, _endDate),
-                        ),
-                      ),
-                      if (widget.meet.dateIsGuess)
-                        Text(
-                          'Check the dates: the PDF could mean other days.',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              if (widget.meet.needsCourse) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(
-                    'This PDF doesn\'t say the pool length. Pick one:',
-                    style: text.bodyMedium,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SegmentedButton<String>(
-                    emptySelectionAllowed: true,
-                    segments: const [
-                      ButtonSegment(
-                        value: 'lcm',
-                        label: Text('LCM (50 m pool)'),
-                      ),
-                      ButtonSegment(
-                        value: 'scm',
-                        label: Text('SCM (25 m pool)'),
-                      ),
-                    ],
-                    selected: {?_course},
-                    onSelectionChanged: (s) =>
-                        setState(() => _course = s.isEmpty ? null : s.first),
-                  ),
-                ),
-              ],
-              _heading(context, 'Your team in this PDF'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Your club in results: ${side.teamNames.join(', ')}. '
-                  'Tick any others that are your club. The head coach can '
-                  'add team abbreviations (like XSSC) in the Club Management tab.',
-                  style: text.bodySmall,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    for (final t in widget.meet.teams)
-                      FilterChip(
-                        label: Text('${t.key} (${t.value})'),
-                        selected: _teams!.contains(t.key),
-                        onSelected: (on) => setState(() {
-                          on ? _teams!.add(t.key) : _teams!.remove(t.key);
-                          _setUp(side);
-                        }),
-                      ),
-                  ],
-                ),
-              ),
-              if (_teams!.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('Tick your team above to see its swimmers.'),
-                ),
-              if (found.isNotEmpty) ...[
-                _heading(context, 'Swimmers found (${found.length})'),
-                for (final p in found) _personTile(side, p),
-              ],
-              if (others.isNotEmpty) ...[
-                _heading(context, 'Names not found (${others.length})'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'Add them as new swimmers, link them to a swimmer '
-                    'already in the app (for a name spelled differently), '
-                    'or skip them.',
-                    style: text.bodySmall,
-                  ),
-                ),
-                for (final p in others) _personTile(side, p),
-              ],
-              if (_candidates(side).isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: OutlinedButton.icon(
-                    onPressed: () => _addAll(side),
-                    icon: const Icon(Icons.group_add),
-                    label: Text(
-                      'Add swimmers from the results '
-                      '(${_candidates(side).length} not in the app)',
-                    ),
-                  ),
-                ),
-              if (_relays.isNotEmpty) ...[
-                _heading(context, 'Relays (${_relays.length})'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    'Kept for the Hall of Fame. Tap a swimmer to change who it '
-                    'is.',
-                    style: text.bodySmall,
-                  ),
-                ),
-                for (final r in _relays) _relayTile(side, r),
-              ],
-              if (widget.meet.skippedEvents.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Text(
-                    _topTimes
-                        ? 'Left out: ${widget.meet.skippedEvents.length} '
-                              '${widget.meet.skippedEvents.length == 1 ? 'time' : 'times'} '
-                              'in events the app doesn\'t keep '
-                              '(${widget.meet.skippedEvents.toSet().take(4).join(', ')}).'
-                        : 'Left out: ${widget.meet.skippedEvents.length} diving, '
-                              'yards or other events the app doesn\'t keep.',
-                    style: text.bodySmall,
-                  ),
-                ),
-            ],
+            children: page,
           ),
         ),
         SafeArea(
           top: false,
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _saving || saveLabel.isEmpty
-                    ? null
-                    : () => _save(side),
-                icon: _saving
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.save_alt),
-                label: Text(
-                  saveLabel.isEmpty
-                      ? 'No times to save yet'
-                      : 'Save $saveLabel',
-                ),
-              ),
+            child: Row(
+              children: [
+                if (_step > 0) ...[
+                  OutlinedButton.icon(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() => _step -= 1),
+                    icon: const Icon(Icons.arrow_back),
+                    label: const Text('Back'),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(child: next),
+              ],
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// "1 Teams & swimmers  2 Results  3 Relays": the current step is
+  /// filled in; earlier steps can be tapped to go back.
+  Widget _stepBar(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    const names = ['Teams & swimmers', 'Results', 'Relays'];
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < names.length; i++)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: i < _step && !_saving
+                    ? () => setState(() => _step = i)
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      CircleAvatar(
+                        radius: 13,
+                        backgroundColor: i <= _step
+                            ? scheme.primary
+                            : scheme.surfaceContainerHighest,
+                        foregroundColor: i <= _step
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                        child: i < _step
+                            ? const Icon(Icons.check, size: 16)
+                            : Text(
+                                '${i + 1}',
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        names[i],
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: i == _step
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                          color: i == _step
+                              ? scheme.onSurface
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// "Select all" and "Deselect all" buttons.
+  Widget _allButtons({
+    required VoidCallback onAll,
+    required VoidCallback onNone,
+  }) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    child: Wrap(
+      spacing: 4,
+      children: [
+        TextButton.icon(
+          onPressed: onAll,
+          icon: const Icon(Icons.check_box_outlined, size: 18),
+          label: const Text('Select all'),
+        ),
+        TextButton.icon(
+          onPressed: onNone,
+          icon: const Icon(Icons.check_box_outline_blank, size: 18),
+          label: const Text('Deselect all'),
+        ),
+      ],
+    ),
+  );
+
+  /// Step 1: the meet, the club's teams in the file, and which swimmers'
+  /// times to bring in (swimmers found in the app start ticked).
+  List<Widget> _stepTeams(BuildContext context, _ClubSide side) {
+    final text = Theme.of(context).textTheme;
+    final found = _people.where((p) => p.autoMatched).toList();
+    final others = _people.where((p) => !p.autoMatched).toList();
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Text(
+          'From ${widget.fileName}. Pick your teams and the swimmers to '
+          'bring in. Swimmers already in the app are ticked for you.',
+        ),
+      ),
+      if (_topTimes)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text(
+            '${widget.meet.swims.isEmpty ? 'This is a Relay Top Times report: the club\'s best relays' : 'This is a Top Times report: each swimmer\'s best times'}, '
+            'each saved with its own meet and date'
+            '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
+            'Times already in the app are not saved twice.',
+          ),
+        ),
+      if (!_topTimes)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: TextField(
+            controller: _meetName,
+            decoration: const InputDecoration(labelText: 'Meet name'),
+          ),
+        ),
+      if (!_topTimes)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              OutlinedButton.icon(
+                onPressed: _pickDate,
+                icon: const Icon(Icons.event),
+                label: Text(
+                  _date == null
+                      ? 'Pick the dates'
+                      : formatDateRange(_date!, _endDate),
+                ),
+              ),
+              if (widget.meet.dateIsGuess)
+                Text(
+                  'Check the dates: the PDF could mean other days.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
+        ),
+      if (widget.meet.needsCourse) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Text(
+            'This PDF doesn\'t say the pool length. Pick one:',
+            style: text.bodyMedium,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<String>(
+            emptySelectionAllowed: true,
+            segments: const [
+              ButtonSegment(value: 'lcm', label: Text('LCM (50 m pool)')),
+              ButtonSegment(value: 'scm', label: Text('SCM (25 m pool)')),
+            ],
+            selected: {?_course},
+            onSelectionChanged: (s) =>
+                setState(() => _course = s.isEmpty ? null : s.first),
+          ),
+        ),
+      ],
+      _heading(context, 'Your team in this PDF'),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          'Your club in results: ${side.teamNames.join(', ')}. '
+          'Tick any others that are your club. The head coach can '
+          'add team abbreviations (like XSSC) in the Club Management tab.',
+          style: text.bodySmall,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final t in widget.meet.teams)
+              FilterChip(
+                label: Text('${t.key} (${t.value})'),
+                selected: _teams!.contains(t.key),
+                onSelected: (on) => setState(() {
+                  on ? _teams!.add(t.key) : _teams!.remove(t.key);
+                  _setUp(side);
+                }),
+              ),
+          ],
+        ),
+      ),
+      if (_teams!.isEmpty)
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Tick your team above to see its swimmers.'),
+        ),
+      if (_people.isNotEmpty) ...[
+        _heading(
+          context,
+          'Swimmers (${_people.where((p) => p.include).length} of '
+          '${_people.length} ticked)',
+        ),
+        _allButtons(
+          onAll: () => setState(() {
+            for (final p in _people) {
+              p.include = true;
+            }
+          }),
+          onNone: () => setState(() {
+            for (final p in _people) {
+              p.include = false;
+            }
+          }),
+        ),
+        for (final p in found) _pickTile(side, p),
+        if (others.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(
+              'Not in the app yet (${others.length}). Tick the ones to '
+              'bring in: you can add or link them in the next step.',
+              style: text.bodySmall,
+            ),
+          ),
+          for (final p in others) _pickTile(side, p),
+        ],
+      ],
+    ];
+  }
+
+  /// A swimmer in step 1: tick to bring in their times.
+  Widget _pickTile(_ClubSide side, _Person p) {
+    final s = p.first;
+    final swimmer = _swimmer(side, p.swimmerId);
+    final n = p.swims.length;
+    return CheckboxListTile(
+      dense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      controlAffinity: ListTileControlAffinity.leading,
+      value: p.include,
+      onChanged: (v) => setState(() => p.include = v ?? false),
+      title: Text(
+        '${s.displayName}${s.age == null ? '' : ' (${s.age})'}  ·  ${s.team}',
+      ),
+      subtitle: Text(
+        '$n ${n == 1 ? 'time' : 'times'}  ·  '
+        '${swimmer == null ? 'Not in the app yet' : 'In the app: ${swimmer.fullName}'}',
+      ),
+    );
+  }
+
+  /// Step 2: every ticked swimmer with the times read for them. Names not
+  /// in the app are added or linked here.
+  List<Widget> _stepResults(BuildContext context, _ClubSide side) {
+    final text = Theme.of(context).textTheme;
+    final picked = _people.where((p) => p.include).toList();
+    final missing = picked.where((p) => p.swimmerId == null).toList();
+    final ready = picked.where((p) => p.swimmerId != null).toList();
+    final candidates = _candidates(side, relays: false);
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        child: Text(
+          picked.isEmpty
+              ? 'No swimmers ticked. Go back to tick some, or go on to the '
+                    'relays.'
+              : 'Check each swimmer and the times read from the PDF. Tap '
+                    '"Not them? Change" if a time went to the wrong swimmer.',
+        ),
+      ),
+      if (missing.isNotEmpty) ...[
+        _heading(context, 'Not in the app yet (${missing.length})'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            'Add them as new swimmers, or link them to a swimmer already in '
+            'the app (for a name spelled differently). Names left like this '
+            'are skipped.',
+            style: text.bodySmall,
+          ),
+        ),
+        if (candidates.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: OutlinedButton.icon(
+              onPressed: () => _addAll(side, relays: false),
+              icon: const Icon(Icons.group_add),
+              label: Text('Add all ${candidates.length} as new swimmers'),
+            ),
+          ),
+        for (final p in missing) _personTile(side, p),
+      ],
+      if (ready.isNotEmpty) ...[
+        _heading(context, 'Swimmers and results (${ready.length})'),
+        for (final p in ready) _personTile(side, p),
+      ],
+    ];
+  }
+
+  /// Step 3: the club's relays, all ticked to start.
+  List<Widget> _stepRelays(BuildContext context, _ClubSide side) {
+    final text = Theme.of(context).textTheme;
+    final candidates = _candidates(side, people: false);
+    final ticked = _relays.where((r) => r.include).length;
+    return [
+      if (_relays.isEmpty)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text('No relays for your team in this PDF.'),
+        )
+      else ...[
+        _heading(context, 'Relays ($ticked of ${_relays.length} ticked)'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(
+            'Kept for the Hall of Fame. Untick any relay you don\'t want to '
+            'import. Tap a swimmer to change who it is.',
+            style: text.bodySmall,
+          ),
+        ),
+        _allButtons(
+          onAll: () => setState(() {
+            for (final r in _relays) {
+              r.include = true;
+            }
+          }),
+          onNone: () => setState(() {
+            for (final r in _relays) {
+              r.include = false;
+            }
+          }),
+        ),
+        if (candidates.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: OutlinedButton.icon(
+              onPressed: () => _addAll(side, people: false),
+              icon: const Icon(Icons.group_add),
+              label: Text(
+                'Add relay swimmers not in the app (${candidates.length})',
+              ),
+            ),
+          ),
+        for (final r in _relays) _relayTile(side, r),
+      ],
+      if (widget.meet.skippedEvents.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: Text(
+            _topTimes
+                ? 'Left out: ${widget.meet.skippedEvents.length} '
+                      '${widget.meet.skippedEvents.length == 1 ? 'time' : 'times'} '
+                      'in events the app doesn\'t keep '
+                      '(${widget.meet.skippedEvents.toSet().take(4).join(', ')}).'
+                : 'Left out: ${widget.meet.skippedEvents.length} diving, '
+                      'yards or other events the app doesn\'t keep.',
+            style: text.bodySmall,
+          ),
+        ),
+    ];
   }
 
   Widget _heading(BuildContext context, String title) => Padding(
@@ -1070,7 +1317,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final s = p.first;
     final swimmer = _swimmer(side, p.swimmerId);
     final status = swimmer == null
-        ? 'Skipped'
+        ? 'Not in the app yet'
         : p.added
         ? 'Added as ${swimmer.fullName}'
         : p.linked
@@ -1078,7 +1325,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         : swimmer.fullName;
     // A report with every time ever swum can list dozens: show the first
     // few and how many more.
-    const shown = 8;
+    const shown = 20;
     final events = [
       for (final w in p.swims.take(shown))
         '${SwimEvent(w.stroke, w.distance).label} ${formatSwimTime(w.timeCs)}',
@@ -1134,11 +1381,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                     p.autoMatched ? 'Not them? Change' : 'Same as...',
                   ),
                 ),
-                if (swimmer != null)
-                  TextButton(
-                    onPressed: () => _skip(p),
-                    child: const Text('Skip'),
-                  ),
+                TextButton(
+                  onPressed: () => _skip(p),
+                  child: const Text('Leave out'),
+                ),
               ],
             ),
           ],
