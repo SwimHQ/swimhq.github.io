@@ -49,7 +49,10 @@ function setting_(name) {
 
 /** Calls a SwimHQ function with the service key. */
 function callSwimHQ_(fn, params) {
-  const url = setting_('SUPABASE_URL').replace(/\/+$/, '') + '/rest/v1/rpc/' + fn;
+  // Only https://xxxx.supabase.co counts, whatever was pasted after it.
+  const base = /^https?:\/\/[^\/\s]+/.exec(setting_('SUPABASE_URL'));
+  if (!base) throw new Error('SUPABASE_URL should look like https://xxxx.supabase.co');
+  const url = base[0] + '/rest/v1/rpc/' + fn;
   const key = setting_('SUPABASE_SERVICE_KEY');
   const res = UrlFetchApp.fetch(url, {
     method: 'post',
