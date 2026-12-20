@@ -349,8 +349,9 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
     (s) => !s.hasSplits,
     orElse: () => widget.swims.first,
   );
-  final _box = TextEditingController();
   late int _length;
+  List<TextEditingController> _splits = [];
+  final _final = TextEditingController();
   bool _saving = false;
   String? _note;
 
@@ -362,8 +363,27 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
 
   @override
   void dispose() {
-    _box.dispose();
+    for (final c in _splits) {
+      c.dispose();
+    }
+    _final.dispose();
     super.dispose();
+  }
+
+  /// One box per split before the finish (e.g. 25 m for a 50).
+  void _makeBoxes(List<double?> saved) {
+    for (final c in _splits) {
+      c.dispose();
+    }
+    final n = splitCount(_swim.distance, _length) - 1;
+    _splits = [
+      for (var i = 0; i < n; i++)
+        TextEditingController(
+          text: i < saved.length - 1 && saved[i] != null
+              ? secondsText(saved[i]!)
+              : '',
+        ),
+    ];
   }
 
   void _pick(SplitSwim s) {
@@ -375,12 +395,22 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
         : (choices.contains(s.defaultSplitLength)
               ? s.defaultSplitLength
               : choices.first);
-    _box.text = saved == _length ? splitBoxText(s.splits) : '';
+    _makeBoxes(saved == _length ? s.splits : const []);
+    _final.text = s.finalTime == null ? '' : secondsText(s.finalTime!);
     _note = null;
   }
 
+  void _setLength(int len) {
+    _length = len;
+    _makeBoxes(_swim.splitLength == len ? _swim.splits : const []);
+    _note = null;
+  }
+
+  ({List<double?> times, String? problem}) _read() =>
+      readSplitBoxes([for (final c in _splits) c.text], _final.text);
+
   Future<void> _save() async {
-    final read = readSplitBox(_box.text, _swim.distance, _length);
+    final read = _read();
     if (read.problem != null) {
       setState(() => _note = read.problem);
       return;
@@ -417,28 +447,42 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
     });
   }
 
-  /// "25 m 15.20 · 50 m 32.10 (16.90)" under the box while typing.
-  String _preview() {
-    final read = readSplitBox(_box.text, _swim.distance, _length);
-    if (read.problem != null || read.times.isEmpty) return '';
-    final laps = lapTimes(read.times);
-    final n = read.times.length;
-    return [
-      for (var i = 0; i < n; i++)
-        if (read.times[i] != null)
-          '${i == n - 1 ? 'Final' : '${(i + 1) * _length} m'} '
-              '${secondsText(read.times[i]!)}'
-              '${i > 0 && laps[i] != null ? ' (${secondsText(laps[i]!)})' : ''}',
-    ].join(' · ');
-  }
+  Widget _timeBox(
+    TextEditingController c,
+    String label,
+    String? lap, {
+    bool last = false,
+    bool first = false,
+  }) => SizedBox(
+    width: 100,
+    child: TextField(
+      controller: c,
+      autofocus: first,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textInputAction: last ? TextInputAction.done : TextInputAction.next,
+      decoration: InputDecoration(
+        isDense: true,
+        border: const OutlineInputBorder(),
+        labelText: label,
+        helperText: lap ?? ' ',
+      ),
+      onChanged: (_) => setState(() => _note = null),
+      onSubmitted: last ? (_) => _save() : null,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final s = _swim;
     final choices = splitChoices(s.distance);
-    final n = splitCount(s.distance, _length);
-    final preview = _preview();
+    // Lap times under each box while typing.
+    final typed = [
+      for (final c in [..._splits, _final]) parseTypedTime(c.text),
+    ];
+    final laps = lapTimes(typed);
+    String? lapText(int i) =>
+        i > 0 && laps[i] != null && laps[i]! > 0 ? secondsText(laps[i]!) : null;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -494,47 +538,60 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
                     ButtonSegment(value: l, label: Text('$l m splits')),
                 ],
                 selected: {_length},
-                onSelectionChanged: (v) => setState(() {
-                  _length = v.first;
-                  _note = null;
-                }),
+                onSelectionChanged: (v) => setState(() => _setLength(v.first)),
               ),
             ],
-            const SizedBox(height: 10),
-            TextField(
-              controller: _box,
-              autofocus: true,
-              minLines: 1,
-              maxLines: 3,
-              keyboardType: TextInputType.text,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                labelText: 'Splits',
-                hintText: n == 2
-                    ? 'e.g. 15.20 32.10'
-                    : 'e.g. 31.50 1:05.20 ...',
-                helperText:
-                    'Type $n times from the start, one every $_length m, '
-                    'with a space between. The last is the final. '
-                    'Or just the final time.',
-                helperMaxLines: 3,
-                errorText: _note,
-                errorMaxLines: 3,
-              ),
-              onChanged: (_) => setState(() => _note = null),
-              onSubmitted: (_) => _save(),
+            const SizedBox(height: 12),
+            Text(
+              'Splits (time from the start)',
+              style: theme.textTheme.labelLarge,
             ),
-            if (preview.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(preview, style: theme.textTheme.bodySmall),
-            ],
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _saving ? null : _save,
-                child: const Text('Save'),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (var i = 0; i < _splits.length; i++)
+                  _timeBox(
+                    _splits[i],
+                    '${(i + 1) * _length} m',
+                    lapText(i),
+                    first: i == 0,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text('Final time', style: theme.textTheme.labelLarge),
+            const SizedBox(height: 8),
+            _timeBox(
+              _final,
+              'Final',
+              lapText(_splits.length),
+              last: true,
+              first: _splits.isEmpty,
+            ),
+            if (_note != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  _note!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
               ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Leave a split blank if you missed it.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: const Text('Save'),
+                ),
+              ],
             ),
           ],
         ),

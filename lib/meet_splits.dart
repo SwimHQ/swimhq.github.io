@@ -93,24 +93,21 @@ List<int> splitChoices(int distance) => distance <= 50
     ? const [25, 50]
     : const [50, 100];
 
-/// Reads the splits box: times from the start separated by spaces,
-/// commas or new lines; "-" or "x" for a split that was missed. Returns
-/// the times and a problem (null when they are fine) for a race of
-/// [distance] split every [length] m. Typing only one time saves just
-/// the final time.
-({List<double?> times, String? problem}) readSplitBox(
-  String text,
-  int distance,
-  int length,
+/// Reads the split boxes (time from the start at each split, blank when
+/// missed) and the Final box. Returns the times to save (the last is the
+/// final; empty when every box is blank, which clears the splits) and a
+/// problem, null when they are fine.
+({List<double?> times, String? problem}) readSplitBoxes(
+  List<String> splitBoxes,
+  String finalBox,
 ) {
-  final tokens = [
-    for (final t in text.trim().split(RegExp(r'[\s,;]+')))
-      if (t.isNotEmpty) t,
-  ];
-  if (tokens.isEmpty) return (times: const <double?>[], problem: null);
+  final texts = [...splitBoxes, finalBox];
+  if (texts.every((t) => t.trim().isEmpty)) {
+    return (times: const <double?>[], problem: null);
+  }
   final times = <double?>[];
-  for (final t in tokens) {
-    if (t == '-' || t.toLowerCase() == 'x') {
+  for (final t in texts) {
+    if (t.trim().isEmpty) {
       times.add(null);
       continue;
     }
@@ -118,43 +115,16 @@ List<int> splitChoices(int distance) => distance <= 50
     if (v == null) {
       return (
         times: const <double?>[],
-        problem: '"$t" is not a time. Type times like 32.15 or 1:05.32.',
+        problem:
+            '"${t.trim()}" is not a time. Type times like 32.15 or 1:05.32.',
       );
     }
     times.add(v);
   }
-  final n = splitCount(distance, length);
-  if (times.length == 1 && n > 1) {
-    return (
-      times: [for (var i = 1; i < n; i++) null, times.first],
-      problem: null,
-    );
-  }
-  if (times.length != n) {
-    return (
-      times: const <double?>[],
-      problem:
-          'Type $n times, one every $length m (the last is the final), '
-          'or just the final time. You typed ${times.length}.',
-    );
-  }
   if (times.last == null) {
-    return (
-      times: const <double?>[],
-      problem: 'The last time is the final time: type it.',
-    );
+    return (times: const <double?>[], problem: 'Type the final time.');
   }
   return (times: times, problem: checkSplits(times));
-}
-
-/// Saved splits back as box text: "15.20 32.10", or just the final.
-String splitBoxText(List<double?> splits) {
-  if (splits.isEmpty) return '';
-  if (splits.length > 1 &&
-      splits.take(splits.length - 1).every((t) => t == null)) {
-    return splits.last == null ? '' : secondsText(splits.last!);
-  }
-  return [for (final t in splits) t == null ? '-' : secondsText(t)].join(' ');
 }
 
 /// How many splits a [distance] has every [length] m (at least 1).
