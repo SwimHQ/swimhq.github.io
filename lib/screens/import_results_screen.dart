@@ -37,6 +37,20 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
   }
   if (picked == null) return null;
   final meet = parseHytekResults(picked.text);
+  // A Seasonal report needs the newest PDF reader (web/pdf_text.js); a
+  // browser can still have an older copy right after an update.
+  if (meet.swims.isEmpty &&
+      RegExp(
+        r'Seasonal\s+Spreadsheet\s+Report',
+        caseSensitive: false,
+      ).hasMatch(picked.text) &&
+      !picked.text.contains(seasonalWordsMarker)) {
+    say(
+      'This browser still has an older copy of SwimHQ. Reload the page '
+      '(or close and reopen the app), then upload ${picked.fileName} again.',
+    );
+    return null;
+  }
   // A Relay Top Times report has relays only, no individual swims.
   if (meet.swims.isEmpty && meet.relays.isEmpty) {
     say(

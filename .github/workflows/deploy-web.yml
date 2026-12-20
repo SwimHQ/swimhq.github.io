@@ -49,6 +49,11 @@ jobs:
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY" \
             --dart-define=BUILD_ID="${{ github.sha }}" \
             --web-content-hash
+          # Browsers keep the plain script files for a while; a new version
+          # number in their address makes them fetch each new copy, so the
+          # PDF reader always matches the app (seasonal reports need both).
+          sed -i -E "s#src=\"(pdf_text|push)\.js\"#src=\"\\1.js?v=${{ github.sha }}\"#g" build/web/index.html
+          grep -q "pdf_text.js?v=" build/web/index.html
           # Open copies of the app read this to know a new version is out.
           echo "${{ github.sha }}" > build/web/build-id.txt
           # The phone app's PDF reader (pdfrx) also ships a 5 MB web copy
