@@ -109,6 +109,11 @@ $$;
 
 -- ---------- 1. Best attendance (on time) ------------------------------
 
+-- A later update (leaderboard_gender.sql) adds a column, so remove that
+-- version first if this file is run again (run that update again after).
+drop function if exists public.season_attendance_leaderboard(uuid, integer);
+drop function if exists public.season_improvement_leaderboard(uuid, integer);
+
 create or replace function public.season_attendance_leaderboard(p_club_id uuid, p_year integer)
 returns table (
   place        integer,
