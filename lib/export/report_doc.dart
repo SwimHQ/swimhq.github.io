@@ -483,15 +483,18 @@ const _drawingNs =
     'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 
 /// The two header pictures: (Word id, relationship id, file, name, side).
-const _schoolLogoId = (1, 'rIdSchoolLogo', 'school_logo.png', 'School logo', 'left');
+const _schoolLogoId = (
+  1,
+  'rIdSchoolLogo',
+  'school_logo.png',
+  'School logo',
+  'left',
+);
 const _clubLogoId = (2, 'rIdLogo', 'logo.png', 'Club logo', 'right');
 
 /// A logo picture inside one of the header's side cells. Word measures
 /// pictures in EMUs: 914400 to an inch.
-String _logoPara(
-  Uint8List png,
-  (int, String, String, String, String) which,
-) {
+String _logoPara(Uint8List png, (int, String, String, String, String) which) {
   final (id, rel, file, name, align) = which;
   const inch = 914400;
   final (cx, cy) = _logoBox(png, inch * 11 ~/ 10, inch * 8 ~/ 10);

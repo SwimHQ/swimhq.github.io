@@ -39,6 +39,9 @@ String coachApproveMessage({
 /// The small line on a waiting request: how it was checked.
 String coachRequestNote(Map<String, dynamic> r) {
   if (r['role'] == 'assistant_coach') return 'Asked with a coach join link';
+  if (r['birthday_unverified'] == true) {
+    return "Birthday didn't match: check carefully before approving";
+  }
   if (r['is_new'] != true) return 'Birthday matched';
   final born = DateTime.tryParse('${r['new_birth_date'] ?? ''}');
   final gender = switch (r['new_gender']) {
@@ -190,6 +193,10 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
 
   DateTime? _birthday;
   bool _busy = false;
+
+  /// The last birthday typed didn't match (join links offer "Ask the
+  /// head coach" then).
+  bool _wrongBirthday = false;
   String? _message;
   int _searchVersion = 0;
 
@@ -287,6 +294,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
       _swimmerName,
       fromJoinLink: _fromJoinLink,
     );
+    _wrongBirthday =
+        answer is Map && (answer as Map)['status'] == 'wrong_birthday';
     if (sent) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -294,6 +303,52 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     } else {
       setState(() => _message = message);
     }
+  }
+
+  /// The birthday didn't match: ask the head coach to link anyway.
+  Future<void> _askHeadCoach() async {
+    if (_swimmer == null) return;
+    final yes = await confirm(
+      context,
+      title: 'Ask the head coach?',
+      message:
+          'The head coach will see your name and email and check that you '
+          '${_role == 'parent' ? 'are $_swimmerName\'s parent' : 'are $_swimmerName'} '
+          'before linking you.',
+      yes: 'Ask the head coach',
+    );
+    if (!yes || !mounted) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    Object? answer;
+    final ok = await runAction(context, () async {
+      answer = await db.rpc(
+        'ask_head_coach_to_link',
+        params: {
+          'p_token': widget.joinToken,
+          'p_swimmer_id': _swimmer!['swimmer_id'],
+          'p_role': _role,
+        },
+      );
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    final already =
+        answer is Map && (answer as Map)['status'] == 'already_sent';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          already
+              ? 'You already asked. The head coach will answer soon.'
+              : 'Sent to the head coach. You will get a notification when '
+                    'they answer.',
+        ),
+      ),
+    );
+    Navigator.pop(context, true);
   }
 
   /// "Not on the list": asks the coaches to add a new swimmer.
@@ -531,6 +586,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                       onTap: () => setState(() {
                         _swimmer = s;
                         _message = null;
+                        _wrongBirthday = false;
                       }),
                     ),
                   if (shown.length > 30)
@@ -581,12 +637,27 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _busy || _birthday == null ? null : _send,
-                  child: const Text('Send request to the coach'),
+                  child: Text(
+                    _fromJoinLink ? 'Link me' : 'Send request to the coach',
+                  ),
                 ),
               ],
               if (_message != null) ...[
                 const SizedBox(height: 16),
                 Text(_message!, textAlign: TextAlign.center),
+              ],
+              if (_fromJoinLink &&
+                  _wrongBirthday &&
+                  _swimmer != null &&
+                  !_newSwimmer) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : _askHeadCoach,
+                  icon: const Icon(Icons.verified_user_outlined),
+                  label: const Text(
+                    "Not sure of the birthday? Ask the head coach instead",
+                  ),
+                ),
               ],
             ],
           ),
