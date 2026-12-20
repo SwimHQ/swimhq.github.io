@@ -629,7 +629,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261220000090', 'qr_join_no_approval.sql', 'function_body', 'public', 'last_name_matches', '5c9259882f07a4f6eddbde271802d88d'),
   ('20261220000090', 'qr_join_no_approval.sql', 'function_body', 'public', 'link_with_join_now', '37b555c86832941d4103639690511813'),
   ('20261220000090', 'qr_join_no_approval.sql', 'function', 'public', 'max_parents_per_swimmer', null),
-  ('20261220000090', 'qr_join_no_approval.sql', 'trigger', 'public', 'parent_links', 'parent_links_limit')
+  ('20261220000090', 'qr_join_no_approval.sql', 'trigger', 'public', 'parent_links', 'parent_links_limit'),
+  ('20261220000091', 'delete_attendance_month.sql', 'function_body', 'public', 'delete_attendance_month', '0c4b629381c20bb256d88f51d9d97c3d')
 ),
 results as (
   select c.*,
