@@ -32,11 +32,12 @@ void main() {
     expect(pngSize(Uint8List.fromList([1, 2, 3])), isNull);
   });
 
-  ReportDoc doc({Uint8List? logo}) => ReportDoc(
+  ReportDoc doc({Uint8List? logo, Uint8List? schoolLogo}) => ReportDoc(
     title: 'Report',
     headerLines: const ['Club', 'Team Performance Report'],
     blocks: [ReportText('Hello')],
     logo: logo,
+    schoolLogo: schoolLogo,
   );
 
   test('the report header shows the club logo', () {
@@ -52,6 +53,26 @@ void main() {
       latin1.decode(reportToDocx(doc())),
       isNot(contains('word/media/logo.png')),
     );
+  });
+
+  test('school logo goes top left, club logo top right', () {
+    final logo = Uint8List.fromList(_png);
+    final html = reportToHtml(doc(logo: logo, schoolLogo: logo));
+    expect('<img'.allMatches(html).length, 2);
+    // Club only: the left space stays empty, the logo sits on the right.
+    final clubOnly = reportToHtml(doc(logo: logo));
+    expect(clubOnly, contains('<div class="logo"></div>'));
+    expect(clubOnly, contains('<div class="logo right"><img'));
+
+    final word = latin1.decode(
+      reportToDocx(doc(logo: logo, schoolLogo: logo)),
+    );
+    expect(word, contains('word/media/school_logo.png'));
+    expect(word, contains('word/media/logo.png'));
+    final school = word.indexOf('r:embed="rIdSchoolLogo"');
+    final club = word.indexOf('r:embed="rIdLogo"');
+    expect(school, greaterThan(0));
+    expect(club, greaterThan(school)); // left cell comes first
   });
 
   testWidgets('a JPG is shrunk to a small PNG', (tester) async {

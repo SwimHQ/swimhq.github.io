@@ -60,6 +60,28 @@ class ClubLogos {
   static Future<Uint8List?> loadSchool(String schoolId, {bool fresh = false}) =>
       _load(true, schoolId, fresh);
 
+  /// The logos for a club's report header: the school (organisation)
+  /// logo for the left and the club logo for the right. Either is null
+  /// when there is none (or the club isn't in a school).
+  static Future<({Uint8List? school, Uint8List? club})> forReports(
+    String clubId,
+  ) async {
+    final club = await load(clubId);
+    Uint8List? school;
+    try {
+      final rows = await _db
+          .from('clubs')
+          .select('school_id')
+          .eq('id', clubId)
+          .limit(1);
+      final schoolId = rows.isEmpty ? null : rows.first['school_id'] as String?;
+      if (schoolId != null) school = await loadSchool(schoolId);
+    } catch (_) {
+      // A logo is a nice extra: never let it stop a report.
+    }
+    return (school: school, club: club);
+  }
+
   /// The logo if it was already fetched (for showing it straight away).
   static Uint8List? cached(String id, {bool school = false}) =>
       _cache[_key(school, id)];
