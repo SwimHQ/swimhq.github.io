@@ -65,6 +65,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261218000085_check_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261218000085_check_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261218000086_meet_files.sql
 $PSQL -d "$DB" -f supabase/migrations/20261218000087_meet_splits.sql
+$PSQL -d "$DB" -f supabase/migrations/20261218000088_meet_sheet_rows.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
