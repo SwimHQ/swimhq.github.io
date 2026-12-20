@@ -168,10 +168,14 @@ class MeetReport {
     this.boysOverall = '',
     this.girlsOverall = '',
     this.logo,
+    this.schoolLogo,
   });
 
-  /// The club's logo (PNG) for the page header, or null.
+  /// The club's logo (PNG) for the right of the page header, or null.
   final Uint8List? logo;
+
+  /// The school's (organisation's) logo for the left of the header, or null.
+  final Uint8List? schoolLogo;
 
   final String teamName;
   final String meetName;
@@ -561,6 +565,7 @@ class MeetReport {
       headerLines: [teamName, 'Team Performance Report'],
       blocks: blocks,
       logo: logo,
+      schoolLogo: schoolLogo,
     );
   }
 }
