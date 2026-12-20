@@ -357,7 +357,7 @@ class AttendanceReport {
     for (final p in pages) {
       b
         ..write('<div class="page"><div class="head">')
-        ..write(img(logo, 'logo'))
+        ..write(img(schoolLogo, 'logo'))
         ..write('<div class="mid"><h1>${htmlEscape(title)}</h1>')
         ..write('<div class="sub"><b>${htmlEscape(p.title)}</b> &nbsp;|&nbsp; ')
         ..write(
@@ -367,7 +367,7 @@ class AttendanceReport {
         b.write('<div class="groups">${htmlEscape(groupsLabel!)}</div>');
       }
       b
-        ..write('</div>${img(schoolLogo, 'logo')}</div>')
+        ..write('</div>${img(logo, 'logo')}</div>')
         ..write('<table><tr><th>Rank</th><th>Swimmer</th><th>%</th>')
         ..write('<th>Total Attendance</th>');
       for (final v in p.venues) {

@@ -53,18 +53,9 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   }
 
   Future<void> _loadLogos() async {
-    _logo = await ClubLogos.load(widget.club.clubId);
-    try {
-      final rows = await db
-          .from('clubs')
-          .select('school_id')
-          .eq('id', widget.club.clubId)
-          .limit(1);
-      final school = rows.isEmpty ? null : rows.first['school_id'] as String?;
-      if (school != null) _schoolLogo = await ClubLogos.loadSchool(school);
-    } catch (_) {
-      // A logo is a nice extra: never let it stop the report.
-    }
+    final logos = await ClubLogos.forReports(widget.club.clubId);
+    _logo = logos.club;
+    _schoolLogo = logos.school;
     if (mounted) setState(() {});
   }
 
