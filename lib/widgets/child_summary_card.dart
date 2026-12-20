@@ -87,9 +87,18 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
 /// next meet, and attendance (season % and this week, like "3/6").
 /// Tapping it opens the child's full page.
 class ChildSummaryCard extends StatefulWidget {
-  const ChildSummaryCard({super.key, required this.swimmer, this.onTap});
+  const ChildSummaryCard({
+    super.key,
+    required this.swimmer,
+    this.onTap,
+    this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0),
+  });
   final Swimmer swimmer;
+
+  /// Null: the card can't be tapped (a parent who hasn't confirmed their
+  /// email yet).
   final VoidCallback? onTap;
+  final EdgeInsetsGeometry margin;
 
   @override
   State<ChildSummaryCard> createState() => _ChildSummaryCardState();
@@ -104,7 +113,7 @@ class _ChildSummaryCardState extends State<ChildSummaryCard> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      margin: widget.margin,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.onTap,

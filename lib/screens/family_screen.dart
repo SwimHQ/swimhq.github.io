@@ -73,30 +73,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
   Future<List<Swimmer>> _load() async {
     final preview = widget.previewSwimmers;
     if (preview != null) return preview;
-    final me = db.auth.currentUser!.id;
     final clubId = widget.club.clubId;
-    List<dynamic> rows;
-    if (_isSwimmer) {
-      rows = await db
-          .from('swimmers')
-          .select('$swimmerColumns, status')
-          .eq('club_id', clubId)
-          .eq('user_id', me);
-    } else {
-      final links = await db
-          .from('parent_links')
-          .select('swimmer_id')
-          .eq('club_id', clubId)
-          .eq('parent_user_id', me);
-      final ids = [for (final l in links) l['swimmer_id'] as String];
-      rows = ids.isEmpty
-          ? []
-          : await db
-                .from('swimmers')
-                .select('$swimmerColumns, status')
-                .inFilter('id', ids)
-                .order('first_name');
-    }
+    if (!_isSwimmer) return loadMyChildren(clubId);
+    final rows = await db
+        .from('swimmers')
+        .select('$swimmerColumns, status')
+        .eq('club_id', clubId)
+        .eq('user_id', db.auth.currentUser!.id);
     return [for (final r in rows) Swimmer.fromRow(r)];
   }
 
@@ -201,6 +184,23 @@ class _FamilyScreenState extends State<FamilyScreen> {
       },
     );
   }
+}
+
+/// The signed-in parent's children in a club, by first name.
+Future<List<Swimmer>> loadMyChildren(String clubId) async {
+  final links = await db
+      .from('parent_links')
+      .select('swimmer_id')
+      .eq('club_id', clubId)
+      .eq('parent_user_id', db.auth.currentUser!.id);
+  final ids = [for (final l in links) l['swimmer_id'] as String];
+  if (ids.isEmpty) return [];
+  final rows = await db
+      .from('swimmers')
+      .select('$swimmerColumns, status')
+      .inFilter('id', ids)
+      .order('first_name');
+  return [for (final r in rows) Swimmer.fromRow(r)];
 }
 
 /// A parent's view of one child: name and details at the top (with an
