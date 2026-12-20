@@ -89,6 +89,7 @@ class Swimmer {
     this.hasLogin = false,
     this.userId,
     this.active = true,
+    this.leftOn,
   });
 
   factory Swimmer.fromRow(Map<String, dynamic> row) => Swimmer(
@@ -101,6 +102,7 @@ class Swimmer {
     hasLogin: row['user_id'] != null,
     userId: row['user_id'] as String?,
     active: row['status'] != 'left',
+    leftOn: _date(row['left_on']),
   );
 
   final String id;
@@ -117,6 +119,9 @@ class Swimmer {
   /// False once the swimmer has left the club. Only filled in where the
   /// screen also reads the status column.
   final bool active;
+
+  /// The day they left the club, where the screen read left_on.
+  final DateTime? leftOn;
 
   String get fullName => '$firstName $lastName';
 

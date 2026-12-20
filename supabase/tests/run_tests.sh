@@ -122,6 +122,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/qr_join_no_approval_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/time_standards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_files_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/email_verified_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/return_swimmer_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it (it is safe to run twice).
