@@ -152,6 +152,11 @@ select tests.eq('1 of 1 isn''t ranked; Alumni (left out) and left swimmers aren'
   (select count(*) from latt where swimmer_name in ('Dee Lee', 'Eve Lee', 'Fin Lee')), 0);
 select tests.ok('group name shows',
   (select group_name from latt where swimmer_name = 'Ben Lee') = 'LGold');
+select tests.ok('gender comes with each line (for the Boys / Girls switch)',
+  (select array_agg(swimmer_name || ':' || gender order by swimmer_name) from latt)
+  = array['Ana Lee:female', 'Ben Lee:male', 'Cy Lee:male']
+  and (select array_agg(swimmer_name || ':' || gender order by swimmer_name) from limp)
+  = array['Ana Lee:female', 'Ben Lee:male', 'Cy Lee:male']);
 
 -- Points = (seed - time) in seconds / (distance / 100), for every swim.
 select tests.ok('most improved: Ben 7.00 (61.00 to 54.00 in a 100), Ana 4.00 (heats 32.50 to 31.00 = 3, finals 31.00 to 30.50 = 1), Cy 2.00',
@@ -188,6 +193,9 @@ select tests.eq('swimmers get places and scores but no names, ids or groups',
 select tests.eq('same for most improved',
   (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2025)
     where swimmer_name is null and swimmer_id is null), 3);
+select tests.eq('gender still comes while names are hidden (Boys / Girls switch)',
+  (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2025)
+    where gender in ('male', 'female')), 3);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
 set role authenticated;
