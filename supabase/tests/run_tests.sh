@@ -61,6 +61,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261209000081_school_time_standards.sql
 $PSQL -d "$DB" -f supabase/migrations/20261210000083_new_swimmers_past_attendance.sql
 $PSQL -d "$DB" -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
+$PSQL -d "$DB" -f supabase/migrations/20261220000085_qr_join_no_approval.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -106,6 +107,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/relay_top_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/children_logins_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_reminders_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_join_links_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/qr_join_no_approval_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/time_standards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach

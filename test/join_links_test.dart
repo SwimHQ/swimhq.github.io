@@ -47,6 +47,44 @@ void main() {
         joinUrl(Uri.parse('https://swimhq.github.io/#/home'), 'k7p2qd9xmr4t'),
         'https://swimhq.github.io/?join=K7P2QD9XMR4T',
       );
+      expect(
+        joinUrl(
+          Uri.parse('https://swimhq.github.io/'),
+          'K7P2QD9XMR4T',
+          parents: true,
+          swimmers: true,
+          coaches: false,
+        ),
+        'https://swimhq.github.io/?join=K7P2QD9XMR4T&for=ps',
+      );
+    });
+
+    test('a family link does not offer Coach at sign-up', () {
+      final family = PendingJoin.fromUri(
+        Uri.parse('https://swimhq.github.io/?join=K7P2QD9XMR4T&for=ps'),
+      );
+      expect(family?.accountTypes, ['parent', 'swimmer']);
+      final staff = PendingJoin.fromUri(
+        Uri.parse('https://swimhq.github.io/?join=K7P2QD9XMR4T&for=c'),
+      );
+      expect(staff?.accountTypes, ['coach']);
+      final old = PendingJoin.fromUri(
+        Uri.parse('https://swimhq.github.io/?join=K7P2QD9XMR4T'),
+      );
+      expect(old?.accountTypes, isNull);
+    });
+
+    test('linked right away, or a coach checks a different last name', () {
+      final (done, ok) = linkRequestOutcome({'status': 'linked'}, 'Juan Cruz');
+      expect(ok, isTrue);
+      expect(done, contains('linked to Juan Cruz'));
+      final (wait, sent) = linkRequestOutcome(
+        {'status': 'sent'},
+        'Juan Cruz',
+        fromJoinLink: true,
+      );
+      expect(sent, isTrue);
+      expect(wait, contains('last name is different'));
     });
 
     test('who a link is for, in words', () {

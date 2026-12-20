@@ -53,7 +53,7 @@ String joinPosterHtml({
       '<div class="qr">${qrSvg(url)}</div>'
       '<ol><li>Open your phone camera and point it at the code.</li>'
       '<li>Tap the link and create your SwimHQ account.</li>'
-      '<li>Choose who you are. A coach approves your request.</li></ol>'
+      '<li>Choose who you are and follow the steps.</li></ol>'
       '<div class="url">${htmlEscape(url)}</div>'
       '<div class="foot">SwimHQ</div>'
       '</body></html>';
