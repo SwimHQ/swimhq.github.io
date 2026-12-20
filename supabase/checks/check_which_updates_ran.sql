@@ -597,8 +597,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'merge_swimmer_copy', '1eb6a0c7e8de15c0c53c503cd6be4678'),
   ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'merge_swimmers', 'a3c9b1afdfab79b17b7fdf110e89a090'),
   ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'delete_swimmer', 'e6cfbe1ba5935e2c5714f2e3e02d9a6a'),
-  ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'can_delete_swimmers', '96b8892165d8b52c5d7d270b1ab64eb4'),
   ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'set_coach_can_delete_swimmers', '5fefa3e41dcd8c98e23a0887dbe9eb91'),
+  ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'function_body', 'public', 'can_delete_swimmers', '96b8892165d8b52c5d7d270b1ab64eb4'),
   ('20261210000084', 'coaches_delete_merge_swimmers.sql', 'column', 'public', 'club_members', 'can_delete_swimmers'),
   ('20261218000085', 'check_times.sql', 'function_body', 'public', 'swim_results_recheck', '8e4154118cf30a010c89462d3b0e7d52'),
   ('20261218000085', 'check_times.sql', 'function_body', 'public', 'mark_time_checked', 'a86dc8a938c209ef421ce30862529d31'),
@@ -638,7 +638,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'column', 'public', 'link_requests', 'birthday_unverified'),
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'trigger', 'public', 'link_requests', 'link_requests_head_coach_only'),
   ('20261220000094', 'meet_finished.sql', 'function_body', 'public', 'set_meet_finished', 'aaf1eefc44c39f66b8944da2cd82f355'),
-  ('20261220000094', 'meet_finished.sql', 'column', 'public', 'events', 'meet_finished_at')
+  ('20261220000094', 'meet_finished.sql', 'column', 'public', 'events', 'meet_finished_at'),
+  ('20261220000095', 'return_swimmer.sql', 'function_body', 'public', 'return_swimmer', '2968c35eb064f00d2f9cac4116ca29a0')
 ),
 results as (
   select c.*,

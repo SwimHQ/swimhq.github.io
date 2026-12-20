@@ -39,6 +39,19 @@ List<RosterGroup> buildRoster(List<Group> groups, List<Swimmer> swimmers) {
   return result;
 }
 
+/// Swimmers who have left the club, A–Z by last name, for the roster's
+/// "Left the club" section.
+List<Swimmer> leftSwimmers(List<Swimmer> swimmers) => [
+  for (final s in swimmers)
+    if (!s.active) s,
+]..sort(compareSwimmers);
+
+/// "Left 3 Nov 2026  ·  Age 14  ·  Male", under a swimmer who left.
+String leftDetails(Swimmer s, [DateTime? today]) => [
+  if (s.leftOn != null) 'Left ${formatDate(s.leftOn!)}',
+  rosterDetails(s, today),
+].join('  ·  ');
+
 /// The name a roster group shows.
 String rosterGroupName(Group? g) => g?.name ?? 'No group';
 
