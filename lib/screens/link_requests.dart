@@ -61,13 +61,25 @@ String _dbDate(DateTime d) =>
 
 /// The message to show after asking, from request_link()'s answer.
 /// Returns (message, sent).
-(String, bool) linkRequestOutcome(Object? answer, String swimmerName) {
+/// [fromJoinLink]: asked with the club's QR code / join link, where a
+/// matching last name links at once and a different one needs a coach.
+(String, bool) linkRequestOutcome(
+  Object? answer,
+  String swimmerName, {
+  bool fromJoinLink = false,
+}) {
   final map = answer is Map ? answer : const {};
   switch (map['status']) {
+    case 'linked':
+      return ('Done! You are now linked to $swimmerName.', true);
     case 'sent':
       return (
-        'Request sent. A coach will check it, and you will get a '
-            'notification when they answer.',
+        fromJoinLink
+            ? "Your last name is different from $swimmerName's, so a "
+                  'coach will check this first. You will get a '
+                  'notification when they answer.'
+            : 'Request sent. A coach will check it, and you will get a '
+                  'notification when they answer.',
         true,
       );
     case 'already_sent':
@@ -270,7 +282,11 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
-    final (message, sent) = linkRequestOutcome(answer, _swimmerName);
+    final (message, sent) = linkRequestOutcome(
+      answer,
+      _swimmerName,
+      fromJoinLink: _fromJoinLink,
+    );
     if (sent) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -313,7 +329,11 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
-    final (message, sent) = linkRequestOutcome(answer, '$first $last');
+    final (message, sent) = linkRequestOutcome(
+      answer,
+      '$first $last',
+      fromJoinLink: true,
+    );
     if (sent) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -357,8 +377,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
           leading: const Icon(Icons.person_add_alt),
           title: const Text('Swimmer not on the list'),
           subtitle: const Text(
-            'Type their details. A coach adds them to the club when they '
-            'approve.',
+            'Type their details. They join the club right away if your '
+            'last name matches theirs; if not, a coach checks it first.',
           ),
           trailing: TextButton(
             onPressed: () => setState(() {
@@ -400,7 +420,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
       const SizedBox(height: 24),
       FilledButton(
         onPressed: _busy || _birthday == null ? null : _sendNew,
-        child: const Text('Ask the coach to add this swimmer'),
+        child: const Text('Add this swimmer'),
       ),
     ];
   }

@@ -91,9 +91,38 @@ String inviteDescription({
 // ---------- Club join links (one link for many people) ---------------
 
 /// The shared link for a club, like
-/// `https://swimhq.github.io/?join=K7P2QD9XMR4T`.
-String joinUrl(Uri current, String token) =>
-    '${appAddress(current)}?join=${cleanJoinToken(token) ?? token}';
+/// `https://swimhq.github.io/?join=K7P2QD9XMR4T&for=ps`.
+/// `for` says who the link is for (p = parents, s = swimmers,
+/// c = coaches), so the sign-up form only offers those account types.
+/// It is only a hint for the form: the server checks the link itself.
+String joinUrl(
+  Uri current,
+  String token, {
+  bool? parents,
+  bool? swimmers,
+  bool? coaches,
+}) {
+  final who = [
+    if (parents == true) 'p',
+    if (swimmers == true) 's',
+    if (coaches == true) 'c',
+  ].join();
+  return '${appAddress(current)}?join=${cleanJoinToken(token) ?? token}'
+      '${who.isEmpty ? '' : '&for=$who'}';
+}
+
+/// The account types ('parent', 'swimmer', 'coach') a join link's `for`
+/// hint allows, in sign-up order. Null when there is no usable hint
+/// (older links): then every type is offered.
+List<String>? joinAccountTypes(String? forHint) {
+  final f = (forHint ?? '').toLowerCase();
+  final types = [
+    if (f.contains('c')) 'coach',
+    if (f.contains('p')) 'parent',
+    if (f.contains('s')) 'swimmer',
+  ];
+  return types.isEmpty ? null : types;
+}
 
 /// Takes the letters and numbers out of a join code. Returns null when it
 /// can't be one (join codes have 12).
@@ -105,9 +134,13 @@ String? cleanJoinToken(String? token) {
 
 /// A club join link someone opened, waiting until they are signed in.
 class PendingJoin {
-  const PendingJoin(this.token);
+  const PendingJoin(this.token, {this.accountTypes});
 
   final String token;
+
+  /// Who the link is for, from its `for` hint ('parent', 'swimmer',
+  /// 'coach'). Null for older links without one.
+  final List<String>? accountTypes;
 
   /// The join link in the address the app was opened with, if any.
   static PendingJoin? fromUri(Uri uri) {
@@ -124,7 +157,9 @@ class PendingJoin {
       }
     }
     final token = cleanJoinToken(params['join']);
-    return token == null ? null : PendingJoin(token);
+    return token == null
+        ? null
+        : PendingJoin(token, accountTypes: joinAccountTypes(params['for']));
   }
 
   /// The join link saved in the account's details at sign-up, so it
