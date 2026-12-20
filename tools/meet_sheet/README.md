@@ -20,6 +20,20 @@ old attendance service account. Files a service account makes have no
 storage in Drive, so it can't make the new file each year. Files made in
 your account show up in your Drive like any other.
 
+## Who owns it, and who can edit
+
+- **The head coach should do the setup**, signed in to Google with the
+  same email they registered in SwimHQ. Whoever sets the script up owns
+  the yearly files (Google doesn't let a script hand files to someone
+  else).
+- Every coach of the club (head coach and assistant coaches, using the
+  emails they registered in SwimHQ) is added as an **editor** of each
+  yearly file, and gets Google's "shared with you" email. New coaches are
+  added on the next run; coaches who leave the club are taken off. People
+  you share the file with yourself are never removed.
+- An email with no Google account behind it (for example some Yahoo
+  addresses) can't be added; the script skips it and carries on.
+
 ## Setup (once, about 10 minutes)
 
 1. Go to https://script.google.com and click **New project**. Name it
@@ -43,6 +57,6 @@ your account show up in your Drive like any other.
 
 ## Notes
 
-- The Supabase SQL `meet_sheet_rows.sql` must be run first. Only the
+- The Supabase SQL files `meet_sheet_rows.sql` and `meet_sheet_coaches.sql` must be run first. Only the
   service key can read through it, not the app's users.
 - The script never touches any other file.
