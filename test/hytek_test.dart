@@ -141,6 +141,20 @@ void main() {
       expect(meet.swims[3].stroke, 'fly');
     });
 
+    test('keeps DQ swims apart, with no time and the seed if printed', () {
+      expect(meet.dqSwims.map((s) => s.displayName).toList(), [
+        'Juan Reyes',
+        'Ben Cruz',
+      ]);
+      expect(meet.dqSwims.every((s) => s.dq && s.timeCs == 0), isTrue);
+      expect(meet.dqSwims.map((s) => s.seedCs).toList(), [null, 5470]);
+      expect(meet.dqSwims.first.stroke, 'back');
+      expect(meet.dqSwims.first.distance, 200);
+      expect(meet.dqSwims.first.course, 'lcm');
+      expect(meet.dqSwims.first.place, isNull);
+      expect(meet.swims.any((s) => s.dq), isFalse);
+    });
+
     test('reads seed times (none for NT or a one-time layout)', () {
       expect(meet.swims.map((s) => s.seedCs).toList(), [
         17700,
