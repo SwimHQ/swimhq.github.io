@@ -81,7 +81,14 @@ class AttendanceReportRow {
     required this.earlyUp,
   });
 
+  /// Place on the page; 0 = not ranked (too few sessions recorded).
   final int rank;
+
+  /// Whether the swimmer has enough recorded sessions to be ranked.
+  bool get ranked => rank > 0;
+
+  /// "1", or "-" when not ranked.
+  String get rankLabel => ranked ? '$rank' : '-';
 
   /// "Last, First".
   final String name;
@@ -126,7 +133,10 @@ class AttendanceReportPage {
 /// marked down. Late and Early-Up count every session marked that way.
 /// Swimmers who never came are left out. Ranked by percentage (then more
 /// sessions first); the same percentage shares a rank (1, 2, 2, 4),
-/// then A to Z.
+/// then A to Z. Swimmers recorded for fewer than half the sessions of the
+/// middle swimmer (e.g. 1 of 1 when most have 23) aren't ranked: they are
+/// listed at the bottom with "-", like the dashboard's minMarksToRank,
+/// so one recorded session doesn't put someone first at 100%.
 AttendanceReportPage buildReportPage(
   String title,
   List<ReportMark> marks, {
@@ -174,10 +184,19 @@ AttendanceReportPage buildReportPage(
         ? byLast
         : a.$1.firstName.toLowerCase().compareTo(b.$1.firstName.toLowerCase());
   });
+  final minToRank = minSessionsToRank([for (final u in unranked) u.$3]);
+  final ordered = [
+    for (final u in unranked)
+      if (u.$3 >= minToRank) u,
+    for (final u in unranked)
+      if (u.$3 < minToRank) u,
+  ];
   final rows = <AttendanceReportRow>[];
-  for (var i = 0; i < unranked.length; i++) {
-    final (m, attended, outOf, byVenue, late, earlyUp) = unranked[i];
-    final rank = i > 0 && same(unranked[i - 1], unranked[i])
+  for (var i = 0; i < ordered.length; i++) {
+    final (m, attended, outOf, byVenue, late, earlyUp) = ordered[i];
+    final rank = outOf < minToRank
+        ? 0
+        : i > 0 && same(ordered[i - 1], ordered[i])
         ? rows[i - 1].rank
         : i + 1;
     rows.add(
@@ -198,6 +217,15 @@ AttendanceReportPage buildReportPage(
     venues: venueList,
     rows: rows,
   );
+}
+
+/// Fewest recorded sessions (Excused left out) a swimmer needs to be
+/// ranked: half of the middle swimmer's count, at least 1.
+int minSessionsToRank(List<int> outOfs) {
+  if (outOfs.isEmpty) return 1;
+  final sorted = [...outOfs]..sort();
+  final half = sorted[sorted.length ~/ 2] ~/ 2;
+  return half < 1 ? 1 : half;
 }
 
 String _listName(String first, String last) {
@@ -306,7 +334,9 @@ class AttendanceReport {
       'count as two. The venue columns show where each session was held. '
       'Late and Early-Up sessions are included in Total Attendance. '
       'Swimmers with no recorded sessions are not listed. Ranked by '
-      'attendance; swimmers with equal attendance share a rank.';
+      'attendance; swimmers with equal attendance share a rank. Swimmers '
+      'recorded for fewer than half as many sessions as most of the team '
+      '(for example 1/1) are not ranked and are listed last with "-".';
 
   /// A printable page (Save as PDF), one report page per sheet.
   String toHtml() {
@@ -376,7 +406,7 @@ class AttendanceReport {
       b.write('<th class="late">Late</th><th class="early">Early Up</th></tr>');
       for (final r in p.rows) {
         b
-          ..write('<tr><td><b>${r.rank}</b></td>')
+          ..write('<tr><td><b>${r.rankLabel}</b></td>')
           ..write('<td class="name">${htmlEscape(r.name)}</td>')
           ..write('<td>${r.percent}%</td><td>${r.attended}/${r.outOf}</td>');
         for (final n in r.byVenue) {
@@ -417,7 +447,7 @@ class AttendanceReport {
         ]);
       for (final r in p.rows) {
         rows.add([
-          r.rank,
+          r.rankLabel,
           r.name,
           '${r.percent}%',
           // A leading space stops Excel turning "19/26" into a date.

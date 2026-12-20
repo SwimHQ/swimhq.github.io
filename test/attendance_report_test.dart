@@ -92,6 +92,26 @@ void main() {
     expect(page.rows.map((r) => r.rank), [1, 1]);
   });
 
+  test('one recorded session (1/1) is not ranked first at 100%', () {
+    final page = buildReportPage('x', [
+      for (final d in [1, 2, 3, 4, 5, 6]) mark('a', 8, d, 'present'),
+      for (final d in [1, 2, 3, 4, 5]) mark('b', 8, d, 'present'),
+      mark('b', 8, 6, 'absent'),
+      for (final d in [1, 2, 3, 4]) mark('c', 8, d, 'present'),
+      for (final d in [5, 6]) mark('c', 8, d, 'absent'),
+      mark('z', 8, 1, 'late'),
+    ]);
+    expect(page.rows.map((r) => r.name).toList(), [
+      'Lasta, Firsta',
+      'Lastb, Firstb',
+      'Lastc, Firstc',
+      'Lastz, Firstz',
+    ]);
+    expect(page.rows.map((r) => r.rankLabel), ['1', '2', '3', '-']);
+    final z = page.rows.last;
+    expect((z.attended, z.outOf, z.ranked), (1, 1, false));
+  });
+
   test('a page per month with marks, then Overall', () {
     final report = AttendanceReport(
       teamName: 'DBM Swim Team',
