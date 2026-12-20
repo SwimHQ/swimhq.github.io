@@ -171,3 +171,21 @@ select tests.eq('only the club''s coaches are listed',
 select tests.ok('the other club''s coach is not listed',
   not exists (select 1 from public.meet_sheet_coaches(tests.v('mfClub')) c
                join auth.users u on lower(u.email) = c.email where u.id = tests.v('mfOtherCoach')));
+
+-- ===== Mark a meet as finished =====
+select set_config('request.jwt.claim.sub', tests.v('mfOtherCoach')::text, false);
+set role authenticated;
+select tests.fails('another club''s coach can''t finish the meet',
+  format('select public.set_meet_finished(%L, true)', tests.v('mfMeet')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.v('mfCoach')::text, false);
+set role authenticated;
+select public.set_meet_finished(tests.v('mfMeet'), true);
+reset role;
+select tests.ok('the coach marked the meet finished',
+  (select meet_finished_at is not null from public.events where id = tests.v('mfMeet')));
+set role authenticated;
+select public.set_meet_finished(tests.v('mfMeet'), false);
+reset role;
+select tests.ok('the coach reopened the meet',
+  (select meet_finished_at is null from public.events where id = tests.v('mfMeet')));

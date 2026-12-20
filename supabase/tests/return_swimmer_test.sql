@@ -5,7 +5,7 @@
 \set QUIET 1
 set client_min_messages = notice;
 
-\i supabase/migrations/20261220000094_return_swimmer.sql
+\i supabase/migrations/20261220000095_return_swimmer.sql
 
 -- A club with a swimmer login and a parent, its head coach, two new
 -- groups there, and another club's head coach and group.
