@@ -639,7 +639,12 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'trigger', 'public', 'link_requests', 'link_requests_head_coach_only'),
   ('20261220000094', 'meet_finished.sql', 'function_body', 'public', 'set_meet_finished', 'aaf1eefc44c39f66b8944da2cd82f355'),
   ('20261220000094', 'meet_finished.sql', 'column', 'public', 'events', 'meet_finished_at'),
-  ('20261220000095', 'return_swimmer.sql', 'function_body', 'public', 'return_swimmer', '2968c35eb064f00d2f9cac4116ca29a0')
+  ('20261220000095', 'return_swimmer.sql', 'function_body', 'public', 'return_swimmer', '2968c35eb064f00d2f9cac4116ca29a0'),
+  ('20261220000096', 'dq_swims.sql', 'function_body', 'public', 'save_dq_swims', 'b3d3bcf338376adeff24eddb7fa9b2ee'),
+  ('20261220000096', 'dq_swims.sql', 'table', 'public', 'dq_swims', null),
+  ('20261220000096', 'dq_swims.sql', 'index', 'public', 'dq_swims_once_idx', null),
+  ('20261220000096', 'dq_swims.sql', 'index', 'public', 'dq_swims_import_idx', null),
+  ('20261220000096', 'dq_swims.sql', 'policy', 'public', 'dq_swims', 'Coaches see DQ swims')
 ),
 results as (
   select c.*,

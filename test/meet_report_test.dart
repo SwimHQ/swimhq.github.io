@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/export/report_doc.dart';
 import 'package:swimbase/export/zip.dart';
 import 'package:swimbase/meet_report.dart';
+import 'package:swimbase/models.dart';
 
 ReportSwim _swim(
   String id,
@@ -270,5 +271,72 @@ void main() {
     expect(html, contains('1:07.00'));
     expect(html, isNot(contains('1:07.00*')));
     expect(html, isNot(contains('best time before the meet')));
+  });
+
+  test('DQ swims: listed with DQ as rank, nothing worked out', () {
+    final dq = ReportSwim.fromDqRow(
+      {
+        'course': 'scm',
+        'stroke': 'breast',
+        'distance': 100,
+        'seed_cs': 9000,
+        'event_group': 'Boys 13-14',
+      },
+      Swimmer.fromRow({
+        'id': 'd',
+        'club_id': 'c',
+        'first_name': 'Dan',
+        'last_name': 'Uy',
+        'birth_date': '2012-01-01',
+        'gender': 'male',
+        'status': 'active',
+      }),
+    );
+    expect(dq.dq, isTrue);
+    expect(dq.rankLabel, 'DQ');
+    expect(dq.dropCs, isNull);
+    expect(dq.points, 0);
+    // A best time from before the meet is not used for a DQ.
+    final filled = fillSeedsFromBests(
+      [
+        ReportSwim(
+          swimmerId: 'd',
+          firstName: 'Dan',
+          lastName: 'Uy',
+          gender: 'male',
+          course: 'scm',
+          stroke: 'free',
+          distance: 50,
+          timeCs: 0,
+          dq: true,
+        ),
+      ],
+      [
+        {
+          'swimmer_id': 'd',
+          'course': 'scm',
+          'stroke': 'free',
+          'distance': 50,
+          'time_cs': 3000,
+        },
+      ],
+    );
+    expect(filled.single.seedCs, isNull);
+    final r = MeetReport(
+      teamName: 'T',
+      meetName: 'M',
+      start: DateTime(2026, 10, 3),
+      swims: [..._report().swims, dq, filled.single],
+    );
+    expect(r.dqCount, 2);
+    // Dan's 200 IM points only (the DQs add nothing).
+    expect(r.mostImproved('male').single.points, 1.0);
+    expect(r.medals('male'), isEmpty);
+    final dan = r.summary().firstWhere((b) => b.first.swimmerId == 'd');
+    expect(dan.swims.length, 3);
+    final html = reportToHtml(r.toDoc());
+    expect(html, contains('Boys 13-14 100 Breast'));
+    expect(html, contains('>DQ<'));
+    expect(html, contains('1:30.00')); // the printed seed is still shown
   });
 }
