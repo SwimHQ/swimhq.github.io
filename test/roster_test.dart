@@ -52,4 +52,30 @@ void main() {
     expect(html, contains('Cruz, Ben'));
     expect(html, contains('<td>14</td>'));
   });
+
+  test('Swimmers who left are listed A-Z with the day they left', () {
+    final dan = Swimmer(
+      id: 'd',
+      firstName: 'Dan',
+      lastName: 'Lee',
+      birthDate: DateTime(2012, 6, 1),
+      gender: 'male',
+      active: false,
+      leftOn: DateTime(2026, 11, 3),
+    );
+    final left = leftSwimmers([
+      swimmer('Ana', 'Ruiz', 'j'),
+      dan,
+      swimmer('Cara', 'Abad', null, active: false),
+    ]);
+    expect([for (final s in left) s.lastName], ['Abad', 'Lee']);
+    expect(
+      leftDetails(dan, DateTime(2026, 12, 20)),
+      'Left 3 Nov 2026  ·  Age 14  ·  Male',
+    );
+    expect(
+      leftDetails(left.first, DateTime(2026, 12, 20)),
+      'Age 14  ·  Female',
+    );
+  });
 }
