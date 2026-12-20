@@ -150,3 +150,24 @@ select tests.ok('the service key may read the sheet rows',
 select tests.eq('the sheet rows hold the meet''s swims',
   (select count(*) from public.meet_sheet_rows(tests.v('mfClub'), extract(year from tests.today())::int)
     where event_id = tests.v('mfMeet') and race = '100 Free'), 1);
+
+-- ===== Coaches the yearly sheet is shared with =====
+select set_config('request.jwt.claim.sub', tests.v('mfCoach')::text, false);
+set role authenticated;
+select tests.fails('app users can''t read the coaches'' emails',
+  format('select * from public.meet_sheet_coaches(%L)', tests.v('mfClub')));
+reset role;
+select tests.ok('the service key may read the coaches'' emails',
+  has_function_privilege('service_role', 'public.meet_sheet_coaches(uuid)', 'execute'));
+update auth.users set email = 'Head.Coach@Example.com' where id = tests.v('mfCoach');
+select tests.ok('the head coach is in the list, in lower case',
+  exists (select 1 from public.meet_sheet_coaches(tests.v('mfClub'))
+           where email = 'head.coach@example.com' and role = 'head_coach'));
+select tests.eq('only the club''s coaches are listed',
+  (select count(*) from public.meet_sheet_coaches(tests.v('mfClub'))),
+  (select count(distinct lower(u.email)) from public.club_members m join auth.users u on u.id = m.user_id
+    where m.club_id = tests.v('mfClub') and m.role in ('head_coach', 'assistant_coach')
+      and u.email like '%@%'));
+select tests.ok('the other club''s coach is not listed',
+  not exists (select 1 from public.meet_sheet_coaches(tests.v('mfClub')) c
+               join auth.users u on lower(u.email) = c.email where u.id = tests.v('mfOtherCoach')));
