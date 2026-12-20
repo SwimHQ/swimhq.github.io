@@ -9,6 +9,8 @@
 /// side-by-side columns already put one after the other).
 library;
 
+import 'dart:convert' show jsonDecode;
+
 import 'models.dart' show relayEventName, relayLegs, relayStroke;
 
 /// One swim read from the results.
@@ -168,6 +170,7 @@ class HytekMeet {
     this.relays = const [],
     required this.skippedEvents,
     this.isTopTimes = false,
+    this.isSeasonal = false,
   });
 
   final String? meetName;
@@ -194,6 +197,26 @@ class HytekMeet {
   /// best times, each from its own meet and date (see HytekSwim.meetName).
   /// [startDate] and [endDate] are then the oldest and newest swim.
   final bool isTopTimes;
+
+  /// True for a Team Manager "Seasonal Spreadsheet Report": every swim of
+  /// the season, meet by meet (isTopTimes is true too, as each swim has
+  /// its own meet and date).
+  final bool isSeasonal;
+
+  /// The meets in a Seasonal report (or a Top Times report): each meet
+  /// name with its date, in date order.
+  List<({String name, DateTime date})> get meets {
+    final seen = <String>{};
+    final out = <({String name, DateTime date})>[];
+    for (final s in swims) {
+      if (s.meetName == null || s.date == null) continue;
+      if (seen.add('${s.meetName}|${s.date}')) {
+        out.add((name: s.meetName!, date: s.date!));
+      }
+    }
+    out.sort((a, b) => a.date.compareTo(b.date));
+    return out;
+  }
 
   /// True when at least one swim has no course and the coach has to pick.
   bool get needsCourse =>
@@ -706,6 +729,13 @@ DateTime? _date(int a, int b, int y, {required bool dayFirst}) {
 /// could be read two ways.
 HytekMeet parseHytekResults(String text, {DateTime? today}) {
   final now = today ?? DateTime.now();
+  final words = text.indexOf(seasonalWordsMarker);
+  if (words >= 0) {
+    final seasonal = parseSeasonalReport(
+      text.substring(words + seasonalWordsMarker.length).trim(),
+    );
+    if (seasonal.swims.isNotEmpty) return seasonal;
+  }
   final lines = text.split(RegExp(r'\r?\n'));
   if (lines
       .take(40)
@@ -1402,4 +1432,258 @@ String _firstWord(String s) {
   final n = normalizeName(s);
   final space = n.indexOf(' ');
   return space < 0 ? n : n.substring(0, space);
+}
+
+// ---- Seasonal Spreadsheet Reports (Team Manager) -------------------------
+
+/// The PDF readers (web/pdf_text.js and lib/import/pdf_lines.dart) add
+/// this line and then the positioned words of every page (as JSON, like
+/// swimbasePickPdfWords) when the file is a Seasonal Spreadsheet Report:
+/// its times sit in columns, so where each one is matters.
+const seasonalWordsMarker = '@@SWIMHQ_PAGE_WORDS@@';
+
+final _seasonDateRe = RegExp(
+  r'^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*-(\d{1,2})-(\d{2,4})$',
+  caseSensitive: false,
+);
+final _seasonTimeRe = RegExp(r'^(?:(\d{1,2}):)?(\d{1,2})\.(\d{2})$');
+const _months = [
+  'jan', 'feb', 'mar', 'apr', 'may', 'jun', //
+  'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
+];
+
+class _Word {
+  _Word(this.text, this.x, this.y, this.w);
+  final String text;
+  final double x;
+  final double y;
+  final double w;
+  double get right => x + w;
+  double get centre => x + w / 2;
+}
+
+/// Reads a Team Manager "Seasonal Spreadsheet Report": for each swimmer,
+/// one line per meet (meet name, date) with the time swum in each event
+/// column. The columns are printed again above every swimmer, as they
+/// change with the swimmer's age (25s for the young ones). [pagesJson] is
+/// a JSON list of pages, each a list of [text, x, y, width] (y counts up
+/// from the bottom of the page).
+HytekMeet parseSeasonalReport(String pagesJson) {
+  final pages = <List<_Word>>[];
+  try {
+    for (final page in jsonDecode(pagesJson) as List) {
+      pages.add([
+        for (final w in page as List)
+          if ((w as List)[0].toString().trim().isNotEmpty)
+            _Word(
+              w[0].toString().trim(),
+              (w[1] as num).toDouble(),
+              (w[2] as num).toDouble(),
+              (w[3] as num).toDouble(),
+            ),
+      ]);
+    }
+  } catch (_) {
+    return HytekMeet(
+      meetName: null,
+      startDate: null,
+      dateIsGuess: false,
+      swims: const [],
+      skippedEvents: const [],
+    );
+  }
+
+  String? course;
+  var team = '';
+  final swims = <HytekSwim>[];
+  final skipped = <String>[];
+  (String, String)? name; // (last, first)
+  // The event columns for the swimmer being read: where each sits.
+  var columns = <({double x, int distance, String stroke, String label})>[];
+  var distances = <_Word>[];
+
+  for (final page in pages) {
+    // Lines, top of the page first.
+    final sorted = [...page]
+      ..sort((a, b) {
+        final dy = b.y - a.y;
+        return dy.abs() > 0.01 ? dy.sign.toInt() : a.x.compareTo(b.x);
+      });
+    final rows = <List<_Word>>[];
+    for (final w in sorted) {
+      if (rows.isNotEmpty && (rows.last.first.y - w.y).abs() <= 2) {
+        rows.last.add(w);
+      } else {
+        rows.add([w]);
+      }
+    }
+    for (final row in rows) {
+      row.sort((a, b) => a.x.compareTo(b.x));
+      final line = row.map((w) => w.text).join(' ');
+      if (course == null) {
+        if (RegExp(r'Long Course Only', caseSensitive: false).hasMatch(line)) {
+          course = 'lcm';
+        } else if (RegExp(
+          r'Short Course Only',
+          caseSensitive: false,
+        ).hasMatch(line)) {
+          course = 'scm';
+        } else if (RegExp(
+          r'Yards? Only',
+          caseSensitive: false,
+        ).hasMatch(line)) {
+          course = 'yards';
+        }
+      }
+      final licensed = RegExp(
+        r'Licensed To:\s*(.+?)(?:\s+HY-TEK.*)?$',
+        caseSensitive: false,
+      ).firstMatch(line);
+      if (licensed != null) {
+        if (team.isEmpty) team = licensed.group(1)!.trim();
+        continue;
+      }
+      if (RegExp(
+        r'HY-TEK|Seasonal Spreadsheet|Times since|Course Only|Yards? Only',
+        caseSensitive: false,
+      ).hasMatch(line)) {
+        continue;
+      }
+
+      // The distances line ("50 100 200 ... 400").
+      if (row.length >= 3 &&
+          row.every((w) => RegExp(r'^\d{2,4}$').hasMatch(w.text))) {
+        distances = row;
+        continue;
+      }
+      // The strokes line ("Free Free ... IM"): each stroke goes with the
+      // distance printed just above it.
+      if (row.length >= 3 &&
+          row.every(
+            (w) => RegExp(
+              r'^(Free|Back|Breast|Fly|IM)$',
+              caseSensitive: false,
+            ).hasMatch(w.text),
+          )) {
+        columns = [];
+        for (final w in row) {
+          _Word? best;
+          for (final d in distances) {
+            if (best == null ||
+                (d.centre - w.centre).abs() < (best.centre - w.centre).abs()) {
+              best = d;
+            }
+          }
+          if (best == null || (best.centre - w.centre).abs() > 15) continue;
+          final stroke = switch (w.text.toLowerCase()) {
+            'free' => 'free',
+            'back' => 'back',
+            'breast' => 'breast',
+            'fly' => 'fly',
+            _ => 'im',
+          };
+          final distance = int.parse(best.text);
+          columns.add((
+            x: w.centre,
+            distance: distance,
+            stroke: stroke,
+            label: '$distance ${w.text}',
+          ));
+        }
+        continue;
+      }
+
+      final dateAt = row.indexWhere((w) => _seasonDateRe.hasMatch(w.text));
+      if (dateAt < 0) {
+        // A swimmer's name ("Dela Cruz, Maria Luisa").
+        if (line.contains(',') &&
+            !row.any((w) => _seasonTimeRe.hasMatch(w.text))) {
+          final i = line.indexOf(',');
+          final last = _tidy(line.substring(0, i).trim());
+          final first = _tidy(line.substring(i + 1).trim());
+          if (last.isNotEmpty && first.isNotEmpty) name = (last, first);
+        }
+        continue;
+      }
+      if (name == null) continue;
+
+      // A meet line: meet name, date, then the times in their columns.
+      final dm = _seasonDateRe.firstMatch(row[dateAt].text)!;
+      final month =
+          _months.indexOf(dm.group(1)!.substring(0, 3).toLowerCase()) + 1;
+      var year = int.parse(dm.group(3)!);
+      if (year < 100) year += 2000;
+      final day = int.parse(dm.group(2)!);
+      final date = DateTime(year, month, day);
+      if (date.month != month) continue;
+      final dateWord = row[dateAt];
+      final meet = [
+        for (final w in row)
+          if (w.x < dateWord.x - 1) w.text,
+      ].join(' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      for (final w in row) {
+        if (w.x <= dateWord.right) continue;
+        final t = _seasonTimeRe.firstMatch(w.text);
+        if (t == null) continue;
+        // Times are printed a little to the right of their column title.
+        final at = w.centre - 8;
+        ({double x, int distance, String stroke, String label})? col;
+        for (final c in columns) {
+          if (col == null || (c.x - at).abs() < (col.x - at).abs()) col = c;
+        }
+        if (col == null || (col.x - at).abs() > 18) continue;
+        final minutes = int.parse(t.group(1) ?? '0');
+        final seconds = int.parse(t.group(2)!);
+        if (minutes > 0 && seconds >= 60) continue;
+        final timeCs = minutes * 6000 + seconds * 100 + int.parse(t.group(3)!);
+        if (course == 'yards') {
+          skipped.add('${col.label} (yards)');
+          continue;
+        }
+        final swimCourse = course ?? 'scm';
+        if (!isKeptEvent(col.stroke, col.distance, swimCourse)) {
+          skipped.add('${col.label} ${swimCourse == 'lcm' ? 'LCM' : 'SCM'}');
+          continue;
+        }
+        swims.add(
+          HytekSwim(
+            lastName: name.$1,
+            firstName: name.$2,
+            age: null,
+            team: team.isEmpty ? 'No team' : team,
+            gender: null,
+            course: course,
+            stroke: col.stroke,
+            distance: col.distance,
+            timeCs: timeCs,
+            eventTitle: '${col.label} · ${meet.isEmpty ? 'Meet' : meet}',
+            meetName: meet.isEmpty ? 'Meet not named' : meet,
+            date: date,
+          ),
+        );
+      }
+    }
+  }
+
+  DateTime? first;
+  DateTime? last;
+  for (final s in swims) {
+    final d = s.date!;
+    if (first == null || d.isBefore(first)) first = d;
+    if (last == null || d.isAfter(last)) last = d;
+  }
+  return HytekMeet(
+    meetName: switch (course) {
+      'lcm' => 'Seasonal report (long course)',
+      'scm' => 'Seasonal report (short course)',
+      _ => 'Seasonal report',
+    },
+    startDate: first,
+    endDate: last == first ? null : last,
+    dateIsGuess: false,
+    swims: swims,
+    skippedEvents: skipped,
+    isTopTimes: true,
+    isSeasonal: true,
+  );
 }
