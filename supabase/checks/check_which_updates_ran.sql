@@ -636,7 +636,12 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'function_body', 'public', 'ask_head_coach_to_link', '55c8130b5b2286f8682049fb11d64758'),
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'function_body', 'public', 'coach_link_requests', '0483b1b3428d72de42918cfd87decf09'),
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'column', 'public', 'link_requests', 'birthday_unverified'),
-  ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'trigger', 'public', 'link_requests', 'link_requests_head_coach_only')
+  ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'trigger', 'public', 'link_requests', 'link_requests_head_coach_only'),
+  ('20261220000095', 'dq_swims.sql', 'function_body', 'public', 'save_dq_swims', 'b3d3bcf338376adeff24eddb7fa9b2ee'),
+  ('20261220000095', 'dq_swims.sql', 'table', 'public', 'dq_swims', null),
+  ('20261220000095', 'dq_swims.sql', 'index', 'public', 'dq_swims_once_idx', null),
+  ('20261220000095', 'dq_swims.sql', 'index', 'public', 'dq_swims_import_idx', null),
+  ('20261220000095', 'dq_swims.sql', 'policy', 'public', 'dq_swims', 'Coaches see DQ swims')
 ),
 results as (
   select c.*,
