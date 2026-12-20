@@ -84,9 +84,28 @@
     return starts;
   }
 
-  function pageLines(items) {
+  // True when the page has result rows (a place number) starting at each
+  // column start after the first, so a column layout seen on another page
+  // fits this one too.
+  function hasRowsAt(items, starts) {
+    return starts.slice(1).every(function (s) {
+      var n = 0;
+      items.forEach(function (it) {
+        if (/^\*?\d{1,3}$/.test(it.str.trim()) && it.x >= s - 3 && it.x <= s + 25) n++;
+      });
+      return n >= 3;
+    });
+  }
+
+  // [docStarts]: the columns found on the page with the most of them.
+  // Most pages of a 2-column report only have event titles in the left
+  // column (the right column carries on an event), so they reuse those.
+  function pageLines(items, docStarts) {
     items = items.filter(function (it) { return it.str.trim() !== ''; });
     var starts = columnStarts(items);
+    if (starts.length < 2 && docStarts && docStarts.length >= 2 && hasRowsAt(items, docStarts)) {
+      starts = docStarts;
+    }
     if (starts.length < 2) return groupLines(items);
 
     // The page heading (club, HY-TEK line, meet name, "Results") spans the
@@ -118,7 +137,15 @@
   }
 
   function textFromPages(pages) {
-    return pages.map(pageLines).map(function (l) { return l.join('\n'); }).join('\n');
+    var docStarts = [];
+    pages.forEach(function (items) {
+      var starts = columnStarts(items.filter(function (it) { return it.str.trim() !== ''; }));
+      if (starts.length > docStarts.length) docStarts = starts;
+    });
+    return pages
+      .map(function (items) { return pageLines(items, docStarts); })
+      .map(function (l) { return l.join('\n'); })
+      .join('\n');
   }
 
   function readPdf(pdfjsLib, bytes) {
@@ -148,11 +175,11 @@
     });
   }
 
-  function pickFile() {
+  function pickFile(accept) {
     return new Promise(function (resolve) {
       var input = document.createElement('input');
       input.type = 'file';
-      input.accept = 'application/pdf,.pdf';
+      input.accept = accept || 'application/pdf,.pdf';
       input.style.display = 'none';
       var done = false;
       function finish(file) {
@@ -204,7 +231,37 @@
     });
   }
 
+  // For files on a meet (meet programs, timelines): resolves to
+  // { name, type, bytes, json } where bytes is the whole file and json is
+  // the positioned words (as in pickPdfWords) for a PDF, or '' for a
+  // picture.
+  function pickMeetFile() {
+    var lib = loadPdfJs();
+    lib.catch(function () {});
+    return pickFile('application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg').then(function (file) {
+      if (!file) return null;
+      return file.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        var isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
+        if (!isPdf) return { name: file.name, type: file.type || 'image/png', bytes: bytes, json: '' };
+        return lib.then(function (pdfjsLib) {
+          // pdf.js may take over the buffer it reads, so give it a copy.
+          return readItems(pdfjsLib, bytes.slice()).then(function (pages) {
+            var round = function (n) { return Math.round(n * 10) / 10; };
+            var out = pages.map(function (items) {
+              return items.filter(function (it) { return it.str.trim() !== ''; }).map(function (it) {
+                return [it.str, round(it.x), round(it.y), round(it.w)];
+              });
+            });
+            return { name: file.name, type: 'application/pdf', bytes: bytes, json: JSON.stringify(out) };
+          });
+        });
+      });
+    });
+  }
+
   if (typeof window !== 'undefined') {
+    window.swimbasePickMeetFile = pickMeetFile;
     window.swimbasePickPdfText = pickPdfText;
     window.swimbasePickPdfWords = pickPdfWords;
   }

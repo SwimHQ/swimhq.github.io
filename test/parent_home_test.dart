@@ -46,4 +46,69 @@ void main() {
     expect(nextSession(entries, now)?.date, DateTime(2026, 11, 30));
     expect(nextSession(entries.take(2).toList(), now), isNull);
   });
+
+  AttendanceRecord mark(String sessionId, DateTime date, String status) =>
+      AttendanceRecord(
+        sessionId: sessionId,
+        date: date,
+        start: 16 * 60,
+        end: 18 * 60,
+        groupName: 'Juniors 2',
+        status: status,
+      );
+
+  ScheduleEntry session(
+    String id,
+    DateTime date, {
+    String status = 'scheduled',
+  }) => ScheduleEntry(
+    date: date,
+    groupId: 'g',
+    groupName: 'Juniors 2',
+    status: status,
+    sessionId: id,
+    start: 16 * 60,
+    end: 18 * 60,
+  );
+
+  test('weekStart is the Monday of the week', () {
+    expect(weekStart(DateTime(2026, 12, 18, 9)), DateTime(2026, 12, 14));
+    expect(weekStart(DateTime(2026, 12, 14)), DateTime(2026, 12, 14));
+    expect(weekStart(DateTime(2026, 12, 20)), DateTime(2026, 12, 14));
+  });
+
+  test('weekAttendance counts this week out of its sessions', () {
+    final week = [
+      for (var i = 0; i < 6; i++) session('s$i', DateTime(2026, 12, 14 + i)),
+      session('rest', DateTime(2026, 12, 20), status: 'rest'),
+    ];
+    expect(weekAttendance(week, []), '0/6');
+    expect(
+      weekAttendance(week, [
+        mark('s0', DateTime(2026, 12, 14), 'present'),
+        mark('s1', DateTime(2026, 12, 15), 'competition'),
+        mark('s2', DateTime(2026, 12, 16), 'absent'),
+      ]),
+      '2/6',
+    );
+    // Half marks show as .5; Excused and cancelled are left out.
+    final withCancel = [...week]
+      ..[5] = session('s5', DateTime(2026, 12, 19), status: 'cancelled');
+    expect(
+      weekAttendance(withCancel, [
+        mark('s0', DateTime(2026, 12, 14), 'present'),
+        mark('s1', DateTime(2026, 12, 15), 'late'),
+        mark('s2', DateTime(2026, 12, 16), 'excused'),
+      ]),
+      '1.5/4',
+    );
+  });
+
+  test('swimmers and parents in one club open it straight away', () {
+    expect(opensStraightToClub(['swimmer']), isTrue);
+    expect(opensStraightToClub(['parent']), isTrue);
+    expect(opensStraightToClub(['coach']), isFalse);
+    expect(opensStraightToClub(['parent', 'parent']), isFalse);
+    expect(opensStraightToClub([]), isFalse);
+  });
 }

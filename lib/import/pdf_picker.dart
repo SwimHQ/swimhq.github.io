@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'pdf_picker_io.dart'
     if (dart.library.js_interop) 'pdf_picker_web.dart'
     as impl;
@@ -33,4 +35,24 @@ class PickedPdfWords {
 Future<PickedPdfWords?> pickPdfWords() async {
   final picked = await impl.pickPdfWords();
   return picked == null ? null : PickedPdfWords(picked.$1, picked.$2);
+}
+
+/// A file for a meet (a meet program or timeline): the whole file, and for
+/// a PDF its positioned words like [PickedPdfWords.pagesJson] ('' for a
+/// picture).
+class PickedMeetFile {
+  PickedMeetFile(this.fileName, this.mimeType, this.bytes, this.pagesJson);
+  final String fileName;
+  final String mimeType;
+  final Uint8List bytes;
+  final String pagesJson;
+
+  bool get isPdf => mimeType == 'application/pdf';
+}
+
+/// Opens the file picker for a PDF, PNG or JPG. Null when the coach
+/// picked nothing.
+Future<PickedMeetFile?> pickMeetFile() async {
+  final p = await impl.pickMeetFile();
+  return p == null ? null : PickedMeetFile(p.$1, p.$2, p.$3, p.$4);
 }

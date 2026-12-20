@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
+import 'meet_files.dart';
 
 /// One event as a list row: icon, title, when and where, with small tags.
 class EventTile extends StatelessWidget {
@@ -112,6 +113,10 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
                   subtitle: const Text('More information'),
                   onTap: () => _open(context, Uri.parse(e.link!)),
                 ),
+              if (e.kind == 'meet') ...[
+                const SizedBox(height: 8),
+                MeetFilesSection(eventId: e.id, meetDate: e.startDate),
+              ],
             ],
           ),
         ),

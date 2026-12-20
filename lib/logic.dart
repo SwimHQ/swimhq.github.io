@@ -335,6 +335,42 @@ String attendedLine(AttendanceSummary s) {
       '${s.counted == 1 ? 'day' : 'days'} attended';
 }
 
+/// After login, does the home screen open the person's club straight
+/// away? Yes for a swimmer or parent with exactly one club membership
+/// ([roles] has one entry per club). Coaches and anyone in two or more
+/// clubs pick from the list.
+bool opensStraightToClub(List<String?> roles) =>
+    roles.length == 1 && (roles.first == 'swimmer' || roles.first == 'parent');
+
+/// The Monday of the week [d] is in (weeks run Monday to Sunday).
+DateTime weekStart(DateTime d) =>
+    dateOnly(d).subtract(Duration(days: d.weekday - 1));
+
+/// This week's attendance for a parent's child summary card, like "3/6":
+/// points from this week's marks (Late, Early-Up and Did not finish count
+/// as half, so "2.5/6") out of this week's training sessions. Cancelled
+/// sessions, rest days and Excused sessions are left out. [week] is the
+/// swimmer's schedule and [marks] their attendance, both for this week.
+String weekAttendance(List<ScheduleEntry> week, List<AttendanceRecord> marks) {
+  final excused = {
+    for (final m in marks)
+      if (m.status == 'excused') m.sessionId,
+  };
+  final sessions = week
+      .where(
+        (e) => !e.isRest && !e.isCancelled && !excused.contains(e.sessionId),
+      )
+      .length;
+  final summary = AttendanceSummary(marks.map((m) => m.status));
+  final p = summary.points;
+  final attended = p == p.roundToDouble()
+      ? p.toInt().toString()
+      : p.toStringAsFixed(1);
+  // A mark for a session not on the schedule (e.g. an extra session)
+  // still counts, so the total is never less than the marks.
+  return '$attended/${max(sessions, summary.counted)}';
+}
+
 /// Sessions the swimmer came to (Present, Competition, Late, Early-Up or
 /// Did not finish): the marks that count, less Absent.
 int trainedCount(AttendanceSummary s) => s.counted - s.count('absent');

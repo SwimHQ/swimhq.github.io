@@ -4,8 +4,10 @@ import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/meet_files.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/upcoming_birthdays.dart';
+import 'meet_splits_screen.dart';
 import 'month_calendar.dart';
 
 /// The club's events, its active groups, and its active swimmers and
@@ -722,6 +724,36 @@ class _EventFormScreenState extends State<EventFormScreen> {
           if (_kind == 'meet' && widget.goingIds != null) ...[
             gap,
             _goingSection(text, scheme),
+          ],
+          if (_kind == 'meet') ...[
+            const Divider(height: 24),
+            if (_old != null) ...[
+              MeetFilesSection(
+                eventId: _old.id,
+                clubId: widget.club.clubId,
+                meetDate: _old.startDate,
+              ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          MeetSplitsScreen(club: widget.club, meet: _old),
+                    ),
+                  ),
+                  icon: const Icon(Icons.timer_outlined),
+                  label: const Text('Enter splits'),
+                ),
+              ),
+            ] else
+              Text(
+                'Save the meet first, then open it again to upload the '
+                'meet program and timelines.',
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            const Divider(height: 24),
           ],
           gap,
           TextField(

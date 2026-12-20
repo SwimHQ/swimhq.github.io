@@ -7,6 +7,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'bulk_add_swimmers.dart';
+import 'check_times_screen.dart';
 import 'swimmer_form.dart';
 
 /// Lets the coach pick a Hy-Tek results PDF and reads it. Returns null
@@ -652,12 +653,21 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     setState(() => _saving = false);
     if (!ok || result == null) return;
     final added = result!['added'] as int? ?? 0;
+    // Times from this upload that look wrong next to the swimmers' other
+    // times (see Check times).
+    final importId = result!['import_id'] as String?;
+    final lookWrong = added == 0 || importId == null
+        ? 0
+        : await countUploadIssues(widget.club.clubId, importId, [
+            for (final p in chosen) p.swimmerId!,
+          ]);
+    if (!mounted) return;
     final pbs = result!['new_pbs'] as int? ?? 0;
     final dupes = result!['already_saved'] as int? ?? 0;
     final skipped = result!['skipped'] as int? ?? 0;
     final relaysAdded = result!['relays_added'] as int? ?? 0;
     final relayDupes = result!['relays_already_saved'] as int? ?? 0;
-    await showDialog<void>(
+    final check = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
@@ -687,12 +697,22 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   '${placesSaved! > 0 ? '; $placesSaved updated' : ' (already saved)'}.',
             if (placesFound == 0 && !_topTimes)
               'No places (1st, 2nd...) were found in this file.',
+            if (lookWrong > 0)
+              '$lookWrong ${lookWrong == 1 ? 'time looks' : 'times look'} '
+                  'wrong next to the swimmers\' other times. Tap Check times '
+                  'to look at ${lookWrong == 1 ? 'it' : 'them'} (also in the '
+                  'menu).',
             if (added + relaysAdded > 0)
               'If something looks wrong, you can undo this upload from '
                   'the Meet Results tab.',
           ].join('\n\n'),
         ),
         actions: [
+          if (lookWrong > 0)
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Check times'),
+            ),
           FilledButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('OK'),
@@ -700,7 +720,16 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         ],
       ),
     );
-    if (mounted) Navigator.pop(context, added + relaysAdded > 0);
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    nav.pop(added + relaysAdded > 0);
+    if (check == true) {
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => CheckTimesScreen(club: widget.club),
+        ),
+      );
+    }
   }
 
   @override
