@@ -5,6 +5,7 @@ import '../account_type.dart';
 import '../legal.dart';
 import '../brand/swimhq_logo.dart';
 import '../config.dart';
+import '../email_check.dart';
 import '../invite/invite_link.dart';
 import '../password_reset.dart';
 import 'password_screens.dart';
@@ -117,7 +118,18 @@ class _SignInScreenState extends State<SignInScreen> {
           // On the website, the confirmation email links back here.
           emailRedirectTo: Uri.base.removeFragment().toString(),
         );
-        if (result.session == null) {
+        if (result.session != null) {
+          // Supabase's "Confirm email" is off: they are signed in already.
+          // Send SwimHQ's own confirmation link (email_check.dart). Until
+          // they tap it, parents get a limited home.
+          final email = _email.text.trim();
+          EmailCheck.justSentTo = email;
+          try {
+            await EmailCheck.sendLink(email);
+          } catch (_) {
+            // They can tap "Send the link again" on the home screen.
+          }
+        } else {
           final identities = result.user?.identities;
           if (identities != null && identities.isEmpty) {
             // The email already has a confirmed account. Supabase hides

@@ -8,6 +8,7 @@ import 'brand/brand_theme.dart';
 export 'brand/brand_theme.dart' show brandTheme;
 import 'club_logo/club_logo.dart';
 import 'config.dart';
+import 'email_check.dart';
 import 'invite/browser.dart';
 import 'legal.dart';
 import 'invite/invite_link.dart';
@@ -90,6 +91,12 @@ class _AuthGateState extends State<AuthGate> {
       },
     );
     _openResetLink(ResetLink.fromUri(Uri.base));
+    // A "confirm your email" link.
+    final confirmToken = confirmEmailToken(Uri.base);
+    if (confirmToken != null) {
+      clearInviteFromAddressBar();
+      _openConfirmLink(confirmToken);
+    }
     // An invite link: remember it until the person is signed in.
     final invite = PendingInvite.fromUri(Uri.base);
     if (invite != null) {
@@ -122,6 +129,30 @@ class _AuthGateState extends State<AuthGate> {
       _linkMessage = 'Something went wrong. Please try again.';
     }
     if (mounted) setState(() => _checkingLink = false);
+  }
+
+  /// Signs in with a "confirm your email" link, which confirms the email.
+  Future<void> _openConfirmLink(String tokenHash) async {
+    setState(() => _checkingLink = true);
+    String? note;
+    try {
+      await EmailCheck.useLink(tokenHash);
+      note = 'Thanks! Your email is confirmed.';
+    } on AuthException catch (_) {
+      // Already used (for example the page was refreshed) or expired.
+      if (_auth.currentSession == null) {
+        _linkMessage =
+            'That link has expired or was already used. Sign in to get '
+            'a new one.';
+      }
+    } catch (_) {
+      _linkMessage = 'Something went wrong. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() => _checkingLink = false);
+    if (note != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+    }
   }
 
   @override
