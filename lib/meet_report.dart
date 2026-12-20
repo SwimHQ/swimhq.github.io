@@ -24,6 +24,7 @@ class ReportSwim {
     this.division,
     this.eventGroup,
     this.seedFromBest = false,
+    this.dq = false,
   });
 
   /// A swim_results row (read with `*`), with its swimmer.
@@ -41,6 +42,23 @@ class ReportSwim {
         place: (row['place'] as num?)?.toInt(),
         division: row['division'] as String?,
         eventGroup: row['event_group'] as String?,
+      );
+
+  /// A dq_swims row: a disqualified swim, with its swimmer. It is listed
+  /// with "DQ" as the time and rank, and nothing is worked out from it.
+  factory ReportSwim.fromDqRow(Map<String, dynamic> row, Swimmer swimmer) =>
+      ReportSwim(
+        swimmerId: swimmer.id,
+        firstName: swimmer.firstName,
+        lastName: swimmer.lastName,
+        gender: swimmer.gender,
+        course: row['course'] as String,
+        stroke: row['stroke'] as String,
+        distance: (row['distance'] as num).toInt(),
+        timeCs: 0,
+        seedCs: (row['seed_cs'] as num?)?.toInt(),
+        eventGroup: row['event_group'] as String?,
+        dq: true,
       );
 
   final String swimmerId;
@@ -61,6 +79,9 @@ class ReportSwim {
   /// True when the results had no seed time, so [seedCs] is the swimmer's
   /// best time in this event from before the meet.
   final bool seedFromBest;
+
+  /// Disqualified: no time, no drop, no points, no medal; "DQ" as rank.
+  final bool dq;
 
   /// This swim with [cs] (a best time from before the meet) as its seed.
   ReportSwim withBestSeed(int cs) => ReportSwim(
@@ -91,7 +112,7 @@ class ReportSwim {
   /// How much faster than the seed, in hundredths. Null when there was no
   /// seed or the swim wasn't faster.
   int? get dropCs =>
-      seedCs != null && timeCs < seedCs! ? seedCs! - timeCs : null;
+      !dq && seedCs != null && timeCs < seedCs! ? seedCs! - timeCs : null;
 
   /// Personal best points (the Most improved rule): the drop in seconds
   /// divided by distance / 100, to 2 decimals. 0 without a drop.
@@ -104,6 +125,7 @@ class ReportSwim {
   /// "1st", "2nd"... When the results split the event into classes
   /// (A, B, C), the place with the class instead: 1st in Class B is "1B".
   String get rankLabel {
+    if (dq) return 'DQ';
     final p = place;
     if (p == null) return '';
     return division == null ? ordinal(p) : '$p${division!}';
@@ -193,6 +215,9 @@ class MeetReport {
 
   /// True when at least one swim has a place saved.
   bool get hasPlaces => swims.any((s) => s.place != null);
+
+  /// How many swims were disqualified (listed with "DQ" as the rank).
+  int get dqCount => swims.where((s) => s.dq).length;
 
   /// True when the results were split into divisions (A, B, C...).
   bool get hasDivisions => swims.any((s) => s.division != null);
@@ -536,7 +561,13 @@ class MeetReport {
                 ? 'NT'
                 : formatSwimTime(s.seedCs!),
           ),
-          ReportCell(s == null ? '' : formatSwimTime(s.timeCs)),
+          ReportCell(
+            s == null
+                ? ''
+                : s.dq
+                ? 'DQ'
+                : formatSwimTime(s.timeCs),
+          ),
           ReportCell(drop == null ? '' : '-${formatSwimTime(drop)}'),
           ReportCell(drop == null ? '' : pointsText(s!.points)),
           ReportCell(s == null ? '' : s.rankLabel),
@@ -589,7 +620,8 @@ List<ReportSwim> fillSeedsFromBests(
   }
   return [
     for (final s in swims)
-      if (s.seedCs == null &&
+      if (!s.dq &&
+          s.seedCs == null &&
           best['${s.swimmerId}|${s.course}|${s.stroke}|${s.distance}'] != null)
         s.withBestSeed(
           best['${s.swimmerId}|${s.course}|${s.stroke}|${s.distance}']!,
