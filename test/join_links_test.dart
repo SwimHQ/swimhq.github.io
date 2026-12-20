@@ -74,6 +74,17 @@ void main() {
       expect(old?.accountTypes, isNull);
     });
 
+    test('wrong-birthday requests are marked for the head coach', () {
+      expect(
+        coachRequestNote({'role': 'parent', 'birthday_unverified': true}),
+        contains("Birthday didn't match"),
+      );
+      expect(
+        coachRequestNote({'role': 'parent', 'birthday_unverified': false}),
+        'Birthday matched',
+      );
+    });
+
     test('linked right away, or a coach checks a different last name', () {
       final (done, ok) = linkRequestOutcome({'status': 'linked'}, 'Juan Cruz');
       expect(ok, isTrue);
