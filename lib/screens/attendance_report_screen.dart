@@ -388,7 +388,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               for (final r in page.rows)
                 DataRow(
                   cells: [
-                    DataCell(Text('${r.rank}')),
+                    DataCell(Text(r.rankLabel)),
                     DataCell(Text(r.name)),
                     DataCell(Text('${r.percent}%')),
                     DataCell(Text('${r.attended}/${r.outOf}')),
