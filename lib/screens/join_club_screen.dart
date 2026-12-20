@@ -4,7 +4,8 @@ import '../widgets/common.dart';
 import 'link_requests.dart';
 
 /// Opened from a club join link (or its QR code) once signed in: the
-/// person says who they are, then asks to join. A coach approves.
+/// person says who they are. Parents and swimmers are linked at once when
+/// the birthday and last name match; coaches ask the head coach.
 class JoinClubScreen extends StatefulWidget {
   const JoinClubScreen({
     super.key,
@@ -163,9 +164,12 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
                   Text(club, style: Theme.of(context).textTheme.headlineSmall),
                   if (school != null) Text(school),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Who are you? A coach checks your request before you '
-                    'can see anything in the club.',
+                  Text(
+                    d['for_parents'] == true || d['for_swimmers'] == true
+                        ? 'Who are you? Pick your swimmer and type their '
+                              'birthday. You are linked right away when your '
+                              'last name matches theirs.'
+                        : 'Ask the head coach to add you as a coach.',
                   ),
                   const SizedBox(height: 12),
                   ...choices,
