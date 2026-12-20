@@ -33,7 +33,7 @@ void main() {
       mark('c', 8, 2, 'absent'),
       mark('c', 8, 3, 'excused'), // left out of c's total
       mark('d', 8, 1, 'absent'), // never came: not listed
-    ]);
+    ], minToRank: 1);
     expect(page.sessions, 3);
     expect(page.venues, ['DBM', 'Pool B', 'Other']); // Other always last
     expect(page.rows.map((r) => r.name), [
@@ -59,7 +59,7 @@ void main() {
       mark('a', 8, 1, 'late', venue: 'Gym', session: 'pm'),
       mark('b', 8, 1, 'present', session: 'am'),
       mark('b', 8, 1, 'absent', session: 'pm'),
-    ]);
+    ], minToRank: 1);
     expect(page.sessions, 2);
     expect(page.rows[0].attended, 2);
     expect(page.rows[0].byVenue, [1, 1]);
@@ -78,7 +78,7 @@ void main() {
         mark('c', 8, 3, 'absent'),
         mark('d', 8, 1, 'present'),
         for (final d in [2, 3]) mark('d', 8, d, 'absent'),
-      ]);
+      ], minToRank: 1);
       expect(page.rows.map((r) => r.rank), [1, 2, 2, 4]);
     },
   );
@@ -87,9 +87,40 @@ void main() {
     final page = buildReportPage('x', [
       for (final d in [1, 2, 3, 4]) mark('a', 8, d, 'present', group: 'g1'),
       for (final d in [1, 2]) mark('b', 8, d, 'present', group: 'g2'),
-    ]);
+    ], minToRank: 1);
     expect(page.rows.map((r) => r.percent), [100, 100]);
     expect(page.rows.map((r) => r.rank), [1, 1]);
+  });
+
+  test('one recorded session (1/1) is not ranked first at 100%', () {
+    final page = buildReportPage('x', [
+      for (final d in [1, 2, 3, 4, 5, 6]) mark('a', 8, d, 'present'),
+      for (final d in [1, 2, 3, 4, 5]) mark('b', 8, d, 'present'),
+      mark('b', 8, 6, 'absent'),
+      for (final d in [1, 2, 3, 4]) mark('c', 8, d, 'present'),
+      for (final d in [5, 6]) mark('c', 8, d, 'absent'),
+      mark('z', 8, 1, 'late'),
+    ]);
+    expect(page.rows.map((r) => r.name).toList(), [
+      'Lasta, Firsta',
+      'Lastb, Firstb',
+      'Lastc, Firstc',
+      'Lastz, Firstz',
+    ]);
+    expect(page.rows.map((r) => r.rankLabel), ['1', '2', '3', '-']);
+    final z = page.rows.last;
+    expect((z.attended, z.outOf, z.ranked), (1, 1, false));
+  });
+
+  test('swimmers who missed part of a long report are still ranked', () {
+    expect(minSessionsToRank([23, 23, 22, 1]), 5);
+    expect(minSessionsToRank([165, 165, 165, 100, 76, 12]), 16);
+    final page = buildReportPage('x', [
+      for (var d = 1; d <= 20; d++) mark('a', 8, d, 'present'),
+      for (var d = 1; d <= 8; d++) mark('b', 8, d, 'present'),
+      for (var d = 1; d <= 4; d++) mark('c', 8, d, 'present'),
+    ]);
+    expect(page.rows.map((r) => r.rankLabel), ['1', '1', '-']);
   });
 
   test('a page per month with marks, then Overall', () {

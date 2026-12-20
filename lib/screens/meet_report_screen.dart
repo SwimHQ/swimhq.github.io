@@ -47,8 +47,10 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   ReportMeet? _meet;
   Future<List<ReportSwim>>? _swims;
 
-  /// The club's logo for the report header (null when it has none).
+  /// The logos for the report header (null when there is none): school
+  /// on the left, club on the right.
   Uint8List? _logo;
+  Uint8List? _schoolLogo;
 
   late final _teamName = TextEditingController(text: widget.club.clubName);
   final _boysOverall = TextEditingController();
@@ -58,7 +60,10 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   void initState() {
     super.initState();
     if (widget.meet != null) _pick(widget.meet!);
-    ClubLogos.load(widget.club.clubId).then((logo) => _logo = logo);
+    ClubLogos.forReports(widget.club.clubId).then((logos) {
+      _logo = logos.club;
+      _schoolLogo = logos.school;
+    });
   }
 
   @override
@@ -140,6 +145,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     boysOverall: _boysOverall.text,
     girlsOverall: _girlsOverall.text,
     logo: _logo,
+    schoolLogo: _schoolLogo,
   );
 
   Future<void> _save(List<ReportSwim> swims, String how) async {
@@ -192,8 +198,8 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                     'Make a Team Performance Report for one meet: medal '
                     'tally, most improved swimmers and every swim. Download '
                     'it as Word to change the header and footer, or save it '
-                    'as a PDF to share. Your club logo (Club Management tab) '
-                    'goes in the top left of each page.',
+                    'as a PDF to share. Your school logo goes in the top '
+                    'left of each page and your club logo (Club Management tab) in the top right.',
                   ),
                   const SizedBox(height: 16),
                   if (meets.isEmpty)

@@ -81,7 +81,14 @@ class AttendanceReportRow {
     required this.earlyUp,
   });
 
+  /// Place on the page; 0 = not ranked (too few sessions recorded).
   final int rank;
+
+  /// Whether the swimmer has enough recorded sessions to be ranked.
+  bool get ranked => rank > 0;
+
+  /// "1", or "-" when not ranked.
+  String get rankLabel => ranked ? '$rank' : '-';
 
   /// "Last, First".
   final String name;
@@ -126,11 +133,14 @@ class AttendanceReportPage {
 /// marked down. Late and Early-Up count every session marked that way.
 /// Swimmers who never came are left out. Ranked by percentage (then more
 /// sessions first); the same percentage shares a rank (1, 2, 2, 4),
-/// then A to Z.
+/// then A to Z. Swimmers with very few recorded sessions (see
+/// [minSessionsToRank]) aren't ranked: they are listed at the bottom with
+/// "-", so one recorded session doesn't put someone first at 100%.
 AttendanceReportPage buildReportPage(
   String title,
   List<ReportMark> marks, {
   List<String>? venues,
+  int? minToRank,
 }) {
   final sessionCount = {for (final m in marks) m.sessionKey}.length;
   final venueList = venues ?? reportVenues(marks);
@@ -174,10 +184,19 @@ AttendanceReportPage buildReportPage(
         ? byLast
         : a.$1.firstName.toLowerCase().compareTo(b.$1.firstName.toLowerCase());
   });
+  minToRank ??= minSessionsToRank([for (final u in unranked) u.$3]);
+  final ordered = [
+    for (final u in unranked)
+      if (u.$3 >= minToRank) u,
+    for (final u in unranked)
+      if (u.$3 < minToRank) u,
+  ];
   final rows = <AttendanceReportRow>[];
-  for (var i = 0; i < unranked.length; i++) {
-    final (m, attended, outOf, byVenue, late, earlyUp) = unranked[i];
-    final rank = i > 0 && same(unranked[i - 1], unranked[i])
+  for (var i = 0; i < ordered.length; i++) {
+    final (m, attended, outOf, byVenue, late, earlyUp) = ordered[i];
+    final rank = outOf < minToRank
+        ? 0
+        : i > 0 && same(ordered[i - 1], ordered[i])
         ? rows[i - 1].rank
         : i + 1;
     rows.add(
@@ -199,6 +218,21 @@ AttendanceReportPage buildReportPage(
     rows: rows,
   );
 }
+
+/// Fewest recorded sessions (Excused left out) a swimmer needs to be
+/// ranked: 5, or a tenth of the middle swimmer's count on long reports
+/// (165 sessions -> 16). Only stops a handful of sessions (1/1, 3/3) from
+/// topping the list; swimmers who missed part of the range (80/100) are
+/// still ranked.
+int minSessionsToRank(List<int> outOfs) {
+  if (outOfs.isEmpty) return minSessionsFloor;
+  final sorted = [...outOfs]..sort();
+  final tenth = sorted[sorted.length ~/ 2] ~/ 10;
+  return tenth > minSessionsFloor ? tenth : minSessionsFloor;
+}
+
+/// Swimmers with fewer recorded sessions than this are never ranked.
+const minSessionsFloor = 5;
 
 String _listName(String first, String last) {
   final f = first.trim();
@@ -306,7 +340,10 @@ class AttendanceReport {
       'count as two. The venue columns show where each session was held. '
       'Late and Early-Up sessions are included in Total Attendance. '
       'Swimmers with no recorded sessions are not listed. Ranked by '
-      'attendance; swimmers with equal attendance share a rank.';
+      'attendance; swimmers with equal attendance share a rank. Swimmers '
+      'with fewer than 5 recorded sessions (on long reports, fewer than a '
+      'tenth of most swimmers\' sessions) are not ranked and are listed '
+      'last with "-".';
 
   /// A printable page (Save as PDF), one report page per sheet.
   String toHtml() {
@@ -357,7 +394,7 @@ class AttendanceReport {
     for (final p in pages) {
       b
         ..write('<div class="page"><div class="head">')
-        ..write(img(logo, 'logo'))
+        ..write(img(schoolLogo, 'logo'))
         ..write('<div class="mid"><h1>${htmlEscape(title)}</h1>')
         ..write('<div class="sub"><b>${htmlEscape(p.title)}</b> &nbsp;|&nbsp; ')
         ..write(
@@ -367,7 +404,7 @@ class AttendanceReport {
         b.write('<div class="groups">${htmlEscape(groupsLabel!)}</div>');
       }
       b
-        ..write('</div>${img(schoolLogo, 'logo')}</div>')
+        ..write('</div>${img(logo, 'logo')}</div>')
         ..write('<table><tr><th>Rank</th><th>Swimmer</th><th>%</th>')
         ..write('<th>Total Attendance</th>');
       for (final v in p.venues) {
@@ -376,7 +413,7 @@ class AttendanceReport {
       b.write('<th class="late">Late</th><th class="early">Early Up</th></tr>');
       for (final r in p.rows) {
         b
-          ..write('<tr><td><b>${r.rank}</b></td>')
+          ..write('<tr><td><b>${r.rankLabel}</b></td>')
           ..write('<td class="name">${htmlEscape(r.name)}</td>')
           ..write('<td>${r.percent}%</td><td>${r.attended}/${r.outOf}</td>');
         for (final n in r.byVenue) {
@@ -417,7 +454,7 @@ class AttendanceReport {
         ]);
       for (final r in p.rows) {
         rows.add([
-          r.rank,
+          r.rankLabel,
           r.name,
           '${r.percent}%',
           // A leading space stops Excel turning "19/26" into a date.
