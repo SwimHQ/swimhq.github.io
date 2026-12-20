@@ -145,3 +145,47 @@ select tests.fails('a coach can''t approve a third parent either',
 reset role;
 select tests.eq('Juan still has 2 parents',
   (select count(*) from public.parent_links where swimmer_id = tests.v('juan')), 2);
+
+-- ===== 8. Wrong birthday: ask the head coach =====
+select tests.add_person(n) from unnest(array['qraunt','qrasst']) n;
+update public.profiles set full_name = 'Tita Dela Cruz' where id = tests.who('qraunt');
+insert into public.club_members (club_id, user_id, role)
+values (tests.v('qrclub'), tests.who('qrasst'), 'assistant_coach');
+select set_config('request.jwt.claim.sub', tests.who('qraunt')::text, false);
+set role authenticated;
+select tests.fails('a third parent can''t ask the head coach either',
+  format('select public.ask_head_coach_to_link(%L, %L, %L)',
+         (select token from qr_links where name = 'family'), tests.v('juan'), 'parent'));
+select tests.eq('a wrong birthday can be sent to the head coach',
+  (select count(*) from (select public.ask_head_coach_to_link(
+     (select token from qr_links where name = 'family'), tests.v('pia'), 'parent')
+     ->> 'status' as s) x where s = 'sent'), 1);
+select tests.eq('asking twice says already sent',
+  (select count(*) from (select public.ask_head_coach_to_link(
+     (select token from qr_links where name = 'family'), tests.v('pia'), 'parent')
+     ->> 'status' as s) x where s = 'already_sent'), 1);
+reset role;
+select tests.eq('it is not linked yet',
+  (select count(*) from public.parent_links where swimmer_id = tests.v('pia') and parent_user_id = tests.who('qraunt')), 0);
+select tests.eq('only the head coach is told',
+  (select count(*) from public.notifications
+    where kind = 'link_request' and title like '%birthday%' and user_id = tests.who('qrasst')), 0);
+
+select set_config('request.jwt.claim.sub', tests.who('qrasst')::text, false);
+set role authenticated;
+select tests.eq('an assistant doesn''t see it',
+  (select count(*) from public.coach_link_requests() where birthday_unverified), 0);
+select tests.fails('an assistant can''t approve it',
+  format('select public.answer_link_request(%L, true)',
+         (select id from public.link_requests where user_id = tests.who('qraunt') and status = 'pending')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.who('qrhead')::text, false);
+set role authenticated;
+select tests.eq('the head coach sees it marked',
+  (select count(*) from public.coach_link_requests() where birthday_unverified and swimmer_id = tests.v('pia')), 1);
+select public.answer_link_request(r.request_id, true)
+  from public.coach_link_requests() r where r.birthday_unverified and r.swimmer_id = tests.v('pia');
+reset role;
+select tests.eq('approved by the head coach, the aunt is linked',
+  (select count(*) from public.parent_links where swimmer_id = tests.v('pia') and parent_user_id = tests.who('qraunt')), 1);

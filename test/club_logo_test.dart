@@ -64,9 +64,7 @@ void main() {
     expect(clubOnly, contains('<div class="logo"></div>'));
     expect(clubOnly, contains('<div class="logo right"><img'));
 
-    final word = latin1.decode(
-      reportToDocx(doc(logo: logo, schoolLogo: logo)),
-    );
+    final word = latin1.decode(reportToDocx(doc(logo: logo, schoolLogo: logo)));
     expect(word, contains('word/media/school_logo.png'));
     expect(word, contains('word/media/logo.png'));
     final school = word.indexOf('r:embed="rIdSchoolLogo"');
