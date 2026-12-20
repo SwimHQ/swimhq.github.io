@@ -21,16 +21,20 @@ class LeaderboardsScreen extends StatefulWidget {
 }
 
 class _Boards {
-  _Boards(this.attendance, this.improvement, this.namesHidden);
+  _Boards(this.attendance, this.improvement, this.namesHidden, this.hasGenders);
   final List<LeaderboardRow> attendance;
   final List<LeaderboardRow> improvement;
   final bool namesHidden;
+
+  /// The database sends genders (Boys / Girls switch can show).
+  final bool hasGenders;
 }
 
 class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   late final int _thisYear = DateTime.now().year;
   late int _year = _thisYear;
   bool _improved = false; // false = attendance board
+  BoardGender _who = BoardGender.combined;
   bool _showAll = false;
   final Set<String> _revealed = {}; // coaches: names tapped open
   late Future<_Boards> _boards = _load();
@@ -54,6 +58,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
       leaderboardRows(results[0] as List, namesHidden: hidden, isCoach: coach),
       leaderboardRows(results[1] as List, namesHidden: hidden, isCoach: coach),
       hidden,
+      leaderboardHasGenders(results[0] as List) ||
+          leaderboardHasGenders(results[1] as List),
     );
   }
 
@@ -96,7 +102,12 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
           if (data == null) {
             return LoadState(error: snapshot.error, onRetry: _reload);
           }
-          final rows = _improved ? data.improvement : data.attendance;
+          final who = data.hasGenders ? _who : BoardGender.combined;
+          final rows = leaderboardFor(
+            _improved ? data.improvement : data.attendance,
+            who,
+            improved: _improved,
+          );
           final shown = _showAll ? rows : rows.take(_top).toList();
           final theme = Theme.of(context);
           return RefreshIndicator(
@@ -108,7 +119,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    _filters(),
+                    _filters(data.hasGenders),
                     if (widget.club.isCoach)
                       SwitchListTile(
                         title: const Text('Hide names for the awards'),
@@ -137,7 +148,10 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          _improved
+                          who != BoardGender.combined
+                              ? 'No ${who == BoardGender.boys ? 'boys' : 'girls'} '
+                                    'on this leaderboard in $_year yet.'
+                              : _improved
                               ? 'No faster swims at meets in $_year yet.'
                               : 'No attendance marked in $_year yet.',
                         ),
@@ -187,7 +201,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
     );
   }
 
-  Widget _filters() {
+  Widget _filters(bool hasGenders) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Wrap(
@@ -210,6 +224,27 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
               _showAll = false;
             }),
           ),
+          if (hasGenders)
+            SegmentedButton<BoardGender>(
+              key: const ValueKey('board-gender'),
+              style: const ButtonStyle(
+                visualDensity: VisualDensity(horizontal: -2, vertical: -3),
+              ),
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: BoardGender.combined,
+                  label: Text('Combined'),
+                ),
+                ButtonSegment(value: BoardGender.boys, label: Text('Boys')),
+                ButtonSegment(value: BoardGender.girls, label: Text('Girls')),
+              ],
+              selected: {_who},
+              onSelectionChanged: (s) => setState(() {
+                _who = s.first;
+                _showAll = false;
+              }),
+            ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -971,6 +971,7 @@ class LeaderboardRow {
     this.swimmerId,
     this.swimmerName,
     this.groupName,
+    this.gender,
     this.onTime = 0,
     this.counted = 0,
     this.percent = 0,
@@ -984,6 +985,7 @@ class LeaderboardRow {
     swimmerId: row['swimmer_id'] as String?,
     swimmerName: row['swimmer_name'] as String?,
     groupName: row['group_name'] as String?,
+    gender: row['gender'] as String?,
     onTime: (row['on_time'] as num?)?.toInt() ?? 0,
     counted: (row['counted'] as num?)?.toInt() ?? 0,
     percent: (row['percent'] as num?)?.toDouble() ?? 0,
@@ -996,6 +998,10 @@ class LeaderboardRow {
   final String? swimmerId;
   final String? swimmerName;
   final String? groupName;
+
+  /// male or female, for the Boys / Girls switch. Sent even while the
+  /// names are hidden. Empty before the leaderboard_gender.sql update.
+  final String? gender;
 
   // Attendance board.
   final int onTime; // Present + Competition
@@ -1010,8 +1016,15 @@ class LeaderboardRow {
   bool get nameHidden => swimmerName == null;
 
   /// The same place and scores with no name, id or group.
-  LeaderboardRow withoutName() => LeaderboardRow(
+  LeaderboardRow withoutName() => withPlace(place, keepName: false);
+
+  /// The same line at another [place] (for the Boys / Girls lists).
+  LeaderboardRow withPlace(int place, {bool keepName = true}) => LeaderboardRow(
     place: place,
+    swimmerId: keepName ? swimmerId : null,
+    swimmerName: keepName ? swimmerName : null,
+    groupName: keepName ? groupName : null,
+    gender: gender,
     onTime: onTime,
     counted: counted,
     percent: percent,
@@ -1038,3 +1051,37 @@ List<LeaderboardRow> leaderboardRows(
     else
       LeaderboardRow.fromRow(r),
 ];
+
+/// Whether the database sent genders (the leaderboard_gender.sql update
+/// has been run). Until then the Boys / Girls switch stays hidden.
+bool leaderboardHasGenders(List rows) =>
+    rows.any((r) => r is Map && r['gender'] != null);
+
+/// Who a leaderboard shows: everyone, boys only or girls only.
+enum BoardGender { combined, boys, girls }
+
+/// The lines for [who], placed again within that list: same score = same
+/// place, and the next place isn't skipped (1, 2, 2, 3). Attendance ties
+/// go by percent then on-time sessions, like the database; most improved
+/// by points. [rows] must already be in place order.
+List<LeaderboardRow> leaderboardFor(
+  List<LeaderboardRow> rows,
+  BoardGender who, {
+  required bool improved,
+}) {
+  if (who == BoardGender.combined) return rows;
+  final want = who == BoardGender.boys ? 'male' : 'female';
+  final out = <LeaderboardRow>[];
+  Object? lastScore;
+  var place = 0;
+  for (final r in rows) {
+    if (r.gender != want) continue;
+    final score = improved ? '${r.points}' : '${r.percent}|${r.onTime}';
+    if (score != lastScore) {
+      place++;
+      lastScore = score;
+    }
+    out.add(r.withPlace(place));
+  }
+  return out;
+}
