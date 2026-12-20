@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 import 'check_times_screen.dart';
 import 'club_tab.dart';
 import 'coach_menu.dart';
+import 'delete_attendance_month_screen.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
 import 'import_attendance_screen.dart';
@@ -75,6 +76,19 @@ class _ClubScreenState extends State<ClubScreen> {
             if (await uploadAttendancePdf(context, club)) _refreshDashboard();
           },
         ),
+        if (club.isHeadCoach)
+          (
+            Icons.delete_sweep_outlined,
+            'Delete attendance for a month',
+            () async {
+              final changed = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(
+                  builder: (_) => DeleteAttendanceMonthScreen(club: club),
+                ),
+              );
+              if (changed == true) _refreshDashboard();
+            },
+          ),
       ],
     ),
     (
