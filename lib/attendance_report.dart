@@ -133,14 +133,14 @@ class AttendanceReportPage {
 /// marked down. Late and Early-Up count every session marked that way.
 /// Swimmers who never came are left out. Ranked by percentage (then more
 /// sessions first); the same percentage shares a rank (1, 2, 2, 4),
-/// then A to Z. Swimmers recorded for fewer than half the sessions of the
-/// middle swimmer (e.g. 1 of 1 when most have 23) aren't ranked: they are
-/// listed at the bottom with "-", like the dashboard's minMarksToRank,
-/// so one recorded session doesn't put someone first at 100%.
+/// then A to Z. Swimmers with very few recorded sessions (see
+/// [minSessionsToRank]) aren't ranked: they are listed at the bottom with
+/// "-", so one recorded session doesn't put someone first at 100%.
 AttendanceReportPage buildReportPage(
   String title,
   List<ReportMark> marks, {
   List<String>? venues,
+  int? minToRank,
 }) {
   final sessionCount = {for (final m in marks) m.sessionKey}.length;
   final venueList = venues ?? reportVenues(marks);
@@ -184,7 +184,7 @@ AttendanceReportPage buildReportPage(
         ? byLast
         : a.$1.firstName.toLowerCase().compareTo(b.$1.firstName.toLowerCase());
   });
-  final minToRank = minSessionsToRank([for (final u in unranked) u.$3]);
+  minToRank ??= minSessionsToRank([for (final u in unranked) u.$3]);
   final ordered = [
     for (final u in unranked)
       if (u.$3 >= minToRank) u,
@@ -220,13 +220,19 @@ AttendanceReportPage buildReportPage(
 }
 
 /// Fewest recorded sessions (Excused left out) a swimmer needs to be
-/// ranked: half of the middle swimmer's count, at least 1.
+/// ranked: 5, or a tenth of the middle swimmer's count on long reports
+/// (165 sessions -> 16). Only stops a handful of sessions (1/1, 3/3) from
+/// topping the list; swimmers who missed part of the range (80/100) are
+/// still ranked.
 int minSessionsToRank(List<int> outOfs) {
-  if (outOfs.isEmpty) return 1;
+  if (outOfs.isEmpty) return minSessionsFloor;
   final sorted = [...outOfs]..sort();
-  final half = sorted[sorted.length ~/ 2] ~/ 2;
-  return half < 1 ? 1 : half;
+  final tenth = sorted[sorted.length ~/ 2] ~/ 10;
+  return tenth > minSessionsFloor ? tenth : minSessionsFloor;
 }
+
+/// Swimmers with fewer recorded sessions than this are never ranked.
+const minSessionsFloor = 5;
 
 String _listName(String first, String last) {
   final f = first.trim();
@@ -335,8 +341,9 @@ class AttendanceReport {
       'Late and Early-Up sessions are included in Total Attendance. '
       'Swimmers with no recorded sessions are not listed. Ranked by '
       'attendance; swimmers with equal attendance share a rank. Swimmers '
-      'recorded for fewer than half as many sessions as most of the team '
-      '(for example 1/1) are not ranked and are listed last with "-".';
+      'with fewer than 5 recorded sessions (on long reports, fewer than a '
+      'tenth of most swimmers\' sessions) are not ranked and are listed '
+      'last with "-".';
 
   /// A printable page (Save as PDF), one report page per sheet.
   String toHtml() {
