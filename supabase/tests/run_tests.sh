@@ -27,7 +27,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261129000039_hide_move_history_from_fami
 $PSQL -d "$DB" -f supabase/migrations/20261129000040_unofficial_times.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000050_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000041_season_leaderboards.sql
-$PSQL -d "$DB" -f supabase/migrations/20261220000096_leaderboard_gender.sql
+$PSQL -d "$DB" -f supabase/migrations/20261220000097_leaderboard_gender.sql
 $PSQL -d "$DB" -f supabase/migrations/20261130000051_coach_birthdays.sql
 $PSQL -d "$DB" -f supabase/migrations/20261130000052_meet_swimmers.sql
 $PSQL -d "$DB" -f supabase/migrations/20261201000051_school_dashboard.sql
@@ -72,7 +72,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261220000090_qr_join_no_approval.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000092_email_verified.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000093_ask_head_coach_wrong_birthday.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000094_meet_finished.sql
-$PSQL -d "$DB" -f supabase/migrations/20261220000096_leaderboard_gender.sql
+$PSQL -d "$DB" -f supabase/migrations/20261220000096_dq_swims.sql
+$PSQL -d "$DB" -f supabase/migrations/20261220000097_leaderboard_gender.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -125,6 +126,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/time_standards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_files_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/email_verified_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/return_swimmer_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/dq_swims_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it (it is safe to run twice).

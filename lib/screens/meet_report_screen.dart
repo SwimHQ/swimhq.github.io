@@ -103,7 +103,21 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
         .eq('meet_name', meet.meetName)
         .gte('swim_date', dbDate(meet.start))
         .lte('swim_date', dbDate(meet.end ?? meet.start));
-    final ids = {for (final r in rows) r['swimmer_id'] as String};
+    // Disqualified swims ("DQ" as the rank). Before the DQ update was run
+    // in Supabase there is no such table: then the report has none.
+    var dqRows = const <Map<String, dynamic>>[];
+    try {
+      dqRows = await db
+          .from('dq_swims')
+          .select('swimmer_id, course, stroke, distance, seed_cs, event_group')
+          .eq('club_id', widget.club.clubId)
+          .eq('meet_name', meet.meetName)
+          .gte('swim_date', dbDate(meet.start))
+          .lte('swim_date', dbDate(meet.end ?? meet.start));
+    } catch (_) {}
+    final ids = {
+      for (final r in [...rows, ...dqRows]) r['swimmer_id'] as String,
+    };
     if (ids.isEmpty) return const [];
     final swimmers = await db
         .from('swimmers')
@@ -116,11 +130,14 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
       for (final r in rows)
         if (byId[r['swimmer_id']] != null)
           ReportSwim.fromRow(r, byId[r['swimmer_id']]!),
+      for (final r in dqRows)
+        if (byId[r['swimmer_id']] != null)
+          ReportSwim.fromDqRow(r, byId[r['swimmer_id']]!),
     ];
     // No seed time in the results: use the best time from before the meet.
     final missing = {
       for (final s in swims)
-        if (s.seedCs == null) s.swimmerId,
+        if (s.seedCs == null && !s.dq) s.swimmerId,
     };
     if (missing.isEmpty) return swims;
     final earlier = await selectAllRows(
@@ -313,7 +330,7 @@ class _Preview extends StatelessWidget {
     final medals = report.swims
         .where((s) => s.place != null && s.place! <= 3)
         .length;
-    final seeds = report.swims.where((s) => s.seedCs != null).length;
+    final seeds = report.swims.where((s) => !s.dq && s.seedCs != null).length;
     final filled = report.swims.where((s) => s.seedFromBest).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -344,7 +361,9 @@ class _Preview extends StatelessWidget {
         const SizedBox(height: 16),
         Text(
           '$swimmers swimmers  ·  ${report.swims.length} swims  ·  '
-          '$medals medals  ·  ${report.courseLabel}',
+          '$medals medals'
+          '${report.dqCount > 0 ? '  ·  ${report.dqCount} DQ' : ''}'
+          '  ·  ${report.courseLabel}',
           style: text.titleSmall,
         ),
         if (!report.hasPlaces)

@@ -1,8 +1,9 @@
 /// Reads the text of a Hy-Tek Meet Manager results PDF and picks out
 /// every swim: who swam (name, age, team), the event, and the final time,
 /// and for relays the team, time and the swimmers in order. Diving and
-/// yard events are left out, as are swims with no time (DQ, NS, DNF,
-/// scratches).
+/// yard events are left out, as are swims with no time (NS, DNF,
+/// scratches). Disqualified swims (DQ) are kept apart in
+/// [HytekMeet.dqSwims], for the Meet report only.
 ///
 /// The text comes from web/pdf_text.js, one printed line per line (with
 /// side-by-side columns already put one after the other).
@@ -32,6 +33,7 @@ class HytekSwim {
     this.place,
     this.division,
     this.eventGroup,
+    this.dq = false,
   });
 
   /// As printed: "Dela Cruz, Maria Luisa" gives lastName "Dela Cruz" and
@@ -49,7 +51,14 @@ class HytekSwim {
   final String? course;
   final String stroke; // free, back, breast, fly, im
   final int distance;
+
+  /// The time swum. 0 for a DQ swim (see [dq]).
   final int timeCs;
+
+  /// True when the swimmer was disqualified (DQ): there is no time, and
+  /// nothing is worked out from it. Such swims are only in
+  /// [HytekMeet.dqSwims], never in [HytekMeet.swims].
+  final bool dq;
 
   /// The seed (entry) time printed before the time swum, when there is
   /// one in the same course. Null for NT or when the report has none.
@@ -157,6 +166,7 @@ class HytekMeet {
     this.endDate,
     required this.dateIsGuess,
     required this.swims,
+    this.dqSwims = const [],
     this.relays = const [],
     required this.skippedEvents,
     this.isTopTimes = false,
@@ -174,6 +184,10 @@ class HytekMeet {
   /// 3 October), so the coach should check it.
   final bool dateIsGuess;
   final List<HytekSwim> swims;
+
+  /// Disqualified swims (DQ), kept apart so nothing (best times, rankings,
+  /// points) ever counts them. Only the Meet report lists them.
+  final List<HytekSwim> dqSwims;
   final List<HytekRelay> relays;
 
   /// Event titles that were left out (yards, diving, ...).
@@ -308,6 +322,7 @@ final _statusRe = RegExp(
   r'^(DQ|DSQ|NS|DNS|DNF|SCR|DFS|DNC|NP|NT|X?DQ)$',
   caseSensitive: false,
 );
+final _dqRe = RegExp(r'^X?(DQ|DSQ)$', caseSensitive: false);
 final _placeRe = RegExp(r'^(\*?\d{1,3}|-{1,3})$');
 final _ageRe = RegExp(r'^\d{1,2}$');
 final _prelimsRe = RegExp(
@@ -510,8 +525,11 @@ HytekSwim? _readRow(
   final team = tokens.sublist(teamStart, i).join(' ');
   if (team.isEmpty) return null;
   final rest = tokens.sublist(i);
-  // No time swum: disqualified, no-show, scratched, ...
-  if (rest.any((t) => _statusRe.hasMatch(t) && t.toUpperCase() != 'NT')) {
+  // Disqualified: kept (with its seed, if printed) for the Meet report.
+  final dq = rest.any(_dqRe.hasMatch);
+  // No time swum: no-show, scratched, ...
+  if (!dq &&
+      rest.any((t) => _statusRe.hasMatch(t) && t.toUpperCase() != 'NT')) {
     return null;
   }
   // The last time on the line is the time swum (the ones before it are
@@ -536,6 +554,31 @@ HytekSwim? _readRow(
     } else if (t.toUpperCase() == 'NT') {
       columns++;
     }
+  }
+  if (dq) {
+    // The only time printed before "DQ" is the seed.
+    final split = _splitName(name);
+    if (split == null) return null;
+    final dqCourse = event.course ?? seedCourse;
+    final sameCourse =
+        seedCourse == null || dqCourse == null || seedCourse == dqCourse;
+    return HytekSwim(
+      lastName: split.$1,
+      firstName: split.$2,
+      age: age,
+      team: team,
+      gender: event.gender,
+      course: dqCourse,
+      stroke: event.stroke,
+      distance: event.distance,
+      timeCs: 0,
+      eventTitle: event.title,
+      seedCs: seed != null && seed > 0 && sameCourse ? seed : null,
+      eventGroup: event.ageGroup.isEmpty || event.ageGroup.length > 40
+          ? null
+          : event.ageGroup,
+      dq: true,
+    );
   }
   if (time == null || time <= 0) return null;
   final course = event.course ?? timeCourse;
@@ -716,6 +759,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
   DateTime? endDate;
   var dateIsGuess = false;
   final swims = <HytekSwim>[];
+  final dqSwims = <HytekSwim>[];
   final relays = <HytekRelay>[];
   HytekRelay? relay; // the relay whose swimmers may follow
   final skipped = <String>[];
@@ -843,7 +887,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
     }
     final swim = _readRow(row, event, prelims: prelims, division: division);
     if (swim != null) {
-      swims.add(swim);
+      (swim.dq ? dqSwims : swims).add(swim);
       continue;
     }
     // A place and a name with nothing after it: the name wrapped.
@@ -861,6 +905,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
     endDate: endDate,
     dateIsGuess: dateIsGuess,
     swims: swims,
+    dqSwims: dqSwims,
     relays: relays,
     skippedEvents: skipped,
   );

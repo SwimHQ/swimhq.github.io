@@ -37,6 +37,20 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
   }
   if (picked == null) return null;
   final meet = parseHytekResults(picked.text);
+  // A Seasonal report needs the newest PDF reader (web/pdf_text.js); a
+  // browser can still have an older copy right after an update.
+  if (meet.swims.isEmpty &&
+      RegExp(
+        r'Seasonal\s+Spreadsheet\s+Report',
+        caseSensitive: false,
+      ).hasMatch(picked.text) &&
+      !picked.text.contains(seasonalWordsMarker)) {
+    say(
+      'This browser still has an older copy of SwimHQ. Reload the page '
+      '(or close and reopen the app), then upload ${picked.fileName} again.',
+    );
+    return null;
+  }
   // A Relay Top Times report has relays only, no individual swims.
   if (meet.swims.isEmpty && meet.relays.isEmpty) {
     say(
@@ -218,7 +232,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     }
     final old = {for (final p in _people) p.key: p};
     final byKey = <String, List<HytekSwim>>{};
-    for (final s in widget.meet.swims) {
+    // DQ swims too, so a swimmer who was only disqualified can still be
+    // matched (their DQs go to the Meet report only).
+    for (final s in [...widget.meet.swims, ...widget.meet.dqSwims]) {
       if (!_teams!.contains(s.team)) continue;
       byKey.putIfAbsent(s.nameKey, () => []).add(s);
     }
@@ -520,15 +536,16 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final rows = [
       for (final p in chosen)
         for (final s in p.swims)
-          {
-            'swimmer_id': p.swimmerId,
-            'course': _courseOf(s),
-            'stroke': s.stroke,
-            'distance': s.distance,
-            'time_cs': s.timeCs,
-            if (s.meetName != null) 'meet_name': s.meetName,
-            if (s.date != null) 'swim_date': dbDate(s.date!),
-          },
+          if (!s.dq)
+            {
+              'swimmer_id': p.swimmerId,
+              'course': _courseOf(s),
+              'stroke': s.stroke,
+              'distance': s.distance,
+              'time_cs': s.timeCs,
+              if (s.meetName != null) 'meet_name': s.meetName,
+              if (s.date != null) 'swim_date': dbDate(s.date!),
+            },
     ];
     // For a Top Times report the upload is listed under the report's
     // name, from the oldest to the newest swim saved.
@@ -595,6 +612,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     var placesFound = 0;
     int? placesSaved;
     String? placesError;
+    int? dqSaved;
+    String? dqError;
     final ok = await runAction(context, () async {
       if (widget.meet.isSeasonal) {
         result = await _importSeasonal(rows, aliases);
@@ -622,7 +641,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       final seeds = [
         for (final p in chosen)
           for (final s in p.swims)
-            if (s.seedCs != null && s.meetName == null)
+            if (!s.dq && s.seedCs != null && s.meetName == null)
               {
                 'swimmer_id': p.swimmerId,
                 'course': _courseOf(s),
@@ -651,7 +670,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       final places = [
         for (final p in chosen)
           for (final s in p.swims)
-            if ((s.place != null || s.eventGroup != null) && s.meetName == null)
+            if (!s.dq &&
+                (s.place != null || s.eventGroup != null) &&
+                s.meetName == null)
               {
                 'swimmer_id': p.swimmerId,
                 'course': _courseOf(s),
@@ -677,6 +698,38 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           ) as int?;
         } catch (e) {
           placesError = '$e';
+        }
+      }
+      // Disqualified swims, for the Meet report only ("DQ" as the rank).
+      // Nothing is worked out from them. A failure doesn't undo the upload.
+      final dqs = [
+        for (final p in chosen)
+          for (final s in p.swims)
+            if (s.dq && s.meetName == null)
+              {
+                'swimmer_id': p.swimmerId,
+                'course': _courseOf(s),
+                'stroke': s.stroke,
+                'distance': s.distance,
+                'seed_cs': s.seedCs,
+                'event_group': s.eventGroup,
+              },
+      ];
+      if (dqs.isNotEmpty && !_topTimes) {
+        try {
+          dqSaved = await db.rpc(
+            'save_dq_swims',
+            params: {
+              'p_club_id': widget.club.clubId,
+              'p_import_id': result!['import_id'],
+              'p_meet_name': _meetName.text.trim(),
+              'p_swim_date': dbDate(from!),
+              'p_end_date': to == null ? null : dbDate(to),
+              'p_rows': dqs,
+            },
+          ) as int?;
+        } catch (e) {
+          dqError = '$e';
         }
       }
     });
@@ -729,6 +782,11 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   '${placesSaved! > 0 ? '; $placesSaved updated' : ' (already saved)'}.',
             if (placesFound == 0 && !_topTimes)
               'No places (1st, 2nd...) were found in this file.',
+            if (dqSaved != null && dqSaved! > 0)
+              '$dqSaved DQ ${dqSaved == 1 ? 'swim' : 'swims'} saved for the '
+                  'Meet report (shown with DQ as the rank).',
+            if (dqError != null)
+              'DQ swims couldn\'t be saved for the Meet report: $dqError',
             if (lookWrong > 0)
               '$lookWrong ${lookWrong == 1 ? 'time looks' : 'times look'} '
                   'wrong next to the swimmers\' other times. Tap Check times '
@@ -962,7 +1020,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   }
 
   Widget _body(BuildContext context, _ClubSide side) {
-    final count = _chosen.fold<int>(0, (n, p) => n + p.swims.length);
+    final count = _chosen.fold<int>(
+      0,
+      (n, p) => n + p.swims.where((s) => !s.dq).length,
+    );
     final relayCount = _relays.where((r) => r.include).length;
     final saveLabel = [
       if (count > 0) '$count ${count == 1 ? 'time' : 'times'}',
@@ -1524,7 +1585,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     const shown = 20;
     final events = [
       for (final w in p.swims.take(shown))
-        '${SwimEvent(w.stroke, w.distance).label} ${formatSwimTime(w.timeCs)}',
+        '${SwimEvent(w.stroke, w.distance).label} '
+            '${w.dq ? 'DQ' : formatSwimTime(w.timeCs)}',
       if (p.swims.length > shown) 'and ${p.swims.length - shown} more',
     ].join(', ');
     return Card(
