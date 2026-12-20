@@ -6,7 +6,11 @@ void clearInviteFromAddressBar() {
   try {
     final location = web.window.location;
     final search = location.search;
-    if (!search.contains('invite=') && !search.contains('join=')) return;
+    if (!search.contains('invite=') &&
+        !search.contains('join=') &&
+        !search.contains('token_hash=')) {
+      return;
+    }
     web.window.history.replaceState(
       null,
       '',
