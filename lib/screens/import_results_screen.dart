@@ -5,6 +5,7 @@ import '../hytek.dart';
 import '../import/pdf_picker.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../seasonal_import.dart';
 import '../widgets/common.dart';
 import 'bulk_add_swimmers.dart';
 import 'check_times_screen.dart';
@@ -40,7 +41,8 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
   if (meet.swims.isEmpty && meet.relays.isEmpty) {
     say(
       'No swims found in ${picked.fileName}. Only Hy-Tek Meet Manager '
-      'results and Team Manager Top Times (individual or relay) PDFs can '
+      'results and Team Manager Top Times (individual or relay) or '
+      'Seasonal Spreadsheet PDFs can '
       'be read.',
     );
     return null;
@@ -594,6 +596,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     int? placesSaved;
     String? placesError;
     final ok = await runAction(context, () async {
+      if (widget.meet.isSeasonal) {
+        result = await _importSeasonal(rows, aliases);
+        return;
+      }
       final r = await db.rpc(
         'import_swim_results',
         params: {
@@ -701,6 +707,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
         content: Text(
           [
             '$added ${added == 1 ? 'time' : 'times'} saved'
+                '${widget.meet.isSeasonal && _seasonalMeets > 0 ? ' from $_seasonalMeets ${_seasonalMeets == 1 ? 'meet' : 'meets'}' : ''}'
                 '${pbs > 0 ? ', including $pbs new PB${pbs == 1 ? '' : 's'}' : ''}.',
             if (dupes > 0)
               '$dupes ${dupes == 1 ? 'was' : 'were'} already saved, so '
@@ -756,6 +763,180 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       );
     }
   }
+
+  /// A Seasonal Spreadsheet Report holds many meets. Each meet is saved
+  /// as its own upload, so it shows in Recent uploads and the Meet report
+  /// like a meet whose results PDF was uploaded, and can be undone on its
+  /// own. A meet already in the app (same days, alike name, e.g. cut short
+  /// in the report) keeps its saved name and days, so the Meet report
+  /// finds every swimmer's time in one place. Then every new time with no
+  /// seed gets the swimmer's best from before that meet as its seed, for
+  /// Most improved points.
+  Future<Map<String, dynamic>> _importSeasonal(
+    List<Map<String, dynamic>> rows,
+    List<Map<String, dynamic>> aliases,
+  ) async {
+    final clubId = widget.club.clubId;
+    final dates = [
+      for (final r in rows) DateTime.parse(r['swim_date'] as String),
+    ]..sort();
+    final saved = [
+      for (final r in await selectAllRows(
+        () => db
+            .from('result_imports')
+            .select('meet_name, swim_date, end_date')
+            .eq('club_id', clubId)
+            .gte(
+              'swim_date',
+              dbDate(dates.first.subtract(const Duration(days: 40))),
+            )
+            .lte('swim_date', dbDate(dates.last.add(const Duration(days: 1))))
+            .order('swim_date'),
+      ))
+        SavedMeet(
+          r['meet_name'] as String? ?? '',
+          DateTime.parse(r['swim_date'] as String),
+          r['end_date'] == null
+              ? null
+              : DateTime.parse(r['end_date'] as String),
+        ),
+    ];
+
+    // The rows of each meet, under the name and days it is saved with.
+    final groups =
+        <String, ({SavedMeet meet, List<Map<String, dynamic>> rows})>{};
+    for (final r in rows) {
+      final name = r['meet_name'] as String;
+      final date = DateTime.parse(r['swim_date'] as String);
+      final meet =
+          findSavedMeet(name, date, saved) ?? SavedMeet(name, date, null);
+      final key = '${meet.name}|${dbDate(meet.start)}';
+      final g = groups.putIfAbsent(key, () => (meet: meet, rows: []));
+      g.rows.add({...r, 'meet_name': meet.name});
+    }
+
+    var added = 0, pbs = 0, dupes = 0, skipped = 0, meets = 0;
+    var first = true;
+    for (final g in groups.values) {
+      final r = Map<String, dynamic>.from(
+        await db.rpc(
+          'import_swim_results',
+          params: {
+            'p_club_id': clubId,
+            'p_meet_name': g.meet.name,
+            'p_swim_date': dbDate(g.meet.start),
+            'p_rows': g.rows,
+            'p_aliases': first ? aliases : const [],
+            'p_file_name': widget.fileName,
+            'p_relays': const [],
+            'p_end_date': g.meet.end == null ? null : dbDate(g.meet.end!),
+          },
+        ) as Map,
+      );
+      first = false;
+      final n = r['added'] as int? ?? 0;
+      added += n;
+      pbs += r['new_pbs'] as int? ?? 0;
+      dupes += r['already_saved'] as int? ?? 0;
+      skipped += r['skipped'] as int? ?? 0;
+      if (n > 0) {
+        meets++;
+      } else if (r['import_id'] != null) {
+        // Nothing new from this meet: don't leave an empty upload behind.
+        try {
+          await db.rpc(
+            'undo_result_import',
+            params: {'p_import_id': r['import_id']},
+          );
+        } catch (_) {}
+      }
+    }
+
+    // Seeds for Most improved: the best time from before each meet.
+    final swimmerIds = {for (final r in rows) r['swimmer_id'] as String};
+    if (added > 0 && swimmerIds.isNotEmpty) {
+      try {
+        final all = [
+          for (final r in await selectAllRows(
+            () => db
+                .from('swim_results')
+                .select(
+                  'id, swimmer_id, course, stroke, distance, time_cs, '
+                  'swim_date, meet_name, seed_cs',
+                )
+                .eq('club_id', clubId)
+                .inFilter('swimmer_id', swimmerIds.toList())
+                .order('id'),
+          ))
+            (
+              rec: TimeOnRecord(
+                id: r['id'] as String,
+                swimmerId: r['swimmer_id'] as String,
+                course: r['course'] as String,
+                stroke: r['stroke'] as String,
+                distance: r['distance'] as int,
+                timeCs: r['time_cs'] as int,
+                date: DateTime.parse(r['swim_date'] as String),
+                seedCs: r['seed_cs'] as int?,
+              ),
+              meet: r['meet_name'] as String? ?? '',
+            ),
+        ];
+        final records = [for (final a in all) a.rec];
+        for (final g in groups.values) {
+          final from = g.meet.start;
+          final to = g.meet.end ?? g.meet.start;
+          final targets = [
+            for (final a in all)
+              if (a.meet == g.meet.name &&
+                  !a.rec.date.isBefore(from) &&
+                  !a.rec.date.isAfter(to))
+                a.rec,
+          ];
+          final seeds = bestsBeforeMeet(
+            targets: targets,
+            all: records,
+            meetStart: from,
+          );
+          if (seeds.isEmpty) continue;
+          await db.rpc(
+            'set_seed_times',
+            params: {
+              'p_club_id': clubId,
+              'p_swim_date': dbDate(from),
+              'p_end_date': g.meet.end == null ? null : dbDate(g.meet.end!),
+              'p_rows': [
+                for (final t in targets)
+                  if (seeds[t.id] != null)
+                    {
+                      'swimmer_id': t.swimmerId,
+                      'course': t.course,
+                      'stroke': t.stroke,
+                      'distance': t.distance,
+                      'time_cs': t.timeCs,
+                      'seed_cs': seeds[t.id],
+                    },
+              ],
+            },
+          );
+        }
+      } catch (_) {
+        // The times are saved; they just score 0 for Most improved.
+      }
+    }
+    _seasonalMeets = meets;
+    return {
+      'added': added,
+      'new_pbs': pbs,
+      'already_saved': dupes,
+      'skipped': skipped,
+      'relays_added': 0,
+      'relays_already_saved': 0,
+    };
+  }
+
+  /// How many meets of a seasonal report got new times (for the dialog).
+  int _seasonalMeets = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -955,7 +1136,22 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
           'bring in. Swimmers already in the app are ticked for you.',
         ),
       ),
-      if (_topTimes)
+      if (widget.meet.isSeasonal)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Text(
+            'This is a Seasonal report with ${widget.meet.meets.length} '
+            '${widget.meet.meets.length == 1 ? 'meet' : 'meets'}'
+            '${widget.meet.startDate == null ? '' : ' (${formatDateRange(widget.meet.startDate!, widget.meet.endDate)})'}. '
+            'Each meet is saved on its own, so it shows in Recent uploads '
+            'and the Meet report. A meet already in the app is filled in '
+            '(times already saved are not saved twice). Times with no seed '
+            'use the swimmer\'s best from before that meet for Most '
+            'improved.\n\n'
+            '${widget.meet.meets.map((m) => '${formatDate(m.date)}: ${tidyMeetName(m.name)}').join('\n')}',
+          ),
+        ),
+      if (_topTimes && !widget.meet.isSeasonal)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
