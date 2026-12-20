@@ -336,7 +336,8 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
           '${s.fullName} will drop out of the group lists and their '
           'parents\' links will end. Their history and times are kept. '
           'They won\'t see the club any more, but can still see their own '
-          'times and personal bests.',
+          'times and personal bests. If they come back, use Return under '
+          '"Left the club" on the roster.',
       yes: 'Mark as left',
     );
     if (!yes || !mounted) return;
