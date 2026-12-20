@@ -6,6 +6,8 @@ import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../widgets/meet_files.dart';
+import '../widgets/child_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import '../widgets/group_coaches.dart';
@@ -23,7 +25,8 @@ import 'swimmer_form.dart';
 /// A swimmer sees their own page straight away ([SwimmerDetails]), with
 /// their name at the top. A parent sees their child's full page straight
 /// away too: name and details, attendance, events and best times. With
-/// more than one child, each child gets a tab with their first name.
+/// more than one child, a Summary tab comes first with one card per child
+/// ([ChildSummaryCard]), then each child gets a tab with their first name.
 ///
 /// The app owner can open this screen as a read-only preview ("View as"):
 /// [previewSwimmers] are then the swimmer (or the parent's children) to
@@ -135,12 +138,33 @@ class _FamilyScreenState extends State<FamilyScreen> {
             preview: _preview,
           );
         } else {
+          // First tab: one summary card per child. Then each child's page.
           tabs = TabBar(
             isScrollable: true,
-            tabs: [for (final s in swimmers) Tab(text: s.firstName)],
+            tabs: [
+              const Tab(text: 'Summary'),
+              for (final s in swimmers) Tab(text: s.firstName),
+            ],
           );
           body = TabBarView(
             children: [
+              Builder(
+                builder: (context) => RefreshIndicator(
+                  onRefresh: () async => _refresh(),
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    children: [
+                      for (final (i, s) in swimmers.indexed)
+                        ChildSummaryCard(
+                          key: ValueKey('summary-${s.id}-$_version'),
+                          swimmer: s,
+                          onTap: () =>
+                              DefaultTabController.of(context).animateTo(i + 1),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
               for (final s in swimmers)
                 ChildPage(
                   key: ValueKey('child-${s.id}-$_version'),
@@ -173,7 +197,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
         );
         return tabs == null
             ? page
-            : DefaultTabController(length: swimmers!.length, child: page);
+            : DefaultTabController(length: swimmers!.length + 1, child: page);
       },
     );
   }
@@ -433,22 +457,48 @@ class _NameHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(swimmer.fullName, style: text.headlineSmall),
+        const SizedBox(height: 2),
+        Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
+      ],
+    );
+    // Their event, heat and lane at the next meet: next to the name on
+    // wide screens, under it on phones.
+    final meet = swimmer.active ? MeetSwimsCard(swimmerId: swimmer.id) : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 8, 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(swimmer.fullName, style: text.headlineSmall),
-                const SizedBox(height: 2),
-                Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
-              ],
-            ),
-          ),
-          ?action,
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final wide = box.maxWidth >= 640;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: name),
+                  if (wide && meet != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, right: 8),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 360),
+                        child: meet,
+                      ),
+                    ),
+                  ?action,
+                ],
+              ),
+              if (!wide && meet != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, right: 8),
+                  child: meet,
+                ),
+            ],
+          );
+        },
       ),
     );
   }
