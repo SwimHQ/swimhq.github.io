@@ -19,6 +19,10 @@ class OngoingMeetScreen extends StatefulWidget {
 class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
   late Future<List<ClubEvent>> _meets = _load();
   bool _opened = false;
+  bool _showFinished = false;
+
+  /// Meets a coach marked as finished: left off the list.
+  final Set<String> _finished = {};
 
   /// Meets of the last year and upcoming ones that have program swims,
   /// newest first.
@@ -32,6 +36,12 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
         .gte('end_date', dbDate(from))
         .order('start_date', ascending: false);
     final meets = [for (final r in rows) ClubEvent.fromRow(r)];
+    _finished
+      ..clear()
+      ..addAll([
+        for (final r in rows)
+          if (r['meet_finished_at'] != null) r['id'] as String,
+      ]);
     if (meets.isEmpty) return meets;
     final withSwims = await db
         .from('event_files')
@@ -44,7 +54,10 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
         if (ids.contains(m.id)) m,
     ];
     // Straight into the meet when exactly one is on today.
-    final today = _todays(list);
+    final today = _todays([
+      for (final m in list)
+        if (!_finished.contains(m.id)) m,
+    ]);
     if (today.length == 1 && !_opened && mounted) {
       _opened = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -73,13 +86,53 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
     }
   }
 
-  Widget _tile(ClubEvent m) => ListTile(
-    leading: const Icon(Icons.pool),
-    title: Text(m.title),
-    subtitle: Text(eventWhen(m)),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => _open(m),
-  );
+  Future<void> _setFinished(ClubEvent m, bool finished) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_meet_finished',
+        params: {'p_event_id': m.id, 'p_finished': finished},
+      ),
+      done: finished
+          ? '${m.title} marked as finished.'
+          : '${m.title} is back on the list.',
+    );
+    if (ok && mounted) {
+      setState(() => finished ? _finished.add(m.id) : _finished.remove(m.id));
+    }
+  }
+
+  Widget _tile(ClubEvent m) {
+    final done = _finished.contains(m.id);
+    return ListTile(
+      leading: Icon(done ? Icons.flag : Icons.pool),
+      title: Text(m.title),
+      subtitle: Text(done ? '${eventWhen(m)} · Finished' : eventWhen(m)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          done
+              ? TextButton(
+                  onPressed: () => _setFinished(m, false),
+                  child: const Text('Reopen'),
+                )
+              : MediaQuery.sizeOf(context).width < 520
+              ? IconButton(
+                  tooltip: 'Mark as finished',
+                  onPressed: () => _setFinished(m, true),
+                  icon: const Icon(Icons.flag_outlined),
+                )
+              : TextButton.icon(
+                  onPressed: () => _setFinished(m, true),
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: const Text('Mark as finished'),
+                ),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+      onTap: () => _open(m),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +142,46 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
       body: FutureBuilder<List<ClubEvent>>(
         future: _meets,
         builder: (context, snap) {
-          final meets = snap.data;
+          var meets = snap.data;
           if (meets == null) {
             return LoadState(
               error: snap.error,
               onRetry: () => setState(() => _meets = _load()),
+            );
+          }
+          final finished = [
+            for (final m in meets)
+              if (_finished.contains(m.id)) m,
+          ];
+          final finishedButton = finished.isEmpty
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 24),
+                  child: TextButton(
+                    onPressed: () =>
+                        setState(() => _showFinished = !_showFinished),
+                    child: Text(
+                      _showFinished
+                          ? 'Hide finished meets'
+                          : 'Show finished meets (${finished.length})',
+                    ),
+                  ),
+                );
+          meets = [
+            for (final m in meets)
+              if (_showFinished || !_finished.contains(m.id)) m,
+          ];
+          if (meets.isEmpty && finished.isNotEmpty) {
+            return PageWidth(
+              child: ListView(
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+                    child: Text('No ongoing meets. All meets are finished.'),
+                  ),
+                  finishedButton,
+                ],
+              ),
             );
           }
           if (meets.isEmpty) {
@@ -135,6 +223,7 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
                     ),
                 ],
                 for (final m in others) _tile(m),
+                finishedButton,
               ],
             ),
           );

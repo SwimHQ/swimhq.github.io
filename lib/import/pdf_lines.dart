@@ -2,6 +2,10 @@
 // web/pdf_text.js does in the web app, so the Hy-Tek and attendance
 // readers get the same text on phones as on the website.
 
+import 'dart:convert' show jsonEncode;
+
+import '../hytek.dart' show seasonalWordsMarker;
+
 /// One piece of text on a PDF page. [y] counts up from the bottom of
 /// the page (as in PDF files); [size] is about the font size.
 class PdfTextPiece {
@@ -252,7 +256,16 @@ String textFromPages(List<List<PdfTextPiece>> pages) {
     );
     if (starts.length > docStarts.length) docStarts = starts;
   }
-  return pages.map((p) => pageLines(p, docStarts).join('\n')).join('\n');
+  final text = pages.map((p) => pageLines(p, docStarts).join('\n')).join('\n');
+  // A Team Manager Seasonal Spreadsheet Report puts its times in columns,
+  // so the reader also needs where each word sits (parseSeasonalReport).
+  if (RegExp(
+    r'Seasonal\s+Spreadsheet\s+Report',
+    caseSensitive: false,
+  ).hasMatch(text)) {
+    return '$text\n$seasonalWordsMarker${jsonEncode(wordsFromPages(pages))}';
+  }
+  return text;
 }
 
 /// The pieces as JSON-ready lists of [text, x, y, width] per page (what

@@ -142,10 +142,28 @@
       var starts = columnStarts(items.filter(function (it) { return it.str.trim() !== ''; }));
       if (starts.length > docStarts.length) docStarts = starts;
     });
-    return pages
+    var text = pages
       .map(function (items) { return pageLines(items, docStarts); })
       .map(function (l) { return l.join('\n'); })
       .join('\n');
+    // A Team Manager Seasonal Spreadsheet Report puts its times in
+    // columns, so the app also needs where each word sits (read by
+    // parseSeasonalReport in lib/hytek.dart).
+    if (/Seasonal Spreadsheet Report/i.test(text)) {
+      text += '\n' + SEASONAL_MARKER + JSON.stringify(wordsOf(pages));
+    }
+    return text;
+  }
+
+  var SEASONAL_MARKER = '@@SWIMHQ_PAGE_WORDS@@';
+
+  function wordsOf(pages) {
+    var round = function (n) { return Math.round(n * 10) / 10; };
+    return pages.map(function (items) {
+      return items.filter(function (it) { return it.str.trim() !== ''; }).map(function (it) {
+        return [it.str, round(it.x), round(it.y), round(it.w)];
+      });
+    });
   }
 
   function readPdf(pdfjsLib, bytes) {

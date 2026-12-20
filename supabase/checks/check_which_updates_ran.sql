@@ -637,7 +637,9 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'function_body', 'public', 'ask_head_coach_to_link', '55c8130b5b2286f8682049fb11d64758'),
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'column', 'public', 'link_requests', 'birthday_unverified'),
   ('20261220000093', 'ask_head_coach_wrong_birthday.sql', 'trigger', 'public', 'link_requests', 'link_requests_head_coach_only'),
-  ('20261220000094', 'return_swimmer.sql', 'function_body', 'public', 'return_swimmer', '2968c35eb064f00d2f9cac4116ca29a0')
+  ('20261220000094', 'meet_finished.sql', 'function_body', 'public', 'set_meet_finished', 'aaf1eefc44c39f66b8944da2cd82f355'),
+  ('20261220000094', 'meet_finished.sql', 'column', 'public', 'events', 'meet_finished_at'),
+  ('20261220000095', 'return_swimmer.sql', 'function_body', 'public', 'return_swimmer', '2968c35eb064f00d2f9cac4116ca29a0')
 ),
 results as (
   select c.*,
