@@ -5,6 +5,11 @@ import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
 
+/// How the attendance percentage is worked out, in words.
+const attendanceRule =
+    'Competition counts as present. Late, Early-Up and Did not finish count '
+    'as half. Excused sessions are not counted.';
+
 /// One swimmer's attendance this season (1 Jan to today): the percentage,
 /// the count of each mark, and the most recent sessions. Families see
 /// this for themselves or their children; coaches also see their notes.
@@ -122,14 +127,12 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Text(
-                'Competition counts as present. Late, Early-Up and Did '
-                'not finish count as half. '
-                'Excused sessions are not counted.',
+            // Families get this behind a "How it counts" link instead.
+            if (widget.showGroup)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(attendanceRule),
               ),
-            ),
             if (shown.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

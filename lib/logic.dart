@@ -868,6 +868,18 @@ List<(SwimEvent, SwimResult?, SwimResult?)> bestsTable(
   ];
 }
 
+/// The best time (any event, LCM or SCM) set most recently, for the
+/// "Latest best time" on the Home tab. Null without any times.
+SwimResult? latestBest(Iterable<SwimResult> results) {
+  SwimResult? latest;
+  for (final c in const ['lcm', 'scm']) {
+    for (final r in personalBests(results, c)) {
+      if (latest == null || r.date.isAfter(latest.date)) latest = r;
+    }
+  }
+  return latest;
+}
+
 /// Every swim in one event and course, fastest first.
 List<SwimResult> swimsIn(
   Iterable<SwimResult> results,
@@ -884,6 +896,11 @@ List<SwimResult> swimsIn(
 bool isNewPb(SwimResult r, {DateTime? today}) =>
     !dateOnly(r.date)
         .isBefore(dateOnly(today).subtract(const Duration(days: 30)));
+
+/// True when someone is only a parent or swimmer in their clubs. Their
+/// account details are then in Settings, not on the home screen.
+bool onlyFamily(List<String?> roles) =>
+    roles.isNotEmpty && roles.every((r) => r == 'parent' || r == 'swimmer');
 
 /// The age groups the Team Rankings filter offers: label and ages (to is
 /// null for "and over").

@@ -9,8 +9,11 @@ import '../widgets/common.dart';
 /// event, filtered by group, gender and age. Shows name and time only.
 /// For coaches and swimmers; parents don't get this view.
 class TeamBestsScreen extends StatefulWidget {
-  const TeamBestsScreen({super.key, required this.club});
+  const TeamBestsScreen({super.key, required this.club, this.gender});
   final Membership club;
+
+  /// Open on this gender (a swimmer's own); null = everyone.
+  final String? gender;
 
   @override
   State<TeamBestsScreen> createState() => _TeamBestsScreenState();
@@ -28,7 +31,7 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
   String _course = 'lcm';
   SwimEvent _event = const SwimEvent('free', 100);
   String? _groupId; // null = all groups
-  String? _gender; // null = everyone
+  late String? _gender = widget.gender; // null = everyone
   int? _ageGroup; // index into ageGroups; null = all ages
 
   Future<_TeamData> _loadTeam() async {
