@@ -16,6 +16,7 @@ import 'import_attendance_screen.dart';
 import 'leaderboards_screen.dart';
 import 'meet_program_screen.dart';
 import 'meet_splits_screen.dart';
+import 'relay_teams_screen.dart';
 import 'roster_screen.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
@@ -61,6 +62,11 @@ class _ClubScreenState extends State<ClubScreen> {
           Icons.groups_outlined,
           'View current roster',
           () => _push((_) => RosterScreen(club: club)),
+        ),
+        (
+          Icons.diversity_3_outlined,
+          'Relay squad maker',
+          () => _push((_) => RelayTeamsScreen(club: club)),
         ),
       ],
     ),
