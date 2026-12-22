@@ -225,6 +225,38 @@ class LoadState extends StatelessWidget {
   }
 }
 
+/// A small link that opens a longer explanation, so the page itself stays
+/// short: "How it counts".
+class HelpLink extends StatelessWidget {
+  const HelpLink({
+    super.key,
+    required this.label,
+    required this.title,
+    required this.message,
+  });
+  final String label;
+  final String title;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(child: Text(message)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    ),
+    child: Text(label),
+  );
+}
+
 /// A "See all (12)" button under a short list. Opens [page] full screen
 /// with [title] at the top.
 class SeeAllButton extends StatelessWidget {

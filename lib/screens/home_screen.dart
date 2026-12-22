@@ -2,16 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../settings/settings_button.dart';
+import '../settings/sign_out.dart';
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../club_logo/club_logo.dart';
 import '../email_check.dart';
 import '../invite/invite_link.dart';
-import '../logic.dart' show opensStraightToClub;
+import '../logic.dart' show onlyFamily, opensStraightToClub;
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../notifications/push_prompt.dart';
-import '../notifications/push_setup.dart';
 import '../widgets/child_summary_card.dart';
 import '../widgets/common.dart' show LoadState, PageWidth, confirm, runAction;
 import '../widgets/my_profile_card.dart';
@@ -63,6 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     EmailCheck.changed.removeListener(_recheckEmail);
+    // Signed out: the next sign-in opens their club straight away again.
+    _openedDashboardFor = null;
     super.dispose();
   }
 
@@ -110,13 +112,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-  }
-
-  Future<void> _signOut() async {
-    // This device stops getting your notifications.
-    await forgetThisDevice();
-    await _db.auth.signOut();
-    ClubLogos.reset();
   }
 
   /// Who the home screen already jumped to their dashboard for, so going
@@ -592,7 +587,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
-            onPressed: _signOut,
+            onPressed: signOutHere,
           ),
           const TopBarEnd(),
         ],
@@ -623,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
           IconButton(
             tooltip: 'Sign out',
             icon: const Icon(Icons.logout),
-            onPressed: _signOut,
+            onPressed: signOutHere,
           ),
           const TopBarEnd(),
         ],
@@ -642,7 +637,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   parent: true,
                   onCheck: () => _recheckEmail(tell: true),
                 ),
-              const MyProfileCard(),
+              // Parents and swimmers find their details in Settings.
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _clubs,
+                builder: (context, snapshot) {
+                  final rows = snapshot.data;
+                  if (rows == null && !snapshot.hasError) {
+                    return const SizedBox.shrink();
+                  }
+                  final family = onlyFamily([
+                    for (final r in rows ?? const []) r['role'] as String?,
+                  ]);
+                  return family
+                      ? const SizedBox.shrink()
+                      : const MyProfileCard();
+                },
+              ),
               if (limited) ...[
                 const SizedBox(height: 16),
                 Text(

@@ -10,8 +10,8 @@ import 'common.dart';
 import 'times_chart.dart';
 
 /// One swimmer's personal bests, with an LCM / SCM toggle: one line per
-/// event with the best Time, Meet and Date, and a NEW tag for PBs from
-/// the last 30 days. Tap an event to see every swim in it.
+/// event with the best time (coaches also see the meet and date), and a
+/// NEW tag for PBs from the last 30 days. Tap an event to see every swim in it.
 /// Coaches (when [club] is a coach membership) also get "Add a time",
 /// and can tap a swim to fix or delete it.
 ///
@@ -208,11 +208,17 @@ class _SwimmerBestsState extends State<SwimmerBests> {
           children: [
             ..._table(all),
             if (all.isNotEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  'NEW = best time set in the last 30 days. '
-                  'Tap a time to see every swim in that event.',
+                  _isCoach
+                      ? 'NEW = best time set in the last 30 days. '
+                            'Tap a time to see every swim in that event.'
+                      : 'NEW = set in the last 30 days. Tap a time to see '
+                            'its meet and date.',
+                  style: _isCoach
+                      ? null
+                      : Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ..._standardGaps(all),
@@ -281,24 +287,36 @@ class _SwimmerBestsState extends State<SwimmerBests> {
     final canOpen = _isParent || _isCoach;
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-        child: Text(
-          'Unofficial times',
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-        child: Text(
-          _isCoach
-              ? 'Typed in by a parent. They don\'t count for personal '
-                    'bests, Team Rankings or the Hall of Fame until a coach '
-                    'makes them official. Tap one to check it.'
-              : 'Typed in by a parent. Only coaches can make a time '
+        padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Unofficial times',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+            if (!_isCoach)
+              const HelpLink(
+                label: 'What is this?',
+                title: 'Unofficial times',
+                message:
+                    'Typed in by a parent. Only coaches can make a time '
                     'official; until then it doesn\'t count for personal '
                     'bests, Team Rankings or the Hall of Fame.',
+              ),
+          ],
         ),
       ),
+      if (_isCoach)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
+          child: Text(
+            'Typed in by a parent. They don\'t count for personal '
+            'bests, Team Rankings or the Hall of Fame until a coach '
+            'makes them official. Tap one to check it.',
+          ),
+        ),
       for (final r in _unofficial)
         ListTile(
           dense: true,
@@ -372,7 +390,8 @@ class _SwimmerBestsState extends State<SwimmerBests> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 84, child: cells[0]),
+          // Wide enough for "100 Breast" on one line.
+          SizedBox(width: _isCoach ? 84 : 98, child: cells[0]),
           Expanded(child: cells[1]),
           const SizedBox(width: 8),
           Expanded(child: cells[2]),
@@ -469,12 +488,14 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                 ],
               ),
             ),
-            Text(
-              '(${tidyMeetName(best.meetName)} - ${formatDateRange(best.date, best.endDate)})',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+            // Families see the meet and date when they tap the time.
+            if (_isCoach)
+              Text(
+                '(${tidyMeetName(best.meetName)} - ${formatDateRange(best.date, best.endDate)})',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             for (final m in marksForTime(
               _standards,
               course,
