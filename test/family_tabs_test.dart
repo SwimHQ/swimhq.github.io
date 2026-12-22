@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
@@ -7,6 +8,7 @@ import 'package:swimbase/screens/family_screen.dart';
 import 'package:swimbase/widgets/child_summary_card.dart';
 import 'package:swimbase/widgets/common.dart';
 import 'package:swimbase/widgets/home_overview.dart';
+import 'package:swimbase/widgets/swimmer_bests.dart';
 
 SwimResult swim(String course, int distance, int time, DateTime date) =>
     SwimResult(
@@ -134,5 +136,37 @@ void main() {
     await tester.tap(find.text('How it counts'));
     await tester.pumpAndSettle();
     expect(find.text('Late counts as half.'), findsOneWidget);
+  });
+
+  testWidgets('A long meet name never hides the date of a best time', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        SizedBox(
+          width: 120,
+          child: SwumAt(
+            result: SwimResult(
+              id: 'r',
+              swimmerId: 's',
+              course: 'lcm',
+              stroke: 'free',
+              distance: 50,
+              timeCs: 3401,
+              meetName: '2026 Batang Pinoy National Championships Final Leg',
+              date: DateTime(2026, 11, 30),
+              endDate: DateTime(2026, 12, 2),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Batang Pinoy'), findsOneWidget);
+    final date = find.text('30 Nov - 2 Dec 2026');
+    expect(date, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(date).didExceedMaxLines,
+      isFalse,
+    );
   });
 }
