@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../brand/brand_colors.dart';
 import 'image_picker_io.dart'
     if (dart.library.js_interop) 'image_picker_web.dart'
     as picker;
@@ -298,12 +299,22 @@ class ClubLogoImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: 'Club logo',
       image: true,
-      child: SizedBox(
+      child: Container(
         width: size,
         height: size,
+        // Many logos are dark on a see-through background, so in dark
+        // mode they sit on a white tile.
+        padding: dark ? const EdgeInsets.all(2) : null,
+        decoration: dark
+            ? BoxDecoration(
+                color: BrandColors.white,
+                borderRadius: BorderRadius.circular(6),
+              )
+            : null,
         child: Image.memory(
           logo,
           fit: BoxFit.contain,

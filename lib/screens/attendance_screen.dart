@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
-import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -384,6 +384,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           final rows = loaded ? _rows : null;
           return Scaffold(
             appBar: AppBar(
+              titleSpacing: 0,
               title: Tooltip(
                 message: 'Switch group',
                 child: InkWell(
@@ -421,7 +422,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     ],
                   ),
-                const ClubLogoBadge(),
+                const TopBarEnd(),
               ],
             ),
             bottomNavigationBar: rows == null || rows.isEmpty || !_canEdit
@@ -657,10 +658,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       : attendanceLabel(choice);
 
   Color _choiceColour(String status, ColorScheme scheme) => switch (status) {
-    'present' || 'competition' => BrandColors.success,
+    'present' ||
+    'competition' => BrandPalette.forBrightness(scheme.brightness).success,
     'absent' => scheme.error,
-    'excused' => BrandColors.secondaryText,
-    _ => BrandColors.warning,
+    'excused' => BrandPalette.forBrightness(scheme.brightness).secondaryText,
+    _ => BrandPalette.forBrightness(scheme.brightness).warning,
   };
 
   /// One line per swimmer: name, note button and a dropdown with the mark.

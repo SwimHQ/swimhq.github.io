@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../widgets/common.dart';
 
@@ -290,7 +290,7 @@ class _SchoolNewsScreenState extends State<SchoolNewsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: Text('${widget.schoolName}: news and events'),
       ),
       body: FutureBuilder<_News>(

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../hytek.dart';
 import '../import/pdf_picker.dart';
 import '../logic.dart';
@@ -1000,7 +1000,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Check the results'),
       ),
       body: FutureBuilder<_ClubSide>(

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -265,7 +265,7 @@ class _GroupScreenState extends State<GroupScreen> {
         final data = snapshot.data;
         if (data == null) {
           return Scaffold(
-            appBar: AppBar(actions: const [ClubLogoBadge()]),
+            appBar: AppBar(actions: const [TopBarEnd()]),
             body: LoadState(error: snapshot.error, onRetry: _refresh),
           );
         }
@@ -273,7 +273,7 @@ class _GroupScreenState extends State<GroupScreen> {
         final unassigned = widget.groupId == null;
         if (!unassigned && (group == null || group.archived)) {
           return Scaffold(
-            appBar: AppBar(actions: const [ClubLogoBadge()]),
+            appBar: AppBar(actions: const [TopBarEnd()]),
             body: const Center(child: Text('This group was archived.')),
           );
         }
@@ -288,6 +288,7 @@ class _GroupScreenState extends State<GroupScreen> {
           length: unassigned ? 1 : 3,
           child: Scaffold(
             appBar: AppBar(
+              titleSpacing: 0,
               title: Text(title),
               actions: [
                 if (club.isCoach && swimmers.isNotEmpty)
@@ -333,7 +334,7 @@ class _GroupScreenState extends State<GroupScreen> {
                       ),
                     ],
                   ),
-                const ClubLogoBadge(),
+                const TopBarEnd(),
               ],
               bottom: unassigned
                   ? null

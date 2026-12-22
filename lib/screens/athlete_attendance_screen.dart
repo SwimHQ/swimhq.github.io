@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
-import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_chart.dart';
@@ -64,7 +64,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
             icon: const Icon(Icons.person_outline),
             label: const Text('Profile'),
           ),
-          const ClubLogoBadge(),
+          const TopBarEnd(),
         ],
       ),
       body: FutureBuilder<List<AttendanceRecord>>(
@@ -192,6 +192,8 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
 
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
-    return percent < lowAttendancePercent ? scheme.error : BrandColors.success;
+    return percent < lowAttendancePercent
+        ? scheme.error
+        : BrandPalette.forBrightness(scheme.brightness).success;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../widgets/common.dart';
 import 'link_requests.dart';
 
@@ -106,7 +107,10 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Join a club')),
+      appBar: AppBar(
+        title: const Text('Join a club'),
+        actions: const [TopBarEnd()],
+      ),
       body: FutureBuilder<Map<String, dynamic>?>(
         future: _details,
         builder: (context, snapshot) {

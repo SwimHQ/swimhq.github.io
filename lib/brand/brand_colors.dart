@@ -70,3 +70,98 @@ abstract final class BrandColors {
   static const warning = Color(0xFFB45309);
   static const danger = Color(0xFFDC2626);
 }
+
+/// The colours that change between light and dark mode.
+///
+/// In a screen, use `BrandPalette.of(context)` for these instead of
+/// [BrandColors], so they stay readable in both.
+class BrandPalette {
+  const BrandPalette._({
+    required this.background,
+    required this.surface,
+    required this.surfaceMuted,
+    required this.floating,
+    required this.border,
+    required this.borderStrong,
+    required this.text,
+    required this.secondaryText,
+    required this.disabledText,
+    required this.accent,
+    required this.blueTint,
+    required this.success,
+    required this.warning,
+    required this.danger,
+  });
+
+  /// The usual look: light grey pages, white cards, navy text.
+  static const light = BrandPalette._(
+    background: BrandColors.lightBackground,
+    surface: BrandColors.surface,
+    surfaceMuted: BrandColors.surfaceMuted,
+    floating: BrandColors.navy,
+    border: BrandColors.border,
+    borderStrong: BrandColors.borderStrong,
+    text: BrandColors.text,
+    secondaryText: BrandColors.secondaryText,
+    disabledText: BrandColors.disabledText,
+    accent: BrandColors.blue,
+    blueTint: BrandColors.blueTint,
+    success: BrandColors.success,
+    warning: BrandColors.warning,
+    danger: BrandColors.danger,
+  );
+
+  /// Dark mode: midnight navy pages, raised navy cards, white text.
+  static const dark = BrandPalette._(
+    background: BrandColors.navy,
+    surface: BrandColors.navyRaised,
+    surfaceMuted: Color(0xFF1E2B49),
+    floating: Color(0xFF2A3A5F),
+    border: Color(0xFF283756),
+    borderStrong: Color(0xFF42547A),
+    text: Color(0xFFF1F5FB),
+    secondaryText: Color(0xFFA9B7CE),
+    disabledText: Color(0xFF6B7B98),
+    accent: Color(0xFF5CADFF),
+    blueTint: Color(0xFF12366B),
+    success: Color(0xFF4ADE80),
+    warning: Color(0xFFFBBF24),
+    danger: Color(0xFFFF8080),
+  );
+
+  static BrandPalette forBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  /// The palette for the mode the app is in now.
+  static BrandPalette of(BuildContext context) =>
+      forBrightness(Theme.of(context).brightness);
+
+  /// The page behind everything.
+  final Color background;
+
+  /// Cards, dialogs, sheets and the top bar.
+  final Color surface;
+
+  /// Table headers and inner panels.
+  final Color surfaceMuted;
+
+  /// Messages and hints that float over the page.
+  final Color floating;
+
+  final Color border;
+  final Color borderStrong;
+  final Color text;
+  final Color secondaryText;
+  final Color disabledText;
+
+  /// Links, selected tabs and icons: electric blue, a shade lighter in
+  /// dark mode so it is easy to read on navy.
+  final Color accent;
+
+  /// The wash behind selected items.
+  final Color blueTint;
+
+  final Color success;
+  final Color warning;
+  final Color danger;
+}

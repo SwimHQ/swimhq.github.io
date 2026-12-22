@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -365,7 +365,7 @@ class _TimeFormScreenState extends State<TimeFormScreen> {
               child: Text(_review ? 'Make official' : 'Save'),
             ),
           ),
-          const ClubLogoBadge(),
+          const TopBarEnd(),
         ],
       ),
       body: ListView(

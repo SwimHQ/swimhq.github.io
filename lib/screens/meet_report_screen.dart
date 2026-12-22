@@ -1,3 +1,5 @@
+import '../settings/settings_button.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -191,7 +193,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Meet report'),
       ),
       body: FutureBuilder<List<ReportMeet>>(

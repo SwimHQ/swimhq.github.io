@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../widgets/common.dart';
 import 'notification_data.dart';
@@ -41,7 +41,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Notifications'),
       ),
       body: RefreshIndicator(
@@ -104,7 +104,11 @@ class _NotificationTile extends StatelessWidget {
 
 /// Turns phone/computer notifications on or off for this device.
 class PushCard extends StatefulWidget {
-  const PushCard({super.key});
+  const PushCard({super.key, this.asSwitch = false});
+
+  /// Shown as an on/off switch in Settings, instead of a card with a
+  /// button.
+  final bool asSwitch;
 
   @override
   State<PushCard> createState() => _PushCardState();
@@ -178,7 +182,7 @@ class _PushCardState extends State<PushCard> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const SizedBox.shrink();
+    if (_loading && !widget.asSwitch) return const SizedBox.shrink();
     final (icon, text, button) = switch (_status) {
       _ when _deviceOn => (
         Icons.notifications_active,
@@ -224,6 +228,20 @@ class _PushCardState extends State<PushCard> {
         null,
       ),
     };
+    if (widget.asSwitch) {
+      // A switch that can't be used (blocked, or an iPhone without the
+      // Home Screen icon) is greyed out and says what to do.
+      final canSwitch = !_loading && !_busy && button != null;
+      return SwitchListTile(
+        secondary: Icon(
+          _deviceOn ? Icons.notifications_active : Icons.notifications_none,
+        ),
+        title: const Text('Notifications'),
+        subtitle: Text(_loading ? 'Checking...' : text),
+        value: _deviceOn,
+        onChanged: canSwitch ? (on) => on ? _turnOn() : _turnOff() : null,
+      );
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
