@@ -24,7 +24,7 @@ typedef RelayDay = ({
 
 /// "Relay squad maker" (from the coach's side menu). The coach ticks the
 /// groups taking part and picks how many teams; the app forms fair teams
-/// from the swimmers marked Present that day. The coach can then move or
+/// from the swimmers marked Present or Late that day. The coach can then move or
 /// swap swimmers, and print the teams. The teams are remembered on this
 /// device for the day, so closing the page doesn't lose them.
 class RelayTeamsScreen extends StatefulWidget {
@@ -46,7 +46,6 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
 
   /// The ticked sessions: at most one per group.
   final Set<String> _picked = {};
-  bool _late = false;
   RelayLeg _leg = relayLegChoices.first;
 
   /// The number of teams, or null to follow the number of swimmers.
@@ -182,7 +181,6 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
 
   void _restore(Map<String, dynamic> saved) {
     _picked.addAll(List<String>.from(saved['sessions'] as List));
-    _late = saved['late'] == true;
     _leg = relayLegChoices[saved['leg'] as int];
     _teams = [
       for (final t in saved['teams'] as List) List<String>.from(t as List),
@@ -198,7 +196,6 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
         jsonEncode({
           'day': dbDate(_day),
           'sessions': _picked.toList(),
-          'late': _late,
           'leg': relayLegChoices.indexOf(_leg),
           'teams': _teams,
           'edited': _edited,
@@ -214,13 +211,12 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
   int _marked(SessionOverview s, String status) =>
       _data!.marks[s.sessionId]?.values.where((v) => v == status).length ?? 0;
 
-  /// The swimmers who are here: Present (and Late, when switched on) in a
-  /// ticked session, A-Z.
+  /// The swimmers who are here: Present or Late in a ticked session, A-Z.
   List<Swimmer> get _pool {
     final here = {
       for (final id in _picked)
         for (final m in (_data!.marks[id] ?? const {}).entries)
-          if (m.value == 'present' || (_late && m.value == 'late')) m.key,
+          if (m.value == 'present' || m.value == 'late') m.key,
     };
     return [
       for (final s in _data!.swimmers)
@@ -238,12 +234,6 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
             if (m.value == 'present' || m.value == 'late')
               m.key: (name: s.groupName, level: s.groupLevel),
   };
-
-  int get _lateCount => {
-    for (final id in _picked)
-      for (final m in (_data!.marks[id] ?? const {}).entries)
-        if (m.value == 'late') m.key,
-  }.length;
 
   void _toggle(SessionOverview s, bool on) => setState(() {
     if (on) {
@@ -472,13 +462,6 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
                   child: Text('No training on this day.', style: muted),
                 ),
               for (final s in data.sessions) _sessionTile(s),
-              if (_lateCount > 0)
-                SwitchListTile(
-                  title: const Text('Include Late swimmers'),
-                  subtitle: Text('$_lateCount marked Late'),
-                  value: _late,
-                  onChanged: (v) => setState(() => _late = v),
-                ),
               if (_picked.isNotEmpty) ..._options(pool, text, muted),
             ],
           ),
@@ -509,7 +492,12 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
     return CheckboxListTile(
       secondary: badge,
       title: Text(title),
-      subtitle: Text('${_marked(s, 'present')} present'),
+      subtitle: Text(
+        [
+          '${_marked(s, 'present')} present',
+          if (_marked(s, 'late') > 0) '${_marked(s, 'late')} late',
+        ].join(', '),
+      ),
       value: _picked.contains(s.sessionId),
       onChanged: (v) => _toggle(s, v ?? false),
     );
@@ -523,7 +511,7 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            'Only $n present. Relay teams need at least 4 swimmers.',
+            'Only $n here. Relay teams need at least 4 swimmers.',
             style: muted,
           ),
         ),
@@ -577,26 +565,30 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
         ),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Wrap(
-          spacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text('Match teams by', style: text.titleMedium),
-            DropdownButton<RelayLeg>(
-              value: _leg,
-              items: [
-                for (final l in relayLegChoices)
-                  DropdownMenuItem(value: l, child: Text(l.label)),
-              ],
-              onChanged: (l) => setState(() => _leg = l ?? _leg),
-            ),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Text('3. Match teams by', style: text.titleMedium),
       ),
       Padding(
         padding: inset,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final l in relayLegChoices)
+              ChoiceChip(
+                label: Text(l.label),
+                selected: l == _leg,
+                onSelected: (_) => setState(() => _leg = l),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Padding(
+        padding: inset,
         child: Text(
+          '${_leg.stroke == null ? 'All strokes uses each swimmer\'s average '
+                    '50 m time over Free, Back, Breast and Fly. ' : ''}'
           'Boys, girls, training groups and ages are spread evenly over the '
           'teams, then the teams are matched by best times.',
           style: muted,

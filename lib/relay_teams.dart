@@ -27,14 +27,14 @@ class RelayLeg {
   int get hashCode => Object.hash(stroke, distance);
 }
 
-/// The choices in the "Match teams by" dropdown.
+/// The choices in the "Match teams by" list.
 const relayLegChoices = [
   RelayLeg('free', 50),
+  RelayLeg(null, 50),
   RelayLeg('free', 100),
   RelayLeg('back', 50),
   RelayLeg('breast', 50),
   RelayLeg('fly', 50),
-  RelayLeg(null, 50),
 ];
 
 /// A training group taking part. A higher [level] is a stronger group.

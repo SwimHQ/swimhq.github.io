@@ -121,6 +121,39 @@ void main() {
       });
     }
 
+    for (final size in [6, 7, 8, 10]) {
+      test('all strokes with teams of $size are fair', () {
+        final swimmers = club(size * 4 - 1); // one team is one short
+        final random = math.Random(9);
+        final results = [
+          for (final s in swimmers)
+            for (final (stroke, slower) in const [
+              ('free', 0),
+              ('back', 500),
+              ('breast', 1000),
+              ('fly', 400),
+            ])
+              swim(
+                s.id,
+                5200 - ageOn(s.birthDate) * 130 + slower + random.nextInt(500),
+                stroke: stroke,
+              ),
+        ];
+        final all = relaySwimmers(swimmers, results, const RelayLeg(null, 50));
+        expect(all.every((s) => !s.estimated), isTrue);
+        final teams = makeRelayTeams(all, 4);
+        final sizes = [for (final t in teams) t.length]..sort();
+        expect(sizes, [size - 1, size, size, size]);
+        final boys = [for (final t in teams) t.where((s) => s.isBoy).length]
+          ..sort();
+        expect(boys.last - boys.first, lessThan(2));
+        final lineups = relayLineups(teams);
+        expect(lineups.every((l) => l.order.length == size), isTrue);
+        final totals = [for (final l in lineups) l.totalCs]..sort();
+        expect(totals.last / totals.first, lessThan(1.03));
+      });
+    }
+
     test('training groups are spread evenly, strongest to weakest', () {
       const names = ['Devs 2', 'Devs 1', 'Juniors 1', 'Juniors 2', 'Seniors'];
       // Older swimmers in the stronger groups; no best times at all.
@@ -303,10 +336,13 @@ void main() {
       await tester.tap(find.byType(Checkbox).at(2));
       await tester.pumpAndSettle();
       expect(tester.widget<Checkbox>(find.byType(Checkbox).at(0)).value, false);
-      expect(find.textContaining('19 swimmers'), findsOneWidget);
-      await tester.tap(find.text('Include Late swimmers'));
-      await tester.pumpAndSettle();
+      // 19 present and 1 late: late swimmers are included.
       expect(find.text('20 swimmers, 4 on each team'), findsOneWidget);
+      expect(find.text('10 present, 1 late'), findsOneWidget);
+      // All strokes can be picked, and big teams are fine.
+      await tester.tap(find.text('All strokes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('average 50 m time'), findsOneWidget);
 
       await tester.tap(find.text('Make teams'));
       await tester.pumpAndSettle();
