@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -155,7 +156,10 @@ class _DeleteAttendanceMonthScreenState
         if (!didPop) Navigator.of(context).pop(_changed);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Delete attendance for a month')),
+        appBar: AppBar(
+          title: const Text('Delete attendance for a month'),
+          actions: const [TopBarEnd()],
+        ),
         body: PageWidth(
           maxWidth: 560,
           child: groups == null

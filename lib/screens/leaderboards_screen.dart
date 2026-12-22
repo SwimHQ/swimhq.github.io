@@ -2,7 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -92,7 +92,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Leaderboards'),
       ),
       body: FutureBuilder<_Boards>(

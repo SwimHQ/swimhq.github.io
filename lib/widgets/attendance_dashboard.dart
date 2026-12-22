@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
-import '../club_logo/club_logo.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/athlete_attendance_screen.dart';
@@ -397,7 +397,9 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
 
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
-    return percent < lowAttendancePercent ? scheme.error : BrandColors.success;
+    return percent < lowAttendancePercent
+        ? scheme.error
+        : BrandPalette.forBrightness(scheme.brightness).success;
   }
 }
 
@@ -421,7 +423,11 @@ class _MarkCounts extends StatelessWidget {
     final theme = Theme.of(context);
     final c = summary.count;
     final boxes = [
-      ('Present', c('present') + c('competition'), BrandColors.success),
+      (
+        'Present',
+        c('present') + c('competition'),
+        BrandPalette.of(context).success,
+      ),
       (
         lateFilterLabels[lateFilter]!,
         switch (lateFilter) {
@@ -557,7 +563,7 @@ class _LateEarlyUpPageState extends State<_LateEarlyUpPage> {
     final list = widget.data.lateOrEarlyUp(_which);
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: Text('Late / Early-Up, ${widget.when}'),
       ),
       body: ListView(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'family_screen.dart';
@@ -138,6 +139,7 @@ class _ViewAsScreenState extends State<ViewAsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('View ${widget.clubName} as…'),
+          actions: const [TopBarEnd()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'A swimmer'),

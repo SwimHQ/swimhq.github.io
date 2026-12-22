@@ -1,3 +1,5 @@
+import '../settings/settings_button.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -214,7 +216,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Attendance report'),
       ),
       body: FutureBuilder<List<Group>>(

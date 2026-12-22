@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../export/export.dart';
 import '../hytek.dart' show NamedSwimmer;
 import '../import/pdf_picker.dart';
@@ -204,7 +205,10 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Events from meet program')),
+      appBar: AppBar(
+        title: const Text('Events from meet program'),
+        actions: const [TopBarEnd()],
+      ),
       body: FutureBuilder<void>(
         future: _loading,
         builder: (context, snap) {

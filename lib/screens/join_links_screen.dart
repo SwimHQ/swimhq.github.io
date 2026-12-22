@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../settings/settings_button.dart';
 import '../export/export.dart';
 import '../invite/browser.dart';
 import '../invite/invite_link.dart';
@@ -222,7 +223,10 @@ class _JoinLinksScreenState extends State<JoinLinksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Join links and QR codes')),
+      appBar: AppBar(
+        title: const Text('Join links and QR codes'),
+        actions: const [TopBarEnd()],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _make,
         icon: const Icon(Icons.add_link),

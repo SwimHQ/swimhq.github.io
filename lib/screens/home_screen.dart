@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../settings/settings_button.dart';
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../club_logo/club_logo.dart';
@@ -593,6 +594,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.logout),
             onPressed: _signOut,
           ),
+          const TopBarEnd(),
         ],
       ),
       body: PageWidth(
@@ -623,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.logout),
             onPressed: _signOut,
           ),
-          const ClubLogoBadge(),
+          const TopBarEnd(),
         ],
       ),
       body: PageWidth(

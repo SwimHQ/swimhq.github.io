@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
@@ -157,10 +158,11 @@ class _ClubScreenState extends State<ClubScreen> {
     final club = widget.club;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: Text(club.clubName),
         actions: const [
           NotificationBell(),
-          ClubLogoBadge(),
+          TopBarEnd(),
           // Opens the side menu (attendance tools, reports, rankings).
           CoachMenuButton(),
         ],

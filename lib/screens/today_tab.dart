@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_dashboard.dart';
@@ -314,7 +314,7 @@ class _DayAttendanceScreenState extends State<DayAttendanceScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: Text(formatDayShort(widget.day)),
       ),
       body: FutureBuilder<List<SessionOverview>>(
