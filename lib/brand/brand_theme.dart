@@ -5,46 +5,55 @@ import 'brand_tokens.dart';
 
 /// The app's look, built from the SwimHQ design tokens.
 ///
+/// Comes in two versions: light (the usual look) and dark (the same
+/// brand on midnight navy, turned on in Settings).
+///
 /// Light and calm: a light grey page, white cards with a thin border,
 /// navy text, and electric blue only for things you can tap or that are
 /// selected. Every button, field, card, dialog and tab in the app picks
 /// its style up from here, so screens don't set colours themselves.
-ThemeData brandTheme() {
+ThemeData brandTheme([Brightness brightness = Brightness.light]) {
+  final c = BrandPalette.forBrightness(brightness);
+  final dark = brightness == Brightness.dark;
+  final shadow = dark ? Colors.black : BrandColors.navy;
   final scheme =
       ColorScheme.fromSeed(
         seedColor: BrandColors.blue,
-        brightness: Brightness.light,
+        brightness: brightness,
       ).copyWith(
-        primary: BrandColors.blue,
-        onPrimary: BrandColors.white,
-        primaryContainer: BrandColors.blueTint,
-        onPrimaryContainer: const Color(0xFF00336B),
-        secondary: BrandColors.navy,
-        onSecondary: BrandColors.white,
-        secondaryContainer: BrandColors.blueTint,
-        onSecondaryContainer: BrandColors.navy,
-        tertiary: const Color(0xFF00A6BF),
-        surface: BrandColors.surface,
-        onSurface: BrandColors.text,
-        onSurfaceVariant: BrandColors.secondaryText,
-        surfaceContainerLowest: BrandColors.white,
-        surfaceContainerLow: const Color(0xFFF8FAFC),
-        surfaceContainer: BrandColors.lightBackground,
-        surfaceContainerHigh: BrandColors.surfaceMuted,
-        surfaceContainerHighest: const Color(0xFFE5EAF0),
-        outline: BrandColors.borderStrong,
-        outlineVariant: BrandColors.border,
-        error: BrandColors.danger,
-        onError: BrandColors.white,
-        inverseSurface: BrandColors.navy,
+        primary: c.accent,
+        onPrimary: dark ? BrandColors.navy : BrandColors.white,
+        primaryContainer: c.blueTint,
+        onPrimaryContainer: dark
+            ? const Color(0xFFCCE4FF)
+            : const Color(0xFF00336B),
+        secondary: dark ? const Color(0xFFB8C7E0) : BrandColors.navy,
+        onSecondary: dark ? BrandColors.navy : BrandColors.white,
+        secondaryContainer: c.blueTint,
+        onSecondaryContainer: c.text,
+        tertiary: dark ? BrandColors.cyan : const Color(0xFF00A6BF),
+        onTertiary: dark ? BrandColors.navy : BrandColors.white,
+        surface: c.surface,
+        onSurface: c.text,
+        onSurfaceVariant: c.secondaryText,
+        surfaceContainerLowest: dark ? c.background : BrandColors.white,
+        surfaceContainerLow: dark ? c.background : const Color(0xFFF8FAFC),
+        surfaceContainer: c.background,
+        surfaceContainerHigh: c.surfaceMuted,
+        surfaceContainerHighest: dark ? c.border : const Color(0xFFE5EAF0),
+        outline: c.borderStrong,
+        outlineVariant: c.border,
+        error: c.danger,
+        onError: dark ? BrandColors.navy : BrandColors.white,
+        inverseSurface: c.floating,
         onInverseSurface: BrandColors.white,
         inversePrimary: BrandColors.cyan,
-        shadow: BrandColors.navy,
-        scrim: BrandColors.navy,
+        shadow: dark ? Colors.black : BrandColors.navy,
+        scrim: dark ? Colors.black : BrandColors.navy,
         surfaceTint: Colors.transparent,
       );
 
-  final text = BrandType.textTheme();
+  final text = BrandType.textTheme(c);
   const radiusMd = BorderRadius.all(Radius.circular(BrandRadius.md));
   const radiusLg = BorderRadius.all(Radius.circular(BrandRadius.lg));
   const radiusXl = BorderRadius.all(Radius.circular(BrandRadius.xl));
@@ -64,41 +73,38 @@ ThemeData brandTheme() {
     fontFamily: BrandType.fontFamily,
     textTheme: text,
     primaryTextTheme: text,
-    scaffoldBackgroundColor: BrandColors.lightBackground,
-    canvasColor: BrandColors.lightBackground,
-    dividerColor: BrandColors.border,
+    scaffoldBackgroundColor: c.background,
+    canvasColor: c.background,
+    dividerColor: c.border,
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
     visualDensity: VisualDensity.standard,
 
     // Top bar: white with a thin line under it, so the logo stands out.
     appBarTheme: AppBarTheme(
-      backgroundColor: BrandColors.surface,
-      foregroundColor: BrandColors.text,
+      backgroundColor: c.surface,
+      foregroundColor: c.text,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleSpacing: BrandSpacing.lg,
       titleTextStyle: text.titleLarge,
-      iconTheme: const IconThemeData(color: BrandColors.text, size: 22),
-      actionsIconTheme: const IconThemeData(
-        color: BrandColors.secondaryText,
-        size: 22,
-      ),
-      shape: const Border(bottom: BorderSide(color: BrandColors.border)),
+      iconTheme: IconThemeData(color: c.text, size: 22),
+      actionsIconTheme: IconThemeData(color: c.secondaryText, size: 22),
+      shape: Border(bottom: BorderSide(color: c.border)),
     ),
 
     // Tabs: navy text, electric blue for the selected one.
     tabBarTheme: TabBarThemeData(
-      labelColor: BrandColors.blue,
-      unselectedLabelColor: BrandColors.secondaryText,
+      labelColor: c.accent,
+      unselectedLabelColor: c.secondaryText,
       labelStyle: text.labelLarge,
       unselectedLabelStyle: text.labelLarge?.copyWith(
         fontWeight: FontWeight.w500,
       ),
-      indicatorColor: BrandColors.blue,
+      indicatorColor: c.accent,
       indicatorSize: TabBarIndicatorSize.label,
-      dividerColor: BrandColors.border,
+      dividerColor: c.border,
       overlayColor: WidgetStatePropertyAll(
         BrandColors.blue.withValues(alpha: 0.06),
       ),
@@ -106,19 +112,19 @@ ThemeData brandTheme() {
 
     // Bottom bar: white, blue pill behind the selected item.
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: BrandColors.surface,
+      backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
       // A faint shadow keeps the bar apart from the page above it.
       elevation: 2,
-      shadowColor: BrandColors.navy.withValues(alpha: 0.25),
+      shadowColor: shadow.withValues(alpha: 0.25),
       height: 68,
-      indicatorColor: BrandColors.blueTint,
+      indicatorColor: c.blueTint,
       indicatorShape: const StadiumBorder(),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => text.labelMedium?.copyWith(
           color: states.contains(WidgetState.selected)
-              ? BrandColors.blue
-              : BrandColors.secondaryText,
+              ? c.accent
+              : c.secondaryText,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w600
               : FontWeight.w500,
@@ -128,51 +134,49 @@ ThemeData brandTheme() {
         (states) => IconThemeData(
           size: 24,
           color: states.contains(WidgetState.selected)
-              ? BrandColors.blue
-              : BrandColors.secondaryText,
+              ? c.accent
+              : c.secondaryText,
         ),
       ),
     ),
 
     // Cards: white, thin border, no heavy shadow.
-    cardTheme: const CardThemeData(
-      color: BrandColors.surface,
+    cardTheme: CardThemeData(
+      color: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.symmetric(vertical: BrandSpacing.xs + 2),
       shape: RoundedRectangleBorder(
         borderRadius: radiusLg,
-        side: BorderSide(color: BrandColors.border),
+        side: BorderSide(color: c.border),
       ),
       clipBehavior: Clip.antiAlias,
     ),
 
     listTileTheme: ListTileThemeData(
-      iconColor: BrandColors.secondaryText,
-      textColor: BrandColors.text,
+      iconColor: c.secondaryText,
+      textColor: c.text,
       titleTextStyle: text.bodyLarge?.copyWith(fontWeight: FontWeight.w500),
-      subtitleTextStyle: text.bodyMedium?.copyWith(
-        color: BrandColors.secondaryText,
-      ),
+      subtitleTextStyle: text.bodyMedium?.copyWith(color: c.secondaryText),
       leadingAndTrailingTextStyle: text.bodyMedium,
-      selectedColor: BrandColors.blue,
-      selectedTileColor: BrandColors.blueTint,
+      selectedColor: c.accent,
+      selectedTileColor: c.blueTint,
       contentPadding: const EdgeInsets.symmetric(horizontal: BrandSpacing.lg),
       minVerticalPadding: BrandSpacing.sm,
       shape: const RoundedRectangleBorder(borderRadius: radiusMd),
     ),
 
-    expansionTileTheme: const ExpansionTileThemeData(
-      iconColor: BrandColors.secondaryText,
-      collapsedIconColor: BrandColors.secondaryText,
-      textColor: BrandColors.text,
-      collapsedTextColor: BrandColors.text,
+    expansionTileTheme: ExpansionTileThemeData(
+      iconColor: c.secondaryText,
+      collapsedIconColor: c.secondaryText,
+      textColor: c.text,
+      collapsedTextColor: c.text,
       shape: Border(),
       collapsedShape: Border(),
     ),
 
-    dividerTheme: const DividerThemeData(
-      color: BrandColors.border,
+    dividerTheme: DividerThemeData(
+      color: c.border,
       thickness: 1,
       space: BrandSpacing.lg + 1,
     ),
@@ -187,7 +191,7 @@ ThemeData brandTheme() {
         elevation: const WidgetStatePropertyAll(0),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
-            return BrandColors.surfaceMuted;
+            return c.surfaceMuted;
           }
           if (states.contains(WidgetState.pressed) ||
               states.contains(WidgetState.hovered)) {
@@ -197,7 +201,7 @@ ThemeData brandTheme() {
         }),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
-              ? BrandColors.disabledText
+              ? c.disabledText
               : BrandColors.white,
         ),
         overlayColor: const WidgetStatePropertyAll(Color(0x14FFFFFF)),
@@ -210,9 +214,9 @@ ThemeData brandTheme() {
         shape: buttonShape,
         textStyle: buttonText,
         elevation: 0,
-        backgroundColor: BrandColors.surface,
-        foregroundColor: BrandColors.blue,
-        side: const BorderSide(color: BrandColors.border),
+        backgroundColor: c.surface,
+        foregroundColor: c.accent,
+        side: BorderSide(color: c.border),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -225,33 +229,30 @@ ThemeData brandTheme() {
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
               ? Colors.transparent
-              : BrandColors.surface,
+              : c.surface,
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled)
-              ? BrandColors.disabledText
-              : BrandColors.text,
+          (states) =>
+              states.contains(WidgetState.disabled) ? c.disabledText : c.text,
         ),
         iconColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
-              ? BrandColors.disabledText
-              : BrandColors.secondaryText,
+              ? c.disabledText
+              : c.secondaryText,
         ),
         side: WidgetStateProperty.resolveWith(
           (states) => BorderSide(
             color: states.contains(WidgetState.disabled)
-                ? BrandColors.border
-                : BrandColors.borderStrong,
+                ? c.border
+                : c.borderStrong,
           ),
         ),
-        overlayColor: WidgetStatePropertyAll(
-          BrandColors.navy.withValues(alpha: 0.04),
-        ),
+        overlayColor: WidgetStatePropertyAll(c.text.withValues(alpha: 0.04)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: BrandColors.blue,
+        foregroundColor: c.accent,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         minimumSize: const Size(48, 40),
         shape: buttonShape,
@@ -259,7 +260,7 @@ ThemeData brandTheme() {
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: BrandColors.secondaryText),
+      style: IconButton.styleFrom(foregroundColor: c.secondaryText),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: BrandColors.blue,
@@ -271,33 +272,33 @@ ThemeData brandTheme() {
     // Text fields: white with a visible grey edge, blue when typing.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: BrandColors.surface,
+      fillColor: c.surface,
       isDense: false,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: BrandSpacing.md + 2,
         vertical: BrandSpacing.md + 2,
       ),
-      labelStyle: text.bodyMedium?.copyWith(color: BrandColors.secondaryText),
+      labelStyle: text.bodyMedium?.copyWith(color: c.secondaryText),
       floatingLabelStyle: text.bodyMedium?.copyWith(
-        color: BrandColors.blue,
+        color: c.accent,
         fontWeight: FontWeight.w500,
       ),
-      hintStyle: text.bodyMedium?.copyWith(color: BrandColors.disabledText),
+      hintStyle: text.bodyMedium?.copyWith(color: c.disabledText),
       helperStyle: text.bodySmall,
-      errorStyle: text.bodySmall?.copyWith(color: BrandColors.danger),
-      prefixIconColor: BrandColors.secondaryText,
-      suffixIconColor: BrandColors.secondaryText,
-      border: field(BrandColors.borderStrong),
-      enabledBorder: field(BrandColors.borderStrong),
-      focusedBorder: field(BrandColors.blue, 1.6),
-      errorBorder: field(BrandColors.danger),
-      focusedErrorBorder: field(BrandColors.danger, 1.6),
-      disabledBorder: field(BrandColors.border),
+      errorStyle: text.bodySmall?.copyWith(color: c.danger),
+      prefixIconColor: c.secondaryText,
+      suffixIconColor: c.secondaryText,
+      border: field(c.borderStrong),
+      enabledBorder: field(c.borderStrong),
+      focusedBorder: field(c.accent, 1.6),
+      errorBorder: field(c.danger),
+      focusedErrorBorder: field(c.danger, 1.6),
+      disabledBorder: field(c.border),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
       textStyle: text.bodyLarge,
-      menuStyle: const MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(BrandColors.surface),
+      menuStyle: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(c.surface),
         surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: radiusMd),
@@ -305,29 +306,29 @@ ThemeData brandTheme() {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: BrandColors.surface,
+      color: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 6,
-      shadowColor: BrandColors.navy.withValues(alpha: 0.25),
+      shadowColor: shadow.withValues(alpha: 0.25),
       textStyle: text.bodyMedium,
-      shape: const RoundedRectangleBorder(
+      shape: RoundedRectangleBorder(
         borderRadius: radiusMd,
-        side: BorderSide(color: BrandColors.border),
+        side: BorderSide(color: c.border),
       ),
     ),
 
     // Chips (filters, choices): light grey, blue tint when picked.
     chipTheme: ChipThemeData(
-      backgroundColor: BrandColors.surface,
-      selectedColor: BrandColors.blueTint,
-      disabledColor: BrandColors.surfaceMuted,
-      checkmarkColor: BrandColors.blue,
+      backgroundColor: c.surface,
+      selectedColor: c.blueTint,
+      disabledColor: c.surfaceMuted,
+      checkmarkColor: c.accent,
       labelStyle: text.labelLarge?.copyWith(
-        color: BrandColors.text,
+        color: c.text,
         fontWeight: FontWeight.w500,
       ),
-      secondaryLabelStyle: text.labelLarge?.copyWith(color: BrandColors.blue),
-      side: const BorderSide(color: BrandColors.borderStrong),
+      secondaryLabelStyle: text.labelLarge?.copyWith(color: c.accent),
+      side: BorderSide(color: c.borderStrong),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(BrandRadius.sm)),
       ),
@@ -346,26 +347,21 @@ ThemeData brandTheme() {
         visualDensity: VisualDensity.standard,
         shape: const WidgetStatePropertyAll(buttonShape),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? BrandColors.blueTint
-              : BrandColors.surface,
+          (states) =>
+              states.contains(WidgetState.selected) ? c.blueTint : c.surface,
         ),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
-            return BrandColors.disabledText;
+            return c.disabledText;
           }
-          return states.contains(WidgetState.selected)
-              ? BrandColors.blue
-              : BrandColors.text;
+          return states.contains(WidgetState.selected) ? c.accent : c.text;
         }),
         iconColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
-              ? BrandColors.blue
-              : BrandColors.secondaryText,
+              ? c.accent
+              : c.secondaryText,
         ),
-        side: const WidgetStatePropertyAll(
-          BorderSide(color: BrandColors.borderStrong),
-        ),
+        side: WidgetStatePropertyAll(BorderSide(color: c.borderStrong)),
         overlayColor: WidgetStatePropertyAll(
           BrandColors.blue.withValues(alpha: 0.06),
         ),
@@ -379,48 +375,46 @@ ThemeData brandTheme() {
             : Colors.transparent,
       ),
       checkColor: const WidgetStatePropertyAll(BrandColors.white),
-      side: const BorderSide(color: BrandColors.borderStrong, width: 1.6),
+      side: BorderSide(color: c.borderStrong, width: 1.6),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(4)),
       ),
     ),
-    radioTheme: const RadioThemeData(
-      fillColor: WidgetStatePropertyAll(BrandColors.blue),
-    ),
+    radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(c.accent)),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? BrandColors.white
-            : BrandColors.secondaryText,
+            : c.secondaryText,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? BrandColors.blue
-            : BrandColors.surfaceMuted,
+            : c.surfaceMuted,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
             ? BrandColors.blue
-            : BrandColors.borderStrong,
+            : c.borderStrong,
       ),
     ),
 
     // Pop-ups and sheets: white, rounded, soft shadow.
     dialogTheme: DialogThemeData(
-      backgroundColor: BrandColors.surface,
+      backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 8,
-      shadowColor: BrandColors.navy.withValues(alpha: 0.3),
+      shadowColor: shadow.withValues(alpha: 0.3),
       shape: const RoundedRectangleBorder(borderRadius: radiusXl),
       titleTextStyle: text.titleLarge,
       contentTextStyle: text.bodyMedium,
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: BrandColors.surface,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: BrandColors.surface,
+      modalBackgroundColor: c.surface,
       showDragHandle: true,
-      dragHandleColor: BrandColors.borderStrong,
+      dragHandleColor: c.borderStrong,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(BrandRadius.xl),
@@ -430,7 +424,7 @@ ThemeData brandTheme() {
 
     // Messages at the bottom of the screen: navy with a cyan action.
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: BrandColors.navy,
+      backgroundColor: c.floating,
       contentTextStyle: text.bodyMedium?.copyWith(color: BrandColors.white),
       actionTextColor: BrandColors.cyan,
       behavior: SnackBarBehavior.floating,
@@ -438,8 +432,8 @@ ThemeData brandTheme() {
       shape: const RoundedRectangleBorder(borderRadius: radiusMd),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: const BoxDecoration(
-        color: BrandColors.navy,
+      decoration: BoxDecoration(
+        color: c.floating,
         borderRadius: BorderRadius.all(Radius.circular(6)),
       ),
       textStyle: text.labelMedium?.copyWith(color: BrandColors.white),
@@ -449,24 +443,22 @@ ThemeData brandTheme() {
       backgroundColor: BrandColors.danger,
       textColor: BrandColors.white,
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
-      color: BrandColors.blue,
-      linearTrackColor: BrandColors.surfaceMuted,
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: c.accent,
+      linearTrackColor: c.surfaceMuted,
       circularTrackColor: Colors.transparent,
     ),
     dataTableTheme: DataTableThemeData(
-      headingRowColor: const WidgetStatePropertyAll(BrandColors.surfaceMuted),
-      headingTextStyle: text.labelLarge?.copyWith(
-        color: BrandColors.secondaryText,
-      ),
+      headingRowColor: WidgetStatePropertyAll(c.surfaceMuted),
+      headingTextStyle: text.labelLarge?.copyWith(color: c.secondaryText),
       dataTextStyle: text.bodyMedium,
       dividerThickness: 1,
     ),
     textSelectionTheme: TextSelectionThemeData(
-      cursorColor: BrandColors.blue,
-      selectionColor: BrandColors.blue.withValues(alpha: 0.2),
-      selectionHandleColor: BrandColors.blue,
+      cursorColor: c.accent,
+      selectionColor: BrandColors.blue.withValues(alpha: dark ? 0.45 : 0.2),
+      selectionHandleColor: c.accent,
     ),
-    iconTheme: const IconThemeData(color: BrandColors.secondaryText),
+    iconTheme: IconThemeData(color: c.secondaryText),
   );
 }

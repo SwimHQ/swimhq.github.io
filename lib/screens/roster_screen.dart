@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../export/export.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -127,7 +127,7 @@ class _RosterScreenState extends State<RosterScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Current roster'),
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
       ),
       body: FutureBuilder<_RosterData>(
         future: _data,

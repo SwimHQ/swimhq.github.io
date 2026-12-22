@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config.dart';
+import 'settings/app_settings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,9 @@ Future<void> main() async {
       publishableKey: AppConfig.supabasePublishableKey,
     );
   }
+
+  // Dark mode, if it was turned on here before.
+  await AppSettings.load();
 
   runApp(const SwimHQApp());
 }

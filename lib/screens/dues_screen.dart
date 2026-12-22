@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../dues.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -252,7 +253,10 @@ class _DuesScreenState extends State<DuesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Monthly dues')),
+      appBar: AppBar(
+        title: const Text('Monthly dues'),
+        actions: const [TopBarEnd()],
+      ),
       bottomNavigationBar: _selected == null ? null : _selectionBar(context),
       body: FutureBuilder<_DuesData>(
         future: _data,

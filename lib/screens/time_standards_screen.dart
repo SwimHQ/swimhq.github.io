@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../import/pdf_picker.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -112,7 +112,7 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
     final head = _canManage;
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Time standards'),
       ),
       floatingActionButton: head
@@ -266,7 +266,7 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
     final missing = p.missingAges;
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Check the standard'),
       ),
       body: ListView(

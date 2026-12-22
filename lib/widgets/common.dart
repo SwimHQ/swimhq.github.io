@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
-import '../club_logo/club_logo.dart';
 
 /// The Supabase connection, shared by every screen.
 SupabaseClient get db => Supabase.instance.client;
@@ -241,10 +241,7 @@ class SeeAllButton extends StatelessWidget {
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => Scaffold(
-              appBar: AppBar(
-                actions: const [ClubLogoBadge()],
-                title: Text(title),
-              ),
+              appBar: AppBar(actions: const [TopBarEnd()], title: Text(title)),
               body: ListView(children: [page]),
             ),
           ),

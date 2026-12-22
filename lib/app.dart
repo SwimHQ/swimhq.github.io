@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'screens/setup_needed_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'settings/app_settings.dart';
 import 'update/update_banner.dart';
 
 /// The whole app. Change the name or colour here.
@@ -32,14 +33,20 @@ class SwimHQApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isConfigured = configured ?? AppConfig.isConfigured;
-    return MaterialApp(
-      title: appName,
-      debugShowCheckedModeBanner: false,
-      theme: brandTheme(),
-      // On the website, offers a Reload when a new version is published.
-      builder: (context, child) =>
-          UpdateBanner(child: child ?? const SizedBox.shrink()),
-      home: isConfigured ? const AuthGate() : const SetupNeededScreen(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppSettings.darkMode,
+      builder: (context, dark, home) => MaterialApp(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        theme: brandTheme(),
+        darkTheme: brandTheme(Brightness.dark),
+        themeMode: dark ? ThemeMode.dark : ThemeMode.light,
+        // On the website, offers a Reload when a new version is published.
+        builder: (context, child) =>
+            UpdateBanner(child: child ?? const SizedBox.shrink()),
+        home: home,
+      ),
+      child: isConfigured ? const AuthGate() : const SetupNeededScreen(),
     );
   }
 }

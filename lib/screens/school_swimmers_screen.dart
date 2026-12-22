@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 
@@ -145,7 +145,7 @@ class _SchoolSwimmersScreenState extends State<SchoolSwimmersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: Text('${widget.schoolName}: swimmers'),
       ),
       body: FutureBuilder<_Data>(

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
 import '../legal.dart';
 import '../models.dart';
@@ -505,7 +506,7 @@ class _SchoolScreenState extends State<SchoolScreen> {
             icon: const Icon(Icons.image_outlined),
             onPressed: _editLogo,
           ),
-          const ClubLogoBadge(),
+          const TopBarEnd(),
         ],
       ),
       body: RefreshIndicator(

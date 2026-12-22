@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../attendance_sheet.dart';
 import '../hytek.dart' show NamedSwimmer, likelySwimmers, nameKeyOf;
 import '../import/pdf_picker.dart';
@@ -292,7 +293,10 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Check attendance sheet')),
+      appBar: AppBar(
+        title: const Text('Check attendance sheet'),
+        actions: const [TopBarEnd()],
+      ),
       body: FutureBuilder<List<Swimmer>>(
         future: _swimmers,
         builder: (context, snapshot) {
