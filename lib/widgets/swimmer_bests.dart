@@ -10,8 +10,8 @@ import 'common.dart';
 import 'times_chart.dart';
 
 /// One swimmer's personal bests, with an LCM / SCM toggle: one line per
-/// event with the best time (coaches also see the meet and date), and a
-/// NEW tag for PBs from the last 30 days. Tap an event to see every swim in it.
+/// event with the best time, its meet and date, and a NEW tag for PBs from
+/// the last 30 days. Tap an event to see every swim in it.
 /// Coaches (when [club] is a coach membership) also get "Add a time",
 /// and can tap a swim to fix or delete it.
 ///
@@ -211,14 +211,9 @@ class _SwimmerBestsState extends State<SwimmerBests> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  _isCoach
-                      ? 'NEW = best time set in the last 30 days. '
-                            'Tap a time to see every swim in that event.'
-                      : 'NEW = set in the last 30 days. Tap a time to see '
-                            'its meet and date.',
-                  style: _isCoach
-                      ? null
-                      : Theme.of(context).textTheme.bodySmall,
+                  'NEW = best time set in the last 30 days. '
+                  'Tap a time to see every swim in that event.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
             ..._standardGaps(all),
@@ -391,7 +386,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Wide enough for "100 Breast" on one line.
-          SizedBox(width: _isCoach ? 84 : 98, child: cells[0]),
+          SizedBox(width: 98, child: cells[0]),
           Expanded(child: cells[1]),
           const SizedBox(width: 8),
           Expanded(child: cells[2]),
@@ -488,14 +483,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                 ],
               ),
             ),
-            // Families see the meet and date when they tap the time.
-            if (_isCoach)
-              Text(
-                '(${tidyMeetName(best.meetName)} - ${formatDateRange(best.date, best.endDate)})',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+            SwumAt(result: best),
             for (final m in marksForTime(
               _standards,
               course,
@@ -628,6 +616,32 @@ class _EventSwimsScreenState extends State<_EventSwimsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Where and when a best time was swum. The date has its own line, so a
+/// long meet name can't push it out of sight on a phone.
+class SwumAt extends StatelessWidget {
+  const SwumAt({super.key, required this.result});
+  final SwimResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final small = Theme.of(context).textTheme.bodySmall;
+    final meet = tidyMeetName(result.meetName);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (meet.isNotEmpty)
+          Text(
+            meet,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: small,
+          ),
+        Text(formatDateRange(result.date, result.endDate), style: small),
+      ],
     );
   }
 }
