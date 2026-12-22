@@ -47,9 +47,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// id. They start as Not marked instead of Absent.
   final Map<String, Set<String>> _later = {};
 
-  /// Who said they can't make it, with their reason, by the same key as
-  /// [_marks]. They start as Excused instead of Absent.
-  final Map<String, String> _absences = {};
+  /// Who said they can't make it, by the same key as [_marks]. It only
+  /// shows under their name: the coach decides if it is Excused or Absent.
+  final Map<String, Absence> _absences = {};
 
   /// Marks by "sessionId|swimmerId", so a swimmer is saved to the session
   /// of the group they were listed under.
@@ -74,7 +74,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static String _key(String sessionId, String swimmerId) =>
       '$sessionId|$swimmerId';
 
-  Future<(List<RosterEntry>, Set<String>, Map<String, String>)> _fetch(
+  Future<(List<RosterEntry>, Set<String>, Map<String, Absence>)> _fetch(
     SessionOverview s,
   ) async {
     final params = {'p_session_id': s.sessionId};
@@ -90,7 +90,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return (
       [for (final r in results[0] as List) RosterEntry.fromRow(r)],
       {for (final id in (results[1] as List? ?? const [])) id as String},
-      results[2] as Map<String, String>,
+      results[2] as Map<String, Absence>,
     );
   }
 
@@ -99,7 +99,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   void _keep(
     SessionOverview s,
-    (List<RosterEntry>, Set<String>, Map<String, String>) fetched,
+    (List<RosterEntry>, Set<String>, Map<String, Absence>) fetched,
   ) {
     final (roster, later, absences) = fetched;
     _rosters[s.sessionId] = roster;
@@ -108,12 +108,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final key = _key(s.sessionId, e.swimmerId);
       final absence = absences[e.swimmerId];
       if (absence != null) _absences[key] = absence;
-      final start = startingMark(
-        e,
-        unmarked: later.contains(e.swimmerId) ? notMarked : 'absent',
-        absence: absence,
+      _marks[key] = _Mark(
+        e.status ?? (later.contains(e.swimmerId) ? notMarked : 'absent'),
+        e.excuseReason,
+        e.note,
       );
-      _marks[key] = _Mark(start.status, start.reason, e.note);
     }
   }
 
@@ -165,12 +164,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       canMarkAttendance(_first.date, isHeadCoach: widget.club.isHeadCoach);
 
   // Swimmers away at a meet keep their Competition mark, those who said
-  // they can't make it stay Excused, and "Joined later" swimmers stay Not
+  // they can't make it stay as they are, and "Joined later" swimmers stay Not
   // marked (they may not have been there yet).
   void _allPresent() => setState(() {
     for (final MapEntry(:key, value: m) in _marks.entries) {
       if (m.status == 'competition' || m.status == notMarked) continue;
-      if (m.status == 'excused' && _absences.containsKey(key)) continue;
+      if (_absences.containsKey(key)) continue;
       m.status = 'present';
       m.reason = null;
     }
@@ -586,7 +585,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               'Not taken yet. Everyone starts as Absent: pick a mark for '
               'each swimmer who came (or tap All present), then Save.'
               '${_marks.values.any((m) => m.status == 'competition') ? ' Swimmers going to a meet are already marked Competition.' : ''}'
-              '${_absences.isNotEmpty ? ' Swimmers who said they can\'t make it start as Excused.' : ''}',
+              '${_absences.isNotEmpty ? ' Some families said their swimmer can\'t make it: you decide if it\'s Excused or Absent.' : ''}',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
@@ -725,7 +724,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       ),
                     if (absence != null)
                       Text(
-                        'Can\'t make it (${excuseLabel(absence)})',
+                        absenceText(absence),
                         style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: scheme.primary),
                       ),

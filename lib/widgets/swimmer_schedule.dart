@@ -32,14 +32,14 @@ class SwimmerSchedule extends StatefulWidget {
 }
 
 class _SwimmerScheduleState extends State<SwimmerSchedule> {
-  late Future<(List<ScheduleEntry>, Map<String, String>?)> _data = _load();
+  late Future<(List<ScheduleEntry>, Map<String, Absence>?)> _data = _load();
 
-  /// The schedule, and the sessions the swimmer can't make (with the
-  /// reason). No absences (null) means the button doesn't show.
-  Future<(List<ScheduleEntry>, Map<String, String>?)> _load() async {
+  /// The schedule, and the sessions the swimmer can't make (with what
+  /// was said). No absences (null) means the button doesn't show.
+  Future<(List<ScheduleEntry>, Map<String, Absence>?)> _load() async {
     final absences = widget.canReportAbsence
         ? loadSwimmerAbsences(widget.swimmerId)
-        : Future<Map<String, String>?>.value();
+        : Future<Map<String, Absence>?>.value();
     final from = dateOnly();
     final rows = await db.rpc(
       'swimmer_schedule',
@@ -60,7 +60,7 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
 
   Future<void> _report(
     List<ScheduleEntry> entries,
-    Map<String, String> absences,
+    Map<String, Absence> absences,
   ) async {
     final picked = await showCantMakeIt(
       context,
@@ -76,6 +76,7 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
           'p_swimmer_id': widget.swimmerId,
           'p_session_ids': picked.sessionIds,
           'p_reason': picked.reason,
+          'p_note': picked.note,
         },
       ),
       done: 'The coaches will see this when they take attendance.',
@@ -103,7 +104,7 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<(List<ScheduleEntry>, Map<String, String>?)>(
+    return FutureBuilder<(List<ScheduleEntry>, Map<String, Absence>?)>(
       future: _data,
       builder: (context, snapshot) {
         final data = snapshot.data;
@@ -139,8 +140,8 @@ class SwimmerScheduleView extends StatefulWidget {
   final bool nextOnly;
   final int? firstDays;
 
-  /// Session id to reason, for the sessions the swimmer can't make.
-  final Map<String, String> absences;
+  /// What was said, by session id, for the sessions the swimmer can't make.
+  final Map<String, Absence> absences;
 
   /// Opens "Can't make it"; null hides the button.
   final VoidCallback? onReport;
@@ -229,8 +230,7 @@ class _SwimmerScheduleViewState extends State<SwimmerScheduleView> {
             ),
             subtitle: () {
               final parts = [
-                if (absent(e))
-                  'Can\'t make it (${excuseLabel(widget.absences[e.sessionId]!)})',
+                if (absent(e)) absenceText(widget.absences[e.sessionId]!),
                 if (manyGroups) e.groupName,
                 if (e.venue != null) e.venue!,
                 if (!e.isCancelled && e.sessionNotes != null) e.sessionNotes!,

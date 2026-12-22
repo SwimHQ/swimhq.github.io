@@ -26,10 +26,14 @@ set role authenticated;
 select tests.eq('a parent reports two sessions at once', public.report_absence(tests.v('nia'),
   array[tests.ms('Miss 1'), tests.ms('Miss 2')], 'school'), 2);
 select tests.eq('saying it again changes the reason', public.report_absence(tests.v('nia'),
-  array[tests.ms('Miss 1')], 'medical'), 1);
+  array[tests.ms('Miss 1')], 'medical', '  Fever since last night '), 1);
 select tests.eq('the parent sees both', (select count(*) from public.absence_notices), 2);
 select tests.ok('...with the new reason', (select reason = 'medical' from public.absence_notices
   where session_id = tests.ms('Miss 1')));
+select tests.ok('...and the message, tidied', (select note = 'Fever since last night' from public.absence_notices
+  where session_id = tests.ms('Miss 1')));
+select tests.fails('a message has a limit', format('select public.report_absence(%L, array[%L]::uuid[], ''school'', %L)',
+  tests.v('nia'), tests.ms('Miss 2'), repeat('x', 201)));
 select tests.fails('not for someone else''s child', tests.report('ola', 'Miss 1', 'school'));
 select tests.fails('a reason is needed', tests.report('nia', 'Miss 1', null));
 select tests.fails('only the three reasons', tests.report('nia', 'Miss 1', 'lazy'));

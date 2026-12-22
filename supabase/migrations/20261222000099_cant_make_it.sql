@@ -4,10 +4,9 @@
 -- Plain-English summary:
 --   * A swimmer, or a parent for their own child, can tell the coaches
 --     ahead of time that they will miss training, with a reason:
---     Medical, School or Family.
---   * When a coach takes attendance, that swimmer starts as Excused with
---     that reason instead of Absent. The coach still decides: nothing is
---     saved until the coach taps Save, and any mark can be changed.
+--     Medical, School or Family, and a short message if they like.
+--   * The coaches see the reason and message on the attendance list. It
+--     doesn't set a mark: the coach decides if it is Excused or Absent.
 --   * It works for sessions that haven't ended yet, and can be taken back
 --     until then. Once attendance is taken, only a coach can change it.
 --   * Only the coaches, the swimmer and their parents can see it. Other
@@ -27,6 +26,8 @@ create table if not exists public.absence_notices (
   foreign key (session_id, club_id) references public.sessions (id, club_id) on delete cascade,
   foreign key (swimmer_id, club_id) references public.swimmers (id, club_id) on delete cascade
 );
+-- The family's own words, up to 200 letters (empty = none).
+alter table public.absence_notices add column if not exists note text;
 create index if not exists absence_notices_swimmer_idx on public.absence_notices (swimmer_id);
 
 -- ---------- Privacy rules ---------------------------------------------
@@ -78,14 +79,20 @@ end;
 $$;
 
 -- Tells the coaches this swimmer will miss these sessions. Saying it again
--- changes the reason. All or nothing. Returns how many sessions.
-create or replace function public.report_absence(p_swimmer_id uuid, p_session_ids uuid[], p_reason text)
+-- changes the reason and message. All or nothing. Returns how many sessions.
+drop function if exists public.report_absence(uuid, uuid[], text);
+create or replace function public.report_absence(
+  p_swimmer_id uuid, p_session_ids uuid[], p_reason text, p_note text default null)
 returns integer language plpgsql security definer set search_path = public as $$
 declare
   v_session public.sessions;
   v_id uuid;
   v_count integer := 0;
+  v_note text := nullif(trim(p_note), '');
 begin
+  if length(v_note) > 200 then
+    raise exception 'Please keep the message to 200 letters.';
+  end if;
   if p_reason is null or p_reason not in ('medical', 'school', 'family') then
     raise exception 'Pick a reason: Medical, School or Family.';
   end if;
@@ -107,10 +114,10 @@ begin
       raise exception 'The % session isn''t one of this swimmer''s sessions.',
         to_char(v_session.session_date, 'Dy DD Mon');
     end if;
-    insert into public.absence_notices (session_id, swimmer_id, club_id, reason, created_by)
-    values (v_id, p_swimmer_id, v_session.club_id, p_reason::public.excuse_reason, auth.uid())
+    insert into public.absence_notices (session_id, swimmer_id, club_id, reason, note, created_by)
+    values (v_id, p_swimmer_id, v_session.club_id, p_reason::public.excuse_reason, v_note, auth.uid())
     on conflict (session_id, swimmer_id) do update
-      set reason = excluded.reason, created_by = excluded.created_by, created_at = now();
+      set reason = excluded.reason, note = excluded.note, created_by = excluded.created_by, created_at = now();
     v_count := v_count + 1;
   end loop;
   return v_count;
@@ -130,7 +137,7 @@ $$;
 -- ---------- Who may call what -----------------------------------------
 
 revoke execute on function public.require_open_absence(uuid, uuid) from public, anon, authenticated;
-revoke execute on function public.report_absence(uuid, uuid[], text) from public, anon;
+revoke execute on function public.report_absence(uuid, uuid[], text, text) from public, anon;
 revoke execute on function public.cancel_absence(uuid, uuid) from public, anon;
-grant execute on function public.report_absence(uuid, uuid[], text) to authenticated;
+grant execute on function public.report_absence(uuid, uuid[], text, text) to authenticated;
 grant execute on function public.cancel_absence(uuid, uuid) to authenticated;

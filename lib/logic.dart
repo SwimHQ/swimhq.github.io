@@ -447,19 +447,14 @@ bool canReportAbsence(ScheduleEntry e, {DateTime? now}) {
   ).isAfter(t);
 }
 
-/// The mark a swimmer starts with on the attendance list: the saved one,
-/// else Excused when they said they can't make it ([absence] is their
-/// reason), else [unmarked].
-({String status, String? reason}) startingMark(
-  RosterEntry e, {
-  required String unmarked,
-  String? absence,
-}) {
-  final saved = e.status;
-  if (saved != null) return (status: saved, reason: e.excuseReason);
-  if (absence != null) return (status: 'excused', reason: absence);
-  return (status: unmarked, reason: null);
-}
+/// What a family told the coaches about a session the swimmer can't make:
+/// the reason (medical, school or family) and their message, if any.
+typedef Absence = ({String reason, String? note});
+
+/// "Can't make it (School): exam until 5 PM".
+String absenceText(Absence a) =>
+    'Can\'t make it (${excuseLabel(a.reason)})'
+    '${a.note == null ? '' : ': ${a.note}'}';
 
 /// The sessions still waiting for attendance: not cancelled, with
 /// swimmers, nobody marked, and already started (by [now]). Newest first.

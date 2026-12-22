@@ -47,25 +47,15 @@ void main() {
     }
   });
 
-  test('attendance starts as Excused for them, and a saved mark wins', () {
-    RosterEntry entry(String? status) => RosterEntry(
-      swimmerId: 's',
-      firstName: 'Mia',
-      lastName: 'Santos',
-      status: status,
-    );
-    expect(startingMark(entry(null), unmarked: 'absent', absence: 'school'), (
-      status: 'excused',
-      reason: 'school',
-    ));
+  test('what the coach reads', () {
     expect(
-      startingMark(entry('present'), unmarked: 'absent', absence: 'school'),
-      (status: 'present', reason: null),
+      absenceText((reason: 'medical', note: null)),
+      'Can\'t make it (Medical)',
     );
-    expect(startingMark(entry(null), unmarked: 'absent'), (
-      status: 'absent',
-      reason: null,
-    ));
+    expect(
+      absenceText((reason: 'school', note: 'Exam until 5 PM')),
+      'Can\'t make it (School): Exam until 5 PM',
+    );
   });
 
   testWidgets('Pick sessions and a reason, then send', (tester) async {
@@ -83,7 +73,7 @@ void main() {
                 for (var i = 0; i < 12; i++)
                   session('s$i', day.add(Duration(days: i))),
               ],
-              absences: {'s0': 'family'},
+              absences: {'s0': (reason: 'family', note: null)},
             ),
             child: const Text('open'),
           ),
@@ -99,6 +89,7 @@ void main() {
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(sent, isNull, reason: 'nothing picked yet');
+    await tester.enterText(find.byType(TextField), ' Exam week ');
     await tester.tap(
       find.textContaining(formatDayShort(day.add(const Duration(days: 1)))),
     );
@@ -108,6 +99,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent?.sessionIds, ['s1']);
     expect(sent?.reason, 'school');
+    expect(sent?.note, 'Exam week');
   });
 
   testWidgets('The schedule shows what was reported, with Undo', (
@@ -119,13 +111,13 @@ void main() {
         SwimmerScheduleView(
           entries: [session('a', day), session('b', day)],
           firstDays: 7,
-          absences: const {'a': 'medical'},
+          absences: const {'a': (reason: 'medical', note: 'Fever')},
           onReport: () {},
           onTakeBack: (e) => undone = e,
         ),
       ),
     );
-    expect(find.text('Can\'t make it (Medical)'), findsOneWidget);
+    expect(find.text('Can\'t make it (Medical): Fever'), findsOneWidget);
     expect(find.text('Can\'t make it'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     expect(undone?.sessionId, 'a');
