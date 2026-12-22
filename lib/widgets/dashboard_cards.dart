@@ -8,6 +8,7 @@ import '../models.dart';
 import '../screens/leaderboards_screen.dart';
 import '../screens/team_bests_screen.dart';
 import '../screens/team_records_screen.dart';
+import '../settings/settings_button.dart';
 import 'common.dart';
 
 /// One page of a swipe card: the event, then its top 3 lines.
@@ -331,16 +332,8 @@ String _relayNames(RelayRecord r) =>
 /// Hall of Fame on the dashboard: course, gender and age on top, then
 /// swipe through the events, each with its top 3.
 class TeamRecordsCard extends StatefulWidget {
-  const TeamRecordsCard({
-    super.key,
-    required this.club,
-    this.refreshCount = 0,
-    this.title = 'Hall of Fame',
-  });
+  const TeamRecordsCard({super.key, required this.club, this.refreshCount = 0});
   final Membership club;
-
-  /// The card's heading.
-  final String title;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
@@ -375,7 +368,7 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
     return _panel([
       _heading(
         context,
-        widget.title,
+        'Hall of Fame',
         () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => TeamRecordsScreen(club: widget.club),
@@ -603,12 +596,8 @@ class RelayRecordsCard extends StatefulWidget {
     super.key,
     required this.club,
     this.refreshCount = 0,
-    this.title = 'Hall of Fame',
   });
   final Membership club;
-
-  /// The card's heading.
-  final String title;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
@@ -656,7 +645,7 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
     return _panel([
       _heading(
         context,
-        widget.title,
+        'Hall of Fame',
         () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => TeamRecordsScreen(club: widget.club, relays: true),
@@ -740,11 +729,15 @@ class RelayRankingsCard extends StatefulWidget {
     super.key,
     required this.club,
     this.refreshCount = 0,
+    this.gender = 'female',
   });
   final Membership club;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
+
+  /// The gender it opens on.
+  final String gender;
 
   @override
   State<RelayRankingsCard> createState() => _RelayRankingsCardState();
@@ -753,7 +746,7 @@ class RelayRankingsCard extends StatefulWidget {
 class _RelayRankingsCardState extends State<RelayRankingsCard> {
   late Future<_RelayData> _data = _load();
   String _course = 'lcm';
-  String _gender = 'female';
+  late String _gender = widget.gender;
   String? _category; // '12U' or '13O'; null = all relays
 
   Future<_RelayData> _load() async {
@@ -983,57 +976,32 @@ class _LeaderboardsCardState extends State<LeaderboardsCard> {
 }
 
 /// Hall of Fame, Team Rankings and the season leaderboards as dashboard
-/// cards, for the coaches' dashboard and the swimmer and parent home
-/// screens. Two rows (individual events, relay events), each with Hall of
-/// Fame next to Team Rankings, then Leaderboards. Parents don't see
-/// Team Rankings (only their own children's times), so they get one
-/// Hall of Fame row instead: individual events next to relays.
+/// cards, for the coaches' dashboard. Two rows (individual events, relay
+/// events), each with Hall of Fame next to Team Rankings, then
+/// Leaderboards. Swimmers and parents get [ClubBoardLinks] instead.
 class ClubBoards extends StatelessWidget {
-  const ClubBoards({
-    super.key,
-    required this.club,
-    this.refreshCount = 0,
-    this.showRankings = true,
-  });
+  const ClubBoards({super.key, required this.club, this.refreshCount = 0});
   final Membership club;
 
   /// Goes up when the screen is pulled down to refresh.
   final int refreshCount;
-
-  /// false for parents: no Team Rankings.
-  final bool showRankings;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showRankings) ...[
-          SideBySide(
-            title: 'Individual events',
-            left: TeamRecordsCard(club: club, refreshCount: refreshCount),
-            right: TeamBestsCard(club: club, refreshCount: refreshCount),
-          ),
-          const SizedBox(height: 20),
-          SideBySide(
-            title: 'Relay events',
-            left: RelayRecordsCard(club: club, refreshCount: refreshCount),
-            right: RelayRankingsCard(club: club, refreshCount: refreshCount),
-          ),
-        ] else
-          SideBySide(
-            title: 'Hall of Fame',
-            left: TeamRecordsCard(
-              club: club,
-              refreshCount: refreshCount,
-              title: 'Individual events',
-            ),
-            right: RelayRecordsCard(
-              club: club,
-              refreshCount: refreshCount,
-              title: 'Relay events',
-            ),
-          ),
+        SideBySide(
+          title: 'Individual events',
+          left: TeamRecordsCard(club: club, refreshCount: refreshCount),
+          right: TeamBestsCard(club: club, refreshCount: refreshCount),
+        ),
+        const SizedBox(height: 20),
+        SideBySide(
+          title: 'Relay events',
+          left: RelayRecordsCard(club: club, refreshCount: refreshCount),
+          right: RelayRankingsCard(club: club, refreshCount: refreshCount),
+        ),
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1041,5 +1009,70 @@ class ClubBoards extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// The Team tab's rows for swimmers and parents: Hall of Fame, then (for
+/// swimmers) Team Rankings and Relay rankings. Each opens full screen on
+/// [gender]. Parents don't get the rankings ([showRankings] false).
+class ClubBoardLinks extends StatelessWidget {
+  const ClubBoardLinks({
+    super.key,
+    required this.club,
+    required this.gender,
+    required this.showRankings,
+  });
+  final Membership club;
+  final String gender;
+  final bool showRankings;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = Theme.of(context).colorScheme.primary;
+    Widget row(
+      IconData icon,
+      String title,
+      String subtitle,
+      WidgetBuilder page,
+    ) => ListTile(
+      leading: Icon(icon, color: colour),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: page)),
+    );
+    return _panel([
+      row(
+        Icons.emoji_events_outlined,
+        'Hall of Fame',
+        'The club\'s fastest times ever, with relays',
+        (_) => TeamRecordsScreen(club: club, gender: gender),
+      ),
+      if (showRankings) ...[
+        row(
+          Icons.format_list_numbered,
+          'Team Rankings',
+          'The fastest swimmers in the club now',
+          (_) => TeamBestsScreen(club: club, gender: gender),
+        ),
+        row(
+          Icons.groups_outlined,
+          'Relay rankings',
+          'The fastest relays by today\'s swimmers',
+          (_) => Scaffold(
+            appBar: AppBar(
+              actions: const [TopBarEnd()],
+              title: const Text('Relay rankings'),
+            ),
+            body: PageWidth(
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [RelayRankingsCard(club: club, gender: gender)],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
   }
 }

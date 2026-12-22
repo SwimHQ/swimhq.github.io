@@ -19,6 +19,7 @@ class TeamRecordsScreen extends StatefulWidget {
     required this.club,
     this.relays = false,
     this.schoolId,
+    this.gender = 'female',
   });
   final Membership club;
 
@@ -29,6 +30,9 @@ class TeamRecordsScreen extends StatefulWidget {
 
   /// Open on the relays instead of the individual events.
   final bool relays;
+
+  /// Open on this gender: a swimmer's own, or a parent's child's.
+  final String gender;
 
   @override
   State<TeamRecordsScreen> createState() => _TeamRecordsScreenState();
@@ -65,7 +69,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   late bool _wholeSchool = widget.schoolId != null;
   String? get _schoolId => widget.schoolId ?? _clubSchoolId;
   late bool _relays = widget.relays;
-  String _gender = 'female';
+  late String _gender = widget.gender;
   int? _age; // null = all-time
   String? _relayCategory; // '12U' or '13O'; null = all relays
   String _course = 'lcm'; // phones only; wide screens show both
