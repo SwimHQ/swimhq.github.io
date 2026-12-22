@@ -657,9 +657,10 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261222000098', 'change_day_schedule.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
   ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'require_open_absence', '3d342eb3e572a0427d8d70a8561a71ad'),
   ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'cancel_absence', 'ad0fab41d71624101b3ed4a84e1c8457'),
-  ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'report_absence', '8280eccc8de9181effee88bcbdb3352a'),
+  ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'report_absence', '04117fe8536d73e5002bc1e58ec4be01'),
   ('20261222000099', 'cant_make_it.sql', 'table', 'public', 'absence_notices', null),
   ('20261222000099', 'cant_make_it.sql', 'index', 'public', 'absence_notices_swimmer_idx', null),
+  ('20261222000099', 'cant_make_it.sql', 'column', 'public', 'absence_notices', 'note'),
   ('20261222000099', 'cant_make_it.sql', 'policy', 'public', 'absence_notices', 'Coaches and the family see absence notices')
 ),
 results as (
