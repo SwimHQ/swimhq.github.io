@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 import '../widgets/meet_files.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/upcoming_birthdays.dart';
+import 'change_day_screen.dart';
 import 'meet_splits_screen.dart';
 import 'month_calendar.dart';
 
@@ -217,6 +218,17 @@ class _EventsTabState extends State<EventsTab> {
                       icon: const Icon(Icons.add),
                       label: const Text('New event'),
                     ),
+                    // In the month view it is under the picked day.
+                    if (!_month)
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push<bool>(
+                          MaterialPageRoute(
+                            builder: (_) => ChangeDayScreen(club: widget.club),
+                          ),
+                        ),
+                        icon: const Icon(Icons.edit_calendar),
+                        label: const Text('Change a training day'),
+                      ),
                     SegmentedButton<bool>(
                       segments: const [
                         ButtonSegment(

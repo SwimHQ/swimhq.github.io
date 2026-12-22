@@ -40,6 +40,7 @@ class AppNotification {
     'attendance_reminder' => Icons.fact_check_outlined,
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
+    'schedule_changed' => Icons.edit_calendar_outlined,
     'session_restored' => Icons.event_available,
     _ => Icons.notifications_outlined,
   };

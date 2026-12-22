@@ -150,15 +150,20 @@ class PageWidth extends StatelessWidget {
     super.key,
     required this.child,
     this.maxWidth = BrandLayout.pageMaxWidth,
+    this.heightFactor,
   });
 
   final Widget child;
   final double maxWidth;
 
+  /// 1 makes it only as tall as [child] (e.g. a bar at the bottom).
+  final double? heightFactor;
+
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.topCenter,
+      heightFactor: heightFactor,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: child,
