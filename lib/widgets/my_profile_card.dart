@@ -9,13 +9,17 @@ import 'delete_account_dialog.dart';
 /// coaches.
 typedef ProfileEdit = ({String name, String phone, DateTime? birthDate});
 
-/// "My details" on the home screen: the signed-in person's own name,
+/// "My details" in Settings (and on the coaches' home screen): the signed-in person's own name,
 /// email and phone, with an Edit button. Works the same for coaches,
 /// parents and swimmers. Coaches can also add their birthday, which shows
 /// in Upcoming birthdays on the Team Calendar tab. Only these can be
 /// changed here (the database allows nothing else).
 class MyProfileCard extends StatefulWidget {
-  const MyProfileCard({super.key});
+  const MyProfileCard({super.key, this.showLinks = true});
+
+  /// Shows Privacy policy and Delete my account in the card. Settings
+  /// shows them at its bottom instead.
+  final bool showLinks;
 
   @override
   State<MyProfileCard> createState() => _MyProfileCardState();
@@ -105,30 +109,7 @@ class _MyProfileCardState extends State<MyProfileCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _details(p, name, email, phone, birth),
-              if (p != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    children: [
-                      TextButton(
-                        onPressed: () => openLegalPage(privacyPolicyUrl),
-                        child: const Text('Privacy policy'),
-                      ),
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                        ),
-                        onPressed: () => showDeleteAccountDialog(context),
-                        icon: const Icon(
-                          Icons.delete_forever_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('Delete my account'),
-                      ),
-                    ],
-                  ),
-                ),
+              if (p != null && widget.showLinks) const AccountLinks(),
             ],
           ),
         );
@@ -162,6 +143,33 @@ class _MyProfileCardState extends State<MyProfileCard> {
             ),
     );
   }
+}
+
+/// Privacy policy and "Delete my account", side by side.
+class AccountLinks extends StatelessWidget {
+  const AccountLinks({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+    child: Wrap(
+      alignment: WrapAlignment.end,
+      children: [
+        TextButton(
+          onPressed: () => openLegalPage(privacyPolicyUrl),
+          child: const Text('Privacy policy'),
+        ),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
+          onPressed: () => showDeleteAccountDialog(context),
+          icon: const Icon(Icons.delete_forever_outlined, size: 18),
+          label: const Text('Delete my account'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// The "My details" dialog. Pops with a [ProfileEdit] when saved.

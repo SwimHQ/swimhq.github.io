@@ -8,17 +8,20 @@ import 'common.dart';
 /// the swimmer is in on each date, so after a move (or a planned move) it
 /// shows the new group's sessions from the move date. With [nextOnly],
 /// shows just the next training session and a "Show all" button that opens
-/// the full list in place.
+/// the full list in place. [firstDays] does the same with the sessions of
+/// the first few days.
 class SwimmerSchedule extends StatefulWidget {
   const SwimmerSchedule({
     super.key,
     required this.swimmerId,
     this.days = 14,
     this.nextOnly = false,
+    this.firstDays,
   });
   final String swimmerId;
   final int days;
   final bool nextOnly;
+  final int? firstDays;
 
   @override
   State<SwimmerSchedule> createState() => _SwimmerScheduleState();
@@ -70,20 +73,37 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
         final scheme = Theme.of(context).colorScheme;
         // Show the group name only when it changes inside the range.
         final manyGroups = entries.map((e) => e.groupId).toSet().length > 1;
-        final collapsed = widget.nextOnly && !_showAll;
-        final next = collapsed ? nextSession(entries) : null;
+        final firstDays = widget.firstDays;
+        final canCollapse = widget.nextOnly || firstDays != null;
+        final collapsed = canCollapse && !_showAll;
+        final next = collapsed && widget.nextOnly ? nextSession(entries) : null;
         final shown = !collapsed
             ? entries
+            : firstDays != null
+            ? entries
+                  .where(
+                    (e) => e.date.isBefore(
+                      dateOnly().add(Duration(days: firstDays)),
+                    ),
+                  )
+                  .toList()
             : next == null
             ? const <ScheduleEntry>[]
             : [next];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (collapsed && next == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text('No training coming up in the next 2 weeks.'),
+            if (shown.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Text(
+                  firstDays != null
+                      ? 'No training in the next $firstDays days.'
+                      : 'No training coming up in the next 2 weeks.',
+                ),
               ),
             for (final e in shown)
               ListTile(
@@ -123,7 +143,7 @@ class _SwimmerScheduleState extends State<SwimmerSchedule> {
                   return parts.isEmpty ? null : Text(parts.join('  ·  '));
                 }(),
               ),
-            if (widget.nextOnly && (entries.length > 1 || next == null))
+            if (canCollapse && (_showAll || entries.length > shown.length))
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: TextButton.icon(

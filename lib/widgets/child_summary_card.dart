@@ -83,6 +83,19 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
   );
 }
 
+/// "Tue 22 Dec  ·  4:30-7:00 PM  ·  PM".
+String nextTrainingText(ScheduleEntry? t) => t == null
+    ? 'None in the next 2 weeks'
+    : [
+        formatDayShort(t.date),
+        timeRange(t.start!, t.end!),
+        if (t.label != null) t.label!,
+      ].join('  ·  ');
+
+/// "PSI Grand Prix  ·  Sun 3 - Tue 5 Jan".
+String nextMeetText(ClubEvent? m) =>
+    m == null ? 'No meet coming up' : '${m.title}  ·  ${eventWhen(m)}';
+
 /// A parent's one-card summary of a child: name, birthday, next training,
 /// next meet, and attendance (season % and this week, like "3/6").
 /// Tapping it opens the child's full page.
@@ -111,7 +124,6 @@ class _ChildSummaryCardState extends State<ChildSummaryCard> {
   Widget build(BuildContext context) {
     final s = widget.swimmer;
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: widget.margin,
       clipBehavior: Clip.antiAlias,
@@ -163,39 +175,25 @@ class _ChildSummaryCardState extends State<ChildSummaryCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SizedBox(height: 8),
-                        _line(
-                          Icons.pool,
-                          'Next training',
-                          t == null
-                              ? 'None in the next 2 weeks'
-                              : [
-                                  formatDayShort(t.date),
-                                  timeRange(t.start!, t.end!),
-                                  if (t.label != null) t.label!,
-                                ].join('  ·  '),
-                          scheme,
+                        SummaryLine(
+                          icon: Icons.pool,
+                          label: 'Next training',
+                          value: nextTrainingText(t),
                         ),
-                        _line(
-                          Icons.emoji_events,
-                          'Next meet',
-                          m == null
-                              ? 'No meet coming up'
-                              : '${m.title}  ·  ${eventWhen(m)}',
-                          scheme,
+                        SummaryLine(
+                          icon: Icons.emoji_events,
+                          label: 'Next meet',
+                          value: nextMeetText(m),
                         ),
                         const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            _stat(
-                              context,
-                              d.seasonPercent == null
-                                  ? '–'
-                                  : '${d.seasonPercent}%',
-                              'Attendance this season',
-                            ),
-                            const SizedBox(width: 12),
-                            _stat(context, d.week, 'This week'),
-                          ],
+                        StatRow(
+                          left: StatTile(
+                            value: d.seasonPercent == null
+                                ? '–'
+                                : '${d.seasonPercent}%',
+                            label: 'Attendance this season',
+                          ),
+                          right: StatTile(value: d.week, label: 'This week'),
                         ),
                       ],
                     );
@@ -207,51 +205,99 @@ class _ChildSummaryCardState extends State<ChildSummaryCard> {
       ),
     );
   }
+}
 
-  Widget _line(IconData icon, String label, String value, ColorScheme scheme) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 20, color: scheme.primary),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text.rich(
+/// An icon, a bold label and its value: "Next meet: PSI Grand Prix".
+class SummaryLine extends StatelessWidget {
+  const SummaryLine({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
                 TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '$label: ',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    TextSpan(text: value),
-                  ],
+                  text: '$label: ',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-              ),
+                TextSpan(text: value),
+              ],
             ),
-          ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
+}
 
-  Widget _stat(BuildContext context, String value, String label) {
+/// Two number tiles side by side, the same height.
+class StatRow extends StatelessWidget {
+  const StatRow({super.key, required this.left, required this.right});
+  final Widget left;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: left),
+        const SizedBox(width: 12),
+        Expanded(child: right),
+      ],
+    ),
+  );
+}
+
+/// A big number with a small label, on a light blue tile.
+class StatTile extends StatelessWidget {
+  const StatTile({
+    super.key,
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: scheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: text.headlineSmall?.copyWith(color: scheme.primary),
-            ),
-            Text(label, style: text.bodySmall),
-          ],
+    return Material(
+      color: scheme.primary.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(8),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                value,
+                style: text.headlineSmall?.copyWith(color: scheme.primary),
+              ),
+              Text(label, style: text.bodySmall),
+            ],
+          ),
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../widgets/child_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import '../widgets/group_coaches.dart';
+import '../widgets/home_overview.dart';
 import '../widgets/improvement_card.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
@@ -21,13 +22,30 @@ import '../widgets/upcoming_birthdays.dart';
 import 'invite_dialog.dart';
 import 'swimmer_form.dart';
 
-/// What a swimmer or parent sees when they open their club.
-///
-/// A swimmer sees their own page straight away ([SwimmerDetails]), with
-/// their name at the top. A parent sees their child's full page straight
-/// away too: name and details, attendance, events and best times. With
-/// more than one child, a Summary tab comes first with one card per child
-/// ([ChildSummaryCard]), then each child gets a tab with their first name.
+/// The tabs at the bottom, in order.
+enum FamilyTab {
+  /// The next training and meet, a few numbers and the latest best time.
+  home(Icons.home_outlined, Icons.home, 'Home'),
+
+  /// Training, upcoming events and attendance.
+  schedule(Icons.calendar_month_outlined, Icons.calendar_month, 'Schedule'),
+
+  /// Personal bests (with race pace) and improvement points.
+  times(Icons.timer_outlined, Icons.timer, 'Times'),
+
+  /// Leaderboards, Hall of Fame, rankings and birthdays.
+  team(Icons.groups_outlined, Icons.groups, 'Team');
+
+  const FamilyTab(this.icon, this.selectedIcon, this.label);
+  final IconData icon;
+  final IconData selectedIcon;
+  final String label;
+}
+
+/// What a swimmer or parent sees when they open their club: four tabs at
+/// the bottom, [FamilyTab]. A parent of more than one child picks the
+/// child at the top; their Home starts on "All", with one summary card per
+/// child ([ChildSummaryCard]).
 ///
 /// The app owner can open this screen as a read-only preview ("View as"):
 /// [previewSwimmers] are then the swimmer (or the parent's children) to
@@ -51,6 +69,13 @@ class FamilyScreen extends StatefulWidget {
 class _FamilyScreenState extends State<FamilyScreen> {
   late Future<List<Swimmer>> _swimmers = _load();
   int _version = 0;
+  FamilyTab _tab = FamilyTab.home;
+
+  /// The child a parent picked at the top; null = "All" on Home.
+  String? _childId;
+
+  /// The pages opened so far, kept so switching back is instant.
+  final List<(FamilyTab, String?)> _opened = [];
 
   bool get _isSwimmer => widget.club.role == 'swimmer';
   bool get _preview => widget.previewSwimmers != null;
@@ -87,6 +112,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
   void _refresh() => setState(() {
     _swimmers = _load();
     _version++;
+    _opened.clear();
+  });
+
+  void _open(FamilyTab tab, {String? childId}) => setState(() {
+    _tab = tab;
+    if (childId != null) _childId = childId;
   });
 
   @override
@@ -96,7 +127,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       builder: (context, snapshot) {
         final swimmers = snapshot.data;
         Widget body;
-        PreferredSizeWidget? tabs;
+        var tabs = false;
         if (swimmers == null) {
           body = LoadState(error: snapshot.error, onRetry: _refresh);
         } else if (swimmers.isEmpty) {
@@ -104,62 +135,13 @@ class _FamilyScreenState extends State<FamilyScreen> {
             padding: EdgeInsets.all(24),
             child: Text('No swimmer is linked to your account yet.'),
           );
-        } else if (_isSwimmer) {
-          body = RefreshIndicator(
-            onRefresh: () async => _refresh(),
-            child: SwimmerDetails(
-              key: ValueKey('me-$_version'),
-              swimmer: swimmers.first,
-              club: widget.club,
-              ownPage: true,
-            ),
-          );
-        } else if (swimmers.length == 1) {
-          body = ChildPage(
-            key: ValueKey('child-${swimmers.first.id}-$_version'),
-            club: widget.club,
-            swimmer: swimmers.first,
-            preview: _preview,
-          );
         } else {
-          // First tab: one summary card per child. Then each child's page.
-          tabs = TabBar(
-            isScrollable: true,
-            tabs: [
-              const Tab(text: 'Summary'),
-              for (final s in swimmers) Tab(text: s.firstName),
-            ],
-          );
-          body = TabBarView(
-            children: [
-              Builder(
-                builder: (context) => RefreshIndicator(
-                  onRefresh: () async => _refresh(),
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    children: [
-                      for (final (i, s) in swimmers.indexed)
-                        ChildSummaryCard(
-                          key: ValueKey('summary-${s.id}-$_version'),
-                          swimmer: s,
-                          onTap: () =>
-                              DefaultTabController.of(context).animateTo(i + 1),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              for (final s in swimmers)
-                ChildPage(
-                  key: ValueKey('child-${s.id}-$_version'),
-                  club: widget.club,
-                  swimmer: s,
-                  preview: _preview,
-                ),
-            ],
-          );
+          // Someone who has left only has their times to look at, so the
+          // tabs show once there is an active swimmer.
+          tabs = swimmers.any((s) => s.active);
+          body = _tabbed(swimmers, tabs ? _tab : FamilyTab.home);
         }
-        final page = Scaffold(
+        return Scaffold(
           appBar: AppBar(
             titleSpacing: 0,
             title: Text(widget.club.clubName),
@@ -167,7 +149,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
             actions: _preview
                 ? const [TopBarEnd()]
                 : const [NotificationBell(), TopBarEnd()],
-            bottom: tabs,
           ),
           body: PageWidth(
             child: _preview
@@ -179,13 +160,154 @@ class _FamilyScreenState extends State<FamilyScreen> {
                   )
                 : body,
           ),
+          bottomNavigationBar: tabs
+              ? FamilyTabBar(selected: _tab, onSelected: _open)
+              : null,
         );
-        return tabs == null
-            ? page
-            : DefaultTabController(length: swimmers!.length + 1, child: page);
       },
     );
   }
+
+  /// The child picker (parents of more than one child), then the page.
+  Widget _tabbed(List<Swimmer> swimmers, FamilyTab tab) {
+    final many = swimmers.length > 1;
+    final picked = swimmers.where((s) => s.id == _childId).firstOrNull;
+    final all = many && picked == null && tab == FamilyTab.home;
+    // The Team tab isn't about one child, so its page stays the same.
+    final team = tab == FamilyTab.team;
+    final swimmer = picked ?? swimmers.first;
+    // The page on screen: its tab, and whose it is (null = all children).
+    final page = (tab, all ? null : swimmer.id);
+    if (!_opened.contains(page)) _opened.add(page);
+    return Column(
+      children: [
+        if (many && !team)
+          ChildPicker(
+            swimmers: swimmers,
+            selectedId: all ? null : swimmer.id,
+            showAll: tab == FamilyTab.home,
+            onSelected: (id) => setState(() => _childId = id),
+          ),
+        Expanded(
+          child: IndexedStack(
+            index: _opened.indexOf(page),
+            children: [
+              for (final (t, id) in _opened)
+                KeyedSubtree(
+                  key: ValueKey((t, id, _version)),
+                  child: RefreshIndicator(
+                    onRefresh: () async => _refresh(),
+                    child: id == null
+                        ? _summaries(swimmers)
+                        : _page(t, swimmers.firstWhere((s) => s.id == id)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _summaries(List<Swimmer> swimmers) => ListView(
+    padding: const EdgeInsets.only(bottom: 24),
+    children: [
+      for (final s in swimmers)
+        ChildSummaryCard(
+          swimmer: s,
+          onTap: () => _open(FamilyTab.home, childId: s.id),
+        ),
+    ],
+  );
+
+  Widget _page(FamilyTab tab, Swimmer swimmer) => switch (tab) {
+    FamilyTab.home => _HomeTab(
+      club: widget.club,
+      swimmer: swimmer,
+      ownPage: _isSwimmer,
+      preview: _preview,
+      onOpen: _open,
+      onChanged: _refresh,
+    ),
+    FamilyTab.schedule => _ScheduleTab(swimmer: swimmer, ownPage: _isSwimmer),
+    FamilyTab.times => _TimesTab(
+      club: widget.club,
+      swimmer: swimmer,
+      ownPage: _isSwimmer,
+    ),
+    FamilyTab.team => _TeamTab(
+      club: widget.club,
+      gender: swimmer.gender,
+      ownPage: _isSwimmer,
+    ),
+  };
+}
+
+/// The bar with the four tabs.
+class FamilyTabBar extends StatelessWidget {
+  const FamilyTabBar({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+  final FamilyTab selected;
+  final ValueChanged<FamilyTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) => NavigationBar(
+    selectedIndex: selected.index,
+    onDestinationSelected: (i) => onSelected(FamilyTab.values[i]),
+    destinations: [
+      for (final t in FamilyTab.values)
+        NavigationDestination(
+          icon: Icon(t.icon),
+          selectedIcon: Icon(t.selectedIcon),
+          label: t.label,
+        ),
+    ],
+  );
+}
+
+/// A row of names at the top for a parent of more than one child. With
+/// [showAll], "All" comes first ([selectedId] null).
+class ChildPicker extends StatelessWidget {
+  const ChildPicker({
+    super.key,
+    required this.swimmers,
+    required this.selectedId,
+    required this.showAll,
+    required this.onSelected,
+  });
+  final List<Swimmer> swimmers;
+  final String? selectedId;
+  final bool showAll;
+  final ValueChanged<String?> onSelected;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          for (final (id, name) in [
+            if (showAll) (null, 'All'),
+            for (final s in swimmers) (s.id, s.firstName),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(name),
+                showCheckmark: false,
+                selected: id == selectedId,
+                onSelected: (_) => onSelected(id),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// The signed-in parent's children in a club, by first name.
@@ -205,52 +327,45 @@ Future<List<Swimmer>> loadMyChildren(String clubId) async {
   return [for (final r in rows) Swimmer.fromRow(r)];
 }
 
-/// A parent's view of one child: name and details at the top (with an
-/// Edit button), then everything about them, including their best times.
-/// The Hall of Fame and Leaderboards cards are at the bottom.
-class ChildPage extends StatefulWidget {
-  const ChildPage({
-    super.key,
+/// The Home tab for one swimmer: name and details, their heats and lanes
+/// at the next meet, their group, then [HomeOverview]. Parents also get
+/// Edit details, the monthly dues and a login link for their child.
+class _HomeTab extends StatelessWidget {
+  const _HomeTab({
     required this.club,
     required this.swimmer,
-    this.preview = false,
+    required this.ownPage,
+    required this.preview,
+    required this.onOpen,
+    required this.onChanged,
   });
   final Membership club;
   final Swimmer swimmer;
+  final bool ownPage;
 
   /// The app owner's read-only "View as" preview: no Edit or login-link
   /// buttons, and no dues line (only the real parent can read it).
   final bool preview;
+  final ValueChanged<FamilyTab> onOpen;
 
-  @override
-  State<ChildPage> createState() => _ChildPageState();
-}
-
-class _ChildPageState extends State<ChildPage>
-    with AutomaticKeepAliveClientMixin {
-  int _version = 0;
-  late Swimmer _swimmer = widget.swimmer;
-
-  // Keeps each child's tab loaded when switching between children.
-  @override
-  bool get wantKeepAlive => true;
+  /// Called after the parent changed their child's details.
+  final VoidCallback onChanged;
 
   /// Parents can fix their child's name and birthday (not gender). The
   /// change is logged so the coaches can see it.
-  Future<void> _edit() async {
-    final s = _swimmer;
+  Future<void> _edit(BuildContext context) async {
     final form = await showSwimmerForm(
       context,
-      swimmer: s,
+      swimmer: swimmer,
       canChangeGender: false,
     );
-    if (form == null || !mounted) return;
+    if (form == null || !context.mounted) return;
     final ok = await runAction(
       context,
       () => db.rpc(
         'update_child_details',
         params: {
-          'p_swimmer_id': s.id,
+          'p_swimmer_id': swimmer.id,
           'p_first_name': form.firstName,
           'p_last_name': form.lastName,
           'p_birth_date': dbDate(form.birthDate),
@@ -258,81 +373,204 @@ class _ChildPageState extends State<ChildPage>
       ),
       done: 'Details saved.',
     );
-    if (!ok || !mounted) return;
-    final row = await db
-        .from('swimmers')
-        .select('$swimmerColumns, status')
-        .eq('id', s.id)
-        .maybeSingle();
-    if (!mounted) return;
-    setState(() {
-      if (row != null) _swimmer = Swimmer.fromRow(row);
-      _version++;
-    });
+    if (ok && context.mounted) onChanged();
   }
 
   /// A parent makes a one-time login link for their own child. For
   /// children under [ownLoginAge] this is the only way to get a login.
-  Future<void> _makeLogin() async {
-    final s = _swimmer;
-    await createAndShowInvite(
-      context,
-      clubId: widget.club.clubId,
-      role: 'swimmer',
-      swimmerId: s.id,
-      forWhom: s.fullName,
-    );
-  }
+  Future<void> _makeLogin(BuildContext context) => createAndShowInvite(
+    context,
+    clubId: club.clubId,
+    role: 'swimmer',
+    swimmerId: swimmer.id,
+    forWhom: swimmer.fullName,
+  );
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final swimmer = _swimmer;
-    final canEdit =
-        widget.club.role == 'parent' && swimmer.active && !widget.preview;
-    return RefreshIndicator(
-      onRefresh: () async => setState(() => _version++),
-      child: SwimmerDetails(
-        key: ValueKey('child-$_version'),
-        swimmer: swimmer,
-        club: widget.club,
-        ownPage: false,
-        headerAction: canEdit
-            ? TextButton.icon(
-                onPressed: _edit,
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit details'),
-              )
-            : null,
-        underHeader: canEdit
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _DuesLine(swimmerId: swimmer.id),
-                  if (!swimmer.hasLogin)
-                    ListTile(
-                      leading: const Icon(Icons.no_accounts_outlined),
-                      title: Text('${swimmer.firstName} has no login yet'),
-                      subtitle: Text(
-                        ageOn(swimmer.birthDate) < ownLoginAge
-                            ? 'Children under $ownLoginAge get their login '
-                                  'from a parent. Make a one-time link for '
-                                  '${swimmer.firstName} to sign up with.'
-                            : 'Make a one-time link for '
-                                  '${swimmer.firstName} to sign up with.',
-                      ),
-                      trailing: FilledButton.tonal(
-                        onPressed: _makeLogin,
-                        child: const Text('Make login link'),
-                      ),
-                    ),
-                ],
-              )
-            : null,
-        footer: ClubBoards(club: widget.club, showRankings: false),
-      ),
+    final canEdit = club.role == 'parent' && swimmer.active && !preview;
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 24),
+      children: [
+        _NameHeader(
+          swimmer: swimmer,
+          action: canEdit
+              ? TextButton.icon(
+                  onPressed: () => _edit(context),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Edit details'),
+                )
+              : null,
+        ),
+        if (!swimmer.active) ...[
+          _LeftNote(swimmer: swimmer, ownPage: ownPage),
+          const Divider(height: 32),
+          _bests(club, swimmer, ownPage),
+        ] else ...[
+          if (canEdit) _DuesLine(swimmerId: swimmer.id),
+          _GroupCard(clubId: club.clubId, groupId: swimmer.currentGroupId),
+          HomeOverview(
+            swimmer: swimmer,
+            clubId: club.clubId,
+            ownPage: ownPage,
+            onSchedule: () => onOpen(FamilyTab.schedule),
+            onTimes: () => onOpen(FamilyTab.times),
+          ),
+          if (canEdit)
+            if (!swimmer.hasLogin)
+              ListTile(
+                leading: const Icon(Icons.no_accounts_outlined),
+                title: Text('${swimmer.firstName} has no login yet'),
+                subtitle: Text(
+                  ageOn(swimmer.birthDate) < ownLoginAge
+                      ? 'Children under $ownLoginAge get their login '
+                            'from a parent. Make a one-time link for '
+                            '${swimmer.firstName} to sign up with.'
+                      : 'Make a one-time link for '
+                            '${swimmer.firstName} to sign up with.',
+                ),
+                trailing: FilledButton.tonal(
+                  onPressed: () => _makeLogin(context),
+                  child: const Text('Make login link'),
+                ),
+              ),
+        ],
+      ],
     );
   }
+}
+
+/// The personal bests with their heading.
+Widget _bests(Membership club, Swimmer swimmer, bool ownPage) => SwimmerBests(
+  swimmer: swimmer,
+  club: club,
+  title: ownPage
+      ? 'Your personal bests'
+      : '${swimmer.firstName}\'s personal bests',
+  titlePadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+);
+
+/// Shown for a swimmer who has left the club.
+class _LeftNote extends StatelessWidget {
+  const _LeftNote({required this.swimmer, required this.ownPage});
+  final Swimmer swimmer;
+  final bool ownPage;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: Text(
+      ownPage
+          ? 'You have left this club. You can still see your own '
+                'times and personal bests here.'
+          : '${swimmer.firstName} has left this club. You can still '
+                'see their times and personal bests here.',
+    ),
+  );
+}
+
+/// The Schedule tab: training, upcoming events and attendance.
+class _ScheduleTab extends StatelessWidget {
+  const _ScheduleTab({required this.swimmer, required this.ownPage});
+  final Swimmer swimmer;
+  final bool ownPage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!swimmer.active) {
+      return ListView(
+        children: [_LeftNote(swimmer: swimmer, ownPage: ownPage)],
+      );
+    }
+    final whose = ownPage ? 'Your' : '${swimmer.firstName}\'s';
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
+      children: [
+        SideBySide(
+          left: _box(
+            context,
+            '$whose training, next 7 days',
+            SwimmerSchedule(swimmerId: swimmer.id, firstDays: 7),
+          ),
+          right: _box(
+            context,
+            'Upcoming events',
+            SwimmerEvents(swimmerId: swimmer.id, limit: 3),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SideBySide(
+          left: _box(
+            context,
+            '$whose attendance',
+            SwimmerAttendance(swimmerId: swimmer.id, recentDays: 3),
+            action: const HelpLink(
+              label: 'How it counts',
+              title: 'Attendance',
+              message: attendanceRule,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The Times tab: personal bests, then a swimmer's own improvement points.
+class _TimesTab extends StatelessWidget {
+  const _TimesTab({
+    required this.club,
+    required this.swimmer,
+    required this.ownPage,
+  });
+  final Membership club;
+  final Swimmer swimmer;
+  final bool ownPage;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
+    children: [
+      _bests(club, swimmer, ownPage),
+      if (ownPage && swimmer.active) ...[
+        const SizedBox(height: 20),
+        // Worked out live from their times each time the page opens, so
+        // new results show up straight away.
+        SideBySide(
+          left: ImprovementCard(swimmerId: swimmer.id, clubId: club.clubId),
+        ),
+      ],
+    ],
+  );
+}
+
+/// The Team tab: Leaderboards, then Hall of Fame and the rankings as rows
+/// that open full screen on [gender], then (swimmers only) birthdays.
+/// Parents only see their own children in the swimmer list, so they get
+/// no Team Rankings and no birthdays.
+class _TeamTab extends StatelessWidget {
+  const _TeamTab({
+    required this.club,
+    required this.gender,
+    required this.ownPage,
+  });
+  final Membership club;
+  final String gender;
+  final bool ownPage;
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+    children: [
+      LeaderboardsCard(club: club),
+      const SizedBox(height: 12),
+      ClubBoardLinks(club: club, gender: gender, showRankings: ownPage),
+      if (ownPage) ...[
+        const SizedBox(height: 12),
+        ClubBirthdays(clubId: club.clubId),
+      ],
+    ],
+  );
 }
 
 /// The strip on top of the app owner's "View as" preview: whose view it
@@ -506,115 +744,14 @@ class _NameHeader extends StatelessWidget {
   }
 }
 
-/// Everything about one swimmer: group and coaches, upcoming events,
-/// next training, recent attendance, upcoming events (with the club's
-/// birthdays next to them) and personal bests. A swimmer sees this as
-/// their home page ([ownPage]), with the Hall of Fame, Team Rankings and
-/// Leaderboards cards; a parent sees it for each child ([ChildPage]).
-class SwimmerDetails extends StatelessWidget {
-  const SwimmerDetails({
-    super.key,
-    required this.swimmer,
-    required this.club,
-    required this.ownPage,
-    this.headerAction,
-    this.underHeader,
-    this.footer,
-  });
-  final Swimmer swimmer;
-  final Membership club;
-  final bool ownPage;
-
-  /// Shown next to the name at the top, like a parent's Edit button.
-  final Widget? headerAction;
-
-  /// Shown just under the name, like a parent's monthly dues line.
-  final Widget? underHeader;
-
-  /// Shown at the very bottom, like the parent's Hall of Fame cards.
-  final Widget? footer;
-
-  @override
-  Widget build(BuildContext context) {
-    final chosen = swimmer;
-    final title = Theme.of(context).textTheme.titleMedium;
-    final whose = ownPage ? 'Your' : '${chosen.firstName}\'s';
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 24),
-      children: [
-        _NameHeader(swimmer: chosen, action: headerAction),
-        ?underHeader,
-        if (!chosen.active) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text(
-              ownPage
-                  ? 'You have left this club. You can still see your own '
-                        'times and personal bests here.'
-                  : '${chosen.firstName} has left this club. You can still '
-                        'see their times and personal bests here.',
-            ),
-          ),
-          const Divider(height: 32),
-          SwimmerBests(
-            swimmer: chosen,
-            club: club,
-            title: '$whose personal bests',
-            titlePadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-          ),
-        ] else ...[
-          _GroupCard(clubId: club.clubId, groupId: chosen.currentGroupId),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text('$whose next training', style: title),
-          ),
-          SwimmerSchedule(swimmerId: chosen.id, nextOnly: true),
-          const Divider(height: 32),
-          // Attendance next to the swimmer's improvement points on wide
-          // screens. Worked out live from their times each time the page
-          // opens, so new results show up straight away.
-          SideBySide(
-            left: _box(
-              context,
-              '$whose attendance',
-              SwimmerAttendance(swimmerId: chosen.id, recentDays: 3),
-            ),
-            right: ownPage
-                ? ImprovementCard(swimmerId: chosen.id, clubId: club.clubId)
-                : null,
-          ),
-          const Divider(height: 32),
-          // Upcoming events next to the club's birthdays on wide screens.
-          // Parents only see their own children in the swimmer list, so
-          // birthdays are on the swimmer's own page only.
-          SideBySide(
-            left: _box(
-              context,
-              'Upcoming events',
-              SwimmerEvents(swimmerId: chosen.id, limit: 3),
-            ),
-            right: ownPage ? ClubBirthdays(clubId: club.clubId) : null,
-          ),
-          const Divider(height: 32),
-          SwimmerBests(
-            swimmer: chosen,
-            club: club,
-            title: '$whose personal bests',
-            titlePadding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
-          ),
-          // Swimmers: Hall of Fame, Team Rankings and Leaderboards
-          // cards on their home page. Parents see them on their home
-          // screen, under the children's cards.
-          if (ownPage) ...[const Divider(height: 32), ClubBoards(club: club)],
-          if (footer != null) ...[const Divider(height: 32), footer!],
-        ],
-      ],
-    );
-  }
-}
-
 /// An outlined card with a heading, matching the birthdays card.
-Widget _box(BuildContext context, String heading, Widget child) => Card(
+/// [action] sits at the end of the heading.
+Widget _box(
+  BuildContext context,
+  String heading,
+  Widget child, {
+  Widget? action,
+}) => Card(
   margin: EdgeInsets.zero,
   child: Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -623,7 +760,17 @@ Widget _box(BuildContext context, String heading, Widget child) => Card(
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          child: Text(heading, style: Theme.of(context).textTheme.titleMedium),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  heading,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              ?action,
+            ],
+          ),
         ),
         child,
       ],

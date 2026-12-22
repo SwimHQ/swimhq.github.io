@@ -4,6 +4,50 @@ import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
 
+/// "12.34", "8" (no ".00" on whole numbers).
+String improvementTotal(double p) =>
+    p == p.roundToDouble() ? '${p.round()}' : p.toStringAsFixed(2);
+
+/// A swimmer's improvement points this season, from their own times.
+Future<SeasonImprovement> loadSeasonImprovement(
+  String swimmerId,
+  String clubId,
+) async {
+  final year = dateOnly().year;
+  // Same swims as the leaderboard: official times (coach-entered or
+  // uploaded) in this club, this season.
+  final rows = await selectAllRows(
+    () => db
+        .from('swim_results')
+        .select(
+          'id, course, stroke, distance, time_cs, seed_cs, meet_name, '
+          'swim_date',
+        )
+        .eq('swimmer_id', swimmerId)
+        .eq('club_id', clubId)
+        .inFilter('source', const ['manual', 'import'])
+        .gte('swim_date', '$year-01-01')
+        .lte('swim_date', '$year-12-31')
+        .order('id'),
+  );
+  return SeasonImprovement([
+    for (final r in rows)
+      ImprovedSwim(
+        event: SwimEvent(r['stroke'] as String, (r['distance'] as num).toInt()),
+        course: r['course'] as String,
+        meetName: r['meet_name'] as String? ?? '',
+        date: DateTime.parse(r['swim_date'] as String),
+        seedCs: (r['seed_cs'] as num?)?.toInt() ?? 0,
+        timeCs: (r['time_cs'] as num).toInt(),
+        pointsX100: improvementPointsX100(
+          (r['seed_cs'] as num?)?.toInt(),
+          (r['time_cs'] as num).toInt(),
+          (r['distance'] as num).toInt(),
+        ),
+      ),
+  ]);
+}
+
 /// A swimmer's own improvement points this season (1 Jan to 31 Dec) and
 /// the 3 swims that earned the most, using the Most improved
 /// leaderboard's rule. It reads the swimmer's own times, so it works
@@ -26,44 +70,8 @@ class ImprovementCard extends StatefulWidget {
 class _ImprovementCardState extends State<ImprovementCard> {
   late Future<SeasonImprovement> _data = _load();
 
-  Future<SeasonImprovement> _load() async {
-    final year = dateOnly().year;
-    // Same swims as the leaderboard: official times (coach-entered or
-    // uploaded) in this club, this season.
-    final rows = await selectAllRows(
-      () => db
-          .from('swim_results')
-          .select(
-            'id, course, stroke, distance, time_cs, seed_cs, meet_name, '
-            'swim_date',
-          )
-          .eq('swimmer_id', widget.swimmerId)
-          .eq('club_id', widget.clubId)
-          .inFilter('source', const ['manual', 'import'])
-          .gte('swim_date', '$year-01-01')
-          .lte('swim_date', '$year-12-31')
-          .order('id'),
-    );
-    return SeasonImprovement([
-      for (final r in rows)
-        ImprovedSwim(
-          event: SwimEvent(
-            r['stroke'] as String,
-            (r['distance'] as num).toInt(),
-          ),
-          course: r['course'] as String,
-          meetName: r['meet_name'] as String? ?? '',
-          date: DateTime.parse(r['swim_date'] as String),
-          seedCs: (r['seed_cs'] as num?)?.toInt() ?? 0,
-          timeCs: (r['time_cs'] as num).toInt(),
-          pointsX100: improvementPointsX100(
-            (r['seed_cs'] as num?)?.toInt(),
-            (r['time_cs'] as num).toInt(),
-            (r['distance'] as num).toInt(),
-          ),
-        ),
-    ]);
-  }
+  Future<SeasonImprovement> _load() =>
+      loadSeasonImprovement(widget.swimmerId, widget.clubId);
 
   @override
   void didUpdateWidget(ImprovementCard old) {
@@ -89,8 +97,21 @@ class _ImprovementCardState extends State<ImprovementCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: Text(widget.heading, style: text.titleMedium),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(widget.heading, style: text.titleMedium),
+                      ),
+                      const HelpLink(
+                        label: 'How it counts',
+                        title: 'Improvement points',
+                        message:
+                            'Every swim faster than its seed time earns '
+                            'points: seconds dropped ÷ (distance ÷ 100).',
+                      ),
+                    ],
+                  ),
                 ),
                 if (data == null)
                   LoadState(
@@ -104,7 +125,7 @@ class _ImprovementCardState extends State<ImprovementCard> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          _number(data.total),
+                          improvementTotal(data.total),
                           style: text.displaySmall?.copyWith(
                             color: scheme.primary,
                           ),
@@ -121,13 +142,6 @@ class _ImprovementCardState extends State<ImprovementCard> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: Text(
-                      'Every swim faster than its seed time earns points: '
-                      'seconds dropped ÷ (distance ÷ 100).',
                     ),
                   ),
                   if (data.swims.isEmpty)
@@ -180,8 +194,4 @@ class _ImprovementCardState extends State<ImprovementCard> {
       ),
     );
   }
-
-  /// "12.34", "8" (no ".00" on whole numbers).
-  String _number(double p) =>
-      p == p.roundToDouble() ? '${p.round()}' : p.toStringAsFixed(2);
 }

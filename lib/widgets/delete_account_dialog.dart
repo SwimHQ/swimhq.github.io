@@ -61,7 +61,8 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
     try {
       await db.auth.signOut(scope: SignOutScope.local);
     } catch (_) {}
-    if (mounted) Navigator.pop(context);
+    // Closes this dialog and any club screen under it.
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
