@@ -490,7 +490,11 @@ class _ScheduleTab extends StatelessWidget {
           left: _box(
             context,
             '$whose training, next 7 days',
-            SwimmerSchedule(swimmerId: swimmer.id, firstDays: 7),
+            SwimmerSchedule(
+              swimmerId: swimmer.id,
+              firstDays: 7,
+              canReportAbsence: true,
+            ),
           ),
           right: _box(
             context,

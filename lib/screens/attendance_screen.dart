@@ -4,6 +4,7 @@ import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../widgets/cant_make_it.dart';
 import '../widgets/common.dart';
 import 'today_tab.dart' show SessionAttendanceTile, loadOverview;
 
@@ -46,6 +47,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// id. They start as Not marked instead of Absent.
   final Map<String, Set<String>> _later = {};
 
+  /// Who said they can't make it, with their reason, by the same key as
+  /// [_marks]. They start as Excused instead of Absent.
+  final Map<String, String> _absences = {};
+
   /// Marks by "sessionId|swimmerId", so a swimmer is saved to the session
   /// of the group they were listed under.
   final Map<String, _Mark> _marks = {};
@@ -69,7 +74,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static String _key(String sessionId, String swimmerId) =>
       '$sessionId|$swimmerId';
 
-  Future<(List<RosterEntry>, Set<String>)> _fetch(SessionOverview s) async {
+  Future<(List<RosterEntry>, Set<String>, Map<String, String>)> _fetch(
+    SessionOverview s,
+  ) async {
     final params = {'p_session_id': s.sessionId};
     final results = await Future.wait([
       db.rpc('session_roster', params: params),
@@ -78,26 +85,35 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       db
           .rpc('session_joined_later', params: params)
           .then<Object?>((v) => v, onError: (_) => const []),
+      loadSessionAbsences(s.sessionId),
     ]);
     return (
       [for (final r in results[0] as List) RosterEntry.fromRow(r)],
       {for (final id in (results[1] as List? ?? const [])) id as String},
+      results[2] as Map<String, String>,
     );
   }
 
   bool _isLater(SessionOverview s, RosterEntry e) =>
       _later[s.sessionId]?.contains(e.swimmerId) ?? false;
 
-  void _keep(SessionOverview s, (List<RosterEntry>, Set<String>) fetched) {
-    final (roster, later) = fetched;
+  void _keep(
+    SessionOverview s,
+    (List<RosterEntry>, Set<String>, Map<String, String>) fetched,
+  ) {
+    final (roster, later, absences) = fetched;
     _rosters[s.sessionId] = roster;
     _later[s.sessionId] = later;
     for (final e in roster) {
-      _marks[_key(s.sessionId, e.swimmerId)] = _Mark(
-        e.status ?? (later.contains(e.swimmerId) ? notMarked : 'absent'),
-        e.excuseReason,
-        e.note,
+      final key = _key(s.sessionId, e.swimmerId);
+      final absence = absences[e.swimmerId];
+      if (absence != null) _absences[key] = absence;
+      final start = startingMark(
+        e,
+        unmarked: later.contains(e.swimmerId) ? notMarked : 'absent',
+        absence: absence,
       );
+      _marks[key] = _Mark(start.status, start.reason, e.note);
     }
   }
 
@@ -109,6 +125,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final lists = await Future.wait(_sessions.map(_fetch));
     _rosters.clear();
     _later.clear();
+    _absences.clear();
     _marks.clear();
     for (var i = 0; i < _sessions.length; i++) {
       _keep(_sessions[i], lists[i]);
@@ -147,11 +164,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _sessions.every((s) => !s.cancelled) &&
       canMarkAttendance(_first.date, isHeadCoach: widget.club.isHeadCoach);
 
-  // Swimmers away at a meet keep their Competition mark, and "Joined
-  // later" swimmers stay Not marked (they may not have been there yet).
+  // Swimmers away at a meet keep their Competition mark, those who said
+  // they can't make it stay Excused, and "Joined later" swimmers stay Not
+  // marked (they may not have been there yet).
   void _allPresent() => setState(() {
-    for (final m in _marks.values) {
+    for (final MapEntry(:key, value: m) in _marks.entries) {
       if (m.status == 'competition' || m.status == notMarked) continue;
+      if (m.status == 'excused' && _absences.containsKey(key)) continue;
       m.status = 'present';
       m.reason = null;
     }
@@ -359,6 +378,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       _rosters.remove(s.sessionId);
       _later.remove(s.sessionId);
       _marks.removeWhere((k, _) => k.startsWith('${s.sessionId}|'));
+      _absences.removeWhere((k, _) => k.startsWith('${s.sessionId}|'));
     });
   }
 
@@ -565,7 +585,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             child: Text(
               'Not taken yet. Everyone starts as Absent: pick a mark for '
               'each swimmer who came (or tap All present), then Save.'
-              '${_marks.values.any((m) => m.status == 'competition') ? ' Swimmers going to a meet are already marked Competition.' : ''}',
+              '${_marks.values.any((m) => m.status == 'competition') ? ' Swimmers going to a meet are already marked Competition.' : ''}'
+              '${_absences.isNotEmpty ? ' Swimmers who said they can\'t make it start as Excused.' : ''}',
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
@@ -668,6 +689,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// One line per swimmer: name, note button and a dropdown with the mark.
   Widget _swimmerRow(SessionOverview session, RosterEntry e) {
     final m = _markOf(session, e);
+    final absence = _absences[_key(session.sessionId, e.swimmerId)];
     final edit = _canEdit;
     final scheme = Theme.of(context).colorScheme;
     // An Excused mark with no reason yet (from older data) shows as
@@ -700,6 +722,12 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
                         overflow: TextOverflow.ellipsis,
+                      ),
+                    if (absence != null)
+                      Text(
+                        'Can\'t make it (${excuseLabel(absence)})',
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.primary),
                       ),
                   ],
                 ),
