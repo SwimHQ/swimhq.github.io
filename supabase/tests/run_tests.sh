@@ -74,6 +74,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261220000093_ask_head_coach_wrong_birthd
 $PSQL -d "$DB" -f supabase/migrations/20261220000094_meet_finished.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000096_dq_swims.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000097_leaderboard_gender.sql
+$PSQL -d "$DB" -f supabase/migrations/20261222000098_change_day_schedule.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -86,6 +87,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_swimmer_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/group_coaches_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/left_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/session_edit_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/change_day_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/hytek_import_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/duplicate_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coaches_delete_merge_test.sql
