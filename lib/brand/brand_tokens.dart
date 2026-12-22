@@ -64,20 +64,20 @@ abstract final class BrandType {
 
   /// The full scale. Sizes are in logical pixels; weights avoid anything
   /// thinner than Regular.
-  static TextTheme textTheme() {
+  static TextTheme textTheme([BrandPalette palette = BrandPalette.light]) {
     TextStyle s(
       double size,
       FontWeight weight,
       double lineHeight, {
       double spacing = 0,
-      Color color = BrandColors.text,
+      Color? color,
     }) => TextStyle(
       fontFamily: fontFamily,
       fontSize: size,
       fontWeight: weight,
       height: lineHeight / size,
       letterSpacing: spacing,
-      color: color,
+      color: color ?? palette.text,
       fontFeatures: tabularFigures,
     );
 
@@ -97,7 +97,7 @@ abstract final class BrandType {
       // Regular reading text.
       bodyLarge: s(16, FontWeight.w400, 24),
       bodyMedium: s(14, FontWeight.w400, 21),
-      bodySmall: s(12.5, FontWeight.w400, 18, color: BrandColors.secondaryText),
+      bodySmall: s(12.5, FontWeight.w400, 18, color: palette.secondaryText),
       // Buttons, tabs, field labels, small captions.
       labelLarge: s(14, FontWeight.w600, 20, spacing: 0.1),
       labelMedium: s(12.5, FontWeight.w500, 16, spacing: 0.2),

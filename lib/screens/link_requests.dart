@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../widgets/common.dart';
 
 // "Find my child": a parent (or swimmer) picks a club, picks the
@@ -494,6 +495,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         : filterSwimmerNames(swimmers, _nameSearch.text);
     return Scaffold(
       appBar: AppBar(
+        actions: const [TopBarEnd()],
         title: Text(
           _fromJoinLink
               ? 'Join ${widget.joinClub!['club_name'] ?? 'the club'}'

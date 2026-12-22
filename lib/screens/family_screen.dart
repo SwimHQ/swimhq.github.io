@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
 import '../dues.dart';
 import '../legal.dart';
@@ -160,11 +161,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
         }
         final page = Scaffold(
           appBar: AppBar(
+            titleSpacing: 0,
             title: Text(widget.club.clubName),
             // The bell would show the app owner's own alerts, not theirs.
             actions: _preview
-                ? const [ClubLogoBadge()]
-                : const [NotificationBell(), ClubLogoBadge()],
+                ? const [TopBarEnd()]
+                : const [NotificationBell(), TopBarEnd()],
             bottom: tabs,
           ),
           body: PageWidth(

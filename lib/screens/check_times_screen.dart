@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../time_checks.dart';
@@ -210,7 +210,7 @@ class _CheckTimesScreenState extends State<CheckTimesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Check times'),
       ),
       body: FutureBuilder<_CheckData>(

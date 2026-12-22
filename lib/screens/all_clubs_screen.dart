@@ -1,9 +1,9 @@
+import '../settings/settings_button.dart';
 import 'join_links_screen.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../club_logo/club_logo.dart';
 import 'view_as_screen.dart';
 
 /// Every club in the app, for the app owner (superadmin) only. From here a
@@ -64,7 +64,7 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('All clubs'),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(

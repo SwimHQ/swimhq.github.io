@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../hytek.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -158,7 +158,7 @@ class _SchoolImportScreenState extends State<SchoolImportScreen> {
     final meetName = widget.meet.meetName ?? widget.fileName;
     return Scaffold(
       appBar: AppBar(
-        actions: const [ClubLogoBadge()],
+        actions: const [TopBarEnd()],
         title: const Text('Import results for the school'),
       ),
       body: FutureBuilder<List<SchoolClubInFile>>(

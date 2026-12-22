@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
-import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -48,6 +48,11 @@ Widget _eventPicker(
 
 const _numbers = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
+/// Text colour for a cell filled with [fill]: navy, because the fills are
+/// the same light colours in dark mode (they match the printed sheets).
+/// Cells with no fill use the normal text colour.
+Color? _on(Color? fill) => fill == null ? null : BrandColors.navy;
+
 Widget _cell(
   String text, {
   Color? colour,
@@ -67,15 +72,18 @@ Widget _cell(
       Text(
         text,
         style: _numbers.copyWith(
+          color: _on(colour),
           fontWeight: bold ? FontWeight.bold : FontWeight.normal,
         ),
       ),
       if (under != null)
-        Text(
-          under,
-          style: _numbers.copyWith(
-            fontSize: 11,
-            color: BrandColors.secondaryText,
+        Builder(
+          builder: (context) => Text(
+            under,
+            style: _numbers.copyWith(
+              fontSize: 11,
+              color: BrandPalette.of(context).secondaryText,
+            ),
           ),
         ),
     ],
@@ -86,11 +94,13 @@ Widget _cell(
 Widget _grid(List<TableRow> rows) => SingleChildScrollView(
   scrollDirection: Axis.horizontal,
   padding: const EdgeInsets.symmetric(horizontal: 16),
-  child: Table(
-    defaultColumnWidth: const IntrinsicColumnWidth(),
-    border: TableBorder.all(color: BrandColors.borderStrong),
-    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-    children: rows,
+  child: Builder(
+    builder: (context) => Table(
+      defaultColumnWidth: const IntrinsicColumnWidth(),
+      border: TableBorder.all(color: BrandPalette.of(context).borderStrong),
+      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      children: rows,
+    ),
   ),
 );
 
@@ -111,7 +121,8 @@ const _planText =
     'the best time. Effort columns are training speeds (90% effort is '
     'slower than race pace). 15 m times are estimates.';
 
-const _zoneBorder = BorderSide(color: BrandColors.borderStrong, width: 0.5);
+BorderSide _zoneBorder(BuildContext context) =>
+    BorderSide(color: BrandPalette.of(context).borderStrong, width: 0.5);
 
 Widget _box(
   String text, {
@@ -123,26 +134,28 @@ Widget _box(
   bool left = false,
   bool centre = false,
   double size = 13,
-}) => Container(
-  width: width,
-  height: height,
-  padding: EdgeInsets.symmetric(horizontal: width < 64 ? 3 : 6, vertical: 4),
-  alignment: left
-      ? Alignment.centerLeft
-      : centre
-      ? Alignment.center
-      : Alignment.centerRight,
-  decoration: BoxDecoration(
-    color: colour,
-    border: const Border(right: _zoneBorder, bottom: _zoneBorder),
-  ),
-  child: Text(
-    text,
-    textAlign: centre ? TextAlign.center : null,
-    style: _numbers.copyWith(
-      fontSize: size,
-      color: textColour,
-      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+}) => Builder(
+  builder: (context) => Container(
+    width: width,
+    height: height,
+    padding: EdgeInsets.symmetric(horizontal: width < 64 ? 3 : 6, vertical: 4),
+    alignment: left
+        ? Alignment.centerLeft
+        : centre
+        ? Alignment.center
+        : Alignment.centerRight,
+    decoration: BoxDecoration(
+      color: colour,
+      border: Border(right: _zoneBorder(context), bottom: _zoneBorder(context)),
+    ),
+    child: Text(
+      text,
+      textAlign: centre ? TextAlign.center : null,
+      style: _numbers.copyWith(
+        fontSize: size,
+        color: textColour ?? _on(colour),
+        fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+      ),
     ),
   ),
 );
@@ -225,71 +238,73 @@ Widget _zonesTable(
 ) {
   return Align(
     alignment: Alignment.topLeft,
-    child: Container(
-      decoration: const BoxDecoration(
-        border: Border(top: _zoneBorder, left: _zoneBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _box(
-                first,
-                width: firstW,
-                height: rowH * 2,
-                colour: BrandColors.blueTint,
-                bold: true,
-                left: true,
-              ),
-              for (final s in strokes)
-                Column(
-                  children: [
-                    _box(
-                      strokeName(s),
-                      width: groupW,
-                      height: rowH,
-                      colour: BrandColors.navy,
-                      textColour: BrandColors.white,
-                      bold: true,
-                      centre: true,
-                    ),
-                    Row(
-                      children: [
-                        for (final z in zones)
-                          _box(
-                            z.heading,
-                            width: zoneW,
-                            height: rowH,
-                            colour: Color(z.argb),
-                            bold: true,
-                            centre: true,
-                            size: 11,
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-            ],
-          ),
-          for (final r in rows)
+    child: Builder(
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          border: Border(top: _zoneBorder(context), left: _zoneBorder(context)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Row(
               children: [
-                _box(r.label, width: firstW, left: true, height: rowH),
+                _box(
+                  first,
+                  width: firstW,
+                  height: rowH * 2,
+                  colour: BrandColors.blueTint,
+                  bold: true,
+                  left: true,
+                ),
                 for (final s in strokes)
-                  for (final z in zones)
-                    _box(
-                      switch (z.cell(r, s)) {
-                        final t? => zoneTime(t),
-                        null => '',
-                      },
-                      width: zoneW,
-                      height: rowH,
-                      size: small ? 12 : 13,
-                    ),
+                  Column(
+                    children: [
+                      _box(
+                        strokeName(s),
+                        width: groupW,
+                        height: rowH,
+                        colour: BrandColors.navy,
+                        textColour: BrandColors.white,
+                        bold: true,
+                        centre: true,
+                      ),
+                      Row(
+                        children: [
+                          for (final z in zones)
+                            _box(
+                              z.heading,
+                              width: zoneW,
+                              height: rowH,
+                              colour: Color(z.argb),
+                              bold: true,
+                              centre: true,
+                              size: 11,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
               ],
             ),
-        ],
+            for (final r in rows)
+              Row(
+                children: [
+                  _box(r.label, width: firstW, left: true, height: rowH),
+                  for (final s in strokes)
+                    for (final z in zones)
+                      _box(
+                        switch (z.cell(r, s)) {
+                          final t? => zoneTime(t),
+                          null => '',
+                        },
+                        width: zoneW,
+                        height: rowH,
+                        size: small ? 12 : 13,
+                      ),
+                ],
+              ),
+          ],
+        ),
       ),
     ),
   );
@@ -333,13 +348,18 @@ Widget _columnDropdown(
 
 /// One stroke's goals table: distances down, best time, goals and
 /// efforts across; under each race its splits every [every] m.
-Widget _goalsTable(List<SwimResult> bests, int every, List<int> cols) => _grid([
+Widget _goalsTable(
+  BuildContext context,
+  List<SwimResult> bests,
+  int every,
+  List<int> cols,
+) => _grid([
   _headerRow('Distance', cols: cols),
   for (final best in bests)
     for (final r in goalRows(best, every))
       TableRow(
         decoration: r.race
-            ? const BoxDecoration(color: BrandColors.surfaceMuted)
+            ? BoxDecoration(color: BrandPalette.of(context).surfaceMuted)
             : null,
         children: [
           _cell(r.race ? r.label : '   ${r.label}', left: true, bold: r.race),
@@ -424,7 +444,7 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
                 ),
               ),
             ),
-          const ClubLogoBadge(),
+          const TopBarEnd(),
         ],
       ),
       body: ListView(
@@ -531,6 +551,7 @@ class _RacePaceScreenState extends State<RacePaceScreen> {
               ),
             ),
             _goalsTable(
+              context,
               goals.firstWhere((g) => g.$1 == _stroke).$2,
               _every,
               _cols,
@@ -643,7 +664,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
                           ),
                   ),
                 ),
-              const ClubLogoBadge(),
+              const TopBarEnd(),
             ],
           ),
           body: all == null ? LoadState(error: snapshot.error) : _body(all),

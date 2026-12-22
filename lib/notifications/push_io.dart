@@ -7,6 +7,7 @@ import 'dart:io' show Platform;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 
@@ -55,6 +56,16 @@ Future<void> _refreshStatus(FirebaseMessaging m) async {
 
 String status() => _status;
 
+/// Remembers that notifications were turned off here. Without it, asking
+/// for the token again would quietly turn them back on.
+const _offKey = 'push_off';
+
+Future<bool> _isOff() async =>
+    (await SharedPreferences.getInstance()).getBool(_offKey) ?? false;
+
+Future<void> _setOff(bool off) async =>
+    (await SharedPreferences.getInstance()).setBool(_offKey, off);
+
 String _device(String token) => jsonEncode({
   'endpoint': '$fcmPrefix$token',
   // Web push needs these two; FCM doesn't, so they just say "fcm".
@@ -68,7 +79,7 @@ Future<String?> current() async {
     final m = await _messaging();
     if (m == null) return null;
     await _refreshStatus(m);
-    if (_status != 'granted') return null;
+    if (_status != 'granted' || await _isOff()) return null;
     final token = await m.getToken();
     return token == null ? null : _device(token);
   } catch (_) {
@@ -83,6 +94,7 @@ Future<String?> turnOn(String publicKey) async {
   await m.requestPermission();
   await _refreshStatus(m);
   if (_status != 'granted') return null;
+  await _setOff(false);
   final token = await m.getToken();
   return token == null ? null : _device(token);
 }
@@ -91,6 +103,7 @@ Future<String?> turnOff() async {
   final m = await _messaging();
   if (m == null) return null;
   final token = await m.getToken();
+  await _setOff(true);
   await m.deleteToken();
   return token == null ? null : '$fcmPrefix$token';
 }

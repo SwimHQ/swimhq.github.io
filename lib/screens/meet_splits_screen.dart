@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
+import '../settings/settings_button.dart';
 import '../export/export.dart';
 import '../logic.dart';
 import '../meet_splits.dart';
@@ -138,7 +140,10 @@ class _OngoingMeetScreenState extends State<OngoingMeetScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ongoing meet')),
+      appBar: AppBar(
+        title: const Text('Ongoing meet'),
+        actions: const [TopBarEnd()],
+      ),
       body: FutureBuilder<List<ClubEvent>>(
         future: _meets,
         builder: (context, snap) {
@@ -313,6 +318,7 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
                     label: const Text('Splits report'),
                   ),
                 ),
+              const TopBarEnd(),
             ],
           ),
           body: swims == null
@@ -415,7 +421,7 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
       '$done/${g.length}',
       style: TextStyle(
         color: done == g.length
-            ? Colors.green.shade700
+            ? BrandPalette.of(context).success
             : Theme.of(context).hintColor,
         fontWeight: FontWeight.w600,
       ),
@@ -596,7 +602,7 @@ class _SwimmerSplitsSheetState extends State<_SwimmerSplitsSheet> {
                         ? Icon(
                             Icons.check,
                             size: 16,
-                            color: Colors.green.shade700,
+                            color: BrandPalette.of(context).success,
                           )
                         : null,
                     label: Text('#${e.eventNumber} ${e.race}'.trim()),

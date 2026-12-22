@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
-import '../club_logo/club_logo.dart';
+import '../settings/settings_button.dart';
 import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -433,7 +433,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         final data = snapshot.data;
         if (data == null) {
           return Scaffold(
-            appBar: AppBar(actions: const [ClubLogoBadge()]),
+            appBar: AppBar(actions: const [TopBarEnd()]),
             body: LoadState(error: snapshot.error, onRetry: _refresh),
           );
         }
@@ -443,7 +443,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         }
         if (s == null) {
           return Scaffold(
-            appBar: AppBar(actions: const [ClubLogoBadge()]),
+            appBar: AppBar(actions: const [TopBarEnd()]),
             body: const Center(child: Text('This swimmer has left the club.')),
           );
         }
@@ -452,6 +452,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         final club = widget.club;
         return Scaffold(
           appBar: AppBar(
+            titleSpacing: 0,
             title: Text(swimmer.fullName),
             actions: [
               if (club.isCoach)
@@ -488,7 +489,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                       ),
                   ],
                 ),
-              const ClubLogoBadge(),
+              const TopBarEnd(),
             ],
           ),
           body: PageWidth(

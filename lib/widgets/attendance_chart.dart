@@ -48,7 +48,7 @@ class _AttendanceChartState extends State<AttendanceChart> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final selected = _selected ?? _latestWithMarks;
-    final good = BrandColors.success;
+    final good = BrandPalette.of(context).success;
     final low = scheme.error;
     final painter = _AttendancePainter(
       periods: widget.periods,

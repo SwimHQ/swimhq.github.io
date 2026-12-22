@@ -172,9 +172,10 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
   }
 
   Color _colour(String status, ColorScheme scheme) => switch (status) {
-    'present' || 'competition' => BrandColors.success,
+    'present' ||
+    'competition' => BrandPalette.forBrightness(scheme.brightness).success,
     'absent' => scheme.error,
-    'excused' => BrandColors.secondaryText,
-    _ => BrandColors.warning,
+    'excused' => BrandPalette.forBrightness(scheme.brightness).secondaryText,
+    _ => BrandPalette.forBrightness(scheme.brightness).warning,
   };
 }
