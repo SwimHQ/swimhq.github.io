@@ -82,7 +82,8 @@ List<MonthCopyItem> planMonthCopy({
     ...source,
   ]..sort(byDayThenStart((s) => s.date.millisecondsSinceEpoch, (s) => s.start));
   for (final s in sorted) {
-    if (s.cancelled) continue;
+    // Days changed for every group (a holiday, another pool) don't repeat.
+    if (s.cancelled || s.dayChanged) continue;
     final day = matchingDay(s.date, targetMonth);
     if (day == null || day.isBefore(today)) continue;
     final sameDay = [

@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../day_schedule.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'change_day_screen.dart';
 import 'schedule_forms.dart';
 
 // ---------- Pure helpers (tested in test/month_calendar_test.dart) ----------
@@ -232,6 +234,16 @@ class _MonthCalendarViewState extends State<MonthCalendarView> {
       'p_label': form.label,
       'p_venue': form.venue,
     }, 'Session added for ${formatDayShort(form.date)}.');
+  }
+
+  /// Sets every group's training for the picked day on one screen.
+  Future<void> _changeDay() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ChangeDayScreen(club: widget.club, date: _selected),
+      ),
+    );
+    if (changed == true && mounted) _refresh();
   }
 
   @override
@@ -486,6 +498,12 @@ class _MonthCalendarViewState extends State<MonthCalendarView> {
             spacing: 8,
             runSpacing: 4,
             children: [
+              if (canAddSession && !day.isAfter(lastChangeableDay()))
+                FilledButton.tonalIcon(
+                  onPressed: _changeDay,
+                  icon: const Icon(Icons.edit_calendar),
+                  label: const Text('Change all groups'),
+                ),
               if (canAddSession)
                 OutlinedButton.icon(
                   onPressed: () => _addSession(data),

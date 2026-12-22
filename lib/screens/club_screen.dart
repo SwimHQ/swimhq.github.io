@@ -5,6 +5,7 @@ import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
 import '../widgets/common.dart';
+import 'change_day_screen.dart';
 import 'check_times_screen.dart';
 import 'club_tab.dart';
 import 'coach_menu.dart';
@@ -40,6 +41,10 @@ class _ClubScreenState extends State<ClubScreen> {
   /// the Team Dashboard loads again.
   int _dashboardRefresh = 0;
 
+  /// Goes up when the side menu changed a training day, so the Team
+  /// Calendar loads again.
+  int _calendarRefresh = 0;
+
   void _refreshDashboard() {
     if (mounted) setState(() => _dashboardRefresh++);
   }
@@ -56,6 +61,24 @@ class _ClubScreenState extends State<ClubScreen> {
           Icons.groups_outlined,
           'View current roster',
           () => _push((_) => RosterScreen(club: club)),
+        ),
+      ],
+    ),
+    (
+      'Schedule',
+      [
+        (
+          Icons.edit_calendar,
+          'Change a training day (all groups)',
+          () async {
+            final changed = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(builder: (_) => ChangeDayScreen(club: club)),
+            );
+            if (changed == true && mounted) {
+              setState(() => _calendarRefresh++);
+              _refreshDashboard();
+            }
+          },
         ),
       ],
     ),
@@ -176,7 +199,7 @@ class _ClubScreenState extends State<ClubScreen> {
         children: [
           TodayTab(club: club, refreshCount: _dashboardRefresh),
           PageWidth(child: GroupsScreen(club: club)),
-          EventsTab(club: club),
+          EventsTab(key: ValueKey(_calendarRefresh), club: club),
           TimesTab(club: club),
           PageWidth(
             child: ClubTab(
