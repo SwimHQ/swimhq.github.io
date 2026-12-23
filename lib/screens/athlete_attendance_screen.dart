@@ -6,6 +6,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_chart.dart';
 import '../widgets/common.dart';
+import '../widgets/swimmer_attendance.dart';
 import 'swimmer_screen.dart';
 
 /// One swimmer's attendance this season as a graph, by week or by month,
@@ -88,11 +89,8 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
   Widget _body(BuildContext context, List<AttendanceRecord> records) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    final season = AttendanceSummary(records.map((r) => r.status));
-    final periods = attendanceByPeriod(
-      records.map((r) => (r.date, r.status)),
-      _period,
-    );
+    final season = AttendanceSummary.of(records);
+    final periods = attendanceByPeriod(records, _period);
     final withMarks = [
       for (final p in periods.reversed)
         if (p.summary.counts.isNotEmpty) p,
@@ -148,8 +146,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  'Competition counts as present. Late, Early-Up and Did not '
-                  'finish count as half. Excused sessions are not counted. '
+                  '$attendanceRule '
                   'Below $lowAttendancePercent% is shown in red. Gaps are '
                   '${_period == 'week' ? 'weeks' : 'months'} with no marks.',
                   style: text.bodySmall,

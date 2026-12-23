@@ -101,7 +101,8 @@ class _SwimmerExtraSessionsState extends State<SwimmerExtraSessions> {
               padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: Text(
                 'Sessions only some swimmers do, including other groups\' '
-                'sessions. Attendance only counts the ones switched on.',
+                'sessions. They are optional: coming adds half a session to '
+                'attendance, and missing one is not counted.',
               ),
             ),
             for (final r in rows)

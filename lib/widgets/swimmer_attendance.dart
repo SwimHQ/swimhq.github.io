@@ -8,7 +8,12 @@ import 'common.dart';
 /// How the attendance percentage is worked out, in words.
 const attendanceRule =
     'Competition counts as present. Late, Early-Up and Did not finish count '
-    'as half. Excused sessions are not counted.';
+    'as half. Excused sessions are not counted. $extraSessionRule';
+
+/// How extra (optional) sessions count, in words.
+const extraSessionRule =
+    'Extra sessions are optional: coming adds half a session, and missing '
+    'one is not counted.';
 
 /// One swimmer's attendance this season (1 Jan to today): the percentage,
 /// the count of each mark, and the most recent sessions. Families see
@@ -80,7 +85,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
         }
         final text = Theme.of(context).textTheme;
         final scheme = Theme.of(context).colorScheme;
-        final summary = AttendanceSummary(records.map((r) => r.status));
+        final summary = AttendanceSummary.of(records);
         final days = widget.recentDays;
         final since = dateOnly().subtract(Duration(days: (days ?? 1) - 1));
         final shown = _showAll
@@ -155,6 +160,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                     r.status == 'excused' && r.excuseReason != null
                         ? 'Excused (${excuseLabel(r.excuseReason!)})'
                         : attendanceLabel(r.status),
+                    if (r.isExtra) 'Extra session',
                     if (widget.showGroup && r.groupName.isNotEmpty) r.groupName,
                     if (r.note != null) 'Note: ${r.note}',
                   ].join('  ·  '),

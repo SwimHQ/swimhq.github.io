@@ -286,6 +286,15 @@ double? attendancePoints(String status) => switch (status) {
   _ => null,
 };
 
+/// What an extra session ("Some swimmers" on the schedule, e.g. varsity AM)
+/// is worth when the swimmer comes: half a session attended, out of half a
+/// session. They are optional, so missing one isn't counted at all.
+const extraSessionWorth = 0.5;
+
+/// "9", or "8.5" when there is a half.
+String halfCount(num n) =>
+    n == n.roundToDouble() ? '${n.round()}' : n.toStringAsFixed(1);
+
 /// Totals for a list of marks.
 class AttendanceSummary {
   AttendanceSummary([
@@ -297,11 +306,30 @@ class AttendanceSummary {
     }
   }
 
-  /// Adds [times] marks of [status].
-  void add(String status, [int times = 1]) {
+  /// Totals for one swimmer's marks, with extra sessions counted as half.
+  factory AttendanceSummary.of(Iterable<AttendanceRecord> records) {
+    final s = AttendanceSummary();
+    for (final r in records) {
+      s.add(r.status, extra: r.isExtra);
+    }
+    return s;
+  }
+
+  /// Adds [times] marks of [status]. [extra]: at extra (optional) sessions.
+  void add(String status, {int times = 1, bool extra = false}) {
     if (times <= 0) return;
+    if (extra && status == 'absent') return; // optional, so not missed
     counts[status] = (counts[status] ?? 0) + times;
     var p = attendancePoints(status);
+    if (p != null) marks += times;
+    if (extra && p != null) {
+      extras += times;
+      // On time only: late to an optional session is left out, not missed.
+      if (onTimeOnly && p < 1) return;
+      points += extraSessionWorth * times;
+      counted += extraSessionWorth * times;
+      return;
+    }
     // On time only: Late, Early-Up and Did not finish count as 0, not half.
     if (onTimeOnly && p != null && p < 1) p = 0;
     if (p != null) {
@@ -316,7 +344,16 @@ class AttendanceSummary {
 
   final Map<String, int> counts = {};
   double points = 0;
-  int counted = 0; // marks that count (all but Excused)
+
+  /// What [points] is out of: 1 for each mark but Excused, or
+  /// [extraSessionWorth] at an extra session.
+  double counted = 0;
+
+  /// How many marks count (all but Excused), extra sessions included.
+  int marks = 0;
+
+  /// How many of [marks] were at extra sessions.
+  int extras = 0;
 
   int count(String status) => counts[status] ?? 0;
 
@@ -326,14 +363,9 @@ class AttendanceSummary {
 
 /// "5 / 10 training days attended" (half marks show as .5, e.g. "4.5 / 10").
 /// Training days are the marked sessions that count, so Excused is left out.
-String attendedLine(AttendanceSummary s) {
-  final p = s.points;
-  final attended = p == p.roundToDouble()
-      ? p.toInt().toString()
-      : p.toStringAsFixed(1);
-  return '$attended / ${s.counted} training '
-      '${s.counted == 1 ? 'day' : 'days'} attended';
-}
+String attendedLine(AttendanceSummary s) =>
+    '${halfCount(s.points)} / ${halfCount(s.counted)} training '
+    '${s.counted == 1 ? 'day' : 'days'} attended';
 
 /// After login, does the home screen open the person's club straight
 /// away? Yes for a swimmer or parent with exactly one club membership
@@ -349,7 +381,8 @@ DateTime weekStart(DateTime d) =>
 /// This week's attendance for a parent's child summary card, like "3/6":
 /// points from this week's marks (Late, Early-Up and Did not finish count
 /// as half, so "2.5/6") out of this week's training sessions. Cancelled
-/// sessions, rest days and Excused sessions are left out. [week] is the
+/// sessions, rest days and Excused sessions are left out. Extra sessions
+/// add half to both sides, once the swimmer has come. [week] is the
 /// swimmer's schedule and [marks] their attendance, both for this week.
 String weekAttendance(List<ScheduleEntry> week, List<AttendanceRecord> marks) {
   final excused = {
@@ -358,22 +391,24 @@ String weekAttendance(List<ScheduleEntry> week, List<AttendanceRecord> marks) {
   };
   final sessions = week
       .where(
-        (e) => !e.isRest && !e.isCancelled && !excused.contains(e.sessionId),
+        (e) =>
+            !e.isRest &&
+            !e.isCancelled &&
+            !e.isExtra &&
+            !excused.contains(e.sessionId),
       )
       .length;
-  final summary = AttendanceSummary(marks.map((m) => m.status));
-  final p = summary.points;
-  final attended = p == p.roundToDouble()
-      ? p.toInt().toString()
-      : p.toStringAsFixed(1);
-  // A mark for a session not on the schedule (e.g. an extra session)
-  // still counts, so the total is never less than the marks.
-  return '$attended/${max(sessions, summary.counted)}';
+  final usual = AttendanceSummary.of(marks.where((m) => !m.isExtra));
+  final extra = AttendanceSummary.of(marks.where((m) => m.isExtra));
+  // A mark for a session not on the schedule still counts, so the total is
+  // never less than the marks.
+  final total = max(sessions.toDouble(), usual.counted) + extra.counted;
+  return '${halfCount(usual.points + extra.points)}/${halfCount(total)}';
 }
 
 /// Sessions the swimmer came to (Present, Competition, Late, Early-Up or
 /// Did not finish): the marks that count, less Absent.
-int trainedCount(AttendanceSummary s) => s.counted - s.count('absent');
+int trainedCount(AttendanceSummary s) => s.marks - s.count('absent');
 
 /// "Present 20 · Late 3 · Early-Up 1 · Absent 2" (only the marks there are).
 String marksBreakdown(AttendanceSummary s) => [
@@ -391,15 +426,17 @@ String marksBreakdown(AttendanceSummary s) => [
 
 /// "Trained 24 of 26 · Late / Early-Up count as half" (the second part only
 /// when there are Late, Early-Up or Did not finish marks). On time only:
-/// "On time 20 of 26 · Trained 24".
+/// "On time 20 of 26 · Trained 24". Ends with " · 2 extra (half each)" when
+/// some of them were extra sessions.
 String trainedLine(AttendanceSummary s) {
   final half = s.count('late') + s.count('early_up') + s.count('dnf');
+  final extra = s.extras > 0 ? ' · ${s.extras} extra (half each)' : '';
   if (s.onTimeOnly) {
     final onTime = s.count('present') + s.count('competition');
-    return 'On time $onTime of ${s.counted} · Trained ${trainedCount(s)}';
+    return 'On time $onTime of ${s.marks} · Trained ${trainedCount(s)}$extra';
   }
-  return 'Trained ${trainedCount(s)} of ${s.counted}'
-      '${half > 0 ? ' · Late / Early-Up count as half' : ''}';
+  return 'Trained ${trainedCount(s)} of ${s.marks}'
+      '${half > 0 ? ' · Late / Early-Up count as half' : ''}$extra';
 }
 
 /// The first session in [entries] that is going ahead and hasn't finished
@@ -590,7 +627,7 @@ class AttendanceDashboardData {
         .toList();
     // Swimmers with only a few marks (e.g. 1 of 1 = 100%) aren't ranked in
     // Highest / Lowest: they need at least half the marks most swimmers have.
-    final marks = [for (final s in listed) s.summary.counted]..sort();
+    final marks = [for (final s in listed) s.summary.marks]..sort();
     minMarksToRank = marks.isEmpty ? 1 : max(1, marks[marks.length ~/ 2] ~/ 2);
     // Ties on the percentage go to whoever has more sessions marked, as
     // that's more proof: 4 of 4 beats 1 of 1, and 0 of 4 is lower than
@@ -599,14 +636,14 @@ class AttendanceDashboardData {
       ..sort((a, b) {
         final byRate = _rate(a).compareTo(_rate(b));
         if (byRate != 0) return byRate;
-        final byMarks = b.summary.counted.compareTo(a.summary.counted);
+        final byMarks = b.summary.marks.compareTo(a.summary.marks);
         return byMarks != 0 ? byMarks : a.name.compareTo(b.name);
       });
     highestFirst = listed.toList()
       ..sort((a, b) {
         final byRate = _rate(b).compareTo(_rate(a));
         if (byRate != 0) return byRate;
-        final byMarks = b.summary.counted.compareTo(a.summary.counted);
+        final byMarks = b.summary.marks.compareTo(a.summary.marks);
         return byMarks != 0 ? byMarks : a.name.compareTo(b.name);
       });
   }
@@ -631,7 +668,7 @@ class AttendanceDashboardData {
   late final int minMarksToRank;
 
   /// Whether [s] has enough marks to be ranked.
-  bool ranked(AttendanceRate s) => s.summary.counted >= minMarksToRank;
+  bool ranked(AttendanceRate s) => s.summary.marks >= minMarksToRank;
 
   /// The [n] swimmers with the lowest attendance, lowest first. With
   /// only a few swimmers the list is split so nobody is in both lists.
@@ -670,7 +707,7 @@ class AttendanceDashboardData {
   static double _rate(AttendanceRate r) => r.summary.points / r.summary.counted;
 
   static void _addCounts(AttendanceSummary s, AttendanceCountRow r) {
-    r.counts.forEach(s.add);
+    r.counts.forEach((status, n) => s.add(status, times: n, extra: r.isExtra));
   }
 }
 
@@ -719,7 +756,7 @@ const _monthNames = [
 /// start on Monday; the first week starts on 1 Jan. Periods with no marks
 /// are kept (their percent is null) so gaps show on the graph.
 List<AttendancePeriod> attendanceByPeriod(
-  Iterable<(DateTime, String)> marks,
+  Iterable<AttendanceRecord> marks,
   String period, [
   DateTime? today,
 ]) {
@@ -735,11 +772,11 @@ List<AttendancePeriod> attendanceByPeriod(
     periods.add(AttendancePeriod(start, last.isAfter(t) ? t : last));
     start = next;
   }
-  for (final (date, status) in marks) {
-    final d = dateOnly(date);
+  for (final m in marks) {
+    final d = dateOnly(m.date);
     for (final p in periods) {
       if (!d.isBefore(p.start) && !d.isAfter(p.end)) {
-        p.summary.add(status);
+        p.summary.add(m.status, extra: m.isExtra);
         break;
       }
     }
@@ -1409,9 +1446,9 @@ String formatPoints(double p) {
   return '$text ${p == 1 ? 'pt' : 'pts'}';
 }
 
-/// "On time 37 of 40".
+/// "On time 37 of 40" (extra sessions are half: "On time 37.5 of 40.5").
 String attendanceBoardLine(LeaderboardRow r) =>
-    'On time ${r.onTime} of ${r.counted}';
+    'On time ${halfCount(r.onTime)} of ${halfCount(r.counted)}';
 
 /// "3 meets · 5 faster swims".
 String improvementBoardLine(LeaderboardRow r) =>
