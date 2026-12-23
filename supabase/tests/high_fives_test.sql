@@ -47,6 +47,20 @@ select tests.eq('Ana''s two and Dee''s one', (select count(*) from public.club_n
 select tests.eq('Ana dropped a second', (select dropped_cs from public.club_new_bests(tests.v('clubH'))
   where result_id = tests.v('ha50')), 100);
 
+-- They stay up for 7 days from when they were added, not from the swim.
+reset role;
+update public.swim_results set created_at = now() - interval '6 days', swim_date = tests.today() - 20
+ where id = tests.v('ha200');
+update public.swim_results set created_at = now() - interval '8 days' where id = tests.v('hd50');
+set role authenticated;
+select tests.ok('swum 20 days ago, added 6 days ago: still up', exists (
+  select 1 from public.club_new_bests(tests.v('clubH')) where result_id = tests.v('ha200')));
+select tests.ok('added 8 days ago: gone', not exists (
+  select 1 from public.club_new_bests(tests.v('clubH')) where result_id = tests.v('hd50')));
+reset role;
+update public.swim_results set created_at = now() where id = tests.v('hd50');
+set role authenticated;
+
 -- ===== Giving =====
 select public.give_high_five(tests.v('ha50'), 'clap');
 select tests.ok('it is counted, as mine', (select claps = 1 and fires = 0 and my_kind = 'clap' and not is_me

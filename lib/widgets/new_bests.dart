@@ -4,7 +4,7 @@ import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
 
-/// The club's new best times from the last 30 days, for swimmers to give
+/// The club's new best times from the last 7 days, for swimmers to give
 /// a 👏 or 🔥. Biggest time drop first; the list scrolls inside the card.
 /// Shows nothing until the "high fives" SQL update has been run.
 class NewBestsCard extends StatefulWidget {
