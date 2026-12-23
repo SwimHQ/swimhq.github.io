@@ -15,8 +15,21 @@
 --   summary, the season leaderboard and the school dashboard. Sessions
 --   already marked are counted the new way too. No marks are changed.
 --
--- Run this once in the Supabase SQL Editor. Running it again is safe.
+-- Run this once in the Supabase SQL Editor, AFTER the file ending in
+-- club_in_many_schools.sql (it stops with a message if that one is
+-- missing). Running it again is safe.
 -- =====================================================================
+
+-- Three of the functions below also have the "several organizations"
+-- rules, which need that update's helpers.
+do $$
+begin
+  if to_regprocedure('public.school_club_ids(uuid)') is null
+     or to_regprocedure('public.is_school_viewer_of_club(uuid)') is null then
+    raise exception 'Run the file ending in club_in_many_schools.sql first, then run this one again.';
+  end if;
+end;
+$$;
 
 -- Was a weekly session "some swimmers only" on this day? The two dates
 -- are the weekly session's selected_from and selected_until.
@@ -51,15 +64,19 @@ language plpgsql stable security definer set search_path = public as $$
 declare
   v_club uuid;
   v_coach boolean;
+  v_viewer boolean;  -- an admin of an organization that can only view
+  v_family boolean;
 begin
   perform public.require_signed_in();
   select club_id into v_club from public.swimmers where id = p_swimmer_id;
-  if v_club is null or not (public.can_see_swimmer(p_swimmer_id) or public.is_superadmin()) then
+  v_viewer := public.is_school_viewer_of_club(v_club);
+  if v_club is null or not (public.can_see_swimmer(p_swimmer_id) or public.is_superadmin() or v_viewer) then
     raise exception 'You can''t see this swimmer.' using errcode = '42501';
   end if;
   -- Teammates can see each other's records, but not each other's attendance.
   v_coach := public.is_coach(v_club) or public.is_superadmin();
-  if not (v_coach or public.is_self_or_parent_of(p_swimmer_id)) then
+  v_family := public.is_self_or_parent_of(p_swimmer_id);
+  if not (v_coach or v_family or v_viewer) then
     raise exception 'You can only see your own attendance.' using errcode = '42501';
   end if;
   if p_to < p_from or p_to - p_from > 366 then
@@ -68,7 +85,7 @@ begin
 
   return query
   select s.id, s.session_date, s.start_time, s.end_time, s.label, g.name,
-         a.status::text, a.excuse_reason::text,
+         a.status::text, case when v_coach or v_family then a.excuse_reason::text end,
          case when v_coach then a.note end,
          public.is_extra_day(s.session_date, w.selected_from, w.selected_until)
   from public.attendance a
@@ -113,7 +130,8 @@ language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 begin
   perform public.require_signed_in();
-  if not (public.is_coach(p_club_id) or public.is_superadmin()) then
+  if not (public.is_coach(p_club_id) or public.is_superadmin()
+          or public.is_school_viewer_of_club(p_club_id)) then
     raise exception 'Only coaches can see this.' using errcode = '42501';
   end if;
   if p_to < p_from or p_to - p_from > 366 then
@@ -358,7 +376,7 @@ begin
   return query
   with clubs as (
     select c.id, c.name, c.status::text as status
-      from public.clubs c where c.school_id = p_school_id
+      from public.clubs c where c.id in (select public.school_club_ids(p_school_id))
   ),
   marks as (
     select a.club_id,
