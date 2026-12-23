@@ -126,7 +126,11 @@ class ReportTable extends ReportBlock {
 /// Starts the next block on a new page.
 class ReportPageBreak extends ReportBlock {}
 
-const yellow = 'FFFF00';
+const _medalFills = {1: 'F2BE22', 2: 'C0C7D0', 3: 'CD7F32'};
+
+/// The printed medal colour of a [place] (gold, silver, bronze; the same
+/// shades as BrandColors.medal), or null from 4th on.
+String? medalFill(int place) => _medalFills[place];
 
 // ---------------------------------------------------------------------
 // Printable page (PDF)

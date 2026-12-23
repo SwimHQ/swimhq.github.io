@@ -10,6 +10,7 @@ import '../screens/team_bests_screen.dart';
 import '../screens/team_records_screen.dart';
 import '../settings/settings_button.dart';
 import 'common.dart';
+import 'place_badge.dart';
 
 /// One page of a swipe card: the event, then its top 3 lines.
 typedef SwipePage = (String title, List<Widget> lines);
@@ -156,7 +157,7 @@ Widget placeLine({
 }) => ListTile(
   dense: true,
   visualDensity: const VisualDensity(vertical: -4),
-  leading: CircleAvatar(radius: 12, child: Text('$place')),
+  leading: PlaceBadge(place, radius: 12),
   minLeadingWidth: 24,
   title: Text.rich(
     TextSpan(

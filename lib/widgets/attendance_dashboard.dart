@@ -6,6 +6,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../screens/athlete_attendance_screen.dart';
 import 'common.dart';
+import 'place_badge.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
@@ -336,6 +337,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                     data: data,
                     when: _when,
                     initialFilter: _lateFilter,
+                    // Most times late first: a count, not a prize, so no medals.
                     tile: (s, i) => _swimmerTile(s, scheme, i),
                   ),
                 ),
@@ -350,7 +352,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
               children: [
                 // Highest first, like the list above.
                 for (final (i, s) in data.highestFirst.indexed)
-                  _swimmerTile(s, scheme, i + 1),
+                  _swimmerTile(s, scheme, i + 1, medals: true),
               ],
             ),
           ),
@@ -379,10 +381,12 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   Widget _swimmerTile(
     AttendanceRate s,
     ColorScheme scheme,
-    int rank,
-  ) => _RateTile(
+    int rank, {
+    bool medals = false,
+  }) => _RateTile(
     rate: s,
     rank: rank,
+    medals: medals,
     subtitle:
         '${[if (s.groupName != null) s.groupName!, marksBreakdown(s.summary)].join('  ·  ')}\n'
         '${trainedLine(s.summary)}',
@@ -485,27 +489,32 @@ class _RateTile extends StatelessWidget {
     required this.rate,
     required this.subtitle,
     this.rank,
+    this.medals = false,
     this.colour,
     this.onTap,
   });
   final AttendanceRate rate;
   final String subtitle;
   final int? rank; // swimmers: place in the list; groups: null (level badge)
+
+  /// Gold, silver and bronze for the top three.
+  final bool medals;
   final Color? colour;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final percent = rate.summary.percent;
+    final plain = Theme.of(context).colorScheme.surfaceContainerHighest;
     return ListTile(
       dense: true,
       leading: rank == null
           ? LevelBadge(level: rate.level, colour: rate.colour)
+          : medals
+          ? PlaceBadge(rank!, radius: 16, otherColour: plain)
           : CircleAvatar(
               radius: 16,
-              backgroundColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHighest,
+              backgroundColor: plain,
               child: Text('$rank'),
             ),
       title: Text(rate.name),

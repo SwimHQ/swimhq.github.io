@@ -405,7 +405,7 @@ class MeetReport {
         final rows = <List<ReportCell>>[];
         int? lastPlace;
         for (final l in lines) {
-          final top = l.place == 1 ? yellow : null;
+          final top = medalFill(l.place);
           rows.add([
             ReportCell(l.place == lastPlace ? '' : '${l.place}', fill: top),
             ReportCell(l.name, bold: true, underline: true, fill: top),
@@ -481,7 +481,7 @@ class MeetReport {
         if (l == null) {
           return const [ReportCell(''), ReportCell(''), ReportCell('')];
         }
-        final top = l.place == 1 ? yellow : null;
+        final top = medalFill(l.place);
         return [
           ReportCell('${l.place}', fill: top),
           ReportCell(l.name, bold: true, underline: true, fill: top),
