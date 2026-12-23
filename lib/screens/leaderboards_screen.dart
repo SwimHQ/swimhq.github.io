@@ -186,7 +186,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
                             : 'Season $_year (Jan 1 to Dec 31). Present and '
                                   'Competition count as on time; Late, '
                                   'Early-Up and Did not finish don\'t. '
-                                  'Excused is left out. Swimmers need at '
+                                  'Excused is left out. Extra sessions add '
+                                  'half if on time, and are left out if not. '
+                                  'Swimmers need at '
                                   'least half as many marked sessions as '
                                   'most teammates to be ranked.',
                         style: theme.textTheme.bodySmall,

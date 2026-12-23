@@ -328,7 +328,8 @@ class WhoIsItFor extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Only ticked swimmers see it and are counted in its attendance.',
+            'Only ticked swimmers see it. It counts as an extra session: '
+            'coming adds half a session, and missing it is not counted.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

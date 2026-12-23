@@ -9,6 +9,7 @@ ReportMark mark(
   String? venue = 'DBM',
   String? group = 'g1',
   String? session,
+  bool extra = false,
 }) => ReportMark(
   swimmerId: id,
   firstName: 'First$id',
@@ -18,6 +19,7 @@ ReportMark mark(
   venue: venue,
   groupId: group,
   sessionId: session ?? '$group-$month-$day',
+  isExtra: extra,
 );
 
 void main() {
@@ -51,6 +53,30 @@ void main() {
     final c = page.rows[2];
     expect((c.attended, c.outOf, c.percent), (1, 2, 50));
     expect(page.rows.map((r) => r.rank), [1, 2, 3]);
+  });
+
+  test('extra sessions: half if they come, not counted if they miss it', () {
+    final page = buildReportPage('x', [
+      for (final d in [1, 2, 3]) mark('a', 8, d, 'present'),
+      mark('a', 8, 4, 'absent'),
+      mark('a', 8, 5, 'late', extra: true),
+      for (final d in [1, 2, 3]) mark('b', 8, d, 'present'),
+      mark('b', 8, 4, 'absent'),
+      mark('b', 8, 5, 'absent', extra: true),
+    ], minToRank: 1);
+    expect(page.rows.map((r) => r.total), ['3.5/4.5', '3/4']);
+    expect(page.rows.map((r) => r.percent), [78, 75]);
+    expect(page.rows.first.late, 1);
+  });
+
+  test('a session is extra only between the days it was for some', () {
+    final w = {'selected_from': '2026-12-01', 'selected_until': '2026-12-10'};
+    expect(isExtraDay('2026-11-30', w), isFalse);
+    expect(isExtraDay('2026-12-01', w), isTrue);
+    expect(isExtraDay('2026-12-10', w), isTrue);
+    expect(isExtraDay('2026-12-11', w), isFalse);
+    expect(isExtraDay('2026-12-11', {...w, 'selected_until': null}), isTrue);
+    expect(isExtraDay('2026-12-11', null), isFalse);
   });
 
   test('two sessions in one day count as two', () {

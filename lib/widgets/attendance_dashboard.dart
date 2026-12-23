@@ -7,6 +7,7 @@ import '../models.dart';
 import '../screens/athlete_attendance_screen.dart';
 import 'common.dart';
 import 'place_badge.dart';
+import 'swimmer_attendance.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
@@ -365,7 +366,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                       'trained: Competition counts as present. Late, '
                       'Early-Up and Did not finish count as present but '
                       'only as half.'} Excused '
-            'sessions are not counted. Below $lowAttendancePercent% is '
+            'sessions are not counted. $extraSessionRule Below $lowAttendancePercent% is '
             'shown in red. Late / Early-Up also counts Did not finish '
             '(pick Late only or Early-Up only to count just that). '
             'Tap See all for each swimmer.',

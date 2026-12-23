@@ -104,6 +104,38 @@ void main() {
     );
   });
 
+  test('weekAttendance: extra sessions add half, only when they come', () {
+    final day = DateTime(2026, 12, 14);
+    final week = [
+      for (var i = 0; i < 3; i++) session('s$i', day),
+      ScheduleEntry(
+        date: day,
+        groupId: 'g',
+        groupName: 'Juniors 2',
+        status: 'scheduled',
+        sessionId: 'am',
+        start: 5 * 60,
+        end: 6 * 60,
+        isExtra: true,
+      ),
+    ];
+    expect(weekAttendance(week, []), '0/3');
+    expect(
+      weekAttendance(week, [
+        mark('s0', day, 'present'),
+        AttendanceRecord.fromRow({
+          'session_id': 'am',
+          'session_date': '2026-12-14',
+          'start_time': '05:00:00',
+          'end_time': '06:00:00',
+          'status': 'present',
+          'is_extra': true,
+        }),
+      ]),
+      '1.5/3.5',
+    );
+  });
+
   test('swimmers and parents in one club open it straight away', () {
     expect(opensStraightToClub(['swimmer']), isTrue);
     expect(opensStraightToClub(['parent']), isTrue);

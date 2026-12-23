@@ -15,6 +15,12 @@ void main() {
     });
     expect(shown.nameHidden, isFalse);
     expect(attendanceBoardLine(shown), 'On time 37 of 40');
+    final half = LeaderboardRow.fromRow({
+      'place': 1,
+      'on_time': 37.5,
+      'counted': 40.5,
+    });
+    expect(attendanceBoardLine(half), 'On time 37.5 of 40.5');
 
     final hidden = LeaderboardRow.fromRow({
       'place': 2,

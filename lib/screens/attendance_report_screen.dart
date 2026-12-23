@@ -83,13 +83,35 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final sessions = await selectAllRows(
       () => db
           .from('sessions')
-          .select('id, session_date, venue, group_id')
+          .select('id, session_date, venue, group_id, weekly_session_id')
           .eq('club_id', clubId)
           .gte('session_date', dbDate(from))
           .lte('session_date', dbDate(to))
           .order('id'),
     );
-    final byId = {for (final s in sessions) s['id'] as String: s};
+    // Weekly sessions that are (or were) for some swimmers only: their
+    // sessions between those days are extra, so they count as half.
+    final extraLines = {
+      for (final w in await selectAllRows(
+        () => db
+            .from('weekly_sessions')
+            .select('id, selected_from, selected_until')
+            .eq('club_id', clubId)
+            .not('selected_from', 'is', null)
+            .order('id'),
+      ))
+        w['id']: w,
+    };
+    final byId = {
+      for (final s in sessions)
+        s['id'] as String: {
+          ...s,
+          'is_extra': isExtraDay(
+            s['session_date'] as String,
+            extraLines[s['weekly_session_id']],
+          ),
+        },
+    };
     final ids = byId.keys.toList();
     const chunk = 25; // ~25 sessions x ~40 swimmers stays under 1000 rows
     final batches = [
@@ -399,7 +421,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     ),
                     DataCell(Text(r.name)),
                     DataCell(Text('${r.percent}%')),
-                    DataCell(Text('${r.attended}/${r.outOf}')),
+                    DataCell(Text(r.total)),
                     for (final n in r.byVenue) DataCell(Text('$n')),
                     DataCell(_highlight(r.late, const Color(0xFFF6C445))),
                     DataCell(_highlight(r.earlyUp, const Color(0xFF7FB0FF))),
