@@ -5,11 +5,13 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../attendance_report.dart';
+import '../brand/brand_colors.dart';
 import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/place_badge.dart';
 
 /// The coach's Attendance report: pick a range of months (and groups),
 /// then save it as a PDF or download it for Excel. One page per month plus
@@ -390,7 +392,11 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               for (final r in page.rows)
                 DataRow(
                   cells: [
-                    DataCell(Text(r.rankLabel)),
+                    DataCell(
+                      BrandColors.medal(r.rank) == null
+                          ? Text(r.rankLabel)
+                          : PlaceBadge(r.rank, radius: 12),
+                    ),
                     DataCell(Text(r.name)),
                     DataCell(Text('${r.percent}%')),
                     DataCell(Text('${r.attended}/${r.outOf}')),

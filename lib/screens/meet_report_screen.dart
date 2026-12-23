@@ -11,6 +11,7 @@ import '../logic.dart';
 import '../meet_report.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/place_badge.dart';
 
 /// A meet the report can be made for (one Hy-Tek or Drive upload).
 class ReportMeet {
@@ -410,7 +411,7 @@ class _Preview extends StatelessWidget {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(radius: 14, child: Text('${l.place}')),
+          leading: PlaceBadge(l.place),
           title: Text(l.listName),
           trailing: Text(
             '${l.gold} gold  ·  ${l.silver} silver  ·  ${l.bronze} bronze',
@@ -427,7 +428,7 @@ class _Preview extends StatelessWidget {
         ListTile(
           dense: true,
           contentPadding: EdgeInsets.zero,
-          leading: CircleAvatar(radius: 14, child: Text('${l.place}')),
+          leading: PlaceBadge(l.place),
           title: Text(l.listName),
           trailing: Text('${pointsText(l.points)} pts'),
         ),

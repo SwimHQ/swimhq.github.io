@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
+import 'place_badge.dart';
 
 /// "12.34", "8" (no ".00" on whole numbers).
 String improvementTotal(double p) =>
@@ -163,12 +164,7 @@ class _ImprovementCardState extends State<ImprovementCard> {
                     for (final (i, s) in data.top().indexed)
                       ListTile(
                         dense: true,
-                        leading: CircleAvatar(
-                          radius: 14,
-                          backgroundColor: scheme.primaryContainer,
-                          foregroundColor: scheme.onPrimaryContainer,
-                          child: Text('${i + 1}'),
-                        ),
+                        leading: PlaceBadge(i + 1),
                         title: Text(
                           '${s.event.label} ${s.course.toUpperCase()}   '
                           '${formatSwimTime(s.seedCs)} → '

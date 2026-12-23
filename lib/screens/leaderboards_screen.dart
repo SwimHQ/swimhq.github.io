@@ -6,6 +6,7 @@ import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/place_badge.dart';
 
 /// Season leaderboards (Jan 1 to Dec 31): best on-time attendance and
 /// most improved. Coaches, swimmers and parents all see them. Coaches can
@@ -314,22 +315,11 @@ class LeaderboardLine extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
-    final medal = switch (r.place) {
-      1 => const Color(0xFFD4A72C),
-      2 => const Color(0xFF9AA4AE),
-      3 => const Color(0xFFB0703C),
-      _ => null,
-    };
     return ListTile(
       dense: dense,
       visualDensity: dense ? const VisualDensity(vertical: -4) : null,
       onTap: !r.nameHidden && blurred ? onReveal : null,
-      leading: CircleAvatar(
-        radius: dense ? 12 : 14,
-        backgroundColor: medal,
-        foregroundColor: medal == null ? null : Colors.white,
-        child: Text('${r.place}'),
-      ),
+      leading: PlaceBadge(r.place, radius: dense ? 12 : 14),
       minLeadingWidth: dense ? 24 : null,
       title: blurred
           ? ImageFiltered(
