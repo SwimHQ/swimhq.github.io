@@ -4,10 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
+import '../club_schools.dart';
 import '../legal.dart';
 import '../models.dart';
-import '../widgets/common.dart' show runAction;
+import '../widgets/common.dart' show confirm, runAction;
 import 'club_screen.dart';
+import 'club_view_screen.dart';
 import 'club_tab.dart' show TeamNamesField, splitTeamNames;
 import 'school_coaches_screen.dart';
 import 'school_dashboard_screen.dart';
@@ -329,14 +331,8 @@ class _SchoolScreenState extends State<SchoolScreen> {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _load() async {
-    final rows = await _db
-        .from('clubs')
-        .select('id, name, status')
-        .eq('school_id', widget.schoolId)
-        .order('name');
-    return List<Map<String, dynamic>>.from(rows);
-  }
+  Future<List<Map<String, dynamic>>> _load() =>
+      loadSchoolClubs(widget.schoolId);
 
   Future<void> _addClub() async {
     final answer = await askNewClubOrSchool(context, school: false);
@@ -358,8 +354,9 @@ class _SchoolScreenState extends State<SchoolScreen> {
     }
   }
 
-  /// Clubs where you are the head coach that are not in a school yet.
+  /// Clubs where you are the head coach that are not in this school yet.
   Future<List<Map<String, dynamic>>> _myFreeClubs() async {
+    final here = {for (final c in await _clubs) c['id']};
     final rows = await _db
         .from('club_members')
         .select('clubs(id, name, school_id)')
@@ -367,7 +364,7 @@ class _SchoolScreenState extends State<SchoolScreen> {
         .eq('role', 'head_coach');
     return [
       for (final r in rows)
-        if (r['clubs'] != null && r['clubs']['school_id'] == null)
+        if (r['clubs'] != null && !here.contains(r['clubs']['id']))
           Map<String, dynamic>.from(r['clubs']),
     ];
   }
@@ -396,8 +393,17 @@ class _SchoolScreenState extends State<SchoolScreen> {
               child: ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.groups),
-                title: Text('Move ${c['name']} in'),
-                subtitle: const Text('You are its head coach.'),
+                title: Text(
+                  c['school_id'] == null
+                      ? 'Move ${c['name']} in'
+                      : 'Add ${c['name']} (view only)',
+                ),
+                subtitle: Text(
+                  c['school_id'] == null
+                      ? 'You are its head coach.'
+                      : 'You are its head coach. Its main organization '
+                            'stays the same.',
+                ),
               ),
             ),
           SimpleDialogOption(
@@ -451,9 +457,10 @@ class _SchoolScreenState extends State<SchoolScreen> {
             const SizedBox(height: 12),
             const Text(
               'The head coach opens their club, goes to the Club tab, '
-              'taps "Join a school" and types this code. It works once '
-              'and expires in 7 days. The club keeps all its swimmers, '
-              'groups and times.',
+              'taps "Join" under Organizations and types this code. It '
+              'works once and expires in 7 days. The club keeps all its '
+              'swimmers, groups and times. If the club already has a main '
+              'organization, you will be able to view it but not change it.',
             ),
           ],
         ),
@@ -477,7 +484,41 @@ class _SchoolScreenState extends State<SchoolScreen> {
     if (mounted) setState(() => _clubs = _load());
   }
 
+  /// Takes a view-only club off this school's list.
+  Future<void> _removeViewOnly(Map<String, dynamic> club) async {
+    final yes = await confirm(
+      context,
+      title: 'Remove ${club['name']}?',
+      message:
+          'It leaves ${widget.schoolName}. The club itself, its swimmers '
+          'and its times are not changed.',
+      yes: 'Remove',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => _db.rpc(
+        'leave_extra_school',
+        params: {'p_club_id': club['id'], 'p_school_id': widget.schoolId},
+      ),
+      done: '${club['name']} was removed from ${widget.schoolName}.',
+    );
+    if (ok && mounted) setState(() => _clubs = _load());
+  }
+
   void _openClub(Map<String, dynamic> club) {
+    if (club['view_only'] == true) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ClubViewScreen(
+            clubId: club['id'] as String,
+            clubName: club['name'] as String? ?? '',
+            clubStatus: club['status'] as String? ?? 'approved',
+          ),
+        ),
+      );
+      return;
+    }
     // School admins have head coach rights in every club of the school.
     final membership = Membership.fromRow({
       'role': 'head_coach',
@@ -630,9 +671,20 @@ class _SchoolScreenState extends State<SchoolScreen> {
                             fallback: Icons.groups,
                           ),
                           title: Text(c['name'] ?? ''),
+                          subtitle: c['view_only'] == true
+                              ? const Text(
+                                  'View only: another organization manages it',
+                                )
+                              : null,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (c['view_only'] == true)
+                                IconButton(
+                                  tooltip: 'Remove from this school',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () => _removeViewOnly(c),
+                                ),
                               if (c['status'] == 'pending')
                                 const Chip(label: Text('Waiting for approval')),
                               const Icon(Icons.chevron_right),

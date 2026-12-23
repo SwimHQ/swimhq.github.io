@@ -31,7 +31,27 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
         .from('clubs')
         .select('id, name, country, status, created_at, schools(name)')
         .order('name');
-    return List<Map<String, dynamic>>.from(rows);
+    final clubs = List<Map<String, dynamic>>.from(rows);
+    final extra = <String, List<String>>{};
+    try {
+      final links = await _db
+          .from('club_extra_schools')
+          .select('club_id, schools(name)');
+      for (final l in links) {
+        extra
+            .putIfAbsent(l['club_id'] as String, () => [])
+            .add('${l['schools']?['name'] ?? ''}');
+      }
+    } catch (_) {
+      // The "several organizations" SQL update hasn't been run yet.
+    }
+    for (final c in clubs) {
+      c['school_names'] = [
+        if (c['schools']?['name'] != null) '${c['schools']['name']}',
+        ...?extra[c['id']]?..sort(),
+      ].join(', ');
+    }
+    return clubs;
   }
 
   /// Read-only preview of the club as one of its swimmers or parents.
@@ -88,9 +108,7 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
             for (final c in snapshot.data!)
               if (query.isEmpty ||
                   '${c['name']}'.toLowerCase().contains(query) ||
-                  '${c['schools']?['name'] ?? ''}'.toLowerCase().contains(
-                    query,
-                  ))
+                  '${c['school_names']}'.toLowerCase().contains(query))
                 c,
           ];
           return ListView(
@@ -126,8 +144,8 @@ class _AllClubsScreenState extends State<AllClubsScreen> {
                     subtitle: Text(
                       [
                         _statusNames[c['status']] ?? c['status'] ?? '',
-                        if (c['schools']?['name'] != null)
-                          'School: ${c['schools']['name']}',
+                        if ('${c['school_names']}'.isNotEmpty)
+                          'School: ${c['school_names']}',
                         if (c['country'] != null) c['country'],
                       ].join('  ·  '),
                     ),

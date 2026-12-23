@@ -77,12 +77,15 @@ $PSQL -d "$DB" -f supabase/migrations/20261220000094_meet_finished.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000096_dq_swims.sql
 $PSQL -d "$DB" -f supabase/migrations/20261220000097_leaderboard_gender.sql
 $PSQL -d "$DB" -f supabase/migrations/20261222000098_change_day_schedule.sql
-$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
-$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -f supabase/migrations/20261222000099_cant_make_it.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000100_high_fives.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000101_swim_goals.sql
+# (the extra sessions update adds columns to these two, so they go first)
+$PSQL -d "$DB" -c 'drop function public.swimmer_attendance(uuid, date, date), public.club_attendance_summary(uuid, date, date)'
+$PSQL -d "$DB" -f supabase/migrations/20261223000102_club_in_many_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000102_new_bests_7_days.sql
+$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
+$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -141,6 +144,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_files_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/email_verified_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/return_swimmer_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dq_swims_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/club_in_many_schools_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it (it is safe to run twice).

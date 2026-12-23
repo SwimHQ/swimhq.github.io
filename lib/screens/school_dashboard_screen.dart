@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/settings_button.dart';
+import '../club_schools.dart';
 import '../dues.dart';
 import '../export/export.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import 'club_screen.dart';
+import 'club_view_screen.dart';
 
 /// One club's numbers on the school dashboard.
 class ClubStats {
@@ -243,6 +245,9 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
   }
 
   Set<String>? _picked; // null = all clubs
+
+  /// Clubs whose main organization is another one: look, don't change.
+  Set<String> _viewOnly = const {};
   List<ClubStats> _shown = const [];
 
   Future<void> _export(String how) async {
@@ -273,6 +278,11 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
 
   Future<List<ClubStats>> _load() async {
     final (from, to) = rangeDates(_range, DateTime.now());
+    final clubs = await loadSchoolClubs(widget.schoolId);
+    _viewOnly = {
+      for (final c in clubs)
+        if (c['view_only'] == true) c['id'] as String,
+    };
     final rows = await db.rpc(
       'school_club_stats',
       params: {
@@ -489,19 +499,27 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
             trailing: FilledButton.tonal(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(
-                  builder: (_) => ClubScreen(
-                    club: Membership.fromRow({
-                      'role': 'head_coach',
-                      'clubs': {
-                        'id': c.clubId,
-                        'name': c.clubName,
-                        'status': c.clubStatus,
-                      },
-                    }),
-                  ),
+                  builder: (_) => _viewOnly.contains(c.clubId)
+                      ? ClubViewScreen(
+                          clubId: c.clubId,
+                          clubName: c.clubName,
+                          clubStatus: c.clubStatus,
+                        )
+                      : ClubScreen(
+                          club: Membership.fromRow({
+                            'role': 'head_coach',
+                            'clubs': {
+                              'id': c.clubId,
+                              'name': c.clubName,
+                              'status': c.clubStatus,
+                            },
+                          }),
+                        ),
                 ),
               ),
-              child: const Text('Open club'),
+              child: Text(
+                _viewOnly.contains(c.clubId) ? 'View club' : 'Open club',
+              ),
             ),
           ),
           const Divider(height: 1),
