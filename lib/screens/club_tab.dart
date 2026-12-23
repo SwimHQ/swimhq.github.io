@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../club_logo/club_logo.dart';
+import '../club_schools.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -71,7 +72,7 @@ class _ClubInfo {
     this.coaches,
     this.invites,
     this.teamNames,
-    this.schoolName,
+    this.schools,
     this.logo, {
     this.canManageDues = false,
   });
@@ -79,8 +80,8 @@ class _ClubInfo {
   final List<Map<String, dynamic>> invites;
   final List<String> teamNames;
 
-  /// The school this club belongs to, or null for a club on its own.
-  final String? schoolName;
+  /// The organizations (schools) this club is in, main one first.
+  final List<ClubSchool> schools;
 
   /// The club's logo, or null when it has none.
   final Uint8List? logo;
@@ -133,6 +134,11 @@ class _ClubTabState extends State<ClubTab> {
   bool _deleteSwitchReady = false;
   bool get _isHead => widget.club.isHeadCoach;
 
+  /// The club's own head coach, not a school admin with the same rights:
+  /// only they decide which organizations the club is in.
+  bool _isOwnHead(_ClubInfo info) =>
+      info.coaches.any((c) => c.isHead && c.userId == db.auth.currentUser?.id);
+
   Future<_ClubInfo> _load() async {
     final results = await Future.wait([
       db
@@ -153,9 +159,10 @@ class _ClubTabState extends State<ClubTab> {
           .eq('club_id', _clubId)
           .order('created_at', ascending: false)
           .limit(100),
-      db.from('clubs').select('team_names, schools(name)').eq('id', _clubId),
+      db.from('clubs').select('team_names').eq('id', _clubId),
     ]);
     final logo = await ClubLogos.load(_clubId, fresh: true);
+    final schools = await loadClubSchools(_clubId);
     final members = results[0];
     // Secretary switches and the Dues button. Read on their own, so the
     // tab still opens before the monthly dues SQL update is run.
@@ -258,35 +265,38 @@ class _ClubTabState extends State<ClubTab> {
               for (final t in (club.first['team_names'] as List?) ?? [])
                 t as String,
             ],
-      club.isEmpty ? null : club.first['schools']?['name'] as String?,
+      schools,
       logo,
       canManageDues: canDues,
     );
   }
 
-  /// The head coach types the code a school gave them, and the club
-  /// (with all its swimmers, groups and times) moves into that school.
-  Future<void> _joinSchool() async {
+  /// The head coach types the code an organization gave them. The first
+  /// one becomes the club's main organization and can manage the club;
+  /// any later one can only view it.
+  Future<void> _joinSchool({required bool viewOnly}) async {
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Join a school'),
+        title: const Text('Join an organization'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Type the code the school gave you. Your club keeps its '
-              'swimmers, groups, attendance and times. The school\'s '
-              'admins will be able to see and manage your club.',
+            Text(
+              'Type the code the organization gave you. Your club keeps its '
+              'swimmers, groups, attendance and times. '
+              '${viewOnly ? 'Its admins will be able to see your '
+                        'swimmers, times and attendance, but not change '
+                        'anything. They can also send news to your club.' : 'Its admins will be able to see and manage your club.'}',
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               autofocus: true,
               decoration: const InputDecoration(
-                labelText: 'School code, e.g. KX7P-29QD',
+                labelText: 'Code, e.g. KX7P-29QD',
               ),
             ),
           ],
@@ -310,7 +320,51 @@ class _ClubTabState extends State<ClubTab> {
         'join_school_with_club',
         params: {'p_club_id': _clubId, 'p_code': code},
       ),
-      done: 'Your club is now part of the school.',
+      done: 'Your club joined the organization.',
+    );
+    if (ok) _refresh();
+  }
+
+  Future<void> _makeMainSchool(ClubSchool s, String? oldMain) async {
+    final yes = await confirm(
+      context,
+      title: 'Make ${s.name} the main organization?',
+      message:
+          'Its admins will be able to manage your club like a head coach.'
+          '${oldMain == null ? '' : ' $oldMain will only be able to view it.'}',
+      yes: 'Make main',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_main_school',
+        params: {'p_club_id': _clubId, 'p_school_id': s.id},
+      ),
+      done: '${s.name} is now the main organization.',
+    );
+    if (ok) _refresh();
+  }
+
+  Future<void> _leaveSchool(ClubSchool s) async {
+    final yes = await confirm(
+      context,
+      title: 'Leave ${s.name}?',
+      message:
+          'Its admins will no longer see your club. Your swimmers, groups '
+          'and times stay. To come back you need a new code.',
+      yes: 'Leave',
+    );
+    if (!yes || !mounted) return;
+    final ok = await runAction(
+      context,
+      () => s.isMain
+          ? db.rpc('leave_school', params: {'p_club_id': _clubId})
+          : db.rpc(
+              'leave_extra_school',
+              params: {'p_club_id': _clubId, 'p_school_id': s.id},
+            ),
+      done: 'Your club left ${s.name}.',
     );
     if (ok) _refresh();
   }
@@ -721,23 +775,25 @@ class _ClubTabState extends State<ClubTab> {
               const SizedBox(height: 16),
               _header(
                 context,
-                'School',
-                action: _isHead && info.schoolName == null
+                'Organizations',
+                action: _isOwnHead(info)
                     ? OutlinedButton.icon(
-                        onPressed: _joinSchool,
+                        onPressed: () => _joinSchool(
+                          viewOnly: info.schools.any((s) => s.isMain),
+                        ),
                         icon: const Icon(Icons.account_balance),
-                        label: const Text('Join a school'),
+                        label: const Text('Join'),
                       )
                     : null,
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  info.schoolName == null
-                      ? 'This club is not part of a school.'
-                            '${_isHead ? ' If a school runs your club, ask it for a join code.' : ''}'
-                      : 'Part of ${info.schoolName}.',
+              ClubSchoolsList(
+                schools: info.schools,
+                canEdit: _isOwnHead(info),
+                onMakeMain: (s) => _makeMainSchool(
+                  s,
+                  info.schools.where((o) => o.isMain).firstOrNull?.name,
                 ),
+                onLeave: _leaveSchool,
               ),
             ],
           ),
@@ -902,6 +958,68 @@ class _ClubTabState extends State<ClubTab> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _cancelInvite(inv),
             ),
+    );
+  }
+}
+
+/// The organizations a club is in, main one first. With [canEdit] (the
+/// club's own head coach) each has a menu to make it the main one or
+/// leave it.
+class ClubSchoolsList extends StatelessWidget {
+  const ClubSchoolsList({
+    super.key,
+    required this.schools,
+    required this.canEdit,
+    required this.onMakeMain,
+    required this.onLeave,
+  });
+  final List<ClubSchool> schools;
+  final bool canEdit;
+  final ValueChanged<ClubSchool> onMakeMain;
+  final ValueChanged<ClubSchool> onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    if (schools.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Text(
+          'This club is not part of a school or organization.'
+          '${canEdit ? ' To join one, ask it for a code.' : ''}',
+        ),
+      );
+    }
+    return Column(
+      children: [
+        for (final s in schools)
+          ListTile(
+            leading: LogoOrIcon(
+              id: s.id,
+              school: true,
+              fallback: Icons.account_balance,
+            ),
+            title: Text(s.name),
+            subtitle: Text(
+              s.isMain
+                  ? 'Main organization: can manage this club'
+                  : 'View only: can\'t change anything',
+            ),
+            trailing: canEdit
+                ? PopupMenuButton<String>(
+                    tooltip: 'Options for ${s.name}',
+                    onSelected: (v) => v == 'main' ? onMakeMain(s) : onLeave(s),
+                    itemBuilder: (_) => [
+                      if (!s.isMain)
+                        const PopupMenuItem(
+                          value: 'main',
+                          child: Text('Make main organization'),
+                        ),
+                      const PopupMenuItem(value: 'leave', child: Text('Leave')),
+                    ],
+                  )
+                : null,
+          ),
+      ],
     );
   }
 }
