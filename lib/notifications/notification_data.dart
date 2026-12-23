@@ -41,6 +41,7 @@ class AppNotification {
     'session_cancelled' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'schedule_changed' => Icons.edit_calendar_outlined,
+    'high_five' => Icons.celebration_outlined,
     'session_restored' => Icons.event_available,
     _ => Icons.notifications_outlined,
   };
