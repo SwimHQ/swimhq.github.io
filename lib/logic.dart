@@ -430,6 +430,32 @@ bool canMarkAttendance(
   return isHeadCoach || !d.isBefore(t.subtract(const Duration(days: 7)));
 }
 
+/// Whether a swimmer or parent can still say "Can't make it" for this
+/// line of the schedule: a real session that hasn't ended yet.
+bool canReportAbsence(ScheduleEntry e, {DateTime? now}) {
+  final t = now ?? DateTime.now();
+  final end = e.end;
+  if (e.sessionId == null || e.isRest || e.isCancelled || end == null) {
+    return false;
+  }
+  return DateTime(
+    e.date.year,
+    e.date.month,
+    e.date.day,
+    end ~/ 60,
+    end % 60,
+  ).isAfter(t);
+}
+
+/// What a family told the coaches about a session the swimmer can't make:
+/// the reason (medical, school or family) and their message, if any.
+typedef Absence = ({String reason, String? note});
+
+/// "Can't make it (School): exam until 5 PM".
+String absenceText(Absence a) =>
+    'Can\'t make it (${excuseLabel(a.reason)})'
+    '${a.note == null ? '' : ': ${a.note}'}';
+
 /// The sessions still waiting for attendance: not cancelled, with
 /// swimmers, nobody marked, and already started (by [now]). Newest first.
 List<SessionOverview> needsAttendance(
