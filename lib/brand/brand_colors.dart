@@ -69,6 +69,20 @@ abstract final class BrandColors {
   static const success = Color(0xFF15803D);
   static const warning = Color(0xFFB45309);
   static const danger = Color(0xFFDC2626);
+
+  // ---- Medals: 1st, 2nd and 3rd in every ranking ----
+
+  static const gold = Color(0xFFF2BE22);
+  static const silver = Color(0xFFC0C7D0);
+  static const bronze = Color(0xFFCD7F32);
+
+  /// The medal colour of a [place], or null from 4th on.
+  static Color? medal(int place) => switch (place) {
+    1 => gold,
+    2 => silver,
+    3 => bronze,
+    _ => null,
+  };
 }
 
 /// The colours that change between light and dark mode.

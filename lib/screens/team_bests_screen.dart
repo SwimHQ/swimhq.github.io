@@ -4,6 +4,7 @@ import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import '../widgets/place_badge.dart';
 
 /// Team Rankings: the club's swimmers ranked by their best time in one
 /// event, filtered by group, gender and age. Shows name and time only.
@@ -199,10 +200,7 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
                       for (final t in ranking)
                         ListTile(
                           dense: true,
-                          leading: CircleAvatar(
-                            radius: 14,
-                            child: Text('${t.place}'),
-                          ),
+                          leading: PlaceBadge(t.place),
                           title: Text(t.swimmer.listName),
                           trailing: Text(
                             formatSwimTime(t.best.timeCs),

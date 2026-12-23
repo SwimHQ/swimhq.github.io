@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
+import 'place_badge.dart';
 
 /// One swim in a ranked list (Hall of Fame, Team Rankings).
 class PlaceEntry {
@@ -52,9 +53,10 @@ List<List<T>> groupTies<T>(Iterable<T> items, int Function(T) placeOf) {
 /// The place in a small circle, the same width for 1 and 10.
 Widget placeBadge(int place) => SizedBox(
   width: 28,
-  child: CircleAvatar(
+  child: PlaceBadge(
+    place,
     radius: 13,
-    child: Text('$place', style: TextStyle(fontSize: place >= 10 ? 11 : 13)),
+    style: TextStyle(fontSize: place >= 10 ? 11 : 13),
   ),
 );
 

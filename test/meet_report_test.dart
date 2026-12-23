@@ -142,7 +142,7 @@ void main() {
     expect(html, contains('PERFORMANCE REPORT SUMMARY'));
     expect(html, contains('Over All Ranking – 2nd place'));
     expect(html, contains('Girls 50 Free')); // no age group saved
-    expect(html, contains('background:#FFFF00')); // 1st place yellow
+    expect(html, contains('background:#F2BE22')); // 1st place gold
     // Empty cells aren't underlined (no stray "_").
     expect(
       html,

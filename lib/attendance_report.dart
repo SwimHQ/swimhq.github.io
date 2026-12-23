@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'export/export.dart';
+import 'export/report_doc.dart' show medalFill;
 import 'logic.dart';
 
 /// One attendance mark with the session it belongs to.
@@ -413,7 +414,7 @@ class AttendanceReport {
       b.write('<th class="late">Late</th><th class="early">Early Up</th></tr>');
       for (final r in p.rows) {
         b
-          ..write('<tr><td><b>${r.rankLabel}</b></td>')
+          ..write('<tr>${_rankCell(r)}<b>${r.rankLabel}</b></td>')
           ..write('<td class="name">${htmlEscape(r.name)}</td>')
           ..write('<td>${r.percent}%</td><td>${r.attended}/${r.outOf}</td>');
         for (final n in r.byVenue) {
@@ -467,6 +468,12 @@ class AttendanceReport {
     }
     return _csv(rows);
   }
+}
+
+/// The rank cell of a printed row: gold, silver or bronze for the top three.
+String _rankCell(AttendanceReportRow r) {
+  final medal = medalFill(r.rank);
+  return medal == null ? '<td>' : '<td style="background:#$medal">';
 }
 
 /// [toCsv] from export.dart (the class has its own toCsv).
