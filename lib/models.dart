@@ -36,6 +36,11 @@ class Membership {
   bool get isCoach => role == 'head_coach' || role == 'assistant_coach';
   bool get isPending => clubStatus == 'pending';
 
+  /// The role of an admin of one of the club's extra organizations: they
+  /// can look at the club but not change it.
+  static const viewerRole = 'org_viewer';
+  bool get isViewer => role == viewerRole;
+
   /// Create, edit and archive groups (head coach, or a switched-on assistant).
   bool get canManageGroups => isHeadCoach || canCreateGroups;
 
