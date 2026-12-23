@@ -22,6 +22,7 @@ class ReportMark {
     this.venue,
     this.groupId,
     this.sessionId,
+    this.isExtra = false,
   });
 
   /// A row from `attendance` with `sessions(...)` and `swimmers(...)`.
@@ -38,6 +39,7 @@ class ReportMark {
       venue: s['venue'] as String?,
       groupId: s['group_id'] as String?,
       sessionId: (row['session_id'] ?? s['id']) as String?,
+      isExtra: s['is_extra'] == true,
     );
   }
 
@@ -49,6 +51,10 @@ class ReportMark {
   final String? venue;
   final String? groupId;
   final String? sessionId;
+
+  /// At an extra (optional) session: worth half if they came, and not
+  /// counted if they didn't.
+  final bool isExtra;
 
   /// Tells sessions apart (date + group when the id wasn't read).
   String get sessionKey => sessionId ?? '${date.toIso8601String()}|$groupId';
@@ -62,6 +68,17 @@ class ReportMark {
     'early_up',
     'dnf',
   }.contains(status);
+}
+
+/// Whether a session on [day] ("2026-12-01") was for some swimmers only,
+/// from its weekly session's `selected_from` and `selected_until`. The same
+/// rule as is_extra_day in the database.
+bool isExtraDay(String day, Map<String, dynamic>? weekly) {
+  final from = weekly?['selected_from'] as String?;
+  final until = weekly?['selected_until'] as String?;
+  return from != null &&
+      day.compareTo(from) >= 0 &&
+      (until == null || day.compareTo(until) <= 0);
 }
 
 /// The column name for a venue. Sessions with no venue go under "Other".
@@ -94,11 +111,16 @@ class AttendanceReportRow {
   /// "Last, First".
   final String name;
 
-  /// Sessions the swimmer came to (two sessions in a day count as two).
-  final int attended;
+  /// Sessions the swimmer came to (two sessions in a day count as two,
+  /// extra sessions as half).
+  final double attended;
 
-  /// Sessions the swimmer was marked for, Excused left out.
-  final int outOf;
+  /// Sessions the swimmer was marked for, Excused left out. Extra sessions
+  /// add half if they came and nothing if they didn't.
+  final double outOf;
+
+  /// "19/26", or "19.5/26.5" with an extra session.
+  String get total => '${halfCount(attended)}/${halfCount(outOf)}';
 
   /// Sessions trained at each venue, in the page's venue order.
   final List<int> byVenue;
@@ -131,7 +153,8 @@ class AttendanceReportPage {
 /// Counted by sessions (Miguel, 2026-12-10): two sessions in one day count
 /// as two. Each swimmer's total is out of the sessions they were marked
 /// for, Excused left out, so swimmers in groups that train less aren't
-/// marked down. Late and Early-Up count every session marked that way.
+/// marked down. Extra (optional) sessions add half to both numbers if the
+/// swimmer came and nothing if they didn't. Late and Early-Up count every session marked that way.
 /// Swimmers who never came are left out. Ranked by percentage (then more
 /// sessions first); the same percentage shares a rank (1, 2, 2, 4),
 /// then A to Z. Swimmers with very few recorded sessions (see
@@ -149,53 +172,61 @@ AttendanceReportPage buildReportPage(
   for (final m in marks) {
     bySwimmer.putIfAbsent(m.swimmerId, () => []).add(m);
   }
-  final unranked = <(ReportMark, int, int, List<int>, int, int)>[];
+  // Each swimmer's attended and out-of numbers are kept in half sessions
+  // (whole numbers), and how many recorded sessions they come from.
+  final unranked = <_Tally>[];
   for (final list in bySwimmer.values) {
     final trained = list.where((m) => m.trained).toList();
     if (trained.isEmpty) continue;
-    final outOf = list.where((m) => m.status != 'excused').length;
+    // Everything that counts: not Excused, and not a missed extra session.
+    final counting = list
+        .where((m) => m.status != 'excused' && (m.trained || !m.isExtra))
+        .toList();
+    int halves(List<ReportMark> l) =>
+        l.fold(0, (sum, m) => sum + (m.isExtra ? 1 : 2));
     final byVenue = [
       for (final v in venueList)
         trained.where((m) => venueName(m.venue) == v).length,
     ];
     unranked.add((
-      list.first,
-      trained.length,
-      outOf,
-      byVenue,
-      trained.where((m) => m.status == 'late').length,
-      trained.where((m) => m.status == 'early_up').length,
+      swimmer: list.first,
+      attended: halves(trained),
+      outOf: halves(counting),
+      recorded: counting.length,
+      byVenue: byVenue,
+      late: trained.where((m) => m.status == 'late').length,
+      earlyUp: trained.where((m) => m.status == 'early_up').length,
     ));
   }
   // a/b compared with whole numbers, so 10/20 and 5/10 are equal.
   int byRate(int a1, int b1, int a2, int b2) => (a2 * b1).compareTo(a1 * b2);
-  bool same(
-    (ReportMark, int, int, List<int>, int, int) x,
-    (ReportMark, int, int, List<int>, int, int) y,
-  ) => byRate(x.$2, x.$3, y.$2, y.$3) == 0;
+  bool same(_Tally x, _Tally y) =>
+      byRate(x.attended, x.outOf, y.attended, y.outOf) == 0;
   unranked.sort((a, b) {
-    final r = byRate(a.$2, a.$3, b.$2, b.$3);
+    final r = byRate(a.attended, a.outOf, b.attended, b.outOf);
     if (r != 0) return r;
-    final more = b.$2.compareTo(a.$2);
+    final more = b.attended.compareTo(a.attended);
     if (more != 0) return more;
-    final byLast = a.$1.lastName.toLowerCase().compareTo(
-      b.$1.lastName.toLowerCase(),
+    final byLast = a.swimmer.lastName.toLowerCase().compareTo(
+      b.swimmer.lastName.toLowerCase(),
     );
     return byLast != 0
         ? byLast
-        : a.$1.firstName.toLowerCase().compareTo(b.$1.firstName.toLowerCase());
+        : a.swimmer.firstName.toLowerCase().compareTo(
+            b.swimmer.firstName.toLowerCase(),
+          );
   });
-  minToRank ??= minSessionsToRank([for (final u in unranked) u.$3]);
+  minToRank ??= minSessionsToRank([for (final u in unranked) u.recorded]);
   final ordered = [
     for (final u in unranked)
-      if (u.$3 >= minToRank) u,
+      if (u.recorded >= minToRank) u,
     for (final u in unranked)
-      if (u.$3 < minToRank) u,
+      if (u.recorded < minToRank) u,
   ];
   final rows = <AttendanceReportRow>[];
   for (var i = 0; i < ordered.length; i++) {
-    final (m, attended, outOf, byVenue, late, earlyUp) = ordered[i];
-    final rank = outOf < minToRank
+    final u = ordered[i];
+    final rank = u.recorded < minToRank
         ? 0
         : i > 0 && same(ordered[i - 1], ordered[i])
         ? rows[i - 1].rank
@@ -203,12 +234,12 @@ AttendanceReportPage buildReportPage(
     rows.add(
       AttendanceReportRow(
         rank: rank,
-        name: _listName(m.firstName, m.lastName),
-        attended: attended,
-        outOf: outOf,
-        byVenue: byVenue,
-        late: late,
-        earlyUp: earlyUp,
+        name: _listName(u.swimmer.firstName, u.swimmer.lastName),
+        attended: u.attended / 2,
+        outOf: u.outOf / 2,
+        byVenue: u.byVenue,
+        late: u.late,
+        earlyUp: u.earlyUp,
       ),
     );
   }
@@ -219,6 +250,18 @@ AttendanceReportPage buildReportPage(
     rows: rows,
   );
 }
+
+/// One swimmer's numbers while a page is being built. [attended] and
+/// [outOf] are in half sessions: 2 for a session, 1 for an extra one.
+typedef _Tally = ({
+  ReportMark swimmer,
+  int attended,
+  int outOf,
+  int recorded,
+  List<int> byVenue,
+  int late,
+  int earlyUp,
+});
 
 /// Fewest recorded sessions (Excused left out) a swimmer needs to be
 /// ranked: 5, or a tenth of the middle swimmer's count on long reports
@@ -338,7 +381,8 @@ class AttendanceReport {
   static const note =
       'Total Attendance = sessions attended out of the sessions each '
       'swimmer was marked for (Excused left out); two sessions in one day '
-      'count as two. The venue columns show where each session was held. '
+      'count as two. Extra sessions are optional: coming adds 0.5 to both '
+      'numbers, and missing one is not counted. The venue columns show where each session was held. '
       'Late and Early-Up sessions are included in Total Attendance. '
       'Swimmers with no recorded sessions are not listed. Ranked by '
       'attendance; swimmers with equal attendance share a rank. Swimmers '
@@ -416,7 +460,7 @@ class AttendanceReport {
         b
           ..write('<tr>${_rankCell(r)}<b>${r.rankLabel}</b></td>')
           ..write('<td class="name">${htmlEscape(r.name)}</td>')
-          ..write('<td>${r.percent}%</td><td>${r.attended}/${r.outOf}</td>');
+          ..write('<td>${r.percent}%</td><td>${r.total}</td>');
         for (final n in r.byVenue) {
           b.write('<td>$n</td>');
         }
@@ -459,7 +503,7 @@ class AttendanceReport {
           r.name,
           '${r.percent}%',
           // A leading space stops Excel turning "19/26" into a date.
-          ' ${r.attended}/${r.outOf}',
+          ' ${r.total}',
           ...r.byVenue,
           r.late,
           r.earlyUp,

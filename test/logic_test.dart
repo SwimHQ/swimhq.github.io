@@ -5,6 +5,17 @@ import 'package:swimbase/models.dart';
 Group g(String name, int level, {bool archived = false}) =>
     Group(id: name, name: name, level: level, archived: archived);
 
+AttendanceRecord mark(DateTime date, String status, {bool extra = false}) =>
+    AttendanceRecord(
+      sessionId: '$date',
+      date: date,
+      start: 16 * 60,
+      end: 18 * 60,
+      groupName: 'Seniors',
+      status: status,
+      isExtra: extra,
+    );
+
 void main() {
   test('formatDateRange', () {
     expect(formatDateRange(DateTime(2026, 10, 2), null), '2 Oct 2026');
@@ -114,6 +125,68 @@ void main() {
       expect(attendancePoints('competition'), 1);
     },
   );
+
+  test('extra sessions: half if they come, not counted if they miss it', () {
+    final day = DateTime(2026, 12, 1);
+    final normal = [
+      for (var i = 0; i < 8; i++) mark(day, 'present'),
+      for (var i = 0; i < 2; i++) mark(day, 'absent'),
+    ];
+    expect(AttendanceSummary.of(normal).percent, 80);
+
+    final came = AttendanceSummary.of([
+      ...normal,
+      mark(day, 'present', extra: true),
+      mark(day, 'late', extra: true), // still came: the same half
+    ]);
+    expect((came.points, came.counted, came.percent), (9, 11, 82));
+    expect((came.marks, came.extras), (12, 2));
+    expect(attendedLine(came), '9 / 11 training days attended');
+    expect(
+      trainedLine(came),
+      'Trained 10 of 12 · Late / Early-Up count as half · 2 extra (half each)',
+    );
+
+    final missed = AttendanceSummary.of([
+      ...normal,
+      mark(day, 'absent', extra: true),
+      mark(day, 'excused', extra: true),
+    ]);
+    expect((missed.points, missed.counted, missed.percent), (8, 10, 80));
+    expect(missed.count('absent'), 2);
+  });
+
+  test('extra sessions never lower the On time only percentage', () {
+    final s = AttendanceSummary(const [], true)
+      ..add('present', times: 4)
+      ..add('late', extra: true)
+      ..add('present', extra: true);
+    expect((s.points, s.counted, s.percent), (4.5, 4.5, 100));
+  });
+
+  test('the coach summary counts rows of extra sessions as half', () {
+    AttendanceCountRow row(Map<String, dynamic> counts, {bool? extra}) =>
+        AttendanceCountRow.fromRow({
+          'swimmer_id': 'a',
+          'first_name': 'Ana',
+          'last_name': 'Lee',
+          'group_id': 'g',
+          'group_name': 'Seniors',
+          'is_extra': ?extra,
+          ...counts,
+        });
+    final data = AttendanceDashboardData([
+      row({'present': 8, 'absent': 2}, extra: false),
+      row({'present': 2}, extra: true),
+    ]);
+    expect(data.club.percent, 82);
+    expect(data.swimmers.single.summary.count('present'), 10);
+    // Before the database update there is no is_extra: counted as before.
+    final before = AttendanceDashboardData([
+      row({'present': 1, 'absent': 1}),
+    ]);
+    expect(before.club.percent, 50);
+  });
 
   test('dashboard periods start on Monday, the 1st, and 1 January', () {
     final sat = DateTime(2026, 11, 28); // a Saturday
@@ -564,11 +637,11 @@ void main() {
   test('attendanceByPeriod splits the season into weeks and months', () {
     final today = DateTime(2026, 11, 29); // a Sunday
     final marks = [
-      (DateTime(2026, 1, 1), 'present'), // Thu, first (short) week
-      (DateTime(2026, 1, 5), 'late'), // Mon, second week
-      (DateTime(2026, 1, 6), 'absent'),
-      (DateTime(2026, 11, 24), 'competition'),
-      (DateTime(2026, 11, 25), 'excused'),
+      mark(DateTime(2026, 1, 1), 'present'), // Thu, first (short) week
+      mark(DateTime(2026, 1, 5), 'late'), // Mon, second week
+      mark(DateTime(2026, 1, 6), 'absent'),
+      mark(DateTime(2026, 11, 24), 'competition'),
+      mark(DateTime(2026, 11, 25), 'excused'),
     ];
 
     final weeks = attendanceByPeriod(marks, 'week', today);
