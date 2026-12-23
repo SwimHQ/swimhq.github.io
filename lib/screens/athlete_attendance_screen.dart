@@ -59,11 +59,13 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
       appBar: AppBar(
         title: Text(widget.name),
         actions: [
-          TextButton.icon(
-            onPressed: _openProfile,
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Profile'),
-          ),
+          // The profile is a page for coaches, with things to change.
+          if (!widget.club.isViewer)
+            TextButton.icon(
+              onPressed: _openProfile,
+              icon: const Icon(Icons.person_outline),
+              label: const Text('Profile'),
+            ),
           const TopBarEnd(),
         ],
       ),

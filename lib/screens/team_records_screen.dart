@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../settings/settings_button.dart';
+import '../club_schools.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -58,16 +59,17 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   /// The last records shown, kept on screen while the next ones load.
   _Records? _last;
 
-  /// The school this club belongs to, if any, so members can switch to
-  /// the whole school's Hall of Fame.
-  String? _clubSchoolId;
-  String? _clubSchoolName;
-  String? _clubSchoolShort;
+  /// The organizations this club is in, if any, so members can switch to
+  /// a whole organization's Hall of Fame.
+  List<ClubSchool> _clubSchools = const [];
+
+  /// The one shown while [_wholeSchool] is on.
+  ClubSchool? _clubSchool;
 
   /// The one event to show, e.g. "50 Free".
   String _event = '50 Free';
   late bool _wholeSchool = widget.schoolId != null;
-  String? get _schoolId => widget.schoolId ?? _clubSchoolId;
+  String? get _schoolId => widget.schoolId ?? _clubSchool?.id;
   late bool _relays = widget.relays;
   late String _gender = widget.gender;
   int? _age; // null = all-time
@@ -157,40 +159,23 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.schoolId == null) _findSchool();
+    // An extra organization's admin can only open this club's records.
+    if (widget.schoolId == null && !widget.club.isViewer) _findSchool();
   }
 
   Future<void> _findSchool() async {
     try {
-      Future<Map<String, dynamic>?> read(String school) => db
-          .from('clubs')
-          .select('school_id, schools($school)')
-          .eq('id', widget.club.clubId)
-          .maybeSingle();
-      Map<String, dynamic>? row;
-      try {
-        row = await read('name, short_name');
-      } catch (_) {
-        row = await read('name'); // the short name update isn't run yet
-      }
-      final id = row?['school_id'] as String?;
-      final name = row?['schools']?['name'] as String?;
-      if (id == null || name == null || !mounted) return;
-      final short = (row?['schools']?['short_name'] as String?)?.trim();
-      setState(() {
-        _clubSchoolId = id;
-        _clubSchoolName = name;
-        _clubSchoolShort = short == null || short.isEmpty
-            ? null
-            : short.toUpperCase();
-      });
+      final schools = await loadClubSchools(widget.club.clubId);
+      if (mounted) setState(() => _clubSchools = schools);
     } catch (_) {
       // No school switch then; the club's own Hall of Fame still shows.
     }
   }
 
-  void _showWholeSchool(bool on) => setState(() {
-    _wholeSchool = on;
+  /// Shows [school]'s Hall of Fame, or the club's own when null.
+  void _showSchool(ClubSchool? school) => setState(() {
+    _wholeSchool = school != null;
+    _clubSchool = school;
     _records = _load();
   });
 
@@ -212,7 +197,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         title: Text(
           widget.schoolId == null
               ? (_wholeSchool
-                    ? '$_clubSchoolName: Hall of Fame'
+                    ? '${_clubSchool?.name}: Hall of Fame'
                     : '${widget.club.clubName} Hall of Fame')
               : '${widget.club.clubName}: Hall of Fame',
         ),
@@ -428,7 +413,21 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
         runSpacing: 12,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (widget.schoolId == null && _clubSchoolName != null)
+          if (_clubSchools.length > 1)
+            DropdownMenu<String>(
+              label: const Text('Show'),
+              initialSelection: _clubSchool?.id ?? '',
+              requestFocusOnTap: false,
+              dropdownMenuEntries: [
+                const DropdownMenuEntry(value: '', label: 'This club'),
+                for (final s in _clubSchools)
+                  DropdownMenuEntry(value: s.id, label: s.name),
+              ],
+              onSelected: (id) => _showSchool(
+                _clubSchools.where((s) => s.id == id).firstOrNull,
+              ),
+            ),
+          if (_clubSchools.length == 1)
             SegmentedButton<bool>(
               style: const ButtonStyle(visualDensity: _compact),
               showSelectedIcon: false,
@@ -436,11 +435,12 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
                 const ButtonSegment(value: false, label: Text('This club')),
                 ButtonSegment(
                   value: true,
-                  label: Text(_clubSchoolShort ?? 'Whole school'),
+                  label: Text(_clubSchools.first.shortName ?? 'Whole school'),
                 ),
               ],
               selected: {_wholeSchool},
-              onSelectionChanged: (s) => _showWholeSchool(s.first),
+              onSelectionChanged: (s) =>
+                  _showSchool(s.first ? _clubSchools.first : null),
             ),
           SegmentedButton<bool>(
             style: const ButtonStyle(visualDensity: _compact),
