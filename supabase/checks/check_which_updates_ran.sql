@@ -667,7 +667,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261223000100', 'high_fives.sql', 'function_body', 'public', 'give_high_five', 'b90b4362f73449526f1c9674b3896a5a'),
   ('20261223000100', 'high_fives.sql', 'table', 'public', 'high_fives', null),
   ('20261223000100', 'high_fives.sql', 'index', 'public', 'high_fives_from_idx', null),
-  ('20261223000100', 'high_fives.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check')
+  ('20261223000100', 'high_fives.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
+  ('20261223000101', 'swim_goals.sql', 'function_body', 'public', 'delete_swim_goal', '5159ffded5cef23b7b7a907236412ea2'),
+  ('20261223000101', 'swim_goals.sql', 'function_body', 'public', 'save_swim_goal', '7cb01cdf4d0f7cd76574e21846790e41'),
+  ('20261223000101', 'swim_goals.sql', 'table', 'public', 'swim_goals', null),
+  ('20261223000101', 'swim_goals.sql', 'policy', 'public', 'swim_goals', 'Coaches and the family see goals')
 ),
 results as (
   select c.*,

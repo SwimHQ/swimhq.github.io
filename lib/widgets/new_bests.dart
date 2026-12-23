@@ -5,8 +5,8 @@ import '../models.dart';
 import 'common.dart';
 
 /// The club's new best times from the last 30 days, for swimmers to give
-/// a 👏 or 🔥. Shows the newest few, with "See all" for the rest. Shows
-/// nothing until the "high fives" SQL update has been run.
+/// a 👏 or 🔥. Biggest time drop first; the list scrolls inside the card.
+/// Shows nothing until the "high fives" SQL update has been run.
 class NewBestsCard extends StatefulWidget {
   const NewBestsCard({super.key, required this.clubId});
   final String clubId;
@@ -16,21 +16,12 @@ class NewBestsCard extends StatefulWidget {
 }
 
 class _NewBestsCardState extends State<NewBestsCard> {
-  /// Shared with the "See all" page, so a high five shows on both.
-  final _bests = ValueNotifier<List<NewBest>?>(null);
-
-  static const _top = 4;
+  List<NewBest>? _bests;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _bests.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -40,20 +31,26 @@ class _NewBestsCardState extends State<NewBestsCard> {
         params: {'p_club_id': widget.clubId},
       );
       if (!mounted) return;
-      _bests.value = [for (final r in rows as List) NewBest.fromRow(r)];
+      setState(
+        () => _bests = biggestDropFirst([
+          for (final r in rows as List) NewBest.fromRow(r),
+        ]),
+      );
     } catch (_) {}
   }
 
   void _put(NewBest b) {
     if (!mounted) return;
-    _bests.value = [
-      for (final o in _bests.value ?? const <NewBest>[])
-        o.resultId == b.resultId ? b : o,
-    ];
+    setState(
+      () => _bests = [
+        for (final o in _bests ?? const <NewBest>[])
+          o.resultId == b.resultId ? b : o,
+      ],
+    );
   }
 
   /// Shows the change straight away, and puts it back if saving failed.
-  Future<void> _give(BuildContext context, NewBest b, String? kind) async {
+  Future<void> _give(NewBest b, String? kind) async {
     _put(b.withMine(kind));
     final ok = await runAction(
       context,
@@ -65,94 +62,113 @@ class _NewBestsCardState extends State<NewBestsCard> {
     if (!ok) _put(b);
   }
 
-  Widget _list({int? limit}) => ValueListenableBuilder(
-    valueListenable: _bests,
-    builder: (context, bests, _) => NewBestsList(
-      bests: limit == null
-          ? bests ?? const []
-          : (bests ?? const []).take(limit).toList(),
-      onGive: (b, kind) => _give(context, b, kind),
-    ),
-  );
-
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _bests,
-    builder: (context, bests, _) {
-      if (bests == null) return const SizedBox.shrink();
-      return Card(
-        margin: const EdgeInsets.only(bottom: 12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Text(
-                  'New best times',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+  Widget build(BuildContext context) {
+    final bests = _bests;
+    if (bests == null) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: Text(
+                bests.isEmpty
+                    ? 'New best times'
+                    : 'New best times (${bests.length})',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              if (bests.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    'When a teammate beats their best time, you can give '
-                    'them a high five here.',
-                  ),
+            ),
+            if (bests.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Text(
+                  'When a teammate beats their best time, you can give '
+                  'them a high five here.',
                 ),
-              _list(limit: _top),
-              if (bests.length > _top)
-                SeeAllButton(
-                  count: bests.length,
-                  title: 'New best times',
-                  page: PageWidth(child: _list()),
-                ),
-            ],
-          ),
+              )
+            else
+              NewBestsList(bests: bests, onGive: _give),
+          ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
+/// Most seconds dropped first, whatever the event; newest first if tied.
+List<NewBest> biggestDropFirst(Iterable<NewBest> bests) =>
+    bests.toList()..sort((a, b) {
+      final byDrop = b.droppedCs.compareTo(a.droppedCs);
+      return byDrop != 0 ? byDrop : b.date.compareTo(a.date);
+    });
+
 /// The rows of [NewBestsCard]: who, the event and time, and the two
-/// high five buttons.
-class NewBestsList extends StatelessWidget {
+/// high five buttons. Scrolls by itself once it is taller than
+/// [maxHeight], which leaves room on a phone to scroll the page too.
+class NewBestsList extends StatefulWidget {
   const NewBestsList({super.key, required this.bests, required this.onGive});
   final List<NewBest> bests;
 
   /// Called with what to give, or null to take it back.
   final void Function(NewBest best, String? kind) onGive;
 
+  /// About four and a half rows, so it is clear there is more below.
+  static const maxHeight = 325.0;
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final b in bests)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-          child: Row(
-            children: [
-              Expanded(child: _text(context, b)),
-              const SizedBox(width: 8),
-              for (final (kind, emoji, count, name) in [
-                ('clap', '👏', b.claps, 'Clap'),
-                ('fire', '🔥', b.fires, 'Fire'),
-              ])
-                _HighFive(
-                  emoji: emoji,
-                  count: count,
-                  label: '$name for ${b.swimmerName}, ${b.event.label}',
-                  given: b.mine == kind,
-                  onTap: b.isMe
-                      ? null
-                      : () => onGive(b, b.mine == kind ? null : kind),
-                ),
-            ],
+  State<NewBestsList> createState() => _NewBestsListState();
+}
+
+class _NewBestsListState extends State<NewBestsList> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxHeight: NewBestsList.maxHeight),
+    child: Scrollbar(
+      controller: _scroll,
+      thumbVisibility: true,
+      child: ListView.builder(
+        controller: _scroll,
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        itemCount: widget.bests.length,
+        itemBuilder: (context, i) => _row(context, widget.bests[i]),
+      ),
+    ),
+  );
+
+  Widget _row(BuildContext context, NewBest b) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+    child: Row(
+      children: [
+        Expanded(child: _text(context, b)),
+        const SizedBox(width: 8),
+        for (final (kind, emoji, count, name) in [
+          ('clap', '👏', b.claps, 'Clap'),
+          ('fire', '🔥', b.fires, 'Fire'),
+        ])
+          _HighFive(
+            emoji: emoji,
+            count: count,
+            label: '$name for ${b.swimmerName}, ${b.event.label}',
+            given: b.mine == kind,
+            onTap: b.isMe
+                ? null
+                : () => widget.onGive(b, b.mine == kind ? null : kind),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 
   Widget _text(BuildContext context, NewBest b) {
