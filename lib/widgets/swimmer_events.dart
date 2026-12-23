@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import 'add_to_calendar.dart';
 import 'common.dart';
 import 'meet_files.dart';
 
@@ -85,6 +86,7 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
                 title: Text(eventWhen(e)),
                 subtitle: e.allDay ? const Text('All day') : null,
               ),
+              if (!e.endDate.isBefore(dateOnly())) AddToCalendarTile(event: e),
               if (e.venue != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
