@@ -7,6 +7,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/move_history.dart';
+import '../widgets/swim_goals.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_extra_sessions.dart';
@@ -560,6 +561,13 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                     onChanged: () => setState(() => _version++),
                   ),
                 const Divider(),
+                if (club.isCoach)
+                  SwimGoalsCard(
+                    key: ValueKey('goals-$_version'),
+                    swimmerId: swimmer.id,
+                    title: 'Goals',
+                    canEdit: false,
+                  ),
                 SwimmerBests(
                   key: ValueKey('bests-$_version'),
                   swimmer: swimmer,

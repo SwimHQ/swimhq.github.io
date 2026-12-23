@@ -15,6 +15,7 @@ import '../widgets/group_coaches.dart';
 import '../widgets/home_overview.dart';
 import '../widgets/improvement_card.dart';
 import '../widgets/new_bests.dart';
+import '../widgets/swim_goals.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
@@ -521,7 +522,7 @@ class _ScheduleTab extends StatelessWidget {
   }
 }
 
-/// The Times tab: personal bests, then a swimmer's own improvement points.
+/// The Times tab: goals, personal bests, then a swimmer's own improvement points.
 class _TimesTab extends StatelessWidget {
   const _TimesTab({
     required this.club,
@@ -536,6 +537,12 @@ class _TimesTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
     children: [
+      if (swimmer.active)
+        SwimGoalsCard(
+          swimmerId: swimmer.id,
+          title: ownPage ? 'My goals' : '${swimmer.firstName}\'s goals',
+          canEdit: true,
+        ),
       _bests(club, swimmer, ownPage),
       if (ownPage && swimmer.active) ...[
         const SizedBox(height: 20),

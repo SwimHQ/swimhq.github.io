@@ -77,6 +77,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261220000097_leaderboard_gender.sql
 $PSQL -d "$DB" -f supabase/migrations/20261222000098_change_day_schedule.sql
 $PSQL -d "$DB" -f supabase/migrations/20261222000099_cant_make_it.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000100_high_fives.sql
+$PSQL -d "$DB" -f supabase/migrations/20261223000101_swim_goals.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -99,6 +100,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swimmer_schedules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/cant_make_it_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/high_fives_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/swim_goals_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/new_swimmers_past_attendance_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/security_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/parent_edit_child_test.sql
