@@ -661,7 +661,13 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261222000099', 'cant_make_it.sql', 'table', 'public', 'absence_notices', null),
   ('20261222000099', 'cant_make_it.sql', 'index', 'public', 'absence_notices_swimmer_idx', null),
   ('20261222000099', 'cant_make_it.sql', 'column', 'public', 'absence_notices', 'note'),
-  ('20261222000099', 'cant_make_it.sql', 'policy', 'public', 'absence_notices', 'Coaches and the family see absence notices')
+  ('20261222000099', 'cant_make_it.sql', 'policy', 'public', 'absence_notices', 'Coaches and the family see absence notices'),
+  ('20261223000100', 'high_fives.sql', 'function_body', 'public', 'notify_high_five', 'd98abb888991e6403cc0f08c2b1a572a'),
+  ('20261223000100', 'high_fives.sql', 'function_body', 'public', 'club_new_bests', '8f369e7939edc6619c91ab06833e659c'),
+  ('20261223000100', 'high_fives.sql', 'function_body', 'public', 'give_high_five', 'b90b4362f73449526f1c9674b3896a5a'),
+  ('20261223000100', 'high_fives.sql', 'table', 'public', 'high_fives', null),
+  ('20261223000100', 'high_fives.sql', 'index', 'public', 'high_fives_from_idx', null),
+  ('20261223000100', 'high_fives.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check')
 ),
 results as (
   select c.*,
