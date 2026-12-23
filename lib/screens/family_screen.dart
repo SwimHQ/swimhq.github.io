@@ -14,6 +14,7 @@ import '../widgets/dashboard_cards.dart';
 import '../widgets/group_coaches.dart';
 import '../widgets/home_overview.dart';
 import '../widgets/improvement_card.dart';
+import '../widgets/new_bests.dart';
 import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
@@ -548,7 +549,8 @@ class _TimesTab extends StatelessWidget {
   );
 }
 
-/// The Team tab: Leaderboards, then Hall of Fame and the rankings as rows
+/// The Team tab: teammates' new best times to high five (swimmers only),
+/// Leaderboards, then Hall of Fame and the rankings as rows
 /// that open full screen on [gender], then (swimmers only) birthdays.
 /// Parents only see their own children in the swimmer list, so they get
 /// no Team Rankings and no birthdays.
@@ -566,6 +568,7 @@ class _TeamTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
     children: [
+      if (ownPage) NewBestsCard(clubId: club.clubId),
       LeaderboardsCard(club: club),
       const SizedBox(height: 12),
       ClubBoardLinks(club: club, gender: gender, showRankings: ownPage),

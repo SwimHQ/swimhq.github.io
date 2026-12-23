@@ -713,6 +713,79 @@ class SwimResult {
   );
 }
 
+/// A teammate's new best time, with the high fives it got (from
+/// club_new_bests).
+class NewBest {
+  const NewBest({
+    required this.resultId,
+    required this.swimmerName,
+    required this.course,
+    required this.event,
+    required this.timeCs,
+    required this.droppedCs,
+    required this.meetName,
+    required this.date,
+    this.claps = 0,
+    this.fires = 0,
+    this.mine,
+    this.isMe = false,
+  });
+
+  factory NewBest.fromRow(Map<String, dynamic> row) => NewBest(
+    resultId: row['result_id'] as String,
+    swimmerName: '${row['first_name'] ?? ''} ${row['last_name'] ?? ''}'.trim(),
+    course: row['course'] as String,
+    event: SwimEvent(row['stroke'] as String, (row['distance'] as num).toInt()),
+    timeCs: (row['time_cs'] as num).toInt(),
+    droppedCs: (row['dropped_cs'] as num).toInt(),
+    meetName: row['meet_name'] as String? ?? '',
+    date: _date(row['swim_date'])!,
+    claps: (row['claps'] as num?)?.toInt() ?? 0,
+    fires: (row['fires'] as num?)?.toInt() ?? 0,
+    mine: row['my_kind'] as String?,
+    isMe: row['is_me'] == true,
+  );
+
+  final String resultId;
+  final String swimmerName;
+  final String course; // lcm or scm
+  final SwimEvent event;
+  final int timeCs;
+
+  /// How much faster than their best before that meet, in hundredths.
+  final int droppedCs;
+  final String meetName;
+  final DateTime date;
+  final int claps;
+  final int fires;
+
+  /// What the signed-in swimmer gave: 'clap', 'fire' or null.
+  final String? mine;
+
+  /// The signed-in swimmer's own time: they can see its high fives only.
+  final bool isMe;
+
+  /// The same time after the signed-in swimmer gives [kind] (null takes
+  /// theirs back).
+  NewBest withMine(String? kind) {
+    int count(String k, int n) => n - (mine == k ? 1 : 0) + (kind == k ? 1 : 0);
+    return NewBest(
+      resultId: resultId,
+      swimmerName: swimmerName,
+      course: course,
+      event: event,
+      timeCs: timeCs,
+      droppedCs: droppedCs,
+      meetName: meetName,
+      date: date,
+      claps: count('clap', claps),
+      fires: count('fire', fires),
+      mine: kind,
+      isMe: isMe,
+    );
+  }
+}
+
 /// The columns the screens read for parent-entered (unofficial) times.
 const unofficialTimeColumns =
     'id, swimmer_id, course, stroke, distance, time_cs, meet_name, '
