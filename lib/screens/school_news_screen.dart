@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_schools.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../widgets/common.dart';
@@ -38,11 +39,7 @@ class _SchoolNewsScreenState extends State<SchoolNewsScreen> {
 
   Future<_News> _load() async {
     final results = await Future.wait([
-      db
-          .from('clubs')
-          .select('id, name')
-          .eq('school_id', widget.schoolId)
-          .order('name'),
+      loadSchoolClubs(widget.schoolId),
       db
           .from('school_announcements')
           .select('id, title, body, club_ids, sent_to, created_at')
@@ -317,9 +314,10 @@ class _SchoolNewsScreenState extends State<SchoolNewsScreen> {
                       label: const Text('New announcement'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: news.clubs.isEmpty
+                      // Only calendars of clubs this school runs.
+                      onPressed: clubsRunBySchool(news.clubs).isEmpty
                           ? null
-                          : () => _addEvent(news.clubs),
+                          : () => _addEvent(clubsRunBySchool(news.clubs)),
                       icon: const Icon(Icons.event),
                       label: const Text('New school event'),
                     ),
