@@ -333,6 +333,7 @@ class ScheduleEntry {
     this.venue,
     this.note,
     this.sessionNotes,
+    this.isExtra = false,
   });
 
   factory ScheduleEntry.fromRow(Map<String, dynamic> row) => ScheduleEntry(
@@ -347,6 +348,7 @@ class ScheduleEntry {
     venue: row['venue'] as String?,
     note: row['note'] as String?,
     sessionNotes: row['session_notes'] as String?,
+    isExtra: row['is_extra'] == true,
   );
 
   final DateTime date;
@@ -360,6 +362,7 @@ class ScheduleEntry {
   final String? venue;
   final String? note;
   final String? sessionNotes; // the coach's notes for the session
+  final bool isExtra; // an extra (optional) session
 
   bool get isRest => status == 'rest';
   bool get isCancelled => status == 'cancelled';
@@ -487,6 +490,7 @@ class AttendanceCountRow {
     this.active = true,
     this.groupLeftOut = false,
     this.currentGroupLeftOut = false,
+    this.isExtra = false,
   });
 
   factory AttendanceCountRow.fromRow(Map<String, dynamic> row) =>
@@ -507,6 +511,7 @@ class AttendanceCountRow {
         groupColour: row['group_colour'] as String?,
         groupLeftOut: row['group_left_out'] == true,
         currentGroupLeftOut: row['current_group_left_out'] == true,
+        isExtra: row['is_extra'] == true,
         counts: {
           for (final s in const [
             'present',
@@ -534,6 +539,7 @@ class AttendanceCountRow {
   final String? groupColour;
   final bool groupLeftOut; // the session's group is left out of attendance
   final bool currentGroupLeftOut; // the swimmer's group is left out
+  final bool isExtra; // marks at extra (optional) sessions, worth half
   final Map<String, int> counts; // status -> how many
 }
 
@@ -549,6 +555,7 @@ class AttendanceRecord {
     this.label,
     this.excuseReason,
     this.note,
+    this.isExtra = false,
   });
 
   factory AttendanceRecord.fromRow(Map<String, dynamic> row) =>
@@ -562,6 +569,7 @@ class AttendanceRecord {
         status: row['status'] as String,
         excuseReason: row['excuse_reason'] as String?,
         note: row['note'] as String?,
+        isExtra: row['is_extra'] == true,
       );
 
   final String sessionId;
@@ -573,6 +581,7 @@ class AttendanceRecord {
   final String status;
   final String? excuseReason;
   final String? note; // coaches only
+  final bool isExtra; // an extra (optional) session, worth half
 }
 
 /// An event like a swim meet, for the whole club or some groups. Read from
@@ -1070,8 +1079,8 @@ class LeaderboardRow {
     swimmerName: row['swimmer_name'] as String?,
     groupName: row['group_name'] as String?,
     gender: row['gender'] as String?,
-    onTime: (row['on_time'] as num?)?.toInt() ?? 0,
-    counted: (row['counted'] as num?)?.toInt() ?? 0,
+    onTime: (row['on_time'] as num?)?.toDouble() ?? 0,
+    counted: (row['counted'] as num?)?.toDouble() ?? 0,
     percent: (row['percent'] as num?)?.toDouble() ?? 0,
     points: (row['points'] as num?)?.toDouble() ?? 0,
     meets: (row['meets'] as num?)?.toInt() ?? 0,
@@ -1088,8 +1097,9 @@ class LeaderboardRow {
   final String? gender;
 
   // Attendance board.
-  final int onTime; // Present + Competition
-  final int counted; // marks that count (all but Excused)
+  // Extra sessions add half to each, so these can end in .5.
+  final double onTime; // Present + Competition
+  final double counted; // sessions that count (all but Excused)
   final double percent;
 
   // Most improved board.

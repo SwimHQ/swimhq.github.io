@@ -73,8 +73,8 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
   return ChildSummary(
     nextTraining: nextSession(schedule),
     nextMeet: meets.isEmpty ? null : meets.first,
-    seasonPercent: AttendanceSummary(
-      marks.where((m) => !m.date.isBefore(seasonStart)).map((m) => m.status),
+    seasonPercent: AttendanceSummary.of(
+      marks.where((m) => !m.date.isBefore(seasonStart)),
     ).percent,
     week: weekAttendance(
       schedule.where((e) => inWeek(e.date)).toList(),

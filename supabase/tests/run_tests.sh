@@ -20,6 +20,8 @@ $PSQL -d "$DB" -f supabase/migrations/20261128000021_groups_left_out_of_attendan
 $PSQL -d "$DB" -f supabase/migrations/20261128000022_competition_attendance.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000024_fix_relay_type.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000030_notifications.sql
+# (its training list has fewer columns than the newest one, so that goes first)
+$PSQL -d "$DB" -c 'drop function public.swimmer_schedule(uuid, date, date)'
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000036_swimmers_from_other_groups.sql
 $PSQL -d "$DB" -f supabase/migrations/20261129000037_security_tightening.sql
@@ -78,8 +80,12 @@ $PSQL -d "$DB" -f supabase/migrations/20261222000098_change_day_schedule.sql
 $PSQL -d "$DB" -f supabase/migrations/20261222000099_cant_make_it.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000100_high_fives.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000101_swim_goals.sql
+# (the extra sessions update adds columns to these two, so they go first)
+$PSQL -d "$DB" -c 'drop function public.swimmer_attendance(uuid, date, date), public.club_attendance_summary(uuid, date, date)'
 $PSQL -d "$DB" -f supabase/migrations/20261223000102_club_in_many_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000102_new_bests_7_days.sql
+$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
+$PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -110,6 +116,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/unofficial_times_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schools_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/school_features_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/season_leaderboards_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/extra_sessions_half_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_logos_test.sql

@@ -90,6 +90,13 @@ select tests.eq('coach summary: Vic has 2 Present',
   (select sum(present) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 5, tests.today())
     where swimmer_id = tests.v('vic')), 2);
 
+select tests.eq('Vic''s AM mark is an extra session, the PM one isn''t',
+  (select count(*) from public.swimmer_attendance(tests.v('vic'), tests.today() - 5, tests.today())
+    where is_extra = (session_id = tests.v('am_past'))), 2);
+select tests.eq('coach summary: Vic''s extra session is on its own line',
+  (select sum(present) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 5, tests.today())
+    where swimmer_id = tests.v('vic') and is_extra), 1);
+
 -- ===== Swimmer page: tick Nia in, then out =====
 select tests.eq('Nia''s page lists the AM session, not ticked',
   (select count(*) from public.swimmer_extra_sessions(tests.v('nia')) where not included), 1);
@@ -117,6 +124,10 @@ set role authenticated;
 select tests.ok('Vic sees the AM sessions',
   (select count(*) from public.swimmer_schedule(tests.v('vic'), tests.today() - 1, tests.today() + 1)
     where label in ('AM', 'AM past')) >= 1);
+select tests.ok('the training list says which sessions are extra',
+  (select bool_and(is_extra = (label in ('AM', 'AM past')))
+     from public.swimmer_schedule(tests.v('vic'), tests.today() - 1, tests.today() + 1)
+    where session_id is not null and label is not null));
 reset role;
 
 -- ===== Ticks start from a date =====
@@ -199,11 +210,11 @@ select tests.eq('Jo can be marked',
 select tests.fails('Kai (not ticked, other group) cannot be marked',
   format('select public.save_attendance(%L, %L::jsonb)', tests.v('v_past'),
          tests.marks(array['kai', 'present', null, null])));
-select tests.eq('Jo''s Absent counts for her',
-  (select count(*) from public.swimmer_attendance(tests.v('jo'), tests.today() - 5, tests.today())), 1);
-select tests.eq('coach summary counts Jo''s Absent under Seniors',
-  (select sum(absent) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 5, tests.today())
-    where swimmer_id = tests.v('jo') and group_id = tests.v('seniors')), 1);
+select tests.eq('Jo''s Absent at an extra session isn''t counted',
+  (select count(*) from public.swimmer_attendance(tests.v('jo'), tests.today() - 5, tests.today())), 0);
+select tests.eq('coach summary leaves it out too',
+  (select count(*) from public.club_attendance_summary(tests.v('clubA'), tests.today() - 5, tests.today())
+    where swimmer_id = tests.v('jo')), 0);
 select tests.ok('Jo''s page lists the Seniors session with its group',
   (select group_name = 'Seniors' and included from public.swimmer_extra_sessions(tests.v('jo'))
     where weekly_session_id = tests.v('am2')));
