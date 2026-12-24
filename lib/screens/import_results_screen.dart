@@ -612,6 +612,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     var placesFound = 0;
     int? placesSaved;
     String? placesError;
+    _seedError = null;
     int? dqSaved;
     String? dqError;
     final ok = await runAction(context, () async {
@@ -637,7 +638,8 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       result = Map<String, dynamic>.from(r as Map);
       // The seed times printed in the PDF, for Most improved. Also fills
       // them for times saved before. A failure here doesn't undo the
-      // upload: those times then score 0 until the PDF is uploaded again.
+      // upload: those times then score 0 until the PDF is uploaded again,
+      // and the dialog below says so.
       final seeds = [
         for (final p in chosen)
           for (final s in p.swims)
@@ -662,7 +664,9 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               'p_rows': seeds,
             },
           );
-        } catch (_) {}
+        } catch (e) {
+          _seedError = '$e';
+        }
       }
       // The places and age groups printed in the PDF, for the Meet report
       // (medals, the Rank column, "Women 11-12 100 Breast"). A failure
@@ -774,6 +778,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
               '$skipped not kept (events the app doesn\'t track, like '
                   '100 IM long course, or a date before the swimmer was born '
                   'or in the future).',
+            if (_seedError != null)
+              'Seed times couldn\'t be saved, so some of these swims score 0 '
+                  'for Most improved. Upload the same PDF again to fill '
+                  'them in: $_seedError',
             if (placesError != null)
               'Places (1st, 2nd...) couldn\'t be saved for the Meet report: '
                   '$placesError',
@@ -910,35 +918,40 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       }
     }
 
-    // Seeds for Most improved: the best time from before each meet.
+    // Seeds for Most improved: the best time from before each meet. Also
+    // when no time was new: uploading the report again fills in seeds that
+    // couldn't be saved the first time.
     final swimmerIds = {for (final r in rows) r['swimmer_id'] as String};
-    if (added > 0 && swimmerIds.isNotEmpty) {
+    if (swimmerIds.isNotEmpty) {
       try {
+        final ids = swimmerIds.toList();
         final all = [
-          for (final r in await selectAllRows(
-            () => db
-                .from('swim_results')
-                .select(
-                  'id, swimmer_id, course, stroke, distance, time_cs, '
-                  'swim_date, meet_name, seed_cs',
-                )
-                .eq('club_id', clubId)
-                .inFilter('swimmer_id', swimmerIds.toList())
-                .order('id'),
-          ))
-            (
-              rec: TimeOnRecord(
-                id: r['id'] as String,
-                swimmerId: r['swimmer_id'] as String,
-                course: r['course'] as String,
-                stroke: r['stroke'] as String,
-                distance: r['distance'] as int,
-                timeCs: r['time_cs'] as int,
-                date: DateTime.parse(r['swim_date'] as String),
-                seedCs: r['seed_cs'] as int?,
+          // A few at a time keeps the web address short enough.
+          for (var i = 0; i < ids.length; i += 150)
+            for (final r in await selectAllRows(
+              () => db
+                  .from('swim_results')
+                  .select(
+                    'id, swimmer_id, course, stroke, distance, time_cs, '
+                    'swim_date, meet_name, seed_cs',
+                  )
+                  .eq('club_id', clubId)
+                  .inFilter('swimmer_id', ids.skip(i).take(150).toList())
+                  .order('id'),
+            ))
+              (
+                rec: TimeOnRecord(
+                  id: r['id'] as String,
+                  swimmerId: r['swimmer_id'] as String,
+                  course: r['course'] as String,
+                  stroke: r['stroke'] as String,
+                  distance: r['distance'] as int,
+                  timeCs: r['time_cs'] as int,
+                  date: DateTime.parse(r['swim_date'] as String),
+                  seedCs: r['seed_cs'] as int?,
+                ),
+                meet: r['meet_name'] as String? ?? '',
               ),
-              meet: r['meet_name'] as String? ?? '',
-            ),
         ];
         final records = [for (final a in all) a.rec];
         for (final g in groups.values) {
@@ -978,8 +991,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             },
           );
         }
-      } catch (_) {
-        // The times are saved; they just score 0 for Most improved.
+      } catch (e) {
+        // The times are saved; they just score 0 for Most improved, and
+        // the dialog says so.
+        _seedError = '$e';
       }
     }
     _seasonalMeets = meets;
@@ -995,6 +1010,10 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
 
   /// How many meets of a seasonal report got new times (for the dialog).
   int _seasonalMeets = 0;
+
+  /// Why the seed times of the last upload couldn't be saved, if they
+  /// couldn't (for the dialog).
+  String? _seedError;
 
   @override
   Widget build(BuildContext context) {
