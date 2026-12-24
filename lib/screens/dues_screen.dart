@@ -307,7 +307,7 @@ class _DuesScreenState extends State<DuesScreen> {
             s.remindSwimmers
                 ? 'Swimmers with a login also get the reminder (without the amount).'
                 : 'Swimmers don\'t get reminders.',
-            'Dues count from ${monthAndYear(s.startMonth)}.',
+            'Dues count from ${monthLabel(s.startMonth)}.',
           ];
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -352,7 +352,7 @@ class _DuesScreenState extends State<DuesScreen> {
             onPressed: () => _moveMonth(-1),
           ),
           Text(
-            monthAndYear(_month),
+            monthLabel(_month),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           IconButton(
@@ -377,8 +377,8 @@ class _DuesScreenState extends State<DuesScreen> {
         Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            'Dues start in ${monthAndYear(s.startMonth)}. Nothing to '
-            'track for ${monthAndYear(_month)}.',
+            'Dues start in ${monthLabel(s.startMonth)}. Nothing to '
+            'track for ${monthLabel(_month)}.',
           ),
         ),
       ];
@@ -904,9 +904,9 @@ class _DuesScreenState extends State<DuesScreen> {
           ? 'Mark ${rows.length} swimmers$where as paid?'
           : 'Untick ${rows.length} swimmers$where?',
       message: paid
-          ? 'They are ticked as paid for ${monthAndYear(_month)} and '
+          ? 'They are ticked as paid for ${monthLabel(_month)} and '
                 'their families stop getting reminders this month.'
-          : 'They go back to not paid for ${monthAndYear(_month)}.',
+          : 'They go back to not paid for ${monthLabel(_month)}.',
       yes: paid ? 'Mark paid' : 'Untick',
     );
     if (!yes || !mounted) return;
@@ -1067,7 +1067,7 @@ class _FeeDialogState extends State<_FeeDialog> {
                   value: 'hold',
                   title: const Text('On hold'),
                   subtitle: Text(
-                    'Pays nothing from ${monthAndYear(widget.fromMonth)} '
+                    'Pays nothing from ${monthLabel(widget.fromMonth)} '
                     'until the month you pick, then goes back to their fee.',
                   ),
                 ),
@@ -1082,7 +1082,7 @@ class _FeeDialogState extends State<_FeeDialog> {
                         DropdownMenuItem(
                           value: addMonths(widget.fromMonth, i),
                           child: Text(
-                            monthAndYear(addMonths(widget.fromMonth, i)),
+                            monthLabel(addMonths(widget.fromMonth, i)),
                           ),
                         ),
                     ],

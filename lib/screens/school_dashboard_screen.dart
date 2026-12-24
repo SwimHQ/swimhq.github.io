@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_button.dart';
 import '../club_schools.dart';
 import '../dues.dart';
+import '../logic.dart';
 import '../export/export.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -184,27 +185,8 @@ List<List<String>> statsTable(List<ClubStats> clubs) {
 }
 
 /// How a range reads on an export, e.g. "1 Jan 2026 to 30 Nov 2026".
-String rangeLabel(DateTime from, DateTime to) {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  String d(DateTime x) => '${x.day} ${months[x.month - 1]} ${x.year}';
-  return '${d(from)} to ${d(to)}';
-}
-
-String _iso(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String rangeLabel(DateTime from, DateTime to) =>
+    '${formatDate(from)} to ${formatDate(to)}';
 
 /// School dashboard: one club, or several side by side.
 class SchoolDashboardScreen extends StatefulWidget {
@@ -232,7 +214,7 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
         'school_dues_summary',
         params: {
           'p_school_id': widget.schoolId,
-          'p_month': _iso(firstOfMonth(DateTime.now())),
+          'p_month': dbDate(firstOfMonth(DateTime.now())),
         },
       );
       return [
@@ -255,7 +237,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final (from, to) = rangeDates(_range, DateTime.now());
     final table = statsTable(_shown);
-    final name = '${widget.schoolName} dashboard ${_iso(from)} to ${_iso(to)}';
+    final name =
+        '${widget.schoolName} dashboard ${dbDate(from)} to ${dbDate(to)}';
     try {
       if (how == 'excel') {
         await saveTextFile('$name.csv', toCsv(table), 'text/csv;charset=utf-8');
@@ -287,8 +270,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
       'school_club_stats',
       params: {
         'p_school_id': widget.schoolId,
-        'p_from': _iso(from),
-        'p_to': _iso(to),
+        'p_from': dbDate(from),
+        'p_to': dbDate(to),
       },
     );
     return [for (final r in rows as List) ClubStats.fromRow(r)];
@@ -446,7 +429,7 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
-                    'Payment summary  ·  ${monthAndYear(DateTime.now())}',
+                    'Payment summary  ·  ${monthLabel(DateTime.now())}',
                     style: text.titleMedium,
                   ),
                 ),

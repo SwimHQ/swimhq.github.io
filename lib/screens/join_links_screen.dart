@@ -7,24 +7,8 @@ import '../export/export.dart';
 import '../invite/browser.dart';
 import '../invite/invite_link.dart';
 import '../invite/join_poster.dart';
+import '../logic.dart';
 import '../widgets/common.dart';
-
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-String _date(DateTime d) => '${_months[d.month - 1]} ${d.day}, ${d.year}';
 
 /// The message sent with Share or Copy.
 String joinShareMessage({
@@ -165,7 +149,7 @@ class _JoinLinksScreenState extends State<JoinLinksScreen> {
             Text(
               [
                 'For ${_audience(link).toLowerCase()}',
-                ends == null ? 'Never ends' : 'Works until ${_date(ends)}',
+                ends == null ? 'Never ends' : 'Works until ${formatDate(ends)}',
                 '$requests ${requests == 1 ? 'request' : 'requests'} so far',
               ].join('  ·  '),
               style: theme.textTheme.bodySmall,
