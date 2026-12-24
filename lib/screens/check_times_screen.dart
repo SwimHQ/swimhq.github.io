@@ -8,15 +8,16 @@ import '../time_checks.dart';
 import '../widgets/common.dart';
 import 'time_form.dart';
 
-/// How many of the times saved by upload [importId] look wrong, compared
-/// with the other times of the same swimmers. Shown after an upload.
+/// How many of the times saved by the uploads [importIds] look wrong,
+/// compared with the other times of the same swimmers. Shown after an
+/// upload (a Seasonal report saves one upload per meet).
 /// Returns 0 when the check can't run (it never blocks an upload).
 Future<int> countUploadIssues(
   String clubId,
-  String importId,
+  Set<String> importIds,
   List<String> swimmerIds,
 ) async {
-  if (swimmerIds.isEmpty) return 0;
+  if (importIds.isEmpty || swimmerIds.isEmpty) return 0;
   try {
     final ids = swimmerIds.toSet().toList();
     final rows = <Map<String, dynamic>>[];
@@ -36,7 +37,7 @@ Future<int> countUploadIssues(
     }
     final times = [for (final r in rows) _checkedTime(r, const {})];
     return findTimeIssues(times)
-        .where((i) => i.time.importId == importId)
+        .where((i) => importIds.contains(i.time.importId))
         .length;
   } catch (_) {
     return 0;

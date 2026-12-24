@@ -743,10 +743,14 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     final added = result!['added'] as int? ?? 0;
     // Times from this upload that look wrong next to the swimmers' other
     // times (see Check times).
-    final importId = result!['import_id'] as String?;
-    final lookWrong = added == 0 || importId == null
+    final importIds = {
+      if (result!['import_id'] != null) result!['import_id'] as String,
+      // A Seasonal report: one upload per meet.
+      ...?(result!['import_ids'] as List<String>?),
+    };
+    final lookWrong = added == 0
         ? 0
-        : await countUploadIssues(widget.club.clubId, importId, [
+        : await countUploadIssues(widget.club.clubId, importIds, [
             for (final p in chosen) p.swimmerId!,
           ]);
     if (!mounted) return;
@@ -882,6 +886,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     }
 
     var added = 0, pbs = 0, dupes = 0, skipped = 0, meets = 0;
+    final importIds = <String>[]; // the meets that got new times
     var first = true;
     for (final g in groups.values) {
       final r = Map<String, dynamic>.from(
@@ -907,6 +912,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
       skipped += r['skipped'] as int? ?? 0;
       if (n > 0) {
         meets++;
+        if (r['import_id'] != null) importIds.add(r['import_id'] as String);
       } else if (r['import_id'] != null) {
         // Nothing new from this meet: don't leave an empty upload behind.
         try {
@@ -999,6 +1005,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
     }
     _seasonalMeets = meets;
     return {
+      'import_ids': importIds,
       'added': added,
       'new_pbs': pbs,
       'already_saved': dupes,
