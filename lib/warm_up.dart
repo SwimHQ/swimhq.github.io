@@ -77,7 +77,12 @@ const List<WarmUpPart> warmUpParts = [
         'Start and wall push-off',
         short: true,
       ),
-      WarmUpMove(7, 'Hip hinge, then reach tall', '8 times', 'Hip line'),
+      WarmUpMove(
+        7,
+        'Thread the needle, then open up',
+        '6 each side',
+        'Upper back turn and body roll',
+      ),
       WarmUpMove(
         8,
         'Ankle rocks, knee over toes',
@@ -111,9 +116,10 @@ const List<WarmUpPart> warmUpParts = [
       ),
       WarmUpMove(
         12,
-        'Streamline reach, pull the band apart',
-        '8 times',
-        'Stable streamline',
+        'Streamline dead bug, pull the band apart',
+        '6 each side',
+        'Core and a flat streamline',
+        short: true,
       ),
       WarmUpMove(
         13,
@@ -132,13 +138,7 @@ const List<WarmUpPart> warmUpParts = [
   (
     title: 'Fire up (dry floor only)',
     moves: [
-      WarmUpMove(
-        15,
-        'Quick ankle hops',
-        '20 times',
-        'Springy push-off',
-        short: true,
-      ),
+      WarmUpMove(15, 'Quick ankle hops', '20 times', 'Springy push-off'),
       WarmUpMove(
         16,
         'Jump to streamline, soft landing',
@@ -191,5 +191,5 @@ const List<(String, String)> meetDayPlan = [
 ];
 
 const warmUpSafety =
-    'Jump only on a dry floor. Check bands for tears before you start. '
-    'Stop if anything hurts.';
+    'Use a towel or mat for moves 7 and 12. Jump only on a dry floor. '
+    'Check bands for tears before you start. Stop if anything hurts.';

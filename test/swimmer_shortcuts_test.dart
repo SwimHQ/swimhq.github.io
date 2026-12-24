@@ -67,7 +67,7 @@ void main() {
 
   test('18 moves in full and 10 in short, with the same numbers', () {
     expect(_numbers(full: true), [for (var i = 1; i <= 18; i++) i]);
-    expect(_numbers(full: false), [1, 3, 4, 5, 6, 10, 11, 15, 16, 17]);
+    expect(_numbers(full: false), [1, 3, 4, 5, 6, 10, 11, 12, 16, 17]);
   });
 
   testWidgets('Swimmers see both buttons, between group and overview', (
@@ -127,12 +127,17 @@ void main() {
     expect(find.byType(WarmUpScreen), findsOneWidget);
     expect(find.byType(CircleAvatar), findsNWidgets(10));
     expect(find.text(warmUpWhen(full: false)), findsOneWidget);
+    expect(find.text('Streamline dead bug, pull the band apart'), findsOne);
+    expect(find.text('Thread the needle, then open up'), findsNothing);
+    expect(find.text('Quick ankle hops'), findsNothing);
     expect(find.text('Partner claps, you jump'), findsNothing);
 
     await tester.tap(find.text('Full, 15 min'));
     await tester.pumpAndSettle();
     expect(find.byType(CircleAvatar), findsNWidgets(18));
     expect(find.text(warmUpWhen(full: true)), findsOneWidget);
+    expect(find.text('Thread the needle, then open up'), findsOneWidget);
+    expect(find.text('Quick ankle hops'), findsOneWidget);
     expect(find.text('Partner claps, you jump'), findsOneWidget);
     expect(find.text('On meet day'), findsOneWidget);
     expect(find.text(warmUpSafety), findsOneWidget);
