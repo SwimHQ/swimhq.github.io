@@ -4,10 +4,9 @@ A swim team app for clubs. Swimmers, parents and coaches each have their own
 login. Coaches organise swimmers into training groups and move them up or down.
 Many clubs can use the same app, and each club's data is kept private.
 
-This is the **foundation**: the database with all its privacy rules, plus a
-first version of the app that can sign people in, register a club and join a
-club with an invite code. The real screens (attendance, events, personal bests,
-dashboards) come in later phases.
+Coaches run attendance, schedules, events, meet results, best times and dues.
+Families follow their own swimmer. Schools and other organizations can look
+after several clubs.
 
 The app is built first as a **website**. The same code becomes the Android and
 iPhone apps later.
@@ -22,6 +21,12 @@ iPhone apps later.
 | `web/`, `android/`, `ios/` | Files Flutter needs for the website, Android and iPhone versions. You rarely touch these. |
 | `supabase/migrations/` | The database, one file per change. You copy each into Supabase once, in order (step 1). |
 | `supabase/tests/` | Automatic checks that prove the privacy rules work. |
+| `supabase/checks/` | A read-only query that shows which database updates have been run. |
+| `supabase/functions/` | Small server programs: phone notifications and calendar files. |
+| `supabase/email-templates/` | The emails SwimHQ sends, to paste into Supabase. |
+| `test/` | Automatic checks of the app itself. |
+| `tools/` | Optional copies of attendance and meets to Google Sheets. |
+| `docs/` | Setup guides (notifications, calendar, Android) and privacy notes. |
 | `.github/workflows/` | Instructions for GitHub to check the code and publish the website for you. |
 | `env.example.json` | A template for your Supabase settings, used only if you run the app on your own computer. |
 
@@ -43,19 +48,15 @@ You only do this once.
    the **Copy raw file** button (two overlapping squares), paste it into the
    Supabase SQL editor, and click **Run**. You should see "Success. No rows
    returned".
-5. Click **New query** again and do the same with
-   `20261125000002_privacy_rules.sql`.
-6. Then once more with `20261125000003_club_actions.sql`.
-7. Then `20261126000004_table_access.sql`.
-8. Then `20261126000005_no_duplicate_clubs.sql`.
-9. Then `20261126000006_daily_moves.sql`.
-10. Then `20261126000007_training_schedules.sql`.
-11. Then `20261126000008_attendance.sql`.
-12. Then `20261126000009_events.sql`.
-13. And finally `20261128000010_personal_bests.sql`.
+5. Do the same with every other file in `supabase/migrations/`, **in the order
+   GitHub lists them** (oldest date at the top). There are more than 90, so
+   take your time.
+6. To check that none was missed, run
+   `supabase/checks/check_which_updates_ran.sql` the same way. It changes
+   nothing, and shows true or false for each file.
 
-Run the files **in that order**, each **only once**. When a later update adds
-a new file to `supabase/migrations/`, run just that new file the same way. If one shows an
+Run each file **only once**. When a later update adds a new file to
+`supabase/migrations/`, run just that new file the same way. If one shows an
 error, stop and send the error text in the project chat.
 
 Supabase may show a warning about `family_group_history` being a "security
@@ -73,6 +74,14 @@ group history with the coach's private notes hidden.
 
 This makes the "confirm your email" link take people back to the app.
 
+SwimHQ checks emails itself, so also turn **Confirm email** off (under
+**Authentication**, in the email sign-in settings) and paste in the emails from
+`supabase/email-templates/` (see the README there).
+
+Two more guides, whenever you want these features:
+[phone notifications](docs/push-notifications-setup.md) and
+[Add to Calendar on iPhones](docs/calendar-setup.md).
+
 ## Step 3: Put the website online with GitHub Pages (free)
 
 1. On GitHub, open this repository and click **Settings** (top right of the
@@ -89,9 +98,10 @@ This makes the "confirm your email" link take people back to the app.
    | `SUPABASE_URL` | The **Project URL**, like `https://abcd1234.supabase.co` |
    | `SUPABASE_PUBLISHABLE_KEY` | The **Publishable key** (starts with `sb_publishable_`). Older projects call it the **anon public** key. |
 
-5. Once this pull request is merged into `main`, GitHub builds and publishes
-   the site automatically (watch it under the **Actions** tab, it takes about
-   3 to 5 minutes). Your app will be at:
+5. Every time a pull request is merged into `main`, GitHub runs all the checks
+   and then publishes the site (watch it under the **Actions** tab, it takes
+   about 3 to 5 minutes). If a check fails, the version already online stays.
+   Your app will be at:
 
    **https://swimhq.github.io/**
 
@@ -109,7 +119,7 @@ This makes the "confirm your email" link take people back to the app.
 ## Step 4: Make yourself the superadmin
 
 1. Open the website, click **New here? Create an account**, and sign up with
-   your own email. Confirm it from the email Supabase sends.
+   your own email. Confirm it from the email SwimHQ sends.
 2. In Supabase, open **SQL Editor**, **New query**, paste this with your email,
    and click **Run**:
 
@@ -148,9 +158,11 @@ the app cannot see another club's data.
 | --- | --- | --- |
 | **Superadmin** (you) | Every club, read only | Approve or suspend clubs; reassign a head coach |
 | **Head coach** (one per club) | Everything in their club | Everything in their club; hands out the two assistant switches |
-| **Assistant coach** | Everything in their club | Add and edit swimmers, make invite codes for swimmers and parents. Creating groups and moving swimmers need a switch from the head coach. |
+| **Assistant coach** | Everything in their club | Add and edit swimmers, make invite codes for swimmers and parents. Creating groups and moving swimmers need a switch from the head coach, and so do monthly dues. |
+| **Secretary** | The same as an assistant coach (only the name shown is different) | The same as an assistant coach |
+| **School or organization admin** | Every club in their organization | The clubs whose main organization is theirs; view only in the others |
 | **Swimmer** | Their club's groups and teammates | Their own name and phone |
-| **Parent** | Only their own linked children | Their own name and phone; can remove their own link |
+| **Parent** | Only their own linked children | Their own name and phone; their child's name and birthday; can remove their own link |
 | **Another club** | Nothing from your club | Nothing in your club |
 
 Other rules built in:
@@ -191,9 +203,10 @@ You don't need this to use the website, but it's handy for faster testing.
    flutter run -d chrome --dart-define-from-file=env.json
    ```
 
-Android phones can install a test version later without a Google Play account.
+To build the Android app, see [docs/android-release.md](docs/android-release.md).
 
-## What's next
+## Privacy
 
-Later phases add: reading personal bests from Hy-Tek PDFs, team records, and push
-notifications (with Firebase).
+What SwimHQ does to protect people's information is in
+[docs/privacy-compliance.md](docs/privacy-compliance.md), and what to do if
+something leaks is in [docs/breach-response.md](docs/breach-response.md).

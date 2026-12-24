@@ -18,7 +18,7 @@ ScheduleEntry entry(
 );
 
 void main() {
-  test('attendedLine counts half marks and leaves out Excused', () {
+  test('attendance counts half marks and leaves out Excused', () {
     final s = AttendanceSummary([
       'present',
       'present',
@@ -27,12 +27,7 @@ void main() {
       'absent',
       'excused',
     ]);
-    expect(attendedLine(s), '3.5 / 5 training days attended');
-    expect(s.percent, 70);
-    expect(
-      attendedLine(AttendanceSummary(['present'])),
-      '1 / 1 training day attended',
-    );
+    expect((s.points, s.counted, s.percent), (3.5, 5, 70));
   });
 
   test('nextSession skips finished, rest and cancelled sessions', () {

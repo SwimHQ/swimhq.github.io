@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../logic.dart';
 import '../settings/settings_button.dart';
 import '../widgets/common.dart';
 
@@ -52,16 +53,10 @@ String coachRequestNote(Map<String, dynamic> r) {
   };
   return [
     'New swimmer, not on your list yet',
-    if (born != null) 'born ${_date(born)}',
+    if (born != null) 'born ${formatDate(born)}',
     ?gender,
   ].join('  ·  ');
 }
-
-/// "2014-01-02" for the database.
-String _dbDate(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
 
 /// The message to show after asking, from request_link()'s answer.
 /// Returns (message, sent).
@@ -125,10 +120,6 @@ List<Map<String, dynamic>> filterSwimmerNames(
         s,
   ];
 }
-
-String _date(DateTime d) =>
-    '${const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} '
-    '${d.day}, ${d.year}';
 
 /// The screen where a parent or swimmer finds their club and child.
 class FindMyChildScreen extends StatefulWidget {
@@ -282,7 +273,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         params: {
           if (_fromJoinLink) 'p_token': widget.joinToken,
           'p_swimmer_id': _swimmer!['swimmer_id'],
-          'p_birth_date': _dbDate(d),
+          'p_birth_date': dbDate(d),
           'p_role': _role,
         },
       );
@@ -376,7 +367,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
           'p_token': widget.joinToken,
           'p_first_name': first,
           'p_last_name': last,
-          'p_birth_date': _dbDate(_birthday!),
+          'p_birth_date': dbDate(_birthday!),
           'p_gender': _newGender,
           'p_role': _role,
         },
@@ -419,7 +410,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   Widget _birthdayButton() => OutlinedButton.icon(
     onPressed: _busy ? null : _pickBirthday,
     icon: const Icon(Icons.cake_outlined),
-    label: Text(_birthday == null ? 'Enter birthday' : _date(_birthday!)),
+    label: Text(_birthday == null ? 'Enter birthday' : formatDate(_birthday!)),
   );
 
   /// The form for a swimmer who isn't on the club's list yet.

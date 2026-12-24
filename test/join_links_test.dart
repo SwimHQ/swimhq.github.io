@@ -170,7 +170,7 @@ void main() {
           'new_birth_date': '2014-01-02',
           'new_gender': 'male',
         }),
-        'New swimmer, not on your list yet  ·  born Jan 2, 2014  ·  Male',
+        'New swimmer, not on your list yet  ·  born 2 Jan 2014  ·  Male',
       );
       expect(
         coachApproveMessage(

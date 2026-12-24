@@ -127,12 +127,6 @@ int Function(T, T) byDayThenStart<T>(
 /// "Mon", "Tue"... for weekday 1 to 7.
 String weekdayShort(int weekday) => weekdayNames[weekday - 1].substring(0, 3);
 
-/// A database time like "16:30:00" as minutes after midnight (990).
-int parseDbTime(String text) {
-  final parts = text.split(':');
-  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
-}
-
 /// Minutes after midnight the way the database wants them: "16:30".
 String dbTime(int minutes) =>
     '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
@@ -360,12 +354,6 @@ class AttendanceSummary {
   /// The attendance percentage, rounded, or null when nothing counts yet.
   int? get percent => counted == 0 ? null : (points * 100 / counted).round();
 }
-
-/// "5 / 10 training days attended" (half marks show as .5, e.g. "4.5 / 10").
-/// Training days are the marked sessions that count, so Excused is left out.
-String attendedLine(AttendanceSummary s) =>
-    '${halfCount(s.points)} / ${halfCount(s.counted)} training '
-    '${s.counted == 1 ? 'day' : 'days'} attended';
 
 /// After login, does the home screen open the person's club straight
 /// away? Yes for a swimmer or parent with exactly one club membership
@@ -625,10 +613,6 @@ class AttendanceDashboardData {
     final listed = swimmerById.values
         .where((s) => s.summary.percent != null)
         .toList();
-    // Swimmers with only a few marks (e.g. 1 of 1 = 100%) aren't ranked in
-    // Highest / Lowest: they need at least half the marks most swimmers have.
-    final marks = [for (final s in listed) s.summary.marks]..sort();
-    minMarksToRank = marks.isEmpty ? 1 : max(1, marks[marks.length ~/ 2] ~/ 2);
     // Ties on the percentage go to whoever has more sessions marked, as
     // that's more proof: 4 of 4 beats 1 of 1, and 0 of 4 is lower than
     // 0 of 1. Then by name.
@@ -662,31 +646,6 @@ class AttendanceDashboardData {
 
   /// The same swimmers, highest first.
   late final List<AttendanceRate> highestFirst;
-
-  /// Fewest marks (that count) a swimmer needs to be in Highest / Lowest:
-  /// half of what the middle swimmer has, at least 1.
-  late final int minMarksToRank;
-
-  /// Whether [s] has enough marks to be ranked.
-  bool ranked(AttendanceRate s) => s.summary.marks >= minMarksToRank;
-
-  /// The [n] swimmers with the lowest attendance, lowest first. With
-  /// only a few swimmers the list is split so nobody is in both lists.
-  List<AttendanceRate> lowest([int n = 3]) {
-    final pool = swimmers.where(ranked).toList();
-    return pool.take(min(n, (pool.length + 1) ~/ 2)).toList();
-  }
-
-  /// The [n] swimmers with the highest attendance, highest first. Never
-  /// includes anyone already in [lowest].
-  List<AttendanceRate> highest([int n = 3]) {
-    final pool = highestFirst.where(ranked).toList();
-    final low = lowest(n).toSet();
-    return pool
-        .where((s) => !low.contains(s))
-        .take(min(n, pool.length - low.length))
-        .toList();
-  }
 
   /// Swimmers who were Late and/or Early-Up. [which] is 'both' (either),
   /// 'late' or 'early_up'. Most times first, then by name.
@@ -735,6 +694,9 @@ class AttendancePeriod {
 
 /// 1 -> "January".
 String monthName(int month) => _monthNames[month - 1];
+
+/// 1 -> "Jan".
+String shortMonthName(int month) => _months[month - 1];
 
 const _monthNames = [
   'January',

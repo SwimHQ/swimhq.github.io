@@ -176,7 +176,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                 ],
               ),
               Text(
-                '${monthAndYear(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
+                '${monthLabel(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
                 style: text.bodySmall,
               ),
               if (!d.started)
