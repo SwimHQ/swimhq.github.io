@@ -90,12 +90,28 @@ void main() {
       expect(ok, isTrue);
       expect(done, contains('linked to Juan Cruz'));
       final (wait, sent) = linkRequestOutcome(
-        {'status': 'sent'},
+        {'status': 'sent', 'reason': 'last_name'},
         'Juan Cruz',
         fromJoinLink: true,
       );
       expect(sent, isTrue);
       expect(wait, contains('last name is different'));
+    });
+
+    test('an unconfirmed email or a new swimmer waits for a coach', () {
+      final (email, sent) = linkRequestOutcome(
+        {'status': 'sent', 'reason': 'email'},
+        'Juan Cruz',
+        fromJoinLink: true,
+      );
+      expect(sent, isTrue);
+      expect(email, contains("haven't confirmed your email"));
+      final (added, _) = linkRequestOutcome(
+        {'status': 'sent'},
+        'Juan Cruz',
+        fromJoinLink: true,
+      );
+      expect(added, startsWith('Request sent.'));
     });
 
     test('who a link is for, in words', () {
