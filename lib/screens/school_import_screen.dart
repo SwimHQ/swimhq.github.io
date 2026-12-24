@@ -92,16 +92,24 @@ class _SchoolImportScreenState extends State<SchoolImportScreen> {
         .order('name');
     final ids = [for (final c in clubs) c['id'] as String];
     if (ids.isEmpty) return [];
+    // Page by page: a school can have more than 1000 swimmers or names.
     final results = await Future.wait([
-      db
-          .from('swimmers')
-          .select('id, club_id, first_name, last_name, birth_date')
-          .inFilter('club_id', ids)
-          .eq('status', 'active'),
-      db
-          .from('swimmer_name_aliases')
-          .select('club_id, name_key, swimmer_id')
-          .inFilter('club_id', ids),
+      selectAllRows(
+        () => db
+            .from('swimmers')
+            .select('id, club_id, first_name, last_name, birth_date')
+            .inFilter('club_id', ids)
+            .eq('status', 'active')
+            .order('id'),
+      ),
+      selectAllRows(
+        () => db
+            .from('swimmer_name_aliases')
+            .select('club_id, name_key, swimmer_id')
+            .inFilter('club_id', ids)
+            .order('club_id')
+            .order('name_key'),
+      ),
     ]);
     final out = <SchoolClubInFile>[];
     for (final c in clubs) {
