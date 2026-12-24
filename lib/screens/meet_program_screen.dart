@@ -267,7 +267,7 @@ class _MeetProgramScreenState extends State<MeetProgramScreen> {
           decoration: const InputDecoration(
             labelText: 'Other swimmers to look for (optional)',
             helperText:
-                'One name per line, e.g. Titus Sia. For swimmers listed '
+                'One name per line, e.g. Leo Tan. For swimmers listed '
                 'under another team who are not on your roster.',
             border: OutlineInputBorder(),
           ),

@@ -5,11 +5,11 @@ import 'package:swimbase/widgets/dues_summary_card.dart';
 
 void main() {
   test('search matches every word, any order', () {
-    const n = 'Abulencia, Gabrielle Zenn';
+    const n = 'Villaruel, Patricia Joy';
     expect(matchesSearch(n, ''), isTrue);
-    expect(matchesSearch(n, 'abul'), isTrue);
-    expect(matchesSearch(n, 'zenn abul'), isTrue);
-    expect(matchesSearch(n, 'Abulencia, Gab'), isTrue);
+    expect(matchesSearch(n, 'villa'), isTrue);
+    expect(matchesSearch(n, 'joy villa'), isTrue);
+    expect(matchesSearch(n, 'Villaruel, Pat'), isTrue);
     expect(matchesSearch(n, 'ulrika'), isFalse);
   });
 

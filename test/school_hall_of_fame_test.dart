@@ -4,8 +4,8 @@ import 'package:swimbase/models.dart';
 
 void main() {
   test('splits "Name (Club)"', () {
-    expect(splitClubName('Astrid Lirio (Xavier School Swim Club)'), (
-      'Astrid Lirio',
+    expect(splitClubName('Bianca Cruz (Xavier School Swim Club)'), (
+      'Bianca Cruz',
       'Xavier School Swim Club',
     ));
     expect(splitClubName('Ana (Bea) Cruz (BL Makati)'), (

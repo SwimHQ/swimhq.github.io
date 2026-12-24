@@ -61,7 +61,8 @@ String coachRequestNote(Map<String, dynamic> r) {
 /// The message to show after asking, from request_link()'s answer.
 /// Returns (message, sent).
 /// [fromJoinLink]: asked with the club's QR code / join link, where a
-/// matching last name links at once and a different one needs a coach.
+/// matching last name links at once. A coach checks a different last name
+/// or an unconfirmed email first (the answer's 'reason' says which).
 (String, bool) linkRequestOutcome(
   Object? answer,
   String swimmerName, {
@@ -73,7 +74,11 @@ String coachRequestNote(Map<String, dynamic> r) {
       return ('Done! You are now linked to $swimmerName.', true);
     case 'sent':
       return (
-        fromJoinLink
+        fromJoinLink && map['reason'] == 'email'
+            ? "You haven't confirmed your email yet, so a coach will check "
+                  'this first. To be linked right away, tap the link in '
+                  'our email, then try again.'
+            : fromJoinLink && map['reason'] == 'last_name'
             ? "Your last name is different from $swimmerName's, so a "
                   'coach will check this first. You will get a '
                   'notification when they answer.'
@@ -424,8 +429,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
           leading: const Icon(Icons.person_add_alt),
           title: const Text('Swimmer not on the list'),
           subtitle: const Text(
-            'Type their details. They join the club right away if your '
-            'last name matches theirs; if not, a coach checks it first.',
+            'Type their details. A coach checks them, then adds the '
+            'swimmer to the club.',
           ),
           trailing: TextButton(
             onPressed: () => setState(() {
@@ -503,8 +508,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
             children: [
               Text(
                 _fromJoinLink
-                    ? 'Find the swimmer, then type their birthday. A coach '
-                          'checks your request before you can see anything.'
+                    ? 'Find the swimmer, then type their birthday.'
                     : 'Find your club and the swimmer, then type their '
                           'birthday. A coach checks your request before you '
                           'can see anything.',
@@ -843,6 +847,15 @@ class _CoachLinkRequestsCardState extends State<CoachLinkRequestsCard> {
                         coachRequestNote(r),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                      if (r['email_confirmed'] == false)
+                        Text(
+                          "Email not confirmed yet: make sure you know who "
+                          'this is',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                        ),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [

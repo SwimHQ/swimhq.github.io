@@ -5,7 +5,7 @@
 --   * Same club + same name + same birthday = the same swimmer. A second
 --     copy can't be added any more (the app uses the swimmer already
 --     there instead).
---   * Copies already in the app (like Marcus Villasi three times) are
+--   * Copies already in the app (like Paolo Reyes three times) are
 --     merged into one when this runs. Everything moves to the copy that
 --     is kept: times and PBs, relays, attendance, parent links, the login
 --     and the history. Times saved on both copies are kept once.
@@ -15,8 +15,8 @@
 -- Running it again is safe.
 -- =====================================================================
 
--- A swimmer's name, for spotting the same person twice ("Marcus  Villasi"
--- and "marcus villasi" are the same).
+-- A swimmer's name, for spotting the same person twice ("Paolo  Reyes"
+-- and "paolo reyes" are the same).
 create or replace function public.swimmer_name_key(p_first text, p_last text)
 returns text language sql immutable as $$
   select lower(regexp_replace(trim(coalesce(p_first, '') || ' ' || coalesce(p_last, '')), '\s+', ' ', 'g'))

@@ -48,7 +48,7 @@ class ProgramEntry {
   int? heatCount;
   final int lane;
 
-  /// "Carpio, Kieran Christopher" as printed (a relay: the team).
+  /// "Mendoza, Adrian Gabriel" as printed (a relay: the team).
   final String name;
   final int? age;
   final String team;
@@ -67,7 +67,7 @@ class ProgramEntry {
 
   bool get isRelay => relayLetter != null;
 
-  /// "Kieran Christopher Carpio".
+  /// "Adrian Gabriel Mendoza".
   String get displayName =>
       isRelay ? '$team $relayLetter'.trim() : firstLastOf(name);
 
@@ -140,7 +140,7 @@ double? parseSeconds(String s) {
 String fixLetters(String s) =>
     s.replaceAll('nñ', 'ñ').replaceAll('Nñ', 'Ñ').replaceAll('NÑ', 'Ñ');
 
-/// "Carpio, Kieran Christopher" -> first "Kieran Christopher", last
+/// "Mendoza, Adrian Gabriel" -> first "Adrian Gabriel", last
 /// "Carpio". A name with no comma is read as "First ... Last".
 ({String first, String last}) splitPrinted(String printed) {
   final s = printed.replaceAll(RegExp(r',\s*,'), ',').trim();
@@ -159,7 +159,7 @@ String fixLetters(String s) =>
   );
 }
 
-/// "Carpio, Kieran Christopher" -> "Kieran Christopher Carpio", with the
+/// "Mendoza, Adrian Gabriel" -> "Adrian Gabriel Mendoza", with the
 /// capitals of the program tidied ("DE Guzman" -> "De Guzman").
 String firstLastOf(String printed) {
   final p = splitPrinted(printed);
@@ -610,7 +610,7 @@ class ProgramSwim {
   final MeetProgram program;
   final ProgramEntry entry;
 
-  /// "Kieran Christopher Carpio" (a relay: one of our relay swimmers).
+  /// "Adrian Gabriel Mendoza" (a relay: one of our relay swimmers).
   final String swimmer;
   final int? age;
 
@@ -717,7 +717,7 @@ bool _sameName(String first, String last, String pFirst, String pLast) {
   final f1 = normalizeName(first).split(' ').first;
   final f2 = normalizeName(pFirst).split(' ').first;
   if (l1.isNotEmpty && l1 == l2 && f1 == f2) return true;
-  // "Gabriel Tapuro" typed, "Tapuro, Gabriel Jethro C" printed.
+  // "Rafael Torres" typed, "Torres, Rafael Antonio C" printed.
   return a.length >= 2 &&
       a.every(
         (w) => b.any((p) => p == w || (p.length >= 3 && w.startsWith(p))),
@@ -884,7 +884,7 @@ void estimateTimes(
   }
 }
 
-/// Reads "Gabriel Tapuro, Titus Sia" or one name per line into names.
+/// Reads "Rafael Torres, Leo Tan" or one name per line into names.
 List<String> splitNameList(String text) => [
   for (final line in text.split(RegExp(r'[\n;]')))
     if (line.trim().isNotEmpty) line.trim(),
@@ -904,7 +904,7 @@ class ProgramSection {
   bool get hasTimes => swims.any((s) => s.raceTime != null);
 }
 
-/// "Kieran Christopher Carpio (9)" with a * when listed under another team.
+/// "Adrian Gabriel Mendoza (9)" with a * when listed under another team.
 String swimmerLabel(ProgramSwim s) =>
     '${s.swimmer}${s.otherTeam ? '*' : ''}${s.age == null ? '' : ' (${s.age})'}';
 

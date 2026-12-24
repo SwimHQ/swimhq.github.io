@@ -11,27 +11,27 @@ Swimmer _s(String first, String last) => Swimmer(
 
 void main() {
   test('lists show Last, First Middle', () {
-    expect(_s('Brendan Matthew', 'Sison').listName, 'Sison, Brendan Matthew');
+    expect(_s('Ramon Miguel', 'Silang').listName, 'Silang, Ramon Miguel');
     expect(_s('Maria Luisa', 'Dela Cruz').listName, 'Dela Cruz, Maria Luisa');
     expect(listNameOf('Ana', ''), 'Ana');
   });
 
   test('swimmers sort A to Z by last name, then first name', () {
     final list = [
-      _s('Lucas', 'Vera'),
-      _s('Shoichi', 'Tao'),
-      _s('Brendan Matthew', 'Sison'),
-      _s('Titus Rafael', 'Sia'),
-      _s('Marc', 'Chua'),
+      _s('Diego', 'Vega'),
+      _s('Kenji', 'Tan'),
+      _s('Ramon Miguel', 'Silang'),
+      _s('Andres Luis', 'Sia'),
+      _s('Paolo', 'Chua'),
       _s('Anna', 'chua'),
     ]..sort(compareSwimmers);
     expect(list.map((s) => s.listName), [
       'chua, Anna',
-      'Chua, Marc',
-      'Sia, Titus Rafael',
-      'Sison, Brendan Matthew',
-      'Tao, Shoichi',
-      'Vera, Lucas',
+      'Chua, Paolo',
+      'Sia, Andres Luis',
+      'Silang, Ramon Miguel',
+      'Tan, Kenji',
+      'Vega, Diego',
     ]);
   });
 }

@@ -130,7 +130,7 @@ class Swimmer {
 
   String get fullName => '$firstName $lastName';
 
-  /// How swimmers show in lists: "Sison, Brendan Matthew".
+  /// How swimmers show in lists: "Silang, Ramon Miguel".
   String get listName => listNameOf(firstName, lastName);
 }
 
@@ -145,7 +145,7 @@ String listNameOf(String firstName, String lastName) {
 
 /// True when every word typed in a search box is somewhere in the
 /// swimmer's first, middle or last name, ignoring capitals. So "chan",
-/// "gaelle" and "chan dan" all find "Chan, Danielle Gaelle T".
+/// "anne" and "lopez mar" all find "Lopez, Marielle Anne T".
 bool nameMatchesSearch(String search, String firstName, String lastName) {
   final name = '$firstName $lastName'.toLowerCase();
   return search
@@ -405,7 +405,7 @@ class RosterEntry {
 
   String get fullName => '$firstName $lastName';
 
-  /// How the swimmer shows on the list: "Sison, Brendan Matthew".
+  /// How the swimmer shows on the list: "Silang, Ramon Miguel".
   String get listName => listNameOf(firstName, lastName);
 }
 

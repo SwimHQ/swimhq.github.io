@@ -21,7 +21,7 @@ r:+0.63 41.11      1:27.81 (46.70)     3:03.27 (1:35.46)
 ---  Cruz, Ben                      12 XS Swim Club                     54.70           DQ 49.68
 Event 203 Girls 6-7 50 LC Meter Butterfly
 Name                            Age Team                            Seed Time         Finals Time             Points
-1  Sy, II, Arvin Gian                7 Nueva Ecija Baby Sharks Swimmi       55.00             52.68   A         25
+1  Uy, II, Mateo Luis                7 Nueva Ecija Baby Sharks Swimmi       55.00             52.68   A         25
 Sample Aquatics                                HY-TEK's MEET MANAGER 8.0 - 4:03 PM 21/11/2026 Page 2
 Sample Swim Challenge - 21/11/2026
 (Event 203 Girls 6-7 50 LC Meter Butterfly)

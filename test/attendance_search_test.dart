@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/models.dart';
 
 void main() {
-  bool m(String s) => nameMatchesSearch(s, 'Danielle Gaelle T', 'Chan');
+  bool m(String s) => nameMatchesSearch(s, 'Marielle Anne T', 'Lopez');
 
   test('empty search shows everyone', () {
     expect(m(''), isTrue);
@@ -10,15 +10,15 @@ void main() {
   });
 
   test('matches first, middle or last name, any capitals', () {
-    expect(m('chan'), isTrue);
-    expect(m('DANI'), isTrue);
-    expect(m('gaelle'), isTrue);
+    expect(m('lopez'), isTrue);
+    expect(m('MARI'), isTrue);
+    expect(m('anne'), isTrue);
   });
 
   test('every word must match, commas ignored', () {
-    expect(m('chan dan'), isTrue);
-    expect(m('Chan, Danielle'), isTrue);
-    expect(m('chan dior'), isFalse);
+    expect(m('lopez mar'), isTrue);
+    expect(m('Lopez, Marielle'), isTrue);
+    expect(m('lopez dior'), isFalse);
     expect(m('ang'), isFalse);
   });
 }

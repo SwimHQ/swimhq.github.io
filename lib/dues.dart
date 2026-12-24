@@ -166,7 +166,7 @@ num? parsePesos(String text) {
 }
 
 /// True when every word of [query] is in [name] (any order, any case),
-/// so "zenn abul" finds "Abulencia, Gabrielle Zenn". Empty query = all.
+/// so "joy villa" finds "Villaruel, Patricia Joy". Empty query = all.
 bool matchesSearch(String name, String query) {
   final hay = name.toLowerCase().replaceAll(',', ' ');
   final words = query.toLowerCase().replaceAll(',', ' ').split(RegExp(r'\s+'));

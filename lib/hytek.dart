@@ -96,7 +96,7 @@ class HytekSwim {
   String get nameKey => nameKeyOf(firstName, lastName);
 }
 
-/// One swimmer on a relay team, as printed ("Villasi, Marcus 15").
+/// One swimmer on a relay team, as printed ("Reyes, Paolo 15").
 class HytekLeg {
   HytekLeg(this.leg, this.lastName, this.firstName, this.age);
   final int leg; // 1 = first swimmer
@@ -615,7 +615,7 @@ HytekSwim? _readRow(
 (String, String)? _splitName(String name) {
   String last, first;
   if (name.contains(',')) {
-    // "Sy, II, Arvin Gian": the II (Jr, III, ...) belongs to the last name.
+    // "Uy, II, Mateo Luis": the II (Jr, III, ...) belongs to the last name.
     final parts = [for (final p in name.split(',')) p.trim()]
       ..removeWhere((p) => p.isEmpty);
     if (parts.isEmpty) return null;
@@ -694,8 +694,8 @@ final _legRe = RegExp(
   r"(?:(\d)\)\s*)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'\- ]*,[A-Za-zÀ-ÿ.'\-, ]+?)\s+[MWFB]?(\d{1,2})(?=\s|$)",
 );
 
-/// The relay swimmers on a line under a relay ("Villasi, Marcus 15
-/// Ramirez, Santiago 17", or "1) Villasi, Marcus 15 2) ...").
+/// The relay swimmers on a line under a relay ("Reyes, Paolo 15
+/// Bautista, Diego 17", or "1) Reyes, Paolo 15 2) ...").
 List<(int?, String, String, int)> _readLegs(String line) => [
   for (final m in _legRe.allMatches(line))
     if (_splitName(m.group(2)!.trim()) case final n?)
@@ -881,7 +881,7 @@ HytekMeet parseHytekResults(String text, {DateTime? today}) {
 
     var row = line;
     if (pendingName != null) {
-      // "2 Ramirez, Santiago Emmanuel" then "17 XSSJ 1:03.78".
+      // "2 Bautista, Diego Rafael" then "17 XSSJ 1:03.78".
       if (RegExp(r'^\d{1,2}\s').hasMatch(line)) row = '$pendingName $line';
       pendingName = null;
     }
@@ -926,7 +926,7 @@ bool isKeptEvent(String stroke, int distance, String course) =>
       _ => false,
     };
 
-// "Khalista Zoey Abulencia (10) 10/17/2014 W   XSSC"
+// "Lia Mae Dela Cruz (10) 5/14/2015 W   XSSC"
 final _ttSwimmerRe = RegExp(
   r'^(.+?)\s+\((\d{1,3})\)\s+(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})'
   r'(?:\s+([MWFmwf]))?(?:\s+(\S.*))?$',
@@ -943,7 +943,7 @@ final _ttSwimRe = RegExp(
 
 final _ttDateRe = RegExp(r'\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b');
 
-/// "Christoff Von Edrich Ang" -> ("Ang", "Christoff Von Edrich"). The last
+/// "Carlo Von Benito Tan" -> ("Tan", "Carlo Von Benito"). The last
 /// word is the last name, together with a "Dela", "De", "San", ... before
 /// it, or a "Jr" / "III" after it.
 (String, String)? _splitFullName(String name) {
@@ -1137,7 +1137,7 @@ final _rtSwimRe = RegExp(
   r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\s*(.*)$',
 );
 
-// "Dior Barrido (11)", "Arvin Gian Sy, II (11)".
+// "Noel Garcia (11)", "Mateo Luis Uy, II (11)".
 final _rtLegRe = RegExp(r'([^()]*?[A-Za-z][^()]*?)\s*\((\d{1,2})\)');
 
 /// Reads a Team Manager "Relay Top Times" report: for each relay event
@@ -1386,8 +1386,8 @@ String? matchName(
   if (byName != null || birthDate == null) return byName;
 
   // A Top Times report prints the birthday: the same birthday and the
-  // same first name or surname is the same swimmer ("Christoff Ang" in
-  // the app, "Christoff Von Edrich Ang" in the report).
+  // same first name or surname is the same swimmer ("Carlo Tan" in
+  // the app, "Carlo Von Benito Tan" in the report).
   final lastWord = _lastWord(lastName);
   return only(
     swimmers.where(

@@ -417,14 +417,14 @@ void main() {
       for (final r in list) r.name,
     ];
     final data = AttendanceDashboardData([
-      row('Yurri', 1, 0),
-      row('Titus', 4, 0),
+      row('Yanni', 1, 0),
+      row('Marco', 4, 0),
       row('Sofia', 1, 0),
       row('Ana', 0, 1),
       row('Ben', 0, 4),
       row('Cy', 0, 1),
     ]);
-    expect(names(data.highestFirst).take(3), ['Titus', 'Sofia', 'Yurri']);
+    expect(names(data.highestFirst).take(3), ['Marco', 'Sofia', 'Yanni']);
     expect(names(data.swimmers).take(3), ['Ben', 'Ana', 'Cy']);
   });
 
