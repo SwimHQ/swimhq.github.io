@@ -18,7 +18,8 @@ import 'package:swimbase/widgets/dashboard_cards.dart';
 /// The rows of each table.
 final _tables = <String, List<Map<String, dynamic>>>{};
 
-/// What each database function answers; an [Exception] makes it fail.
+/// What each database function answers; an [Exception] makes it fail, and
+/// a function gets what the app sent.
 final _functions = <String, Object?>{};
 final _called = <String>[];
 
@@ -39,7 +40,10 @@ Future<http.Response> _answer(http.Request request) async {
   if (request.url.path.contains('/rpc/')) {
     _called.add(name);
     _sent[name] = jsonDecode(request.body) as Map<String, dynamic>;
-    final answer = _functions[name];
+    var answer = _functions[name];
+    if (answer is Object? Function(Map<String, dynamic>)) {
+      answer = answer(_sent[name]!);
+    }
     if (answer is Exception) {
       return json({'message': 'seeds are broken', 'code': 'XX000'}, 500);
     }
@@ -375,6 +379,82 @@ void main() {
             url.queryParameters['swimmer_id']!.split(',').length,
       ];
       expect(asked, [150, 10]);
+    });
+
+    testWidgets('warns about wrong-looking times in every meet', (
+      tester,
+    ) async {
+      _tables['swimmers'] = [_swimmer('s0', 'Swimmer', _lastName(0))];
+      _tables['clubs'] = [
+        {
+          'team_names': ['XS Swim Club'],
+        },
+      ];
+      // Faster than the world record in both meets of the report. The old
+      // time is just as wrong, but isn't from this upload.
+      _tables['swim_results'] = [
+        {
+          ...result('old', 'Earlier Meet', '2026-05-06', 1800),
+          'import_id': 'upload of an older file',
+        },
+        {
+          ...result('a', 'June Cup', '2026-06-06', 1900),
+          'import_id': 'upload of June Cup',
+        },
+        {
+          ...result('b', 'Sample Challenge', '2026-11-21', 1900),
+          'import_id': 'upload of Sample Challenge',
+        },
+      ];
+      _functions['set_seed_times'] = 1;
+      _functions['import_swim_results'] = (Map<String, dynamic> sent) => {
+        'added': 1,
+        'import_id': 'upload of ${sent['p_meet_name']}',
+      };
+      HytekSwim swim(String meet, DateTime date) => HytekSwim(
+        lastName: _lastName(0),
+        firstName: 'Swimmer',
+        age: 13,
+        team: 'XS Swim Club',
+        gender: 'male',
+        course: 'lcm',
+        stroke: 'free',
+        distance: 50,
+        timeCs: 1900,
+        eventTitle: '50 Free',
+        meetName: meet,
+        date: date,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ImportResultsScreen(
+            club: _club,
+            meet: HytekMeet(
+              meetName: 'Seasonal report',
+              startDate: DateTime(2026, 6, 6),
+              endDate: DateTime(2026, 11, 21),
+              dateIsGuess: false,
+              skippedEvents: const [],
+              isTopTimes: true,
+              isSeasonal: true,
+              swims: [
+                swim('June Cup', DateTime(2026, 6, 6)),
+                swim('Sample Challenge', DateTime(2026, 11, 21)),
+              ],
+            ),
+            fileName: 'seasonal.pdf',
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('Next: check 1 swimmer'));
+      await _settle(tester);
+      await tester.tap(find.text('Next: relays (0)'));
+      await _settle(tester);
+      await tester.tap(find.text('Save 2 times'));
+      await _settle(tester);
+      expect(find.textContaining('2 times look wrong'), findsOneWidget);
+      expect(find.text('Check times'), findsOneWidget);
     });
   });
 }
