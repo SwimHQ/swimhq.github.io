@@ -20,6 +20,7 @@ import '../widgets/swimmer_attendance.dart';
 import '../widgets/swimmer_bests.dart';
 import '../widgets/swimmer_events.dart';
 import '../widgets/swimmer_schedule.dart';
+import '../widgets/swimmer_shortcuts.dart';
 import '../widgets/upcoming_birthdays.dart';
 import 'invite_dialog.dart';
 import 'swimmer_form.dart';
@@ -330,8 +331,9 @@ Future<List<Swimmer>> loadMyChildren(String clubId) async {
 }
 
 /// The Home tab for one swimmer: name and details, their heats and lanes
-/// at the next meet, their group, then [HomeOverview]. Parents also get
-/// Edit details, the monthly dues and a login link for their child.
+/// at the next meet, their group, then [HomeOverview]. Swimmers also get
+/// [SwimmerShortcuts] on their own page; parents get Edit details, the
+/// monthly dues and a login link for their child.
 class _HomeTab extends StatelessWidget {
   const _HomeTab({
     required this.club,
@@ -411,6 +413,7 @@ class _HomeTab extends StatelessWidget {
         ] else ...[
           if (canEdit) _DuesLine(swimmerId: swimmer.id),
           _GroupCard(clubId: club.clubId, groupId: swimmer.currentGroupId),
+          if (ownPage) SwimmerShortcuts(swimmer: swimmer),
           HomeOverview(
             swimmer: swimmer,
             clubId: club.clubId,

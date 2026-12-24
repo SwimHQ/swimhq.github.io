@@ -375,6 +375,63 @@ Widget _goalsTable(
       ),
 ]);
 
+/// Loads the swimmer's times, then shows their [RacePaceScreen]. It opens
+/// on long course, unless they only have short course times.
+class LoadRacePaceScreen extends StatefulWidget {
+  const LoadRacePaceScreen({super.key, required this.swimmer, this.loader});
+  final Swimmer swimmer;
+
+  /// For tests: used instead of reading the database.
+  final Future<List<SwimResult>> Function()? loader;
+
+  @override
+  State<LoadRacePaceScreen> createState() => _LoadRacePaceScreenState();
+}
+
+class _LoadRacePaceScreenState extends State<LoadRacePaceScreen> {
+  late Future<List<SwimResult>> _results = _load();
+
+  Future<List<SwimResult>> _load() async {
+    final loader = widget.loader;
+    if (loader != null) return loader();
+    final rows = await db
+        .from('swim_results')
+        .select(swimResultColumns)
+        .eq('swimmer_id', widget.swimmer.id);
+    return [for (final r in rows) SwimResult.fromRow(r)];
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<SwimResult>>(
+    future: _results,
+    builder: (context, snapshot) {
+      final loading = snapshot.connectionState != ConnectionState.done;
+      final results = snapshot.data;
+      if (loading || results == null) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text('Race pace: ${widget.swimmer.fullName}'),
+            actions: const [TopBarEnd()],
+          ),
+          body: LoadState(
+            error: loading ? null : snapshot.error,
+            onRetry: () => setState(() {
+              _results = _load();
+            }),
+          ),
+        );
+      }
+      final shortOnly =
+          results.isNotEmpty && results.every((r) => r.course == 'scm');
+      return RacePaceScreen(
+        swimmer: widget.swimmer,
+        results: results,
+        course: shortOnly ? 'scm' : 'lcm',
+      );
+    },
+  );
+}
+
 /// A swimmer's race pace table, worked out from their best times.
 /// Opens from the personal bests; [results] are the swimmer's swims, so
 /// the table changes as soon as a new best time is added.
