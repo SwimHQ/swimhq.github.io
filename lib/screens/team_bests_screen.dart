@@ -54,13 +54,20 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
   }
 
   Future<List<SwimResult>> _loadResults() async {
-    final rows = await db
-        .from('swim_results')
-        .select(swimResultColumns)
-        .eq('club_id', widget.club.clubId)
-        .eq('course', _course)
-        .eq('stroke', _event.stroke)
-        .eq('distance', _event.distance);
+    // Kept here, as the coach can pick another event between two pages.
+    final course = _course;
+    final event = _event;
+    // Page by page: a club can have more than 1000 times in one event.
+    final rows = await selectAllRows(
+      () => db
+          .from('swim_results')
+          .select(swimResultColumns)
+          .eq('club_id', widget.club.clubId)
+          .eq('course', course)
+          .eq('stroke', event.stroke)
+          .eq('distance', event.distance)
+          .order('id'),
+    );
     return [for (final r in rows) SwimResult.fromRow(r)];
   }
 
