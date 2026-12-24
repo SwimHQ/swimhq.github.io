@@ -12,60 +12,13 @@ import 'race_pace_screen.dart';
 
 /// The kinds of report, in the order they show.
 const reportKinds = [
-  (
-    'attendance',
-    Icons.fact_check_outlined,
-    'Attendance report',
-    'Monthly + overall ranking with venue, Late and Early-Up (PDF or Excel)',
-  ),
-  (
-    'meet',
-    Icons.emoji_events_outlined,
-    'Meet report',
-    'Medals, most improved and every swim for one meet (Word or PDF)',
-  ),
-  (
-    'race_pace',
-    Icons.speed,
-    'Race pace sheet',
-    'Goal splits and training paces for a whole group (print or PDF)',
-  ),
+  ('attendance', Icons.fact_check_outlined, 'Attendance report'),
+  ('meet', Icons.emoji_events_outlined, 'Meet report'),
+  ('race_pace', Icons.speed, 'Race pace sheet'),
 ];
 
-Future<void> showReportsSheet(BuildContext context, Membership club) async {
-  final kind = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              'Which report?',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          for (final (key, icon, title, about) in reportKinds)
-            ListTile(
-              leading: Icon(icon),
-              title: Text(title),
-              subtitle: Text(about),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).pop(key),
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    ),
-  );
-  if (kind == null || !context.mounted) return;
-  await openReport(context, club, kind);
-}
-
 /// Opens one kind of report ('attendance', 'meet' or 'race_pace').
-/// Used by the Reports list and by the coach's side menu.
+/// Used by the coach's side menu.
 Future<void> openReport(
   BuildContext context,
   Membership club,

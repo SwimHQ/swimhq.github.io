@@ -11,8 +11,8 @@ import 'swimmer_attendance.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
-/// season, each group's rate, and
-/// the 3 swimmers with the highest and the 3 with the lowest attendance.
+/// season, how many marks of each
+/// kind, and each group's rate. "See all" lists every swimmer.
 class AttendanceDashboard extends StatefulWidget {
   const AttendanceDashboard({
     super.key,

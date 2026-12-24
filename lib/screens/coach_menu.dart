@@ -108,6 +108,6 @@ class CoachMenuDrawer extends StatelessWidget {
 
 /// The report choices for the side menu, one per kind of report.
 List<CoachMenuItem> reportMenuItems(BuildContext context, Membership club) => [
-  for (final (key, icon, title, _) in reportKinds)
+  for (final (key, icon, title) in reportKinds)
     (icon, title, () => openReport(context, club, key)),
 ];
