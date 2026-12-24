@@ -496,11 +496,12 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
         params: {'p_club_id': widget.club.clubId},
       );
     } on PostgrestException {
-      return List<Map<String, dynamic>>.from(
-        await db
+      return selectAllRows(
+        () => db
             .from('swim_results')
             .select(swimResultColumns)
-            .eq('club_id', widget.club.clubId),
+            .eq('club_id', widget.club.clubId)
+            .order('id'),
       );
     }
   }
@@ -752,10 +753,14 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
 
   Future<_RelayData> _load() async {
     final rows = await Future.wait([
-      db
-          .from('relay_results')
-          .select(relayResultColumns)
-          .eq('club_id', widget.club.clubId),
+      // Page by page: Supabase sends at most 1000 rows at once.
+      selectAllRows(
+        () => db
+            .from('relay_results')
+            .select(relayResultColumns)
+            .eq('club_id', widget.club.clubId)
+            .order('id'),
+      ),
       db
           .from('swimmers')
           .select(swimmerColumns)
