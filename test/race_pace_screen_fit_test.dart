@@ -16,7 +16,9 @@ SwimResult sw(String st, int d, int cs) => SwimResult(
 
 void main() {
   for (final width in [1500.0, 1100.0, 400.0]) {
-    testWidgets('zones table lays out at $width wide', (tester) async {
+    testWidgets('opens on Goals, and zones lay out at $width wide', (
+      tester,
+    ) async {
       tester.view.physicalSize = Size(width, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -39,6 +41,13 @@ void main() {
         ),
       );
       await tester.pump();
+      // It opens on Goals; the zones are one tap away.
+      expect(find.text('Splits by 25s'), findsOneWidget);
+      expect(find.text('Training zones'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Race pace'));
+      await tester.pump();
+      expect(find.text('Training zones'), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(find.text('Butterfly'), findsOneWidget);
     });
