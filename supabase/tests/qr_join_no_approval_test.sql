@@ -1,6 +1,7 @@
 -- Checks the 2026-12-20 change: QR code / join link sign-ups are linked
--- right away when the birthday is right AND the last names match.
--- Otherwise a coach still approves. Runs after club_join_links_test.sql.
+-- right away when the birthday is right, the last names match AND the
+-- email is confirmed (2026-12-24). Otherwise a coach still approves, and
+-- always for a swimmer who isn't on the list. Runs after club_join_links_test.sql.
 \set ON_ERROR_STOP 1
 \set QUIET 1
 set client_min_messages = notice;
@@ -23,6 +24,9 @@ insert into public.swimmers (club_id, first_name, last_name, birth_date, gender)
 values (tests.v('qrclub'), 'Juan', 'Dela Cruz', '2016-03-04', 'male'),
        (tests.v('qrclub'), 'Pia', 'Dela Cruz', '2008-07-08', 'female');
 select tests.set_v('juan', (select id from public.swimmers where first_name = 'Juan' and club_id = tests.v('qrclub')));
+-- These people have confirmed their email.
+update public.profiles set email_verified_at = now()
+ where id in (select tests.who(n) from unnest(array['qrmom','qrother','qrteen','qrnew']) n);
 select tests.set_v('pia', (select id from public.swimmers where first_name = 'Pia' and club_id = tests.v('qrclub')));
 create temp table qr_links (name text primary key, token text);
 grant all on qr_links to authenticated, anon;
@@ -87,20 +91,75 @@ reset role;
 select tests.eq('the swimmer login is set',
   (select count(*) from public.swimmers where id = tests.v('pia') and user_id = tests.who('qrteen')), 1);
 
--- ===== 4. Not on the list, same last name (accents ignored): added at once =====
+-- ===== 4. Not on the list: always waits for a coach =====
 select set_config('request.jwt.claim.sub', tests.who('qrnew')::text, false);
 set role authenticated;
-select tests.eq('a new swimmer is added and linked right away',
+select tests.eq('a new swimmer waits for a coach, even with the same last name',
   (select count(*) from (select public.request_new_swimmer(
      (select token from qr_links where name = 'family'), 'Bea', 'Penaflor', '2015-09-10', 'female', 'parent')
+     ->> 'status' as s) x where s = 'sent'), 1);
+select tests.eq('a made-up swimmer login waits too',
+  (select count(*) from (select public.request_new_swimmer(
+     (select token from qr_links where name = 'family'), 'Ana', 'Penaflor', '2009-09-10', 'female', 'swimmer')
+     ->> 'status' as s) x where s = 'sent'), 1);
+select tests.eq('and sees no swimmers', (select count(*) from public.swimmers), 0);
+select tests.eq('and no coaches'' details',
+  (select count(*) from public.profiles where id = tests.who('qrhead')), 0);
+reset role;
+select tests.eq('nobody was added to the club',
+  (select count(*) from public.swimmers where club_id = tests.v('qrclub') and last_name = 'Penaflor'), 0);
+-- A listed swimmer typed as "not on the list" gives the same answer
+-- whether or not the birthday is right.
+update public.profiles set full_name = 'Ana Dela Cruz' where id = tests.who('qrnew');
+select set_config('request.jwt.claim.sub', tests.who('qrnew')::text, false);
+set role authenticated;
+select tests.eq('right and wrong birthdays get the same answer',
+  (select count(*) from unnest(array['2016-03-04', '2016-03-05']::date[]) d
+    where public.request_new_swimmer((select token from qr_links where name = 'family'),
+      'Juan', 'Dela Cruz', d, 'male', 'parent') = '{"status": "sent"}'::jsonb), 2);
+reset role;
+select tests.eq('and nothing is linked',
+  (select count(*) from public.parent_links where parent_user_id = tests.who('qrnew')), 0);
+select set_config('request.jwt.claim.sub', tests.who('qrhead')::text, false);
+set role authenticated;
+select public.answer_link_request(r.request_id, r.swimmer_name = 'Bea Penaflor')
+  from public.coach_link_requests() r where r.is_new and r.asker_name = 'Ana Dela Cruz';
+reset role;
+select tests.eq('approved: Bea is added with no group and her parent is linked',
+  (select count(*) from public.parent_links pl join public.swimmers s on s.id = pl.swimmer_id
+    where s.first_name = 'Bea' and s.current_group_id is null and pl.parent_user_id = tests.who('qrnew')), 1);
+
+-- ===== 4b. Email not confirmed: waits for a coach =====
+select tests.add_person('qrunconf');
+update public.profiles set full_name = 'Luz Dela Cruz' where id = tests.who('qrunconf');
+select set_config('request.jwt.claim.sub', tests.who('qrunconf')::text, false);
+select set_config('request.jwt.claims', '{"amr":[{"method":"password","timestamp":1}]}', false);
+set role authenticated;
+select tests.eq('right birthday and name but no confirmed email waits',
+  (select count(*) from (select public.request_link_with_join(
+     (select token from qr_links where name = 'family'), tests.v('pia'), '2008-07-08', 'parent') as a) x
+    where a->>'status' = 'sent' and a->>'reason' = 'email'), 1);
+select tests.eq('and sees nothing yet', (select count(*) from public.swimmers), 0);
+reset role;
+select set_config('request.jwt.claims', '', false);
+select set_config('request.jwt.claim.sub', tests.who('qrhead')::text, false);
+set role authenticated;
+select tests.eq('the coach sees the email isn''t confirmed',
+  (select count(*) from public.coach_link_requests() where asker_name = 'Luz Dela Cruz' and not email_confirmed), 1);
+reset role;
+-- They confirm (sign in from the email link) and try again.
+select set_config('request.jwt.claim.sub', tests.who('qrunconf')::text, false);
+select set_config('request.jwt.claims', '{"amr":[{"method":"otp","timestamp":2}]}', false);
+set role authenticated;
+select tests.eq('after confirming, trying again links right away',
+  (select count(*) from (select public.request_link_with_join(
+     (select token from qr_links where name = 'family'), tests.v('pia'), '2008-07-08', 'parent')
      ->> 'status' as s) x where s = 'linked'), 1);
 reset role;
-select tests.eq('the new swimmer is in the club with no group',
-  (select count(*) from public.swimmers
-    where club_id = tests.v('qrclub') and first_name = 'Bea' and current_group_id is null), 1);
-select tests.eq('and the parent is linked',
-  (select count(*) from public.parent_links pl join public.swimmers s on s.id = pl.swimmer_id
-    where s.first_name = 'Bea' and pl.parent_user_id = tests.who('qrnew')), 1);
+select set_config('request.jwt.claims', '', false);
+select tests.eq('and nothing is left waiting',
+  (select count(*) from public.link_requests where user_id = tests.who('qrunconf') and status = 'pending'), 0);
+delete from public.parent_links where parent_user_id = tests.who('qrunconf');
 
 -- ===== 5. Coaches still need the head coach =====
 select set_config('request.jwt.claim.sub', tests.who('qrcoach')::text, false);
@@ -123,6 +182,7 @@ reset role;
 select tests.add_person(n) from unnest(array['qrdad','qrlola']) n;
 update public.profiles set full_name = 'Jose Dela Cruz' where id = tests.who('qrdad');
 update public.profiles set full_name = 'Lola Dela Cruz' where id = tests.who('qrlola');
+update public.profiles set email_verified_at = now() where id in (tests.who('qrdad'), tests.who('qrlola'));
 -- Juan has mum (QR). Rosa's request waits. Dad makes the 2nd.
 select set_config('request.jwt.claim.sub', tests.who('qrdad')::text, false);
 set role authenticated;

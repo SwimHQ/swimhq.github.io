@@ -86,6 +86,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261223000102_club_in_many_schools.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000102_new_bests_7_days.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
+$PSQL -d "$DB" -f supabase/migrations/20261224000104_safer_sign_ups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
