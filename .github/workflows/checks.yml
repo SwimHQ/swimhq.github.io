@@ -1,11 +1,11 @@
 # Runs automatic checks on every pull request: the app's code checks and
-# tests, and the database privacy rule tests.
+# tests, and the database privacy rule tests. "Publish web app"
+# (deploy-web.yml) runs the same checks before each publish.
 name: Checks
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
