@@ -454,8 +454,8 @@ class RacePaceScreen extends StatefulWidget {
 class _RacePaceScreenState extends State<RacePaceScreen> {
   late String _course = widget.course;
 
-  /// Race pace (Urbanchek zones) or Goals.
-  bool _goals = false;
+  /// Goals, which the screen opens on, or Race pace (Urbanchek zones).
+  bool _goals = true;
 
   /// The stroke shown in Goals.
   String? _stroke;
