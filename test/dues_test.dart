@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/dues.dart';
+import 'package:swimbase/logic.dart';
 import 'package:swimbase/widgets/dues_summary_card.dart';
 
 void main() {
@@ -57,7 +58,7 @@ void main() {
   test('months move across the year end', () {
     expect(addMonths(DateTime(2026, 12), 1), DateTime(2027, 1));
     expect(addMonths(DateTime(2027, 1), -1), DateTime(2026, 12));
-    expect(monthAndYear(DateTime(2026, 12)), 'December 2026');
+    expect(monthLabel(DateTime(2026, 12)), 'December 2026');
   });
 
   group('the line on a parent\'s child card', () {

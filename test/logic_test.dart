@@ -87,7 +87,6 @@ void main() {
   });
 
   test('session times are shown the way coaches write them', () {
-    expect(parseDbTime('16:30:00'), 990);
     expect(dbTime(390), '06:30');
     expect(formatTime(0), '12:00 AM');
     expect(formatTime(12 * 60 + 5), '12:05 PM');
@@ -141,7 +140,6 @@ void main() {
     ]);
     expect((came.points, came.counted, came.percent), (9, 11, 82));
     expect((came.marks, came.extras), (12, 2));
-    expect(attendedLine(came), '9 / 11 training days attended');
     expect(
       trainedLine(came),
       'Trained 10 of 12 · Late / Early-Up count as half · 2 extra (half each)',
@@ -254,36 +252,6 @@ void main() {
     expect(AttendanceDashboardData([]).isEmpty, isTrue);
   });
 
-  test(
-    'dashboard shows 3 highest and 3 lowest, never the same swimmer twice',
-    () {
-      AttendanceCountRow row(String name, int present, int absent) =>
-          AttendanceCountRow(
-            swimmerId: name,
-            swimmerName: name,
-            groupId: 'g',
-            groupName: 'g',
-            counts: {'present': present, 'absent': absent},
-          );
-      List<String> names(List<AttendanceRate> list) => [
-        for (final r in list) r.name,
-      ];
-      final eight = AttendanceDashboardData([
-        for (var i = 0; i < 8; i++) row('S$i', i, 8 - i),
-      ]);
-      expect(names(eight.highest()), ['S7', 'S6', 'S5']);
-      expect(names(eight.lowest()), ['S0', 'S1', 'S2']);
-      final four = AttendanceDashboardData([
-        for (var i = 0; i < 4; i++) row('S$i', i, 4 - i),
-      ]);
-      expect(names(four.lowest()), ['S0', 'S1']);
-      expect(names(four.highest()), ['S3', 'S2']);
-      final one = AttendanceDashboardData([row('Solo', 1, 0)]);
-      expect(names(one.lowest()), ['Solo']);
-      expect(one.highest(), isEmpty);
-    },
-  );
-
   test('groups left out of attendance are not ranked or in the club %', () {
     final data = AttendanceDashboardData([
       AttendanceCountRow(
@@ -329,26 +297,6 @@ void main() {
     ]);
     expect(onlyMasters.isEmpty, isFalse);
     expect(onlyMasters.club.percent, isNull);
-  });
-
-  test('swimmers with only a few marks are not ranked', () {
-    AttendanceCountRow row(String name, Map<String, int> counts) =>
-        AttendanceCountRow(
-          swimmerId: name,
-          swimmerName: name,
-          groupId: 'g',
-          groupName: 'g',
-          counts: counts,
-        );
-    final data = AttendanceDashboardData([
-      row('Yuri', {'present': 1}), // 1 of 1 = 100%, but only 1 mark
-      for (var i = 0; i < 6; i++) row('S$i', {'present': 10 + i, 'absent': 5}),
-    ]);
-    expect(data.minMarksToRank, 8); // middle swimmer has 17 marks
-    expect(data.highest().map((s) => s.name), ['S5', 'S4', 'S3']);
-    expect(data.lowest().map((s) => s.name), ['S0', 'S1', 'S2']);
-    // Still in See all.
-    expect(data.highestFirst.first.name, 'Yuri');
   });
 
   test('Late / Early-Up filter and breakdown', () {
@@ -476,8 +424,8 @@ void main() {
       row('Ben', 0, 4),
       row('Cy', 0, 1),
     ]);
-    expect(names(data.highest()), ['Titus', 'Sofia', 'Yurri']);
-    expect(names(data.lowest()), ['Ben', 'Ana', 'Cy']);
+    expect(names(data.highestFirst).take(3), ['Titus', 'Sofia', 'Yurri']);
+    expect(names(data.swimmers).take(3), ['Ben', 'Ana', 'Cy']);
   });
 
   test('coaches can mark for 7 days, then only the head coach', () {

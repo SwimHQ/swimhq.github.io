@@ -62,8 +62,7 @@ class _DeleteAttendanceMonthScreenState
 
   bool get _allPicked => _groups != null && _picked.length == _groups!.length;
 
-  String get _monthText =>
-      '${_month.year}-${_month.month.toString().padLeft(2, '0')}-01';
+  String get _monthText => dbDate(DateTime(_month.year, _month.month));
 
   Future<Map<String, dynamic>> _call({required bool dryRun}) async {
     final result = await db.rpc(

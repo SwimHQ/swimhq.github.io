@@ -189,12 +189,6 @@ int? groupSheetTime(int raceCs, int distance, int? per) {
   return (raceCs * per / distance).round();
 }
 
-/// The events in [course] that a swimmer (with [results]) has a best time
-/// in, in the usual order.
-List<SwimEvent> paceEvents(Iterable<SwimResult> results, String course) => [
-  for (final r in personalBests(results, course)) r.event,
-];
-
 /// One swimmer's line on a group sheet: name and best time (null if they
 /// have no time in the event).
 typedef GroupPaceLine = ({String name, SwimResult? best});
