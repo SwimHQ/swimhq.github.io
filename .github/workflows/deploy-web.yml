@@ -1,5 +1,7 @@
 # Builds the web app and publishes it on GitHub Pages every time a change
 # lands on the main branch. You can also run it by hand from the Actions tab.
+# The site is only published when all the checks pass; if one fails, the
+# version already online stays as it is.
 name: Publish web app
 
 on:
@@ -17,6 +19,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    permissions:
+      contents: read
+
+  # Runs next to the checks to save time; nothing goes online until "deploy".
   build:
     runs-on: ubuntu-latest
     steps:
@@ -64,7 +72,7 @@ jobs:
           path: build/web
 
   deploy:
-    needs: build
+    needs: [checks, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
