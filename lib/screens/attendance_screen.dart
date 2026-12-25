@@ -74,6 +74,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static String _key(String sessionId, String swimmerId) =>
       '$sessionId|$swimmerId';
 
+  /// Nicknames by swimmer id.
+  Map<String, String> _nicknames = {};
+
   Future<(List<RosterEntry>, Set<String>, Map<String, Absence>)> _fetch(
     SessionOverview s,
   ) async {
@@ -121,7 +124,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static const notMarked = 'none';
 
   Future<void> _loadAll() async {
+    final nicknames = loadNicknames(widget.club.clubId);
     final lists = await Future.wait(_sessions.map(_fetch));
+    _nicknames = await nicknames;
     _rosters.clear();
     _later.clear();
     _absences.clear();
@@ -508,7 +513,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     final anyLater = rows.any((r) => _isLater(r.$1, r.$2));
     final shown = [
       for (final r in rows)
-        if (nameMatchesSearch(_search, r.$2.firstName, r.$2.lastName)) r,
+        if (nameMatchesSearch(
+          _search,
+          r.$2.firstName,
+          r.$2.lastName,
+          _nicknames[r.$2.swimmerId],
+        ))
+          r,
     ];
     RosterEntry? last;
     for (final (_, e) in rows) {
@@ -708,8 +719,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      e.listName,
+                      withNickname(e.listName, _nicknames[e.swimmerId]),
                       style: Theme.of(context).textTheme.titleSmall,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (_combined || _isLater(session, e))

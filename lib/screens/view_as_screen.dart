@@ -75,7 +75,7 @@ class _ViewAsScreenState extends State<ViewAsScreen> {
     final swimmerRows = await selectAllRows(
       () => db
           .from('swimmers')
-          .select('$swimmerColumns, status')
+          .select(swimmerColumns)
           .eq('club_id', widget.clubId)
           .order('id'),
     );
@@ -176,12 +176,12 @@ class _ViewAsScreenState extends State<ViewAsScreen> {
             );
             final swimmers = [
               for (final s in data.swimmers)
-                if (_matches(s.fullName)) s,
+                if (_matches(s.searchName)) s,
             ];
             final parents = [
               for (final p in data.parents)
                 if (_matches(p.name) ||
-                    p.children.any((c) => _matches(c.fullName)))
+                    p.children.any((c) => _matches(c.searchName)))
                   p,
             ];
             return TabBarView(

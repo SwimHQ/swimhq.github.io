@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
+import '../models.dart';
 
 /// The Supabase connection, shared by every screen.
 SupabaseClient get db => Supabase.instance.client;
@@ -39,6 +40,28 @@ Future<List<Map<String, dynamic>>> selectAllRows(
     final page = await query().range(rows.length, rows.length + pageSize - 1);
     rows.addAll(page);
     if (page.length < pageSize) return rows;
+  }
+}
+
+/// The nicknames coaches set in a club, by swimmer id. Empty when they
+/// can't be read, e.g. before the "swimmer nicknames" SQL is run, so a
+/// missing nickname never stops a screen from opening.
+Future<Map<String, String>> loadNicknames(String clubId) async {
+  try {
+    final rows = await selectAllRows(
+      () => db
+          .from('swimmers')
+          .select('id, nickname')
+          .eq('club_id', clubId)
+          .not('nickname', 'is', null)
+          .order('id'),
+    );
+    return {
+      for (final r in rows)
+        r['id'] as String: ?tidyNickname(r['nickname'] as String?),
+    };
+  } catch (_) {
+    return const {};
   }
 }
 

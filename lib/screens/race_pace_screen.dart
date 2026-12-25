@@ -663,7 +663,7 @@ class _GroupRacePaceScreenState extends State<GroupRacePaceScreen> {
   List<ZoneRow> _zoneRows(List<SwimResult> all) => [
     for (final s in widget.swimmers)
       zoneRow(
-        s.listName,
+        s.realListName,
         all.where((r) => r.swimmerId == s.id),
         _course,
         _zonePer,

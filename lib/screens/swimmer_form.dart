@@ -10,8 +10,9 @@ class SwimmerFormResult {
     this.lastName,
     this.birthDate,
     this.gender,
-    this.groupId,
-  );
+    this.groupId, {
+    this.nickname,
+  });
   final String firstName;
   final String lastName;
   final DateTime birthDate;
@@ -19,10 +20,14 @@ class SwimmerFormResult {
 
   /// Only used when adding a swimmer (their first group).
   final String? groupId;
+
+  /// Null when the swimmer has no nickname.
+  final String? nickname;
 }
 
 /// Opens the "Add swimmer" form, or "Edit details" when [swimmer] is given.
-/// [canChangeGender] hides the Male/Female choice (parents' edit form).
+/// Without [canChangeGender] the Male/Female choice and the nickname are
+/// hidden (parents' edit form).
 /// [groups] are the groups a new swimmer can start in. When adding,
 /// [firstName], [lastName], [gender] and [birthDate] fill the form in, and [note] is
 /// shown at the top (e.g. "Age 12 at the meet").
@@ -75,7 +80,8 @@ class _SwimmerForm extends StatefulWidget {
   final DateTime? birthDate;
   final String? note;
 
-  /// False for parents: they can fix the name and birthday only.
+  /// False for parents: they can fix the name and birthday only, not the
+  /// gender or the nickname.
   final bool canChangeGender;
 
   @override
@@ -89,6 +95,9 @@ class _SwimmerFormState extends State<_SwimmerForm> {
   late final _last = TextEditingController(
     text: widget.swimmer?.lastName ?? widget.lastName ?? '',
   );
+  late final _nickname = TextEditingController(
+    text: widget.swimmer?.nickname ?? '',
+  );
   late DateTime? _birth = widget.swimmer?.birthDate ?? widget.birthDate;
   late String? _gender = widget.swimmer?.gender ?? widget.gender;
   late String? _groupId = widget.startGroupId;
@@ -100,6 +109,7 @@ class _SwimmerFormState extends State<_SwimmerForm> {
   void dispose() {
     _first.dispose();
     _last.dispose();
+    _nickname.dispose();
     super.dispose();
   }
 
@@ -133,7 +143,14 @@ class _SwimmerFormState extends State<_SwimmerForm> {
     }
     Navigator.pop(
       context,
-      SwimmerFormResult(first, last, _birth!, _gender!, _groupId),
+      SwimmerFormResult(
+        first,
+        last,
+        _birth!,
+        _gender!,
+        _groupId,
+        nickname: tidyNickname(_nickname.text),
+      ),
     );
   }
 
@@ -162,6 +179,19 @@ class _SwimmerFormState extends State<_SwimmerForm> {
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(labelText: 'Last name'),
             ),
+            if (widget.canChangeGender) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _nickname,
+                maxLength: 30,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nickname (optional)',
+                  helperText: 'Teammates and family can see it.',
+                  counterText: '',
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             OutlinedButton.icon(
               onPressed: _pickBirthDate,

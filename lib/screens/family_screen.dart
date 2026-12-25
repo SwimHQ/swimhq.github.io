@@ -106,7 +106,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     if (!_isSwimmer) return loadMyChildren(clubId);
     final rows = await db
         .from('swimmers')
-        .select('$swimmerColumns, status')
+        .select(swimmerColumns)
         .eq('club_id', clubId)
         .eq('user_id', db.auth.currentUser!.id);
     return [for (final r in rows) Swimmer.fromRow(r)];
@@ -324,7 +324,7 @@ Future<List<Swimmer>> loadMyChildren(String clubId) async {
   if (ids.isEmpty) return [];
   final rows = await db
       .from('swimmers')
-      .select('$swimmerColumns, status')
+      .select(swimmerColumns)
       .inFilter('id', ids)
       .order('first_name');
   return [for (final r in rows) Swimmer.fromRow(r)];
@@ -717,7 +717,7 @@ class _NameHeader extends StatelessWidget {
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(swimmer.fullName, style: text.headlineSmall),
+        Text(swimmer.displayName, style: text.headlineSmall),
         const SizedBox(height: 2),
         Text(swimmerDetailsLine(swimmer), style: text.bodyMedium),
       ],

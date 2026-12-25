@@ -133,11 +133,14 @@ select set_config('request.jwt.claim.sub', tests.who('sadmin')::text, false);
 set role authenticated;
 select tests.fails('the group must be in the new club',
   format('select public.move_swimmer_to_club(%L, %L, %L)', tests.v('ana'), tests.v('makati'), tests.v('blgold')));
+update public.swimmers set nickname = 'Annie' where id = tests.v('ana');
 select tests.set_v('ana2', public.move_swimmer_to_club(tests.v('ana'), tests.v('makati'), tests.v('blsilver')));
 reset role;
 select tests.eq('Ana is now in BL Makati, in BL Silver',
   (select count(*) from public.swimmers where id = tests.v('ana2')
     and club_id = tests.v('makati') and current_group_id = tests.v('blsilver') and moved_from_id = tests.v('ana')), 1);
+select tests.eq('her nickname came with her',
+  (select count(*) from public.swimmers where id = tests.v('ana2') and nickname = 'Annie'), 1);
 select tests.eq('her old record shows she left',
   (select count(*) from public.swimmers where id = tests.v('ana') and status = 'left'), 1);
 select tests.eq('her two times came with her',

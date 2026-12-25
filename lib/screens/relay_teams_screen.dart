@@ -329,7 +329,7 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
               shrinkWrap: true,
               children: [
                 ListTile(
-                  title: Text(s.swimmer.fullName, style: text.titleMedium),
+                  title: Text(s.swimmer.displayName, style: text.titleMedium),
                   subtitle: Text(
                     from < 0 ? 'Not on a team' : 'On Team ${from + 1}',
                   ),
@@ -362,7 +362,7 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
                             right: 16,
                           ),
                           leading: const Icon(Icons.swap_horiz),
-                          title: Text('Swap with ${o.swimmer.fullName}'),
+                          title: Text('Swap with ${o.swimmer.displayName}'),
                           trailing: Text(relayLegTime(o)),
                           onTap: () => done(i, swapWith: o.id),
                         ),
@@ -685,7 +685,7 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
                     for (final s in spare)
                       ActionChip(
                         avatar: const Icon(Icons.add),
-                        label: Text(s.swimmer.fullName),
+                        label: Text(s.swimmer.displayName),
                         onPressed: () => _tapSwimmer(s, teams),
                       ),
                   ],
@@ -772,7 +772,7 @@ class _RelayTeamsScreenState extends State<RelayTeamsScreen> {
                       SizedBox(width: 24, child: Text('${n + 1}')),
                       Expanded(
                         child: Text(
-                          '${s.swimmer.fullName}, ${s.age}'
+                          '${s.swimmer.displayName}, ${s.age}'
                           '${seen.add(s.id) ? '' : ' (again)'}',
                         ),
                       ),

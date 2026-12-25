@@ -37,7 +37,7 @@ List<String> birthdaysOnDay(
   bool on(DateTime birth) => birthdayIn(birth, day.year) == day;
   return [
     for (final s in swimmers)
-      if (s.active && on(s.birthDate)) '${s.firstName} ${s.lastName}',
+      if (s.active && on(s.birthDate)) s.displayName,
     for (final c in coaches)
       if (on(c.birthDate)) '${c.name} (Coach)',
   ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
