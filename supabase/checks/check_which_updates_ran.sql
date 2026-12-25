@@ -451,8 +451,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261204000064', 'school_hall_of_fame_fast.sql', 'function', 'public', 'school_hall_of_fame', null),
   ('20261204000064', 'school_hall_of_fame_fast.sql', 'function', 'public', 'school_record_ages', null),
   ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'link_tries_left', '900dbae55a93c40517c9baad29f1ec08'),
-  ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'find_clubs_to_join', '397e889e06d6710cd6b3666113482bd6'),
   ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'club_swimmer_names', '511eb85059e29545e3c59318b006a715'),
+  ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'find_clubs_to_join', '397e889e06d6710cd6b3666113482bd6'),
   ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'invite_details', '3710acc4c3387899e25fd9aebf12aeef'),
   ('20261204000065', 'easier_parent_links.sql', 'function_body', 'public', 'cancel_link_request', 'cf4a2e0dca6ad13cef62eb887f4678f3'),
   ('20261204000065', 'easier_parent_links.sql', 'function', 'public', 'request_link', null),
@@ -717,7 +717,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'coach_link_requests', 'd90beacebb17cd611345b910355ecfb6'),
   ('20261225000105', 'swimmer_nicknames.sql', 'function_body', 'public', 'move_swimmer_to_club', 'a2c2b1631324fee36dbce03201a59efe'),
   ('20261225000105', 'swimmer_nicknames.sql', 'column', 'public', 'swimmers', 'nickname'),
-  ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok')
+  ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok'),
+  ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'last_name_key', 'edf7a3b31c59bb76682e2ad57fdc2c83'),
+  ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'swimmer_by_name', 'b91479e4a792ef2a2741e6c6763458c2'),
+  ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'request_link_by_name', '19925f13356c4c75315b0e58618e2df2'),
+  ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'ask_head_coach_by_name', 'e35b747f5366111e78bf88ee216be364')
 ),
 results as (
   select c.*,

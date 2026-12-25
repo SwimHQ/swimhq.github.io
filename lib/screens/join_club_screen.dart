@@ -135,14 +135,14 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
               _choice(
                 icon: Icons.family_restroom,
                 title: "I'm a parent",
-                subtitle: 'Find your child and type their birthday.',
+                subtitle: "Type your child's name and birthday.",
                 onTap: () => _family(d, swimmer: false),
               ),
             if (d['for_swimmers'] == true)
               _choice(
                 icon: Icons.pool,
                 title: "I'm a swimmer",
-                subtitle: 'Find your name and type your birthday.',
+                subtitle: 'Type your name and birthday.',
                 onTap: () => _family(d, swimmer: true),
               ),
             if (d['for_coaches'] == true)
@@ -171,7 +171,7 @@ class _JoinClubScreenState extends State<JoinClubScreen> {
                   const SizedBox(height: 12),
                   Text(
                     d['for_parents'] == true || d['for_swimmers'] == true
-                        ? 'Who are you? Pick your swimmer and type their '
+                        ? "Who are you? You will type the swimmer's name and "
                               'birthday. You are linked right away when your '
                               'last name matches theirs and your email is '
                               'confirmed. If not, a coach checks first.'

@@ -107,17 +107,17 @@ void main() {
       );
     });
 
-    test('names are filtered by every word typed', () {
-      final swimmers = [
-        {'first_name': 'Lia', 'last_name': 'Santos'},
-        {'first_name': 'Leo', 'last_name': 'Santos'},
-        {'first_name': 'Ana', 'last_name': 'Reyes'},
-      ];
-      expect(filterSwimmerNames(swimmers, '').length, 3);
-      expect(filterSwimmerNames(swimmers, 'santos').length, 2);
+    test('no match never says which part was wrong', () {
+      final none = linkRequestOutcome({
+        'status': 'no_match',
+        'tries_left': 3,
+      }, 'Lia Santos');
+      expect(none.$2, isFalse);
+      expect(none.$1, contains('name and birthday'));
+      expect(none.$1, contains('3 tries left'));
       expect(
-        filterSwimmerNames(swimmers, 'santos li').single['first_name'],
-        'Lia',
+        linkRequestOutcome({'status': 'not_found'}, 'Lia Santos').$2,
+        isFalse,
       );
     });
 
