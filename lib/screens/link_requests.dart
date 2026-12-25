@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../logic.dart';
 import '../settings/settings_button.dart';
 import '../widgets/common.dart';
 
-// "Find my child": a parent (or swimmer) picks a club, picks the
-// swimmer's name and types the birthday. A right birthday sends a
-// request that a coach approves. Everything is checked on the server.
+// "Find my child": a parent (or swimmer) picks a club and types the
+// swimmer's first name, last name and birthday. When all three match, a
+// request goes to a coach to approve. The club's swimmers are never
+// listed. Everything is checked on the server.
 
 /// What the request is for, in words: "Parent of Lia Santos".
 String linkRequestLabel(String role, String swimmerName) => switch (role) {
@@ -92,38 +94,25 @@ String coachRequestNote(Map<String, dynamic> r) {
             'answer soon.',
         true,
       );
+    case 'no_match':
     case 'wrong_birthday':
       final left = map['tries_left'];
       return (
-        left == 0
-            ? "That birthday doesn't match. You have no tries left today. "
-                  'Try again tomorrow, or ask your coach for an invite link.'
-            : "That birthday doesn't match. Check it and try again "
-                  '($left ${left == 1 ? 'try' : 'tries'} left today).',
+        "We couldn't find a swimmer with that name and birthday in this "
+            'club. ${left == 0 ? 'You have no tries left today. Try again '
+                      'tomorrow, or ask your coach for an invite link.' : 'Check the spelling and the birthday, and type the '
+                      'full first name ($left ${left == 1 ? 'try' : 'tries'} '
+                      'left today).'}',
+        false,
+      );
+    case 'not_found':
+      return (
+        "There's no swimmer with that name on the club's list. Check the "
+            'spelling, or ask your coach.',
         false,
       );
   }
   return ('Something went wrong. Please try again.', false);
-}
-
-/// Swimmers whose name contains [search] (any order of words).
-List<Map<String, dynamic>> filterSwimmerNames(
-  List<Map<String, dynamic>> swimmers,
-  String search,
-) {
-  final words = search
-      .toLowerCase()
-      .split(RegExp(r'\s+'))
-      .where((w) => w.isNotEmpty)
-      .toList();
-  if (words.isEmpty) return swimmers;
-  return [
-    for (final s in swimmers)
-      if (words.every(
-        (w) => '${s['first_name']} ${s['last_name']}'.toLowerCase().contains(w),
-      ))
-        s,
-  ];
 }
 
 /// The screen where a parent or swimmer finds their club and child.
@@ -141,7 +130,7 @@ class FindMyChildScreen extends StatefulWidget {
   final bool asSwimmer;
 
   /// Opened from a club join link: the link's code. The club is then
-  /// already picked, and "not on the list" requests are allowed.
+  /// already picked, and asking to add a new swimmer is allowed.
   final String? joinToken;
 
   /// The join link's club: {'club_id': ..., 'club_name': ...}.
@@ -157,11 +146,10 @@ class FindMyChildScreen extends StatefulWidget {
 
 class _FindMyChildScreenState extends State<FindMyChildScreen> {
   final _clubSearch = TextEditingController();
-  final _nameSearch = TextEditingController();
+  final _first = TextEditingController();
+  final _last = TextEditingController();
   List<Map<String, dynamic>> _clubs = const [];
   Map<String, dynamic>? _club;
-  List<Map<String, dynamic>>? _swimmers;
-  Map<String, dynamic>? _swimmer;
   late String _role = !widget.allowParent
       ? 'swimmer'
       : !widget.allowSwimmer
@@ -170,10 +158,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
       ? 'swimmer'
       : 'parent';
 
-  /// Showing the "not on the list" form (join links only).
+  /// Asking to add someone new to the club (join links only).
   bool _newSwimmer = false;
-  final _newFirst = TextEditingController();
-  final _newLast = TextEditingController();
   String? _newGender;
 
   bool get _fromJoinLink => widget.joinToken != null && widget.joinClub != null;
@@ -181,28 +167,23 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   @override
   void initState() {
     super.initState();
-    if (_fromJoinLink) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _pickClub(widget.joinClub!);
-      });
-    }
+    if (_fromJoinLink) _club = widget.joinClub;
   }
 
   DateTime? _birthday;
   bool _busy = false;
 
-  /// The last birthday typed didn't match (join links offer "Ask the
-  /// head coach" then).
-  bool _wrongBirthday = false;
+  /// The last name and birthday typed didn't match (join links offer
+  /// "Ask the head coach" then).
+  bool _noMatch = false;
   String? _message;
   int _searchVersion = 0;
 
   @override
   void dispose() {
     _clubSearch.dispose();
-    _nameSearch.dispose();
-    _newFirst.dispose();
-    _newLast.dispose();
+    _first.dispose();
+    _last.dispose();
     super.dispose();
   }
 
@@ -224,29 +205,17 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     }
   }
 
-  Future<void> _pickClub(Map<String, dynamic> club) async {
-    setState(() {
-      _club = club;
-      _swimmers = null;
-      _swimmer = null;
-      _birthday = null;
-      _message = null;
-    });
-    try {
-      final rows = await rpcAllRows(
-        'club_swimmer_names',
-        params: {'p_club_id': club['club_id']},
-      );
-      if (mounted) setState(() => _swimmers = rows);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _swimmers = const [];
-          _message = "Couldn't load the club's swimmers. Please try again.";
-        });
-      }
-    }
-  }
+  void _pickClub(Map<String, dynamic>? club) => setState(() {
+    _club = club;
+    _message = null;
+    _noMatch = false;
+  });
+
+  /// A name was typed: the last answer no longer counts.
+  void _nameChanged(String _) => setState(() {
+    _message = null;
+    _noMatch = false;
+  });
 
   Future<void> _pickBirthday() async {
     final now = DateTime.now();
@@ -258,14 +227,34 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
       initialEntryMode: DatePickerEntryMode.input,
       helpText: "Swimmer's birthday",
     );
-    if (picked != null) setState(() => _birthday = picked);
+    if (picked != null) {
+      setState(() {
+        _birthday = picked;
+        _message = null;
+      });
+    }
   }
 
-  String get _swimmerName =>
-      '${_swimmer?['first_name'] ?? ''} ${_swimmer?['last_name'] ?? ''}'.trim();
+  String get _swimmerName => '${_first.text.trim()} ${_last.text.trim()}';
+
+  bool get _nameTyped =>
+      _first.text.trim().isNotEmpty && _last.text.trim().isNotEmpty;
+
+  /// Asks the server. Before the "join by typed name" SQL is run the
+  /// function isn't there yet: say so in plain words.
+  Future<Object?> _ask(String function, Map<String, dynamic> params) async {
+    try {
+      return await db.rpc(function, params: params);
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      throw const PostgrestException(
+        message: 'SwimHQ is being updated. Please try again in a few minutes.',
+      );
+    }
+  }
 
   Future<void> _send() async {
-    if (_swimmer == null || _birthday == null) return;
+    if (_club == null || !_nameTyped || _birthday == null) return;
     setState(() {
       _busy = true;
       _message = null;
@@ -273,15 +262,14 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     final d = _birthday!;
     Object? answer;
     final ok = await runAction(context, () async {
-      answer = await db.rpc(
-        _fromJoinLink ? 'request_link_with_join' : 'request_link',
-        params: {
-          if (_fromJoinLink) 'p_token': widget.joinToken,
-          'p_swimmer_id': _swimmer!['swimmer_id'],
-          'p_birth_date': dbDate(d),
-          'p_role': _role,
-        },
-      );
+      answer = await _ask('request_link_by_name', {
+        'p_club_id': _club!['club_id'],
+        'p_first_name': _first.text.trim(),
+        'p_last_name': _last.text.trim(),
+        'p_birth_date': dbDate(d),
+        'p_role': _role,
+        if (_fromJoinLink) 'p_token': widget.joinToken,
+      });
     });
     if (!mounted) return;
     setState(() => _busy = false);
@@ -291,20 +279,21 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
       _swimmerName,
       fromJoinLink: _fromJoinLink,
     );
-    _wrongBirthday =
-        answer is Map && (answer as Map)['status'] == 'wrong_birthday';
     if (sent) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       Navigator.pop(context, true);
     } else {
-      setState(() => _message = message);
+      setState(() {
+        _message = message;
+        _noMatch = true;
+      });
     }
   }
 
-  /// The birthday didn't match: ask the head coach to link anyway.
+  /// Not sure of the birthday: ask the head coach to link anyway.
   Future<void> _askHeadCoach() async {
-    if (_swimmer == null) return;
+    if (!_nameTyped) return;
     final yes = await confirm(
       context,
       title: 'Ask the head coach?',
@@ -321,20 +310,22 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     });
     Object? answer;
     final ok = await runAction(context, () async {
-      answer = await db.rpc(
-        'ask_head_coach_to_link',
-        params: {
-          'p_token': widget.joinToken,
-          'p_swimmer_id': _swimmer!['swimmer_id'],
-          'p_role': _role,
-        },
-      );
+      answer = await _ask('ask_head_coach_by_name', {
+        'p_token': widget.joinToken,
+        'p_first_name': _first.text.trim(),
+        'p_last_name': _last.text.trim(),
+        'p_role': _role,
+      });
     });
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
-    final already =
-        answer is Map && (answer as Map)['status'] == 'already_sent';
+    final status = answer is Map ? (answer as Map)['status'] : null;
+    if (status == 'not_found') {
+      setState(() => _message = linkRequestOutcome(answer, _swimmerName).$1);
+      return;
+    }
+    final already = status == 'already_sent';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -350,8 +341,8 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
 
   /// "Not on the list": asks the coaches to add a new swimmer.
   Future<void> _sendNew() async {
-    final first = _newFirst.text.trim();
-    final last = _newLast.text.trim();
+    final first = _first.text.trim();
+    final last = _last.text.trim();
     if (first.isEmpty || last.isEmpty) {
       setState(() => _message = "Type the swimmer's first and last name.");
       return;
@@ -396,16 +387,16 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   }
 
   /// Parent of the swimmer, or the swimmer: only the roles the link allows.
-  Widget _roleChoice(String firstName) {
+  Widget _roleChoice() {
+    final typed = _first.text.trim();
+    final name = typed.isEmpty ? 'the swimmer' : typed;
     if (!widget.allowParent || !widget.allowSwimmer) {
-      return Text(
-        _role == 'parent' ? "I am $firstName's parent" : 'I am $firstName',
-      );
+      return Text(_role == 'parent' ? "I am $name's parent" : 'I am $name');
     }
     return SegmentedButton<String>(
       segments: [
-        ButtonSegment(value: 'parent', label: Text('Parent of $firstName')),
-        ButtonSegment(value: 'swimmer', label: Text('I am $firstName')),
+        ButtonSegment(value: 'parent', label: Text('Parent of $name')),
+        ButtonSegment(value: 'swimmer', label: Text('I am $name')),
       ],
       selected: {_role},
       onSelectionChanged: (v) => setState(() => _role = v.first),
@@ -418,16 +409,15 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     label: Text(_birthday == null ? 'Enter birthday' : formatDate(_birthday!)),
   );
 
-  /// The form for a swimmer who isn't on the club's list yet.
-  List<Widget> _newSwimmerForm(BuildContext context) {
-    final first = _newFirst.text.trim().isEmpty
-        ? 'the swimmer'
-        : _newFirst.text.trim();
-    return [
+  /// The boxes for the swimmer, and the button that sends them. With
+  /// [_newSwimmer] it asks the coaches to add someone who isn't on the
+  /// club's list yet.
+  List<Widget> _swimmerForm(BuildContext context) => [
+    if (_newSwimmer) ...[
       Card(
         child: ListTile(
           leading: const Icon(Icons.person_add_alt),
-          title: const Text('Swimmer not on the list'),
+          title: const Text('New to the club'),
           subtitle: const Text(
             'Type their details. A coach checks them, then adds the '
             'swimmer to the club.',
@@ -436,24 +426,28 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
             onPressed: () => setState(() {
               _newSwimmer = false;
               _message = null;
+              _noMatch = false;
             }),
-            child: const Text('Back to list'),
+            child: const Text('Back'),
           ),
         ),
       ),
       const SizedBox(height: 8),
-      TextField(
-        controller: _newFirst,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'First name'),
-        onChanged: (_) => setState(() {}),
-      ),
-      const SizedBox(height: 8),
-      TextField(
-        controller: _newLast,
-        textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Last name'),
-      ),
+    ],
+    TextField(
+      controller: _first,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(labelText: 'First name'),
+      onChanged: _nameChanged,
+    ),
+    const SizedBox(height: 8),
+    TextField(
+      controller: _last,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(labelText: 'Last name'),
+      onChanged: _nameChanged,
+    ),
+    if (_newSwimmer) ...[
       const SizedBox(height: 12),
       SegmentedButton<String>(
         segments: const [
@@ -465,17 +459,27 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         onSelectionChanged: (v) =>
             setState(() => _newGender = v.isEmpty ? null : v.first),
       ),
-      _step(context, '3. Who are you?'),
-      _roleChoice(first),
-      _step(context, '4. Birthday'),
-      _birthdayButton(),
-      const SizedBox(height: 24),
-      FilledButton(
-        onPressed: _busy || _birthday == null ? null : _sendNew,
-        child: const Text('Add this swimmer'),
+    ],
+    _step(context, "3. Swimmer's birthday"),
+    _birthdayButton(),
+    _step(context, '4. Who are you?'),
+    _roleChoice(),
+    const SizedBox(height: 24),
+    FilledButton(
+      onPressed: _busy || _birthday == null || !_nameTyped
+          ? null
+          : _newSwimmer
+          ? _sendNew
+          : _send,
+      child: Text(
+        _newSwimmer
+            ? 'Add this swimmer'
+            : _fromJoinLink
+            ? 'Link me'
+            : 'Send request to the coach',
       ),
-    ];
-  }
+    ),
+  ];
 
   Widget _step(BuildContext context, String text) => Padding(
     padding: const EdgeInsets.only(top: 20, bottom: 8),
@@ -485,10 +489,6 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   @override
   Widget build(BuildContext context) {
     final club = _club;
-    final swimmers = _swimmers;
-    final shown = swimmers == null
-        ? const <Map<String, dynamic>>[]
-        : filterSwimmerNames(swimmers, _nameSearch.text);
     return Scaffold(
       appBar: AppBar(
         actions: const [TopBarEnd()],
@@ -508,8 +508,9 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
             children: [
               Text(
                 _fromJoinLink
-                    ? 'Find the swimmer, then type their birthday.'
-                    : 'Find your club and the swimmer, then type their '
+                    ? "Type the swimmer's name and birthday, the way the "
+                          'club has them.'
+                    : "Find your club, then type the swimmer's name and "
                           'birthday. A coach checks your request before you '
                           'can see anything.',
               ),
@@ -549,111 +550,39 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                     trailing: _fromJoinLink
                         ? null
                         : TextButton(
-                            onPressed: () => setState(() {
-                              _club = null;
-                              _swimmers = null;
-                              _swimmer = null;
-                            }),
+                            onPressed: () => _pickClub(null),
                             child: const Text('Change'),
                           ),
                   ),
                 ),
               if (club != null) ...[
                 _step(context, '2. Swimmer'),
-                if (swimmers == null)
-                  const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (_newSwimmer)
-                  ..._newSwimmerForm(context)
-                else if (_swimmer == null) ...[
-                  TextField(
-                    controller: _nameSearch,
-                    decoration: const InputDecoration(
-                      labelText: "Type the swimmer's name",
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  for (final s in shown.take(30))
-                    ListTile(
-                      leading: const Icon(Icons.person_outline),
-                      title: Text('${s['last_name']}, ${s['first_name']}'),
-                      onTap: () => setState(() {
-                        _swimmer = s;
-                        _message = null;
-                        _wrongBirthday = false;
-                      }),
-                    ),
-                  if (shown.length > 30)
-                    const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: Text('Type more of the name to see others.'),
-                    ),
-                  if (_fromJoinLink)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: OutlinedButton.icon(
-                        onPressed: () => setState(() {
-                          _newSwimmer = true;
-                          _birthday = null;
-                          _message = null;
-                          final words = _nameSearch.text.trim().split(
-                            RegExp(r'\s+'),
-                          );
-                          if (_newFirst.text.isEmpty &&
-                              words.first.isNotEmpty) {
-                            _newFirst.text = words.first;
-                            if (words.length > 1) {
-                              _newLast.text = words.sublist(1).join(' ');
-                            }
-                          }
-                        }),
-                        icon: const Icon(Icons.person_add_alt),
-                        label: const Text('Swimmer not on the list?'),
-                      ),
-                    ),
-                ] else
-                  Card(
-                    child: ListTile(
-                      leading: const Icon(Icons.person),
-                      title: Text(_swimmerName),
-                      trailing: TextButton(
-                        onPressed: () => setState(() => _swimmer = null),
-                        child: const Text('Change'),
-                      ),
-                    ),
-                  ),
-              ],
-              if (_swimmer != null && !_newSwimmer) ...[
-                _step(context, '3. Who are you?'),
-                _roleChoice('${_swimmer!['first_name']}'),
-                _step(context, "4. ${_swimmer!['first_name']}'s birthday"),
-                _birthdayButton(),
-                const SizedBox(height: 24),
-                FilledButton(
-                  onPressed: _busy || _birthday == null ? null : _send,
-                  child: Text(
-                    _fromJoinLink ? 'Link me' : 'Send request to the coach',
-                  ),
-                ),
+                ..._swimmerForm(context),
               ],
               if (_message != null) ...[
                 const SizedBox(height: 16),
                 Text(_message!, textAlign: TextAlign.center),
               ],
-              if (_fromJoinLink &&
-                  _wrongBirthday &&
-                  _swimmer != null &&
-                  !_newSwimmer) ...[
+              if (_fromJoinLink && !_newSwimmer) ...[
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _askHeadCoach,
-                  icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text(
-                    "Not sure of the birthday? Ask the head coach instead",
+                if (_noMatch)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _askHeadCoach,
+                    icon: const Icon(Icons.verified_user_outlined),
+                    label: const Text(
+                      'Not sure of the birthday? Ask the head coach instead',
+                    ),
                   ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _newSwimmer = true;
+                          _message = null;
+                        }),
+                  icon: const Icon(Icons.person_add_alt),
+                  label: const Text('New to the club? Ask to be added'),
                 ),
               ],
             ],

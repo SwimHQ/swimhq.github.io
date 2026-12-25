@@ -23,7 +23,7 @@ set role authenticated;
 select tests.eq('a club waiting for approval is not listed',
   (select count(*) from public.find_clubs_to_join('laguna')), 0);
 select tests.fails('a club waiting for approval can''t take requests',
-  format('select public.club_swimmer_names(%L)', tests.v('lkclub')));
+  format('select public.request_link_by_name(%L, ''Lia'', ''Santos'', ''2014-03-09'', ''parent'')', tests.v('lkclub')));
 reset role;
 
 select set_config('request.jwt.claim.sub', tests.who('miguel')::text, false);
@@ -73,8 +73,8 @@ select tests.eq('one letter is not enough to search',
   (select count(*) from public.find_clubs_to_join('l')), 0);
 select tests.eq('% doesn''t list every club',
   (select count(*) from public.find_clubs_to_join('%%')), 0);
-select tests.eq('the club''s swimmer names are listed',
-  (select count(*) from public.club_swimmer_names(tests.v('lkclub'))), 2);
+select tests.fails('the club''s swimmer names are not listed',
+  format('select public.club_swimmer_names(%L)', tests.v('lkclub')));
 select tests.eq('before approval the parent can''t see the swimmer',
   (select count(*) from public.swimmers where id = tests.v('lia')), 0);
 

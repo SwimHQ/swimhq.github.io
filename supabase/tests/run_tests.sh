@@ -89,6 +89,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -f supabase/migrations/20261224000104_safer_sign_ups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000105_swimmer_nicknames.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000106_coach_nicknames.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000107_join_by_typed_name.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -144,6 +145,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/children_logins_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_reminders_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_join_links_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/qr_join_no_approval_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/join_by_typed_name_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/time_standards_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_files_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/email_verified_test.sql
