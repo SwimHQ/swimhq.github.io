@@ -208,7 +208,7 @@ List<GroupPaceLine> groupPaceLines(
     if (b == null || r.timeCs < b.timeCs) byId[r.swimmerId] = r;
   }
   final lines = [
-    for (final s in swimmers) (name: s.listName, best: byId[s.id]),
+    for (final s in swimmers) (name: s.realListName, best: byId[s.id]),
   ];
   lines.sort((a, b) {
     if (a.best == null && b.best == null) return 0;

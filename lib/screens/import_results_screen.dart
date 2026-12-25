@@ -375,6 +375,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             'last_name': form.lastName,
             'birth_date': dbDate(form.birthDate),
             'gender': form.gender,
+            if (form.nickname != null) 'nickname': form.nickname,
             'current_group_id': form.groupId,
           })
           .select(swimmerColumns)
@@ -1713,7 +1714,10 @@ class PickSwimmerDialogState extends State<PickSwimmerDialog> {
           ..sort(compareSwimmers);
     final list = [...likely, ...rest]
         .where(
-          (s) => q.isEmpty || nameKeyOf(s.firstName, s.lastName).contains(q),
+          (s) =>
+              q.isEmpty ||
+              nameKeyOf(s.firstName, s.lastName).contains(q) ||
+              normalizeName(s.nickname ?? '').contains(q),
         )
         .toList();
     return AlertDialog(

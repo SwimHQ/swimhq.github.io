@@ -138,7 +138,7 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
                 final (swimmers, groups) = data;
                 final shown = [
                   for (final s in swimmers)
-                    if (s.fullName.toLowerCase().contains(
+                    if (s.searchName.toLowerCase().contains(
                       _filter.toLowerCase(),
                     ))
                       s,
@@ -182,7 +182,7 @@ class SwimmerViewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(swimmer.fullName),
+        title: Text(swimmer.displayName),
         actions: const [TopBarEnd()],
       ),
       body: PageWidth(

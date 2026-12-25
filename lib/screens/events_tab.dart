@@ -855,9 +855,7 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
       for (final s in widget.swimmers)
         if ((widget.groupIds.contains(s.currentGroupId) ||
                 widget.picked.contains(s.id)) &&
-            words.every(
-              (w) => '${s.firstName} ${s.lastName}'.toLowerCase().contains(w),
-            ))
+            words.every((w) => s.searchName.toLowerCase().contains(w)))
           s,
     ]..sort(compareSwimmers);
     final allShownPicked =

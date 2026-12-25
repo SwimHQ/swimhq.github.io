@@ -95,6 +95,7 @@ class Swimmer {
     this.userId,
     this.active = true,
     this.leftOn,
+    this.nickname,
   });
 
   factory Swimmer.fromRow(Map<String, dynamic> row) => Swimmer(
@@ -108,6 +109,7 @@ class Swimmer {
     userId: row['user_id'] as String?,
     active: row['status'] != 'left',
     leftOn: _date(row['left_on']),
+    nickname: tidyNickname(row['nickname'] as String?),
   );
 
   final String id;
@@ -128,11 +130,37 @@ class Swimmer {
   /// The day they left the club, where the screen read left_on.
   final DateTime? leftOn;
 
+  /// What the club calls them, set by coaches; null when there is none.
+  /// Results and attendance PDFs are matched on the real name only.
+  final String? nickname;
+
+  /// The real name, as printed on reports: "Ramon Miguel Silang".
   String get fullName => '$firstName $lastName';
 
-  /// How swimmers show in lists: "Silang, Ramon Miguel".
-  String get listName => listNameOf(firstName, lastName);
+  /// The name with the nickname, for page titles:
+  /// 'Ramon Miguel "Monch" Silang'.
+  String get displayName =>
+      nickname == null ? fullName : '$firstName "$nickname" $lastName';
+
+  /// How swimmers show in lists: 'Silang, Ramon Miguel "Monch"'.
+  String get listName => withNickname(realListName, nickname);
+
+  /// The list name without the nickname, for printed sheets.
+  String get realListName => listNameOf(firstName, lastName);
+
+  /// What search boxes look in: the real name and the nickname.
+  String get searchName => nickname == null ? fullName : '$fullName $nickname';
 }
+
+/// The nickname without extra spaces, or null when it is empty.
+String? tidyNickname(String? nickname) {
+  final tidy = (nickname ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+  return tidy.isEmpty ? null : tidy;
+}
+
+/// Adds the nickname, if any, after a name.
+String withNickname(String name, String? nickname) =>
+    nickname == null ? name : '$name "$nickname"';
 
 /// "Last, First Middle", as swimmers show in every list.
 String listNameOf(String firstName, String lastName) {
@@ -144,10 +172,15 @@ String listNameOf(String firstName, String lastName) {
 }
 
 /// True when every word typed in a search box is somewhere in the
-/// swimmer's first, middle or last name, ignoring capitals. So "chan",
+/// swimmer's first, middle or last name or nickname, ignoring capitals. So "chan",
 /// "anne" and "lopez mar" all find "Lopez, Marielle Anne T".
-bool nameMatchesSearch(String search, String firstName, String lastName) {
-  final name = '$firstName $lastName'.toLowerCase();
+bool nameMatchesSearch(
+  String search,
+  String firstName,
+  String lastName, [
+  String? nickname,
+]) {
+  final name = '$firstName $lastName ${nickname ?? ''}'.toLowerCase();
   return search
       .toLowerCase()
       .split(RegExp(r'[\s,]+'))
@@ -169,9 +202,9 @@ int compareNames(String aFirst, String aLast, String bFirst, String bLast) {
 int compareSwimmers(Swimmer a, Swimmer b) =>
     compareNames(a.firstName, a.lastName, b.firstName, b.lastName);
 
-/// The columns the screens read from the swimmers table.
-const swimmerColumns =
-    'id, first_name, last_name, birth_date, gender, current_group_id, user_id';
+/// The columns the screens read from the swimmers table: all of them, so
+/// the app also works before the "swimmer nicknames" SQL is run.
+const swimmerColumns = '*';
 
 DateTime? _date(Object? value) =>
     value == null ? null : DateTime.parse(value as String);

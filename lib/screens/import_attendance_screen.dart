@@ -199,6 +199,7 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
             'last_name': form.lastName,
             'birth_date': dbDate(form.birthDate),
             'gender': form.gender,
+            if (form.nickname != null) 'nickname': form.nickname,
             'current_group_id': form.groupId,
           })
           .select(swimmerColumns)

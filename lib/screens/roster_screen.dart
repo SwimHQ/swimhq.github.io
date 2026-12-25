@@ -38,7 +38,7 @@ class _RosterScreenState extends State<RosterScreen> {
       selectAllRows(
         () => db
             .from('swimmers')
-            .select('$swimmerColumns, status, left_on')
+            .select(swimmerColumns)
             .eq('club_id', clubId)
             .order('id'),
       ),
@@ -145,7 +145,7 @@ class _RosterScreenState extends State<RosterScreen> {
           final q = _search.trim().toLowerCase();
           bool matches(Swimmer s) =>
               q.isEmpty ||
-              s.fullName.toLowerCase().contains(q) ||
+              s.searchName.toLowerCase().contains(q) ||
               s.listName.toLowerCase().contains(q);
           final shown = [
             for (final (g, list) in roster)

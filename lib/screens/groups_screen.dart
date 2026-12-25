@@ -68,6 +68,7 @@ Future<bool> addSwimmer(
       'last_name': form.lastName,
       'birth_date': dbDate(form.birthDate),
       'gender': form.gender,
+      if (form.nickname != null) 'nickname': form.nickname,
       'current_group_id': form.groupId,
     }),
     done: '${form.firstName} ${form.lastName} added.',

@@ -411,8 +411,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261201000053', 'school_announcements.sql', 'index', 'public', 'school_announcements_school_idx', null),
   ('20261201000053', 'school_announcements.sql', 'policy', 'public', 'school_announcements', 'Admins see their school''s announcements'),
   ('20261201000053', 'school_announcements.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
-  ('20261201000054', 'move_swimmer_between_clubs.sql', 'function_body', 'public', 'move_swimmer_to_club', 'b17e7da59787eef9069a6d2c386dc12f'),
   ('20261201000054', 'move_swimmer_between_clubs.sql', 'function', 'public', 'team_records', null),
+  ('20261201000054', 'move_swimmer_between_clubs.sql', 'function', 'public', 'move_swimmer_to_club', null),
   ('20261201000054', 'move_swimmer_between_clubs.sql', 'constraint', 'public', 'swim_results', 'swim_results_source_check'),
   ('20261201000054', 'move_swimmer_between_clubs.sql', 'column', 'public', 'swimmers', 'moved_from_id'),
   ('20261201000055', 'school_branding.sql', 'column', 'public', 'schools', 'brand_colour'),
@@ -714,7 +714,10 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261223000103', 'extra_sessions_half.sql', 'function_body', 'public', 'season_attendance_leaderboard', '35f8f4cfce9d70c2d6bc7f4c9c2b33af'),
   ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'request_new_swimmer', '81057633ce9926612647b44afdb4fe0f'),
   ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'request_link_with_join', '77579c7d4de4c8ab410c10db316fba9e'),
-  ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'coach_link_requests', 'd90beacebb17cd611345b910355ecfb6')
+  ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'coach_link_requests', 'd90beacebb17cd611345b910355ecfb6'),
+  ('20261225000105', 'swimmer_nicknames.sql', 'function_body', 'public', 'move_swimmer_to_club', 'a2c2b1631324fee36dbce03201a59efe'),
+  ('20261225000105', 'swimmer_nicknames.sql', 'column', 'public', 'swimmers', 'nickname'),
+  ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok')
 ),
 results as (
   select c.*,

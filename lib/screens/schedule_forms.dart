@@ -451,7 +451,7 @@ class _SwimmerPickerState extends State<_SwimmerPicker> {
     final q = _search.trim().toLowerCase();
     final list =
         widget.swimmers
-            .where((s) => q.isEmpty || s.fullName.toLowerCase().contains(q))
+            .where((s) => q.isEmpty || s.searchName.toLowerCase().contains(q))
             .toList()
           ..sort(
             (a, b) => a.lastName.toLowerCase() == b.lastName.toLowerCase()

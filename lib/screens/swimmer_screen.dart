@@ -322,6 +322,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
             'last_name': form.lastName,
             'birth_date': dbDate(form.birthDate),
             'gender': form.gender,
+            if (form.nickname != s.nickname) 'nickname': form.nickname,
           })
           .eq('id', s.id),
       done: 'Details saved.',
@@ -373,10 +374,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
       final rows = await selectAllRows(
         () => db
             .from('swimmers')
-            .select(
-              'id, first_name, last_name, birth_date, gender, '
-              'current_group_id, user_id, status',
-            )
+            .select(swimmerColumns)
             .eq('club_id', widget.club.clubId)
             .neq('id', keep.id)
             .order('id'),
@@ -454,7 +452,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 0,
-            title: Text(swimmer.fullName),
+            title: Text(swimmer.displayName),
             actions: [
               if (club.isCoach)
                 PopupMenuButton<String>(

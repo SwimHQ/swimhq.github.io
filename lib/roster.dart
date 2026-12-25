@@ -90,7 +90,7 @@ String rosterHtml(
       final s = list[i];
       b.write(
         '<tr><td class="n">${i + 1}</td>'
-        '<td>${htmlEscape.convert(s.listName)}</td>'
+        '<td>${htmlEscape.convert(s.realListName)}</td>'
         '<td>${ageOn(s.birthDate, day)}</td>'
         '<td>${s.gender == 'male' ? 'Male' : 'Female'}</td>'
         '<td>${formatDate(s.birthDate)}</td></tr>',

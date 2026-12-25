@@ -57,7 +57,7 @@ class _PickDialogState extends State<_PickDialog> {
     final words = _search.toLowerCase().split(' ').where((w) => w.isNotEmpty);
     final shown = [
       for (final s in mergeChoices(widget.keep, widget.others))
-        if (words.every((w) => s.fullName.toLowerCase().contains(w))) s,
+        if (words.every((w) => s.searchName.toLowerCase().contains(w))) s,
     ];
     return AlertDialog(
       title: Text('Merge with ${widget.keep.fullName}'),

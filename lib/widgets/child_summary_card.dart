@@ -140,7 +140,7 @@ class _ChildSummaryCardState extends State<ChildSummaryCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.fullName, style: text.titleLarge),
+                        Text(s.displayName, style: text.titleLarge),
                         Text(
                           'Born ${formatDate(s.birthDate)}  ·  '
                           'Age ${ageOn(s.birthDate)}',
