@@ -66,9 +66,7 @@ class _GroupScreenState extends State<GroupScreen> {
         db.from('group_coaches').select('user_id').eq('group_id', group.id),
       ]);
       final ids = [for (final r in results[0]) r['user_id'] as String];
-      coaches = List<Map<String, dynamic>>.from(
-        await db.from('profiles').select('id, full_name').inFilter('id', ids),
-      );
+      coaches = await loadCoachProfiles(ids);
       assigned = {for (final r in results[1]) r['user_id'] as String};
     } catch (_) {
       if (mounted) {
@@ -94,9 +92,12 @@ class _GroupScreenState extends State<GroupScreen> {
                     CheckboxListTile(
                       value: ticked.contains(c['id']),
                       title: Text(
-                        (c['full_name'] as String?)?.isNotEmpty == true
-                            ? c['full_name'] as String
-                            : 'Coach',
+                        withNickname(
+                          (c['full_name'] as String?)?.isNotEmpty == true
+                              ? c['full_name'] as String
+                              : 'Coach',
+                          tidyCoachNickname(c['nickname'] as String?),
+                        ),
                       ),
                       onChanged: (v) => setDialogState(
                         () => v == true

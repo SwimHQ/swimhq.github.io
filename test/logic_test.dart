@@ -571,15 +571,39 @@ void main() {
 
   test('coaches in charge are written with first names', () {
     expect(coachesInCharge([]), '');
-    expect(coachesInCharge(['Miguel Ibazeta']), 'Coach Miguel');
     expect(
-      coachesInCharge(['Miguel Ibazeta', 'Jhazee Santos']),
+      coachesInCharge([(name: 'Miguel Ibazeta', nickname: null)]),
+      'Coach Miguel',
+    );
+    expect(
+      coachesInCharge([
+        (name: 'Miguel Ibazeta', nickname: null),
+        (name: 'Jhazee Santos', nickname: null),
+      ]),
       'Coach Miguel and Coach Jhazee',
     );
     expect(
-      coachesInCharge(['Ana Cruz', 'Cy Lee', '  ']),
+      coachesInCharge([
+        (name: 'Ana Cruz', nickname: null),
+        (name: 'Cy Lee', nickname: null),
+        (name: '  ', nickname: null),
+      ]),
       'Coach Ana, Coach Cy and Coach',
     );
+    expect(
+      coachesInCharge([
+        (name: 'Ana Cruz', nickname: 'Annie Bee'),
+        (name: 'Cy Lee', nickname: null),
+      ]),
+      'Coach Annie Bee and Coach Cy',
+    );
+  });
+
+  test('a coach nickname loses extra spaces and a typed "Coach"', () {
+    expect(tidyCoachNickname('  coach   Migs '), 'Migs');
+    expect(tidyCoachNickname('Coachella'), 'Coachella');
+    expect(tidyCoachNickname('Coach'), isNull);
+    expect(tidyCoachNickname(' '), isNull);
   });
 
   test('attendanceByPeriod splits the season into weeks and months', () {

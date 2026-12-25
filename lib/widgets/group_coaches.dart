@@ -3,23 +3,38 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import 'common.dart';
 
-/// The full names of the coaches in charge of a group.
-Future<List<String>> loadGroupCoachNames(String groupId) async {
+/// The id, full_name and nickname of these people. Leaves the nickname out
+/// until the "coach nicknames" SQL is run.
+Future<List<Map<String, dynamic>>> loadCoachProfiles(List<String> ids) async {
+  try {
+    return await db
+        .from('profiles')
+        .select('id, full_name, nickname')
+        .inFilter('id', ids);
+  } catch (_) {
+    return db.from('profiles').select('id, full_name').inFilter('id', ids);
+  }
+}
+
+/// The names of the coaches in charge of a group.
+Future<List<CoachName>> loadGroupCoachNames(String groupId) async {
   final rows = await db
       .from('group_coaches')
       .select('user_id')
       .eq('group_id', groupId);
   final ids = [for (final r in rows) r['user_id'] as String];
   if (ids.isEmpty) return const [];
-  final people = await db
-      .from('profiles')
-      .select('id, full_name')
-      .inFilter('id', ids);
-  final names = [for (final p in people) (p['full_name'] as String?) ?? ''];
+  final names = <CoachName>[
+    for (final p in await loadCoachProfiles(ids))
+      (
+        name: (p['full_name'] as String?)?.trim() ?? '',
+        nickname: tidyCoachNickname(p['nickname'] as String?),
+      ),
+  ];
   // Named coaches first, A to Z; any without a name last.
   names.sort((a, b) {
-    if (a.trim().isEmpty != b.trim().isEmpty) return a.trim().isEmpty ? 1 : -1;
-    return a.toLowerCase().compareTo(b.toLowerCase());
+    if (a.name.isEmpty != b.name.isEmpty) return a.name.isEmpty ? 1 : -1;
+    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
   });
   return names;
 }
@@ -45,7 +60,7 @@ class GroupCoachesTile extends StatefulWidget {
 }
 
 class _GroupCoachesTileState extends State<GroupCoachesTile> {
-  late Future<List<String>> _names = loadGroupCoachNames(widget.groupId);
+  late Future<List<CoachName>> _names = loadGroupCoachNames(widget.groupId);
 
   @override
   void didUpdateWidget(GroupCoachesTile old) {
@@ -57,7 +72,7 @@ class _GroupCoachesTileState extends State<GroupCoachesTile> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<String>>(
+    return FutureBuilder<List<CoachName>>(
       future: _names,
       builder: (context, snapshot) {
         final names = snapshot.data;
