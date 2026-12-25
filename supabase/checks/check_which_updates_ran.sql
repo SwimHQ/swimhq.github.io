@@ -717,7 +717,9 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261224000104', 'safer_sign_ups.sql', 'function_body', 'public', 'coach_link_requests', 'd90beacebb17cd611345b910355ecfb6'),
   ('20261225000105', 'swimmer_nicknames.sql', 'function_body', 'public', 'move_swimmer_to_club', 'a2c2b1631324fee36dbce03201a59efe'),
   ('20261225000105', 'swimmer_nicknames.sql', 'column', 'public', 'swimmers', 'nickname'),
-  ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok')
+  ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok'),
+  ('20261225000106', 'coach_nicknames.sql', 'column', 'public', 'profiles', 'nickname'),
+  ('20261225000106', 'coach_nicknames.sql', 'constraint', 'public', 'profiles', 'profiles_nickname_ok')
 ),
 results as (
   select c.*,

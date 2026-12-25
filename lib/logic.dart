@@ -980,16 +980,29 @@ List<TeamBest> teamRanking(
   return list;
 }
 
+/// A coach's full name and the nickname they set, if any.
+typedef CoachName = ({String name, String? nickname});
+
+/// The nickname a coach typed, without extra spaces and without "Coach" in
+/// front (the app adds that itself). Null when there is nothing left.
+String? tidyCoachNickname(String? nickname) => tidyNickname(
+  tidyNickname(nickname)
+      ?.replaceFirst(RegExp(r'^coach(\s+|$)', caseSensitive: false), ''),
+);
+
 /// The coaches in charge of a group, written for people:
 /// "Coach Miguel and Coach Jhazee", or "Coach Ana, Coach Ben and Coach Cy".
-/// Uses each coach's first name; a coach with no name shows as "Coach".
+/// Uses each coach's nickname, or their first name when they have none; a
+/// coach with no name at all shows as "Coach".
 /// Empty when no coach is assigned.
-String coachesInCharge(List<String> fullNames) {
+String coachesInCharge(List<CoachName> coaches) {
   final names = [
-    for (final n in fullNames)
-      n.trim().isEmpty
+    for (final c in coaches)
+      c.nickname != null
+          ? 'Coach ${c.nickname}'
+          : c.name.trim().isEmpty
           ? 'Coach'
-          : 'Coach ${n.trim().split(RegExp(r'\s+')).first}',
+          : 'Coach ${c.name.trim().split(RegExp(r'\s+')).first}',
   ];
   if (names.length <= 1) return names.join();
   return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
