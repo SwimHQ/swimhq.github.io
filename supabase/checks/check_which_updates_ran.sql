@@ -718,6 +718,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261225000105', 'swimmer_nicknames.sql', 'function_body', 'public', 'move_swimmer_to_club', 'a2c2b1631324fee36dbce03201a59efe'),
   ('20261225000105', 'swimmer_nicknames.sql', 'column', 'public', 'swimmers', 'nickname'),
   ('20261225000105', 'swimmer_nicknames.sql', 'constraint', 'public', 'swimmers', 'swimmers_nickname_ok'),
+  ('20261225000106', 'coach_nicknames.sql', 'column', 'public', 'profiles', 'nickname'),
+  ('20261225000106', 'coach_nicknames.sql', 'constraint', 'public', 'profiles', 'profiles_nickname_ok'),
   ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'last_name_key', 'edf7a3b31c59bb76682e2ad57fdc2c83'),
   ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'swimmer_by_name', 'b91479e4a792ef2a2741e6c6763458c2'),
   ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'request_link_by_name', '19925f13356c4c75315b0e58618e2df2'),
