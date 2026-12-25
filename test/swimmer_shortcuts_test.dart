@@ -56,18 +56,24 @@ void _phone(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-List<int> _numbers({required bool full}) => [
-  for (final p in warmUpFor(full: full))
-    for (final m in p.moves) m.number,
-];
-
 void main() {
   setUpAll(startPretendSupabase);
   setUp(clearPretendSupabase);
 
-  test('18 moves in full and 10 in short, with the same numbers', () {
-    expect(_numbers(full: true), [for (var i = 1; i <= 18; i++) i]);
-    expect(_numbers(full: false), [1, 3, 4, 5, 6, 10, 11, 12, 16, 17]);
+  test('18 moves in full, 10 of them in short, in 15 minutes', () {
+    final moves = [for (final p in warmUpParts) ...p.moves];
+    expect(
+      [for (final m in moves) m.number],
+      [for (var i = 1; i <= 18; i++) i],
+    );
+    expect(
+      [
+        for (final m in moves)
+          if (m.short) m.number,
+      ],
+      [1, 3, 4, 5, 6, 10, 11, 12, 16, 17],
+    );
+    expect(warmUpParts.fold(0, (sum, p) => sum + p.minutes), 15);
   });
 
   testWidgets('Swimmers see both buttons, between group and overview', (
@@ -100,7 +106,11 @@ void main() {
   testWidgets('Both buttons fit a 320 px phone, equally wide', (tester) async {
     _phone(tester);
     await tester.pumpWidget(
-      _app(Scaffold(body: SwimmerShortcuts(swimmer: _swimmer))),
+      _app(
+        Scaffold(
+          body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+        ),
+      ),
     );
     expect(tester.takeException(), isNull);
     final pace = tester.getRect(find.byType(OutlinedButton).first);
@@ -115,44 +125,62 @@ void main() {
     );
   });
 
-  testWidgets('The warm-up opens on Short and switches to Full', (
-    tester,
-  ) async {
-    _phone(tester);
-    await tester.pumpWidget(
-      _app(Scaffold(body: SwimmerShortcuts(swimmer: _swimmer))),
-    );
-    await tester.tap(find.text(_warmUp));
-    await tester.pumpAndSettle();
-    expect(find.byType(WarmUpScreen), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsNWidgets(10));
-    expect(find.text(warmUpWhen(full: false)), findsOneWidget);
-    expect(find.text('Streamline dead bug, pull the band apart'), findsOne);
-    expect(find.text('Thread the needle, then open up'), findsNothing);
-    expect(find.text('Quick ankle hops'), findsNothing);
-    expect(find.text('Partner claps, you jump'), findsNothing);
-
-    await tester.tap(find.text('Full, 15 min'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CircleAvatar), findsNWidgets(18));
-    expect(find.text(warmUpWhen(full: true)), findsOneWidget);
-    expect(find.text('Thread the needle, then open up'), findsOneWidget);
-    expect(find.text('Quick ankle hops'), findsOneWidget);
-    expect(find.text('Partner claps, you jump'), findsOneWidget);
-    expect(find.text('On meet day'), findsOneWidget);
-    expect(find.text(warmUpSafety), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    await tester.tap(find.text('Short, 8 min'));
-    await tester.pumpAndSettle();
-    expect(find.byType(CircleAvatar), findsNWidgets(10));
-  });
+  for (final dark in [false, true]) {
+    testWidgets('The warm-up lists every move, dark: $dark', (tester) async {
+      _phone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: brandTheme(dark ? Brightness.dark : Brightness.light),
+          home: Scaffold(
+            body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+          ),
+        ),
+      );
+      await tester.tap(find.text(_warmUp));
+      await tester.pumpAndSettle();
+      expect(find.byType(WarmUpScreen), findsOneWidget);
+      expect(find.text('Sample Club'), findsOneWidget);
+      for (final part in warmUpParts) {
+        expect(find.text(part.title), findsOneWidget);
+        for (final m in part.moves) {
+          expect(find.text(m.name), findsOneWidget);
+          // Filled circles for the short version, open ones for the rest.
+          final circle = tester.widget<Container>(
+            find
+                .ancestor(
+                  of: find.descendant(
+                    of: find.ancestor(
+                      of: find.text(m.name),
+                      matching: find.byType(Row),
+                    ),
+                    matching: find.text('${m.number}'),
+                  ),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          final filled = (circle.decoration! as BoxDecoration).color != null;
+          expect(filled, m.short, reason: 'move ${m.number}');
+        }
+      }
+      for (final (time, plan) in warmUpNotes) {
+        expect(find.text(time), findsOneWidget);
+        expect(find.text(plan), findsOneWidget);
+      }
+      expect(find.text(warmUpSafety), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Race pace reads the times and opens the calculator', (
     tester,
   ) async {
     await tester.pumpWidget(
-      _app(Scaffold(body: SwimmerShortcuts(swimmer: _swimmer))),
+      _app(
+        Scaffold(
+          body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+        ),
+      ),
     );
     await tester.tap(find.text('Race pace'));
     await settle(tester);

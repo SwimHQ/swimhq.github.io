@@ -413,7 +413,8 @@ class _HomeTab extends StatelessWidget {
         ] else ...[
           if (canEdit) _DuesLine(swimmerId: swimmer.id),
           _GroupCard(clubId: club.clubId, groupId: swimmer.currentGroupId),
-          if (ownPage) SwimmerShortcuts(swimmer: swimmer),
+          if (ownPage)
+            SwimmerShortcuts(swimmer: swimmer, clubName: club.clubName),
           HomeOverview(
             swimmer: swimmer,
             clubId: club.clubId,

@@ -7,8 +7,13 @@ import '../screens/warm_up_screen.dart';
 /// Two buttons side by side on a swimmer's own Home tab: their race pace
 /// and the pre-swim warm-up. Parents don't get these.
 class SwimmerShortcuts extends StatelessWidget {
-  const SwimmerShortcuts({super.key, required this.swimmer});
+  const SwimmerShortcuts({
+    super.key,
+    required this.swimmer,
+    required this.clubName,
+  });
   final Swimmer swimmer;
+  final String clubName;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -33,7 +38,7 @@ class SwimmerShortcuts extends StatelessWidget {
               Icons.directions_run,
               // A hyphen that never splits "warm-up" over two lines.
               'Pre-swim warm\u2011up',
-              const WarmUpScreen(),
+              WarmUpScreen(clubName: clubName),
             ),
           ),
         ],
