@@ -90,6 +90,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261224000104_safer_sign_ups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000105_swimmer_nicknames.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000106_coach_nicknames.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000107_join_by_typed_name.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000108_faster_privacy_checks.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -127,6 +128,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_nicknames_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_logos_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/faster_times_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/faster_privacy_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/school_hall_of_fame_fast_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/server_checks_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/easier_parent_links_test.sql
