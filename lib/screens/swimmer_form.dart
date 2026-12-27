@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 
@@ -103,6 +104,9 @@ class _SwimmerFormState extends State<_SwimmerForm> {
   late String? _groupId = widget.startGroupId;
   String? _error;
 
+  /// Ticked [coachConsentText]. Needed to add a swimmer.
+  bool _consent = false;
+
   bool get _adding => widget.swimmer == null;
 
   @override
@@ -136,6 +140,8 @@ class _SwimmerFormState extends State<_SwimmerForm> {
       problem = 'Choose the date of birth.';
     } else if (_gender == null) {
       problem = 'Choose male or female (used for the Hall of Fame).';
+    } else if (_adding && !_consent) {
+      problem = 'Tick the box once a parent or guardian has agreed.';
     }
     if (problem != null) {
       setState(() => _error = problem);
@@ -232,6 +238,14 @@ class _SwimmerFormState extends State<_SwimmerForm> {
                     ),
                 ],
                 onChanged: (v) => setState(() => _groupId = v),
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _consent,
+                onChanged: (v) => setState(() => _consent = v ?? false),
+                title: const Text(coachConsentText),
               ),
             ],
             if (_error != null) ...[

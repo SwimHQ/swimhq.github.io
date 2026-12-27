@@ -110,19 +110,15 @@ class _MoveHistoryState extends State<MoveHistory> {
             child: Text('No moves yet.'),
           );
         }
-        final outline = Theme.of(context).colorScheme.outline;
+        final muted = Theme.of(context).colorScheme.onSurfaceVariant;
         return Column(
-          children: [for (final m in data.rows) _tile(m, data.names, outline)],
+          children: [for (final m in data.rows) _tile(m, data.names, muted)],
         );
       },
     );
   }
 
-  Widget _tile(
-    Map<String, dynamic> m,
-    Map<String, String> names,
-    Color outline,
-  ) {
+  Widget _tile(Map<String, dynamic> m, Map<String, String> names, Color muted) {
     final status = m['status'] as String;
     final direction = m['direction'] as String;
     final swimmer = m['swimmers'] as Map?;
@@ -158,11 +154,11 @@ class _MoveHistoryState extends State<MoveHistory> {
       _ => Icons.swap_horiz,
     };
     return ListTile(
-      leading: Icon(icon, color: status == 'cancelled' ? outline : null),
+      leading: Icon(icon, color: status == 'cancelled' ? muted : null),
       title: Text(
         what,
         style: status == 'cancelled'
-            ? TextStyle(color: outline, decoration: TextDecoration.lineThrough)
+            ? TextStyle(color: muted, decoration: TextDecoration.lineThrough)
             : null,
       ),
       subtitle: Text(lines.join('\n')),

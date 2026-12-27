@@ -358,22 +358,38 @@ class _MonthCalendarViewState extends State<MonthCalendarView> {
               ),
           ];
           const maxLines = 4;
-          return InkWell(
+          String count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
+          return Semantics(
+            button: true,
+            selected: selected,
+            label: [
+              if (isToday) 'Today',
+              formatDate(day),
+              if (events.isNotEmpty) count(events.length, 'event'),
+              if (sessions.isNotEmpty) count(sessions.length, 'session'),
+              if (birthdays.isNotEmpty) count(birthdays.length, 'birthday'),
+            ].join(', '),
+            excludeSemantics: true,
             onTap: () => inMonth
                 ? setState(() => _selected = day)
                 : _goTo(day, select: day),
-            child: Container(
-              width: cellWidth,
-              height: cellHeight,
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                color: selected
-                    ? scheme.primaryContainer.withValues(alpha: 0.6)
-                    : null,
-                border: Border.all(color: scheme.outlineVariant, width: 0.5),
-              ),
-              child: Opacity(
-                opacity: inMonth ? 1 : 0.4,
+            child: InkWell(
+              onTap: () => inMonth
+                  ? setState(() => _selected = day)
+                  : _goTo(day, select: day),
+              child: Container(
+                width: cellWidth,
+                height: cellHeight,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? scheme.primaryContainer.withValues(alpha: 0.6)
+                      : inMonth
+                      ? null
+                      // The grey of a day outside this month.
+                      : scheme.surfaceContainerHigh,
+                  border: Border.all(color: scheme.outlineVariant, width: 0.5),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -393,7 +409,11 @@ class _MonthCalendarViewState extends State<MonthCalendarView> {
                           child: Text(
                             '${day.day}',
                             style: text.labelMedium?.copyWith(
-                              color: isToday ? scheme.onPrimary : null,
+                              color: isToday
+                                  ? scheme.onPrimary
+                                  : inMonth
+                                  ? null
+                                  : scheme.onSurfaceVariant,
                               fontWeight: isToday ? FontWeight.bold : null,
                             ),
                           ),

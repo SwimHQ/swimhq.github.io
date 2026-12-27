@@ -1579,7 +1579,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
             Icon(
               swimmer == null ? Icons.help_outline : Icons.check_circle,
               size: 18,
-              color: swimmer == null ? scheme.outline : scheme.primary,
+              color: swimmer == null ? scheme.onSurfaceVariant : scheme.primary,
             ),
             const SizedBox(width: 4),
             Flexible(
@@ -1636,7 +1636,7 @@ class _ImportResultsScreenState extends State<ImportResultsScreen> {
                   swimmer == null ? Icons.block : Icons.check_circle,
                   size: 18,
                   color: swimmer == null
-                      ? Theme.of(context).colorScheme.outline
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
                       : Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 4),

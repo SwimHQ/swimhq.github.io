@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/invite/invite_link.dart';
@@ -5,8 +7,15 @@ import 'package:swimbase/legal.dart';
 import 'package:swimbase/screens/accept_terms_screen.dart';
 import 'package:swimbase/screens/school_screen.dart';
 import 'package:swimbase/screens/sign_in_screen.dart';
+import 'package:swimbase/screens/swimmer_form.dart';
+import 'package:swimbase/widgets/meet_files.dart';
+
+import 'support/pretend_supabase.dart';
 
 void main() {
+  setUpAll(startPretendSupabase);
+  setUp(clearPretendSupabase);
+
   test('the pages live on the SwimHQ website', () {
     expect(
       privacyPolicyUrl.toString(),
@@ -21,7 +30,67 @@ void main() {
       clubDataTermsUrl.toString(),
       'https://swimhq.github.io/club-data-terms.html',
     );
+    expect(cookiePolicyUrl.toString(), 'https://swimhq.github.io/cookies.html');
     expect(ownLoginAge, 13);
+  });
+
+  test('the pages exist, link to each other and need no outside files', () {
+    final pages = ['privacy', 'terms', 'cookies', 'club-data-terms'];
+    for (final page in [...pages, 'delete-account']) {
+      final html = File('web/$page.html').readAsStringSync();
+      expect(html, contains('<html lang="en">'), reason: page);
+      expect(html, isNot(contains('<script')), reason: page);
+      for (final link in RegExp(r'href="([a-z-]+\.html)').allMatches(html)) {
+        expect(File('web/${link[1]}').existsSync(), isTrue, reason: link[1]);
+      }
+    }
+    final privacy = File('web/privacy.html').readAsStringSync();
+    for (final page in pages.skip(1)) {
+      expect(privacy, contains('$page.html'));
+    }
+  });
+
+  testWidgets('a coach confirms consent before adding a swimmer', (
+    tester,
+  ) async {
+    SwimmerFormResult? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showSwimmerForm(
+              context,
+              firstName: 'Lia',
+              lastName: 'Santos',
+              gender: 'female',
+              birthDate: DateTime(2014, 6, 1),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add swimmer'));
+    await tester.pumpAndSettle();
+    expect(result, isNull);
+    expect(find.textContaining('Tick the box once'), findsOneWidget);
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add swimmer'));
+    await tester.pumpAndSettle();
+    expect(result?.lastName, 'Santos');
+  });
+
+  test('deleting a meet also deletes its PDFs', () async {
+    tables['event_files'] = [
+      {'path': 'c1/e1/program.pdf'},
+    ];
+    await deleteEventAndFiles('e1');
+    expect(called, ['delete_event']);
+    expect(reads.last.path, contains('/storage/v1/object/meet-files'));
   });
 
   testWidgets('sign in shows the privacy and delete links', (tester) async {
@@ -41,7 +110,7 @@ void main() {
     final box = find.byType(CheckboxListTile);
     expect(box, findsOneWidget);
     expect(tester.widget<CheckboxListTile>(box).value, isFalse);
-    expect(find.textContaining('13 or older'), findsOneWidget);
+    expect(find.textContaining('18 or older'), findsOneWidget);
     expect(find.text('Read the privacy policy'), findsOneWidget);
     expect(find.text('Read the terms of use'), findsOneWidget);
     expect(find.textContaining('terms of use and privacy'), findsOneWidget);
@@ -97,8 +166,10 @@ void main() {
       find.widgetWithText(FilledButton, 'Agree and continue'),
     );
     expect(agree().onPressed, isNull);
+    await tester.ensureVisible(find.byType(Checkbox));
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
+    await tester.ensureVisible(find.text('Agree and continue'));
     await tester.tap(find.text('Agree and continue'));
     await tester.pump();
     expect(accepted, isTrue);

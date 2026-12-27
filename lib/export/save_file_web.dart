@@ -79,7 +79,7 @@ const _phoneBar =
     '#swimhq-bar{position:sticky;top:0;z-index:9;background:#0B1220;'
     'color:#fff;padding:10px 12px;'
     'font:15px -apple-system,Roboto,Arial,sans-serif}'
-    '#swimhq-bar button{font:inherit;font-weight:600;background:#007BFF;'
+    '#swimhq-bar button{font:inherit;font-weight:600;background:#0064D1;'
     'color:#fff;border:0;border-radius:8px;padding:10px 16px;'
     'margin-right:8px}'
     '#swimhq-bar small{display:block;margin-top:6px;opacity:.85}'

@@ -313,6 +313,7 @@ class _GroupScreenState extends State<GroupScreen> {
                   ),
                 if (!unassigned && club.canManageGroups)
                   PopupMenuButton<String>(
+                    tooltip: 'More for this group',
                     onSelected: (v) => switch (v) {
                       'edit' => _edit(group!),
                       'coaches' => _assignCoaches(group!),

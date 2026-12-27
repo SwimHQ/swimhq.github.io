@@ -422,7 +422,7 @@ class _MeetSplitsScreenState extends State<MeetSplitsScreen> {
       style: TextStyle(
         color: done == g.length
             ? BrandPalette.of(context).success
-            : Theme.of(context).hintColor,
+            : Theme.of(context).colorScheme.onSurfaceVariant,
         fontWeight: FontWeight.w600,
       ),
     );

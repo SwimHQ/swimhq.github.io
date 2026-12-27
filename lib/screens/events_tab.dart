@@ -546,7 +546,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
     if (!yes || !mounted) return;
     final ok = await runAction(
       context,
-      () => db.rpc('delete_event', params: {'p_event_id': e.id}),
+      () => deleteEventAndFiles(e.id),
       done: 'Event deleted.',
     );
     if (ok && mounted) Navigator.pop(context, true);

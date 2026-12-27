@@ -114,16 +114,16 @@ Future<({String name, List<String> teams})?> askNewClubOrSchool(
                   'accept the club data terms. We will get a parent\'s or '
                   'guardian\'s consent before adding a swimmer under 18.',
                 ),
-                subtitle: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 32),
-                    ),
-                    onPressed: () => openLegalPage(clubDataTermsUrl),
-                    child: const Text('Read the club data terms'),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
                   ),
+                  onPressed: () => openLegalPage(clubDataTermsUrl),
+                  child: const Text('Read the club data terms'),
                 ),
               ),
             ],

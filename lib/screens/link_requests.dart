@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../legal.dart';
 import '../logic.dart';
 import '../settings/settings_button.dart';
 import '../widgets/common.dart';
@@ -173,6 +176,9 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
   DateTime? _birthday;
   bool _busy = false;
 
+  /// Ticked [linkConsentText]. Needed to send anything.
+  bool _consent = false;
+
   /// The last name and birthday typed didn't match (join links offer
   /// "Ask the head coach" then).
   bool _noMatch = false;
@@ -271,6 +277,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         if (_fromJoinLink) 'p_token': widget.joinToken,
       });
     });
+    if (ok) unawaited(recordLinkConsent());
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -317,6 +324,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         'p_role': _role,
       });
     });
+    if (ok) unawaited(recordLinkConsent());
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -369,6 +377,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         },
       );
     });
+    if (ok) unawaited(recordLinkConsent());
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -399,7 +408,10 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         ButtonSegment(value: 'swimmer', label: Text('I am $name')),
       ],
       selected: {_role},
-      onSelectionChanged: (v) => setState(() => _role = v.first),
+      onSelectionChanged: (v) => setState(() {
+        _role = v.first;
+        _consent = false; // The words next to the tick box change.
+      }),
     );
   }
 
@@ -464,9 +476,25 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
     _birthdayButton(),
     _step(context, '4. Who are you?'),
     _roleChoice(),
-    const SizedBox(height: 24),
+    const SizedBox(height: 12),
+    CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: _consent,
+      onChanged: _busy ? null : (v) => setState(() => _consent = v ?? false),
+      title: Text(linkConsentText(swimmer: _role == 'swimmer')),
+    ),
+    Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton(
+        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+        onPressed: () => openLegalPage(privacyPolicyUrl),
+        child: const Text('Read the privacy policy'),
+      ),
+    ),
+    const SizedBox(height: 12),
     FilledButton(
-      onPressed: _busy || _birthday == null || !_nameTyped
+      onPressed: _busy || _birthday == null || !_nameTyped || !_consent
           ? null
           : _newSwimmer
           ? _sendNew
@@ -567,7 +595,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
                 const SizedBox(height: 12),
                 if (_noMatch)
                   OutlinedButton.icon(
-                    onPressed: _busy ? null : _askHeadCoach,
+                    onPressed: _busy || !_consent ? null : _askHeadCoach,
                     icon: const Icon(Icons.verified_user_outlined),
                     label: const Text(
                       'Not sure of the birthday? Ask the head coach instead',

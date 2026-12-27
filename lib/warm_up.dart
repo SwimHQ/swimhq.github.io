@@ -92,4 +92,5 @@ const List<(String, String)> warmUpNotes = [
 ];
 
 const warmUpSafety =
-    'Check bands for tears before you start. Stop if anything hurts.';
+    'Check bands for tears before you start. Stop if anything hurts. Under '
+    '18: do this with a coach or adult nearby.';

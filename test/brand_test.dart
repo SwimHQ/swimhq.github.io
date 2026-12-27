@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/brand/brand_colors.dart';
@@ -105,9 +107,34 @@ void main() {
 
   test('Theme uses the brand colours and Inter', () {
     final theme = brandTheme();
-    expect(theme.colorScheme.primary, BrandColors.blue);
+    expect(theme.colorScheme.primary, BrandColors.action);
     expect(theme.colorScheme.onSurface, BrandColors.navy);
     expect(theme.scaffoldBackgroundColor, BrandColors.lightBackground);
     expect(theme.textTheme.bodyMedium?.fontFamily, 'Inter');
+  });
+
+  test('Text is easy to read in light and dark mode (WCAG AA, 4.5 to 1)', () {
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance(), y = b.computeLuminance();
+      return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05);
+    }
+
+    for (final p in [BrandPalette.light, BrandPalette.dark]) {
+      for (final back in [p.background, p.surface, p.blueTint]) {
+        for (final ink in [p.text, p.secondaryText, p.accent]) {
+          expect(contrast(ink, back), greaterThanOrEqualTo(4.5));
+        }
+      }
+      for (final ink in [p.hintText, p.success, p.warning, p.danger]) {
+        expect(contrast(ink, p.surface), greaterThanOrEqualTo(4.5));
+      }
+    }
+    for (final p in [BrandPalette.light, BrandPalette.dark]) {
+      expect(contrast(p.fieldBorder, p.surface), greaterThanOrEqualTo(3));
+    }
+    // White words on buttons, also while pressed.
+    for (final button in [BrandColors.action, BrandColors.blueDark]) {
+      expect(contrast(BrandColors.white, button), greaterThanOrEqualTo(4.5));
+    }
   });
 }

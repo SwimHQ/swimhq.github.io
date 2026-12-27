@@ -145,6 +145,7 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                       textCapitalization: TextCapitalization.sentences,
                       decoration: const InputDecoration(
                         labelText: 'Message to the coaches (optional)',
+                        helperText: 'No need to share medical details.',
                       ),
                     ),
                   ),

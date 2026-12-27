@@ -87,6 +87,17 @@ flutter:
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
 
+    # Flutter's website fetches a font called Roboto from Google on every
+    # visit unless the app brings its own. Nothing here is written in
+    # Roboto, so this points at Inter to stop that.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+
+  # Shown under Settings > Open-source licences.
+  assets:
+    - assets/fonts/OFL.txt
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

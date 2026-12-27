@@ -73,6 +73,15 @@ class _AcceptTermsScreenState extends State<AcceptTermsScreen> {
                     'the app. Please read and agree to them to keep using '
                     'SwimHQ.',
                   ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'New on 27 December 2026: the policy now covers meet '
+                    'files, "Can\'t make it" messages, goals, high fives, '
+                    'nicknames and copies of meets in Google Sheets, and '
+                    'there is a cookie policy. If you are under 18, a parent '
+                    'or guardian needs to agree. The club data terms for '
+                    'head coaches and school admins changed too.',
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 16,
@@ -85,6 +94,10 @@ class _AcceptTermsScreenState extends State<AcceptTermsScreen> {
                         onPressed: () => openLegalPage(termsUrl),
                         child: const Text('Read the terms of use'),
                       ),
+                      TextButton(
+                        onPressed: () => openLegalPage(clubDataTermsUrl),
+                        child: const Text('Read the club data terms'),
+                      ),
                     ],
                   ),
                   CheckboxListTile(
@@ -94,11 +107,7 @@ class _AcceptTermsScreenState extends State<AcceptTermsScreen> {
                         : (v) => setState(() => _agreed = v ?? false),
                     controlAffinity: ListTileControlAffinity.leading,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'I agree to the terms of use and privacy policy, and I '
-                      'am $ownLoginAge or older or my parent or guardian '
-                      'agreed.',
-                    ),
+                    title: const Text(agreeToLegalText),
                   ),
                   const SizedBox(height: 12),
                   FilledButton(

@@ -162,7 +162,7 @@ class _MyProfileCardState extends State<MyProfileCard> {
   }
 }
 
-/// Privacy policy and "Delete my account", side by side.
+/// The policies, the licences and "Delete my account", side by side.
 class AccountLinks extends StatelessWidget {
   const AccountLinks({super.key});
 
@@ -175,6 +175,19 @@ class AccountLinks extends StatelessWidget {
         TextButton(
           onPressed: () => openLegalPage(privacyPolicyUrl),
           child: const Text('Privacy policy'),
+        ),
+        TextButton(
+          onPressed: () => openLegalPage(termsUrl),
+          child: const Text('Terms of use'),
+        ),
+        TextButton(
+          onPressed: () => openLegalPage(cookiePolicyUrl),
+          child: const Text('Cookies'),
+        ),
+        TextButton(
+          onPressed: () =>
+              showLicensePage(context: context, applicationName: 'SwimHQ'),
+          child: const Text('Open-source licences'),
         ),
         TextButton.icon(
           style: TextButton.styleFrom(

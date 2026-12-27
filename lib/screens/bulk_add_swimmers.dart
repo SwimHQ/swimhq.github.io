@@ -126,6 +126,9 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
   late final List<_Row> _rows = [for (final c in widget.candidates) _Row(c)];
   String? _groupId;
   bool _saving = false;
+
+  /// Ticked that the parents agreed. Needed to add the swimmers.
+  bool _consent = false;
   bool _tried = false; // after a save attempt, show every problem
 
   @override
@@ -172,6 +175,19 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
             content: Text(
               '$notReady ${notReady == 1 ? 'swimmer needs' : 'swimmers need'} '
               'more details (see the red notes), or untick them.',
+            ),
+          ),
+        );
+      return;
+    }
+    if (!_consent) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tick the box at the end of the list once the parents or '
+              'guardians have agreed.',
             ),
           ),
         );
@@ -285,6 +301,16 @@ class _BulkAddScreenState extends State<_BulkAddScreen> {
                   ),
                 ),
                 for (final r in _rows) _rowCard(r),
+                CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _consent,
+                  onChanged: (v) => setState(() => _consent = v ?? false),
+                  title: const Text(
+                    'For everyone ticked, a parent or guardian agreed to the '
+                    'club keeping this in SwimHQ (or the swimmer did, if 18 '
+                    'or older).',
+                  ),
+                ),
               ],
             ),
           ),

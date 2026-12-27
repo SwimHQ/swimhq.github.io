@@ -31,14 +31,19 @@ class TimesChart extends StatelessWidget {
           SizedBox(
             height: 200,
             width: double.infinity,
-            child: CustomPaint(
-              painter: _TimesPainter(
-                swims: sorted,
-                line: scheme.primary,
-                best: scheme.tertiary,
-                grid: scheme.outlineVariant,
-                label: theme.textTheme.bodySmall!.copyWith(
-                  color: scheme.onSurfaceVariant,
+            child: Semantics(
+              image: true,
+              label:
+                  'Graph of times: ${[for (final s in sorted) '${formatSwimTime(s.timeCs)} on ${formatDate(s.date)}'].join(', ')}',
+              child: CustomPaint(
+                painter: _TimesPainter(
+                  swims: sorted,
+                  line: scheme.primary,
+                  best: scheme.tertiary,
+                  grid: scheme.outlineVariant,
+                  label: theme.textTheme.bodySmall!.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
