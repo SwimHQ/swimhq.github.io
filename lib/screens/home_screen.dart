@@ -81,8 +81,17 @@ class _HomeScreenState extends State<HomeScreen> {
       verified: await _verified,
       accountType: _accountType,
     );
-    if (gate == EmailGate.blocked || _started || !mounted) return;
+    if (_started || !mounted) return;
+    if (gate == EmailGate.blocked) {
+      // A swimmer who just signed up from their login link is linked now,
+      // not only once they confirm their email.
+      await (_linking ??= _linkNewSwimmer());
+      return;
+    }
     _started = true;
+    // Don't use the same invite twice at once.
+    await _linking;
+    if (!mounted) return;
     final meta = _db.auth.currentUser?.userMetadata;
     final hadInvite =
         PendingInvite.current != null ||
@@ -97,6 +106,18 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_db.auth.currentUser == null) return;
     if (mounted) await askForPushIfNeeded(context);
     if (!hadInvite && gate == EmailGate.open) await _openOnlyClub();
+  }
+
+  /// Linking a swimmer who hasn't confirmed their email yet, while it runs.
+  Future<void>? _linking;
+
+  Future<void> _linkNewSwimmer() async {
+    final meta = _db.auth.currentUser?.userMetadata;
+    final invite = PendingInvite.current ?? PendingInvite.fromMetadata(meta);
+    if (invite != null && linksStraightAway(invite, meta)) {
+      await _acceptInvite();
+    }
+    _linking = null;
   }
 
   /// True once an invite or join link this person opened has been used, so
@@ -118,7 +139,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _recheckEmail({bool tell = false}) async {
     if (!mounted) return;
     final check = EmailCheck.isVerified();
-    setState(() => _verified = check);
+    setState(() {
+      _verified = check;
+    });
     final ok = await check;
     if (!mounted) return;
     if (ok) {
@@ -163,11 +186,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Offers the invite link this person opened (now, or before they
-  /// confirmed their email), then uses it.
+  /// confirmed their email), then uses it. A swimmer who signed up from
+  /// their own login link is linked without being asked.
   Future<void> _acceptInvite() async {
-    final saved = PendingInvite.fromMetadata(
-      _db.auth.currentUser?.userMetadata,
-    );
+    final meta = _db.auth.currentUser?.userMetadata;
+    final saved = PendingInvite.fromMetadata(meta);
     final invite = PendingInvite.current ?? saved;
     if (invite == null) return;
     PendingInvite.current = null;
@@ -201,7 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SnackBar(
           content: Text(
             'That invite link has expired or was already used. '
-            'Ask your coach for a new one.',
+            'Ask your coach or parent for a new one.',
           ),
         ),
       );
@@ -213,23 +236,35 @@ class _HomeScreenState extends State<HomeScreen> {
       role: d['role'] as String? ?? 'parent',
       swimmerName: d['swimmer_name'] as String?,
     );
-    final yes = await confirm(
-      context,
-      title: 'Accept your invite?',
-      message: 'You will join as $what.',
-      yes: 'Accept',
-    );
-    if (!mounted) return;
-    if (!yes) {
-      await forget();
-      return;
+    final forSwimmer = d['role'] == 'swimmer';
+    if (!forSwimmer || !linksStraightAway(invite, meta)) {
+      final yes = await confirm(
+        context,
+        title: 'Accept your invite?',
+        message: forSwimmer
+            ? 'This account will become the login of $what. Only accept if '
+                  'you are the swimmer. Parents: tap Cancel and send the '
+                  'link to your child.'
+            : 'You will join as $what.',
+        yes: 'Accept',
+      );
+      if (!mounted) return;
+      if (!yes) {
+        await forget();
+        return;
+      }
     }
-    final ok = await runAction(
-      context,
-      () => _db.rpc('redeem_invite_code', params: {'p_code': invite.code}),
-      done: 'Welcome! You joined as $what.',
-    );
-    await forget();
+    var refused = false;
+    final ok = await runAction(context, () async {
+      try {
+        await _db.rpc('redeem_invite_code', params: {'p_code': invite.code});
+      } on PostgrestException {
+        refused = true;
+        rethrow;
+      }
+    }, done: 'Welcome! You joined as $what.');
+    // With no connection, the saved invite is tried again next time.
+    if (ok || refused) await forget();
     if (ok && mounted) _refresh();
   }
 

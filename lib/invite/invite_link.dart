@@ -77,6 +77,17 @@ class PendingInvite {
   static PendingInvite? current;
 }
 
+/// True when this account was made by a swimmer from the login link
+/// [invite] itself: they are linked without being asked. [metadata] is the
+/// account's details, where sign-up saves the invite.
+///
+/// Everyone else is asked first. Above all, a parent who opens their
+/// child's link while signed in must not become the swimmer by accident.
+bool linksStraightAway(PendingInvite invite, Map<String, dynamic>? metadata) =>
+    metadata?['account_type'] == 'swimmer' &&
+    metadata?['invite_role'] == 'swimmer' &&
+    PendingInvite.fromMetadata(metadata)?.code == invite.code;
+
 /// Friendly words for what an invite is for, from invite_details().
 String inviteDescription({
   required String clubName,
