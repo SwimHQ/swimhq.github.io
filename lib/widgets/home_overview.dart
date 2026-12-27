@@ -60,7 +60,11 @@ class HomeData {
       swimmer: swimmer,
       entries: [
         for (final e in summary.schedule)
-          if (!e.date.isBefore(today)) e,
+          if (!e.date.isBefore(today) &&
+              e.date.isBefore(
+                DateTime(today.year, today.month, today.day + 14),
+              ))
+            e,
       ],
       absences: absences,
     );
@@ -198,7 +202,9 @@ class _HomeOverviewState extends State<HomeOverview>
             children: [
               LoadState(
                 error: snapshot.error,
-                onRetry: () => setState(loadAbsences),
+                onRetry: () => setState(() {
+                  loadAbsences();
+                }),
               ),
               // These work without the rest of the page.
               if (shortcuts != null)
@@ -364,28 +370,53 @@ class _AllChildrenHomeState extends State<AllChildrenHome>
   @override
   void loadAbsences() => _data = _load();
 
-  late Future<List<HomeData>> _data = _load();
+  late Future<List<(Swimmer, HomeData?)>> _data = _load();
 
-  Future<List<HomeData>> _load() => Future.wait([
-    for (final s in widget.swimmers)
-      if (s.active)
-        loadHome(s, clubId: widget.clubId, withDues: widget.showDues),
-  ]);
+  /// One child that can't be read doesn't hide the others.
+  Future<List<(Swimmer, HomeData?)>> _load() async {
+    Object? problem;
+    final all = await Future.wait([
+      for (final s in widget.swimmers)
+        if (s.active)
+          loadHome(
+            s,
+            clubId: widget.clubId,
+            withDues: widget.showDues,
+          ).then<(Swimmer, HomeData?)>(
+            (d) => (s, d),
+            onError: (Object e) {
+              problem = e;
+              return (s, null);
+            },
+          ),
+    ]);
+    if (problem case final e? when all.every((c) => c.$2 == null)) throw e;
+    return all;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<HomeData>>(
+    return FutureBuilder<List<(Swimmer, HomeData?)>>(
       future: _data,
       builder: (context, snapshot) {
         final data = snapshot.data;
         if (data == null) {
           return LoadState(
             error: snapshot.error,
-            onRetry: () => setState(loadAbsences),
+            onRetry: () => setState(() {
+              loadAbsences();
+            }),
           );
         }
         return AllChildrenView(
-          children: data,
+          children: [for (final (_, d) in data) ?d],
+          failed: [
+            for (final (s, d) in data)
+              if (d == null) s,
+          ],
+          onRetry: () => setState(() {
+            loadAbsences();
+          }),
           left: [
             for (final s in widget.swimmers)
               if (!s.active) s,
@@ -404,6 +435,8 @@ class AllChildrenView extends StatelessWidget {
     super.key,
     required this.children,
     this.left = const [],
+    this.failed = const [],
+    this.onRetry,
     required this.onOpen,
     required this.onSchedule,
   });
@@ -411,8 +444,27 @@ class AllChildrenView extends StatelessWidget {
 
   /// Children who have left the club.
   final List<Swimmer> left;
+
+  /// Children whose page couldn't be read just now.
+  final List<Swimmer> failed;
+  final VoidCallback? onRetry;
   final ValueChanged<Swimmer> onOpen;
   final VoidCallback onSchedule;
+
+  /// The children who share their next meet together, the soonest meet
+  /// first and those without a meet last.
+  static List<List<HomeData>> _byMeet(List<HomeData> children) {
+    final groups = <String?, List<HomeData>>{};
+    for (final d in children) {
+      (groups[d.summary.nextMeet?.id] ??= []).add(d);
+    }
+    return groups.values.toList()..sort((a, b) {
+      final x = a.first.summary.nextMeet?.startDate;
+      final y = b.first.summary.nextMeet?.startDate;
+      if (x == null || y == null) return x == y ? 0 : (x == null ? 1 : -1);
+      return x.compareTo(y);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -435,22 +487,41 @@ class AllChildrenView extends StatelessWidget {
             left: [
               for (final d in children)
                 _ChildCard(data: d, onOpen: () => onOpen(d.swimmer)),
+              for (final s in failed)
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    title: Text(s.displayName),
+                    subtitle: const Text('Could not load this just now.'),
+                    trailing: TextButton(
+                      onPressed: onRetry,
+                      child: const Text('Try again'),
+                    ),
+                    onTap: () => onOpen(s),
+                  ),
+                ),
               for (final s in left)
                 Card(
                   margin: EdgeInsets.zero,
                   child: ListTile(
                     title: Text(s.displayName),
-                    subtitle: Text('${s.firstName} has left this club.'),
+                    subtitle: Text(
+                      'Age ${ageOn(s.birthDate)}, '
+                      'born ${formatDate(s.birthDate)}\n'
+                      '${s.firstName} has left this club.',
+                    ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => onOpen(s),
                   ),
                 ),
             ],
             right: [
-              if (children.any(
-                (d) => d.summary.nextMeet != null || d.meetSwims.isNotEmpty,
-              ))
-                NextMeetCard(all: children),
+              for (final group in _byMeet(children))
+                NextMeetCard(
+                  all: group,
+                  named: children.length > 1,
+                  only: group.length < children.length,
+                ),
             ],
           ),
         ],
@@ -532,9 +603,12 @@ class NextTrainingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final next = data.summary.nextTraining;
     if (next == null) {
-      return const HeroCard(
-        title: 'Next training',
-        children: [SizedBox(height: 4), Text('None in the next 2 weeks')],
+      return InkWell(
+        onTap: onSchedule,
+        child: const HeroCard(
+          title: 'Next training',
+          children: [SizedBox(height: 4), Text('None in the next 2 weeks')],
+        ),
       );
     }
     final told = data.nextAbsence;
@@ -928,11 +1002,10 @@ class _ChildCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(s.displayName, style: text.titleLarge),
+                        if (data.group != null) Text(data.group!.name),
                         Text(
-                          [
-                            ?data.group?.name,
-                            'age ${ageOn(s.birthDate)}',
-                          ].join(', '),
+                          'Age ${ageOn(s.birthDate)}, '
+                          'born ${formatDate(s.birthDate)}',
                           style: _soft(context),
                         ),
                       ],
@@ -956,7 +1029,12 @@ class _ChildCard extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               WeekRow(week: _week(data)),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+              Text(
+                '${_sessions(data.summary.week)} this week',
+                style: _soft(context),
+              ),
+              const SizedBox(height: 12),
               Divider(height: 1, color: c.border),
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: tapHeight),
@@ -987,26 +1065,39 @@ Color _rateColour(BrandPalette c, int? percent) =>
 /// The next meet, with each swimmer's events, heats and lanes. For more
 /// than one child, their names stand above their swims.
 class NextMeetCard extends StatelessWidget {
-  const NextMeetCard({super.key, required this.all});
+  const NextMeetCard({
+    super.key,
+    required this.all,
+    this.named = false,
+    this.only = false,
+  });
+
+  /// The swimmers going to the same meet.
   final List<HomeData> all;
+
+  /// Puts each swimmer's name above their swims.
+  final bool named;
+
+  /// Says who the card is for, when it isn't for all the children.
+  final bool only;
 
   @override
   Widget build(BuildContext context) {
-    // The soonest meet any of the children has.
-    final meets = [for (final d in all) ?d.summary.nextMeet]
-      ..sort((a, b) => a.startDate.compareTo(b.startDate));
-    final meet = meets.firstOrNull;
+    final meet = all.first.summary.nextMeet;
+    final title = only
+        ? 'Next meet for '
+              '${[for (final d in all) d.swimmer.firstName].join(' and ')}'
+        : 'Next meet';
     final text = Theme.of(context).textTheme;
     final c = BrandPalette.of(context);
     if (meet == null && all.every((d) => d.meetSwims.isEmpty)) {
       return TitledCard(
-        title: 'Next meet',
+        title: title,
         child: Text('No meet coming up', style: _soft(context)),
       );
     }
-    final named = all.length > 1;
     // Swims at another meet than the one shown here (one that already
-    // started, or another child's) keep that meet's name.
+    // started) keep that meet's name.
     final here = [
       for (final d in all)
         if (d.meetSwims.isNotEmpty && d.meetSwims.first['event_id'] == meet?.id)
@@ -1017,11 +1108,13 @@ class NextMeetCard extends StatelessWidget {
         if (d.meetSwims.isNotEmpty && !here.contains(d)) d,
     ];
     return TitledCard(
-      title: 'Next meet',
+      title: title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (meet != null) ...[
+          if (meet == null)
+            Text('No meet coming up', style: _soft(context))
+          else ...[
             const SizedBox(height: 8),
             InkWell(
               onTap: () => showEventDetails(context, meet),

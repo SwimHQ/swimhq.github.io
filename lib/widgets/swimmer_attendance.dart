@@ -45,10 +45,13 @@ class _FamilySummary extends StatelessWidget {
     final soft = text.bodyMedium!.copyWith(color: c.secondaryText);
     final percent = summary.percent;
     final meets = summary.count('competition');
-    final half =
-        summary.count('late') +
-        summary.count('early_up') +
-        summary.count('dnf');
+    const halves = ['late', 'early_up', 'dnf'];
+    final half = halves.fold(0, (sum, s) => sum + summary.count(s));
+    // Which ones they were: "2 Late, 1 Did not finish".
+    final which = [
+      for (final s in halves)
+        if (summary.count(s) > 0) '${summary.count(s)} ${attendanceLabel(s)}',
+    ].join(', ');
     Widget tile(String label, String note, int n, Color colour) => Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -122,7 +125,12 @@ class _FamilySummary extends StatelessWidget {
               summary.count('present') + meets,
               c.success,
             ),
-            tile('Late / Early-Up', 'count as half', half, c.warning),
+            tile(
+              'Count as half',
+              which.isEmpty ? 'late, early-up' : which,
+              half,
+              c.warning,
+            ),
           ),
           const SizedBox(height: 8),
           pair(

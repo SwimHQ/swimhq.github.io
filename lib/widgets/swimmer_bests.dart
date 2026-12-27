@@ -294,7 +294,8 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
-                    'Tap a time to see it in the graph.',
+                    'Tap a time to see it in the graph. '
+                    'New = best time set in the last 30 days.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),

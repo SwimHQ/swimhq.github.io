@@ -64,7 +64,9 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
         if (data == null) {
           return LoadState(
             error: snapshot.error,
-            onRetry: () => setState(loadAbsences),
+            onRetry: () => setState(() {
+              loadAbsences();
+            }),
           );
         }
         return FamilyTrainingView(
@@ -136,7 +138,8 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
           ),
         for (final (i, r) in shown.indexed) ...[
           if (i > 0) Divider(height: 1, color: c.border),
-          _row(context, r.training, r.entry),
+          // Screen readers read each session as one line.
+          Semantics(container: true, child: _row(context, r.training, r.entry)),
         ],
         if (all.length > shown.length || _showAll)
           Align(
@@ -181,8 +184,8 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
     final details = [
       if (many) t.swimmer.firstName,
       if (manyGroups) e.groupName,
-      if (!off) ?e.venue,
-      if (!off) ?e.sessionNotes,
+      ?e.venue,
+      if (!e.isCancelled) ?e.sessionNotes,
       if (e.isExtra) 'Extra session',
     ].join('  ·  ');
     return Padding(
@@ -296,7 +299,9 @@ class _ChildrenAttendanceState extends State<ChildrenAttendance>
         if (data == null) {
           return LoadState(
             error: snapshot.error,
-            onRetry: () => setState(loadNewSeason),
+            onRetry: () => setState(() {
+              loadNewSeason();
+            }),
           );
         }
         final c = BrandPalette.of(context);

@@ -278,6 +278,7 @@ class FamilyEventRow extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final details = [
+      if (e.kind == 'meet') 'Meet',
       ?e.venue,
       if (e.course != null) e.course!.toUpperCase(),
       if (recentlyUpdated(e)) 'Updated',
@@ -308,8 +309,8 @@ class FamilyEventRow extends StatelessWidget {
             const SizedBox(width: 8),
             AddToCalendarTile(
               event: e,
-              builder: (add) => Tooltip(
-                message: 'Add to my calendar',
+              builder: (add) => Semantics(
+                container: true,
                 child: TextButton.icon(
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -317,7 +318,10 @@ class FamilyEventRow extends StatelessWidget {
                   ),
                   onPressed: add,
                   icon: const Icon(Icons.edit_calendar, size: 20),
-                  label: const Text('Add'),
+                  label: Text(
+                    'Add',
+                    semanticsLabel: 'Add ${e.title} to my calendar',
+                  ),
                 ),
               ),
             ),
