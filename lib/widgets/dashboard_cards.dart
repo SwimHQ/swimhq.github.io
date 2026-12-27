@@ -905,7 +905,8 @@ class _Boards {
 
 /// The season leaderboards on the dashboard: the top 5 for on-time
 /// attendance or most improved this season. While a coach has hidden the
-/// names for the awards, they show blurred here too (tap to reveal).
+/// names for the awards, they show blurred here too (tap to reveal). Coaches
+/// hide and show the names with the switch here.
 class LeaderboardsCard extends StatefulWidget {
   const LeaderboardsCard({
     super.key,
@@ -955,6 +956,25 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
     );
   }
 
+  Future<void> _setHidden(bool hidden) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_leaderboard_names_hidden',
+        params: {'p_club_id': widget.club.clubId, 'p_hidden': hidden},
+      ),
+      done: hidden
+          ? 'Names hidden from swimmers and parents.'
+          : 'Names showing for everyone again.',
+    );
+    if (ok && mounted) {
+      setState(() {
+        _revealed.clear();
+        _boards = _load();
+      });
+    }
+  }
+
   @override
   void didUpdateWidget(LeaderboardsCard old) {
     super.didUpdateWidget(old);
@@ -965,19 +985,13 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
   Widget build(BuildContext context) {
     return TitledCard(
       title: 'Leaderboards',
-      action: _seeAll(() async {
-        await Navigator.of(context).push(
+      action: _seeAll(
+        () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => LeaderboardsScreen(club: widget.club),
           ),
-        );
-        // The names may have been hidden or shown there.
-        if (mounted) {
-          setState(() {
-            _boards = _load();
-          });
-        }
-      }),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1004,19 +1018,24 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
                 );
               }
               final rows = _improved ? data.improvement : data.attendance;
-              if (rows.isEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    _improved
-                        ? 'No faster swims at meets this season yet.'
-                        : 'No attendance marked this season yet.',
-                  ),
-                );
-              }
               return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (data.namesHidden)
+                  if (widget.club.isCoach)
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Hide names for the awards'),
+                      subtitle: Text(
+                        data.namesHidden
+                            ? 'Swimmers and parents see no names. Tap a '
+                                  'blurred name to reveal it.'
+                            : 'Swimmers and parents can see the names.',
+                        style: smallPrint(context),
+                      ),
+                      value: data.namesHidden,
+                      onChanged: _setHidden,
+                    )
+                  else if (data.namesHidden)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Row(
@@ -1025,14 +1044,20 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              widget.club.isCoach
-                                  ? 'Names hidden for the awards. Tap one to '
-                                        'reveal it.'
-                                  : 'Names are hidden until the awards.',
+                              'Names are hidden until the awards.',
                               style: smallPrint(context),
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                  if (rows.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        _improved
+                            ? 'No faster swims at meets this season yet.'
+                            : 'No attendance marked this season yet.',
                       ),
                     ),
                   LinedRows(

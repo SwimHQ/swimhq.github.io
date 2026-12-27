@@ -13,7 +13,7 @@ import '../widgets/place_badge.dart';
 /// Season leaderboards (Jan 1 to Dec 31): best on-time attendance and
 /// most improved. Coaches, swimmers and parents all see them. Coaches can
 /// hide the names from swimmers and parents before the end-of-season
-/// awards; while hidden, coaches see the names blurred too and tap one to
+/// awards, with the switch on the dashboard's Leaderboards card; while hidden, coaches see the names blurred too and tap one to
 /// reveal it.
 class LeaderboardsScreen extends StatefulWidget {
   const LeaderboardsScreen({super.key, required this.club});
@@ -85,23 +85,6 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
     _boards = _load();
   });
 
-  Future<void> _setHidden(bool hidden) async {
-    final ok = await runAction(
-      context,
-      () => db.rpc(
-        'set_leaderboard_names_hidden',
-        params: {'p_club_id': widget.club.clubId, 'p_hidden': hidden},
-      ),
-      done: hidden
-          ? 'Names hidden from swimmers and parents.'
-          : 'Names showing for everyone again.',
-    );
-    if (ok && mounted) {
-      _revealed.clear();
-      _reload();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -134,26 +117,24 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
                     _filters(data.hasGenders),
-                    if (widget.club.isCoach)
-                      SwitchListTile(
-                        title: const Text('Hide names for the awards'),
-                        subtitle: const Text(
-                          'Swimmers and parents see places and scores but '
-                          'no names. You see names blurred: tap one to '
-                          'reveal it.',
-                        ),
-                        value: data.namesHidden,
-                        onChanged: _setHidden,
-                      )
-                    else if (data.namesHidden)
+                    if (data.namesHidden)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         child: Card(
                           child: ListTile(
                             leading: const Icon(Icons.visibility_off_outlined),
-                            title: const Text(
-                              'Names are hidden until the awards.',
+                            title: Text(
+                              widget.club.isCoach
+                                  ? 'Names hidden for the awards. Tap one to '
+                                        'reveal it.'
+                                  : 'Names are hidden until the awards.',
                             ),
+                            subtitle: widget.club.isCoach
+                                ? const Text(
+                                    'Turn this off on the Team Dashboard, '
+                                    'in the Leaderboards card.',
+                                  )
+                                : null,
                           ),
                         ),
                       ),
