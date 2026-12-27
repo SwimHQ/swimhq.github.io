@@ -278,6 +278,7 @@ class FamilyEventRow extends StatelessWidget {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final details = [
+      if (e.kind == 'meet') 'Meet',
       ?e.venue,
       if (e.course != null) e.course!.toUpperCase(),
       if (recentlyUpdated(e)) 'Updated',

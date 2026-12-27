@@ -689,6 +689,9 @@ class _NameHeader extends StatefulWidget {
 
 class _NameHeaderState extends State<_NameHeader> {
   Group? _group;
+  bool _loaded = false;
+
+  /// Who is in charge of the group. Null while it loads.
   String? _coaches;
 
   @override
@@ -701,15 +704,21 @@ class _NameHeaderState extends State<_NameHeader> {
     final id = widget.swimmer.currentGroupId;
     if (id == null) return;
     final group = await loadGroup(id);
-    if (mounted) setState(() => _group = group);
+    if (!mounted) return;
+    setState(() {
+      _group = group;
+      _loaded = true;
+    });
+    String coaches;
     try {
       final names = await loadGroupCoachNames(id);
-      if (mounted && names.isNotEmpty) {
-        setState(() => _coaches = coachesInCharge(names));
-      }
+      coaches = names.isEmpty
+          ? 'No coach assigned yet'
+          : 'with ${coachesInCharge(names)}';
     } catch (_) {
-      // The page is fine without the coaches' names.
+      coaches = 'Could not load the coaches.';
     }
+    if (mounted) setState(() => _coaches = coaches);
   }
 
   @override
@@ -735,12 +744,13 @@ class _NameHeaderState extends State<_NameHeader> {
                 if (swimmer.active)
                   if (swimmer.currentGroupId == null)
                     const Text('No group yet')
-                  else if (group != null)
-                    Text(
-                      _coaches == null
-                          ? group.name
-                          : '${group.name} with $_coaches',
-                    ),
+                  else if (_loaded)
+                    Text(switch ((group?.name ?? 'Your group', _coaches)) {
+                      (final name, null) => name,
+                      (final name, final c?) when c.startsWith('with ') =>
+                        '$name $c',
+                      (final name, final c?) => '$name  ·  $c',
+                    }),
                 Text(
                   swimmerDetailsLine(swimmer),
                   style: text.bodyMedium!.copyWith(
