@@ -4,6 +4,7 @@ import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/screens/today_tab.dart';
 import 'package:swimbase/widgets/dashboard_cards.dart';
+import 'package:swimbase/widgets/place_badge.dart';
 
 Swimmer swimmer(String id, String gender, DateTime birth) => Swimmer(
   id: id,
@@ -207,7 +208,7 @@ void main() {
       ),
     );
     expect(find.text('Gold'), findsOneWidget);
-    expect(find.textContaining('2 sessions not taken'), findsOneWidget);
+    expect(find.textContaining('2 sessions, oldest'), findsOneWidget);
     expect(find.byType(SessionAttendanceTile), findsNothing);
     await tester.tap(find.text('Gold'));
     await tester.pumpAndSettle();
@@ -216,7 +217,9 @@ void main() {
     expect(opened.single.date.day, 28);
   });
 
-  testWidgets('swipe cards fit ties and move with the arrows', (tester) async {
+  testWidgets('event cards fit ties; swipe or pick another event', (
+    tester,
+  ) async {
     Widget line(int place) => placeLine(
       place: place,
       timeCs: 3000 + place,
@@ -229,7 +232,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 360,
-            child: SwipeEvents(
+            child: EventPages(
               empty: 'none',
               pages: [
                 ('50 Free', [line(1), line(2), line(2), line(3)]),
@@ -240,12 +243,29 @@ void main() {
         ),
       ),
     );
+    Finder badges() => find.descendant(
+      of: find.byType(PageView),
+      matching: find.byType(PlaceBadge),
+    );
+    expect(tester.takeException(), isNull);
     expect(find.text('50 Free'), findsOneWidget);
-    expect(find.text('1 / 2'), findsOneWidget);
+    expect(badges(), findsNWidgets(4));
+    await tester.tap(find.text('50 Free'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('100 Free').last);
+    await tester.pumpAndSettle();
+    expect(find.text('100 Free'), findsOneWidget);
+    expect(badges(), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
+    await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('50 Free'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_right));
     await tester.pumpAndSettle();
-    expect(find.text('2 / 2'), findsOneWidget);
     expect(find.text('100 Free'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
   });
 
   test('relay Team Rankings: only today\'s swimmers, each line-up once', () {

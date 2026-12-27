@@ -119,26 +119,25 @@ void main() {
 
   testWidgets('Whole club first, then a button for each group', (tester) async {
     await show(tester, const Size(390, 1200));
-    expect(slide('Whole club'), findsOneWidget);
+    expect(button('Whole club'), findsOneWidget);
+    expect(slide('74%'), findsOneWidget); // 13 and 2 halves, of 19
     expect(picked(tester), 0);
 
     await tester.tap(button('Seniors'));
     await tester.pumpAndSettle();
-    expect(slide('Seniors'), findsOneWidget);
     expect(slide('82%'), findsOneWidget);
     expect(picked(tester), 1);
 
     // Swiping works too.
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
-    expect(slide('Juniors'), findsOneWidget);
     expect(slide('25%'), findsOneWidget);
     expect(picked(tester), 2);
 
     // Another period keeps the same group on screen.
-    await tester.tap(find.text('season'));
+    await tester.tap(find.text('Season'));
     await settle(tester);
-    expect(slide('Juniors'), findsOneWidget);
+    expect(slide('25%'), findsOneWidget);
     expect(picked(tester), 2);
   });
 
@@ -164,7 +163,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(picked(tester), i + 1);
-      expect(slide(n), findsOneWidget);
+      expect(slide('${i + 1}'), findsOneWidget);
       final at = tester.getRect(button(n));
       expect(at.center.dx, inInclusiveRange(0, 390), reason: n);
     }
@@ -264,7 +263,7 @@ void main() {
     testWidgets('Big text fits at $width wide', (tester) async {
       await show(tester, Size(width, 2000), textScale: 1.5);
       expect(tester.takeException(), isNull);
-      expect(slide('Whole club'), findsOneWidget);
+      expect(slide('70% goal'), findsOneWidget);
     });
   }
 

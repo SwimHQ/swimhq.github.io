@@ -83,6 +83,11 @@ abstract final class BrandColors {
   static const warning = Color(0xFFB45309);
   static const danger = Color(0xFFDC2626);
 
+  /// A very light red wash behind something that needs attention, and a
+  /// deeper red for words and numbers on it (or on light grey).
+  static const dangerTint = Color(0xFFFDECEC);
+  static const dangerText = Color(0xFFB91C1C);
+
   // ---- Medals: 1st, 2nd and 3rd in every ranking ----
 
   static const gold = Color(0xFFF2BE22);
@@ -120,6 +125,9 @@ class BrandPalette {
     required this.success,
     required this.warning,
     required this.danger,
+    required this.dangerTint,
+    required this.dangerText,
+    required this.panel,
   });
 
   /// The usual look: light grey pages, white cards, navy text.
@@ -140,6 +148,9 @@ class BrandPalette {
     success: BrandColors.success,
     warning: BrandColors.warning,
     danger: BrandColors.danger,
+    dangerTint: BrandColors.dangerTint,
+    dangerText: BrandColors.dangerText,
+    panel: BrandColors.lightBackground,
   );
 
   /// Dark mode: midnight navy pages, raised navy cards, white text.
@@ -160,6 +171,9 @@ class BrandPalette {
     success: Color(0xFF4ADE80),
     warning: Color(0xFFFBBF24),
     danger: Color(0xFFFF8080),
+    dangerTint: Color(0xFF43243A),
+    dangerText: Color(0xFFFF8080),
+    panel: Color(0xFF1E2B49),
   );
 
   static BrandPalette forBrightness(Brightness brightness) =>
@@ -199,4 +213,13 @@ class BrandPalette {
   final Color success;
   final Color warning;
   final Color danger;
+
+  /// The wash behind something that needs attention.
+  final Color dangerTint;
+
+  /// Red words and numbers on [dangerTint] or [panel].
+  final Color dangerText;
+
+  /// A quiet box inside a card, e.g. around one number.
+  final Color panel;
 }

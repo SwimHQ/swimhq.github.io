@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
+import '../brand/brand_tokens.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/attendance_dashboard.dart';
+import '../widgets/brand_parts.dart';
 import '../widgets/dues_summary_card.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
@@ -58,61 +61,202 @@ Future<void> attendanceForAnotherDay(
   );
 }
 
-/// One session as a list row, with its attendance status on the right.
+/// Whether [s] has begun by [now].
+bool _started(SessionOverview s, DateTime now) {
+  final day = dateOnly(s.date);
+  final today = dateOnly(now);
+  return day.isBefore(today) ||
+      (day == today && s.start <= now.hour * 60 + now.minute);
+}
+
+/// Whether [s] is on at [now] and nobody has taken its attendance yet.
+bool trainingNow(SessionOverview s, DateTime now) =>
+    !s.cancelled &&
+    !s.isMarked &&
+    s.swimmers > 0 &&
+    dateOnly(s.date) == dateOnly(now) &&
+    _started(s, now) &&
+    now.hour * 60 + now.minute < s.end;
+
+/// One session as a list row, with its attendance status on the right
+/// (under the time when it doesn't fit).
 class SessionAttendanceTile extends StatelessWidget {
   const SessionAttendanceTile({
     super.key,
     required this.session,
     required this.onTap,
     this.showDate = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
   });
   final SessionOverview session;
   final VoidCallback onTap;
   final bool showDate;
 
+  /// Zero inside a card, which has its own space at the sides.
+  final EdgeInsets padding;
+
   @override
   Widget build(BuildContext context) {
     final s = session;
-    final scheme = Theme.of(context).colorScheme;
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme;
     final now = DateTime.now();
-    final started =
-        dateOnly(s.date).isBefore(dateOnly(now)) ||
-        (dateOnly(s.date) == dateOnly(now) &&
-            s.start <= now.hour * 60 + now.minute);
-    final String status;
-    Color? colour;
+    IconData? icon;
+    var colour = c.secondaryText;
+    final String? status;
     if (s.cancelled) {
       status = s.note == null ? 'Cancelled' : 'Cancelled: ${s.note}';
-      colour = scheme.error;
+      colour = c.danger;
     } else if (s.isMarked) {
-      status = 'Taken  ·  ${s.marked} marked';
-      colour = scheme.primary;
+      status = 'Taken, ${s.marked} marked';
+      icon = Icons.check_circle;
+      colour = c.success;
     } else if (s.swimmers == 0) {
       status = 'No swimmers';
-    } else if (!started) {
-      status = 'Upcoming';
-    } else {
+    } else if (_started(s, now)) {
       status = 'Not taken';
-      colour = scheme.error;
+      colour = c.danger;
+    } else if (dateOnly(s.date) == dateOnly(now)) {
+      status = 'Starts ${formatTime(s.start)}';
+    } else {
+      // The date already says it is still to come.
+      status = showDate ? null : 'Upcoming';
     }
-    return ListTile(
-      leading: LevelBadge(level: s.groupLevel, colour: s.groupColour),
-      title: Text(
-        [
-          s.groupName,
-          if (showDate) formatDayShort(s.date),
-          timeRange(s.start, s.end),
-        ].join('   '),
-        style: s.cancelled
-            ? const TextStyle(decoration: TextDecoration.lineThrough)
-            : null,
-      ),
-      subtitle: Text(
-        [if (s.label != null) s.label!, status].join('  ·  '),
-        style: TextStyle(color: colour),
-      ),
-      trailing: s.cancelled ? null : const Icon(Icons.chevron_right),
+    return InkWell(
       onTap: s.cancelled ? null : onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Padding(
+          padding: padding.add(const EdgeInsets.symmetric(vertical: 8)),
+          child: Row(
+            children: [
+              LevelBadge(
+                level: s.groupLevel,
+                colour: s.groupColour,
+                radius: 16,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 2,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          s.groupName,
+                          style: text.titleMedium?.copyWith(
+                            height: 1.3,
+                            decoration: s.cancelled
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        Text(
+                          [
+                            if (showDate) formatDayShort(s.date),
+                            timeRange(s.start, s.end),
+                            if (s.label != null) s.label!,
+                          ].join(', '),
+                          style: quietText(context).copyWith(height: 1.35),
+                        ),
+                      ],
+                    ),
+                    if (status != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (icon != null) ...[
+                            Icon(icon, size: 18, color: colour),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              status,
+                              style: text.bodyMedium?.copyWith(
+                                color: colour,
+                                fontWeight: colour == c.secondaryText
+                                    ? null
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              if (!s.cancelled) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, size: 22, color: c.secondaryText),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The training that is on right now, with a big button to take its
+/// attendance.
+class _TrainingNow extends StatelessWidget {
+  const _TrainingNow({required this.session, required this.onOpen});
+  final SessionOverview session;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final n = s.swimmers;
+    return HeroCard(
+      title: 'Training now',
+      children: [
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            LevelBadge(level: s.groupLevel, colour: s.groupColour),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.groupName,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(color: BrandColors.white),
+                  ),
+                  Text(
+                    [
+                      timeRange(s.start, s.end),
+                      if (s.label != null) s.label!,
+                      '$n ${n == 1 ? 'swimmer' : 'swimmers'}',
+                    ].join(', '),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        LayoutBuilder(
+          builder: (context, box) => Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: box.maxWidth > 480 ? 320 : box.maxWidth,
+              child: HeroButton(
+                icon: Icons.how_to_reg,
+                label: 'Take attendance',
+                onPressed: onOpen,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -133,17 +277,22 @@ class ReminderGroupTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final first = sessions.first;
-    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     final n = sessions.length;
     // Sessions come newest first, so the last one is the oldest.
     final oldest = sessions.last;
     return ExpansionTile(
-      leading: LevelBadge(level: first.groupLevel, colour: first.groupColour),
-      title: Text(group),
+      tilePadding: EdgeInsets.zero,
+      leading: LevelBadge(
+        level: first.groupLevel,
+        colour: first.groupColour,
+        radius: 16,
+      ),
+      title: Text(group, style: text.titleMedium),
       subtitle: Text(
-        '$n ${n == 1 ? 'session' : 'sessions'} not taken'
-        '${n > 1 ? '  ·  oldest ${formatDayShort(oldest.date)}' : ''}',
-        style: TextStyle(color: scheme.error),
+        '$n ${n == 1 ? 'session' : 'sessions'}'
+        '${n > 1 ? ', oldest ${formatDayShort(oldest.date)}' : ''}',
+        style: quietText(context),
       ),
       shape: const Border(),
       collapsedShape: const Border(),
@@ -153,6 +302,7 @@ class ReminderGroupTile extends StatelessWidget {
           SessionAttendanceTile(
             session: s,
             showDate: true,
+            padding: EdgeInsets.zero,
             onTap: () => onOpen(s),
           ),
       ],
@@ -217,24 +367,37 @@ class _TodayTabState extends State<TodayTab> {
         if (sessions == null) {
           return LoadState(error: snapshot.error, onRetry: _refresh);
         }
-        final text = Theme.of(context).textTheme;
-        final today = dateOnly();
+        final c = BrandPalette.of(context);
+        final now = DateTime.now();
+        final today = dateOnly(now);
         final needs = needsAttendanceByGroup(sessions);
         final needCount = needs.fold(0, (n, g) => n + g.$2.length);
         final todays = sessions.where((s) => dateOnly(s.date) == today);
+        final onNow = [
+          for (final s in todays)
+            if (trainingNow(s, now)) s,
+        ];
         final upcoming = upcomingSessions(sessions);
-        Widget heading(String title) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-          child: Text(title, style: text.titleMedium),
+        Widget note(String message, {IconData? icon}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 20, color: c.success),
+                const SizedBox(width: 8),
+              ],
+              Expanded(child: Text(message)),
+            ],
+          ),
         );
-        Widget note(String message) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Text(message),
-        );
+        // A little more space around the cards on computers.
+        final side = MediaQuery.sizeOf(context).width >= sideBySideWidth
+            ? BrandSpacing.xl
+            : BrandSpacing.lg;
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
-            padding: const EdgeInsets.only(top: 16, bottom: 24),
+            padding: EdgeInsets.fromLTRB(side, side, side, 24),
             children: [
               // Attendance and payment summaries first, side by side on wide
               // screens (one under the other on phones), with today's
@@ -250,42 +413,101 @@ class _TodayTabState extends State<TodayTab> {
                   refreshCount: _refreshCount,
                 ),
                 // 1. Today, right under the two summaries.
-                under: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    heading('Today, ${formatDayShort(today)}'),
-                    if (todays.isEmpty) note('No training today.'),
-                    for (final s in todays)
-                      SessionAttendanceTile(session: s, onTap: () => _open(s)),
-                  ],
+                under: TitledCard(
+                  title: 'Today',
+                  action: Text(
+                    '${weekdayNames[today.weekday - 1]} '
+                    '${formatDayShort(today).substring(4)}',
+                    style: quietText(context),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (todays.isEmpty) note('No training today.'),
+                      for (final s in onNow)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: _TrainingNow(
+                            session: s,
+                            onOpen: () => _open(s),
+                          ),
+                        ),
+                      LinedRows(
+                        rows: [
+                          for (final s in todays)
+                            if (!onNow.contains(s))
+                              SessionAttendanceTile(
+                                session: s,
+                                padding: EdgeInsets.zero,
+                                onTap: () => _open(s),
+                              ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const Divider(height: 32),
+              const SizedBox(height: 24),
               // 2. Hall of Fame and Team Rankings (individual, then
               // relays), side by side on wide screens. 3. Leaderboards
               ClubBoards(club: widget.club, refreshCount: _refreshCount),
-              const Divider(height: 32),
+              const SizedBox(height: 16),
               // 4. Upcoming training
-              heading('Upcoming training'),
-              if (upcoming.isEmpty) note('No training in the next two weeks.'),
-              for (final s in upcoming)
-                SessionAttendanceTile(
-                  session: s,
-                  showDate: true,
-                  onTap: () => _open(s),
-                ),
-              const Divider(height: 32),
+              TitledCard(
+                title: 'Upcoming training',
+                child: upcoming.isEmpty
+                    ? note('No training in the next two weeks.')
+                    : LinedRows(
+                        rows: [
+                          for (final s in upcoming)
+                            SessionAttendanceTile(
+                              session: s,
+                              showDate: true,
+                              padding: EdgeInsets.zero,
+                              onTap: () => _open(s),
+                            ),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 16),
               // 5. Attendance reminder, by group
-              heading('Attendance reminder ($needCount)'),
-              if (needs.isEmpty) note('All caught up for the last 7 days.'),
-              for (final (group, list) in needs)
-                ReminderGroupTile(
-                  // A new key after each refresh so groups start closed.
-                  key: ValueKey('${list.first.groupId}-$_refreshCount'),
-                  group: group,
-                  sessions: list,
-                  onOpen: _open,
-                ),
+              TitledCard(
+                title: 'Attendance reminder',
+                icon: needs.isEmpty
+                    ? null
+                    : Icon(Icons.error_outline, size: 20, color: c.danger),
+                child: needs.isEmpty
+                    ? note(
+                        'All caught up for the last 7 days.',
+                        icon: Icons.check_circle,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            '$needCount '
+                            '${needCount == 1 ? 'session' : 'sessions'} not '
+                            'taken in the last 7 days',
+                            style: quietText(context),
+                          ),
+                          LinedRows(
+                            rows: [
+                              for (final (group, list) in needs)
+                                ReminderGroupTile(
+                                  // A new key after each refresh so groups
+                                  // start closed.
+                                  key: ValueKey(
+                                    '${list.first.groupId}-$_refreshCount',
+                                  ),
+                                  group: group,
+                                  sessions: list,
+                                  onOpen: _open,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+              ),
             ],
           ),
         );
@@ -324,7 +546,9 @@ class _DayAttendanceScreenState extends State<DayAttendanceScreen> {
           if (sessions == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _sessions = _load()),
+              onRetry: () => setState(() {
+                _sessions = _load();
+              }),
             );
           }
           if (sessions.isEmpty) {
@@ -341,7 +565,9 @@ class _DayAttendanceScreenState extends State<DayAttendanceScreen> {
                   onTap: () async {
                     if (await openAttendance(context, widget.club, s) &&
                         mounted) {
-                      setState(() => _sessions = _load());
+                      setState(() {
+                        _sessions = _load();
+                      });
                     }
                   },
                 ),

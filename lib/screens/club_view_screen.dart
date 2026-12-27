@@ -96,7 +96,10 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
                 'swimmers, times and attendance.',
               ),
             ),
-            AttendanceDashboard(club: _club),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: AttendanceDashboard(club: _club),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Align(
@@ -132,7 +135,9 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
                 if (data == null) {
                   return LoadState(
                     error: snapshot.error,
-                    onRetry: () => setState(() => _data = _load()),
+                    onRetry: () => setState(() {
+                      _data = _load();
+                    }),
                   );
                 }
                 final (swimmers, groups) = data;
