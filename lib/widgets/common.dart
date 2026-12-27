@@ -197,10 +197,13 @@ class PageWidth extends StatelessWidget {
 
 /// A round badge with the group's level number in the group's colour.
 class LevelBadge extends StatelessWidget {
-  const LevelBadge({super.key, required this.level, this.colour});
+  const LevelBadge({super.key, required this.level, this.colour, this.radius});
 
   final int? level;
   final String? colour;
+
+  /// Null for the usual size (20).
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +211,7 @@ class LevelBadge extends StatelessWidget {
     final bg = groupColours[colour] ?? scheme.primaryContainer;
     final fg = bg.computeLuminance() > 0.5 ? Colors.black : Colors.white;
     return CircleAvatar(
+      radius: radius,
       backgroundColor: level == null ? scheme.surfaceContainerHighest : bg,
       foregroundColor: level == null ? scheme.onSurfaceVariant : fg,
       child: Text(level?.toString() ?? '–'),

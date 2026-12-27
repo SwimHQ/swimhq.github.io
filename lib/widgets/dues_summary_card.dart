@@ -1,11 +1,14 @@
-import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
+import '../brand/brand_tokens.dart';
 import '../dues.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/dues_screen.dart';
+import 'brand_parts.dart';
 import 'common.dart';
+import 'dashboard_cards.dart' show SideBySide;
 
 /// This month's dues in numbers, from the database's dues_summary.
 class DuesSummary {
@@ -119,14 +122,20 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
           if (under == null) return widget.besides;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [widget.besides, const Divider(height: 32), under],
+            children: [widget.besides, const SizedBox(height: 16), under],
           );
         }
         final card = _card(context, d);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SideBySide(left: widget.besides, right: card),
+            SideBySide(
+              padding: EdgeInsets.zero,
+              gap: 16,
+              sameHeight: true,
+              left: widget.besides,
+              right: card,
+            ),
             if (under != null) ...[const SizedBox(height: 16), under],
           ],
         );
@@ -135,170 +144,171 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
   }
 
   Widget _card(BuildContext context, DuesSummary d) {
-    final theme = Theme.of(context);
-    final text = theme.textTheme;
-    final money = d.expected != null;
-    Widget line(String label, String value, {Color? colour}) => Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        children: [
-          Expanded(child: Text(label)),
-          Text(value, style: text.titleSmall?.copyWith(color: colour)),
-        ],
+    final text = Theme.of(context).textTheme;
+    final quiet = quietText(context);
+    // Head coach and secretaries can open the Dues list from here.
+    void open() => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => DuesScreen(club: widget.club)));
+    Widget line(String label, String value, {TextStyle? style}) => Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(child: Text(label, style: quiet)),
+        const SizedBox(width: 8),
+        Text(value, style: style ?? text.titleSmall),
+      ],
+    );
+    Widget bar(num part, num whole) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: ExcludeSemantics(
+        child: LinearProgressIndicator(
+          value: whole == 0 ? 0 : (part / whole).clamp(0, 1).toDouble(),
+          minHeight: 10,
+          borderRadius: BorderRadius.circular(5),
+          backgroundColor: BrandPalette.of(context).border,
+        ),
       ),
     );
-    final overdue = d.started && dateOnly().isAfter(d.dueDate);
+    final collected = d.collected ?? 0;
+    final expected = d.expected ?? 0;
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        // Head coach and secretaries can open the Dues list from here.
-        onTap: money
-            ? () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => DuesScreen(club: widget.club),
-                ),
-              )
-            : null,
+        onTap: open,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            // Beside a taller attendance card, the lines spread out to fill
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            // Beside a taller attendance card, the parts spread out to fill
             // this one instead of leaving a gap at the bottom.
-            mainAxisAlignment: d.started
-                ? MainAxisAlignment.spaceBetween
-                : MainAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Payment summary', style: text.titleMedium),
-                      ),
-                      if (money) const Icon(Icons.chevron_right),
-                    ],
+                  const SizedBox(height: 12),
+                  Semantics(
+                    header: true,
+                    child: Text('Payment summary', style: text.titleMedium),
                   ),
+                  const SizedBox(height: 4),
                   Text(
-                    '${monthLabel(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
-                    style: text.bodySmall,
+                    '${monthLabel(d.month)}, due ${formatDayShort(d.dueDate)}',
+                    style: quiet,
                   ),
+                  if (!d.started)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('Dues haven\'t started yet this month.'),
+                    ),
                 ],
               ),
-              if (!d.started)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Dues haven\'t started yet this month.'),
-                )
-              else ...[
+              if (d.started) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${d.paid} of ${d.owing} paid',
-                        style: text.headlineSmall,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                text: '${d.paid}',
+                                style: text.displayMedium?.copyWith(
+                                  height: 1.1,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: ' of ${d.owing} paid',
+                                    style: text.titleLarge,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (d.percent != null)
+                            Text('${d.percent}%', style: text.titleSmall),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      LinearProgressIndicator(
-                        value: d.owing == 0 ? 0 : d.paid / d.owing,
-                        minHeight: 8,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
+                      bar(d.paid, d.owing),
+                      if (d.free > 0)
+                        line('Free, care of or on hold', '${d.free}'),
                     ],
                   ),
                 ),
-                line(
-                  overdue ? 'Not paid (overdue)' : 'Not paid yet',
-                  '${d.unpaid}',
-                  colour: overdue && d.unpaid > 0
-                      ? theme.colorScheme.error
-                      : null,
+                _unpaid(context, d),
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Column(
+                    children: [
+                      line(
+                        'Collected',
+                        formatPeso(collected),
+                        style: text.titleLarge,
+                      ),
+                      bar(collected, expected),
+                      line('Expected this month', formatPeso(expected)),
+                    ],
+                  ),
                 ),
-                if (d.free > 0) line('Free, care of or on hold', '${d.free}'),
-                if (money) ...[
-                  line('Collected', formatPeso(d.collected ?? 0)),
-                  line('Expected this month', formatPeso(d.expected ?? 0)),
-                ],
               ],
+              Align(
+                alignment: Alignment.centerLeft,
+                child: CardLink(label: 'Open the dues list', onPressed: open),
+              ),
             ],
           ),
         ),
       ),
     );
   }
-}
 
-/// Puts [left] and [right] side by side on wide screens (tablet,
-/// computer), equally tall, and one under the other on phones.
-class SideBySide extends StatelessWidget {
-  const SideBySide({super.key, required this.left, required this.right});
-  final Widget left;
-  final Widget right;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= 760
-          ? _EqualHeights(children: [left, right])
-          : Column(children: [left, right]),
+  /// How many still have to pay, in red once the due date has passed.
+  Widget _unpaid(BuildContext context, DuesSummary d) {
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    // Counted in hours and rounded, for days when the clock changes.
+    final late = (dateOnly().difference(d.dueDate).inHours / 24).round();
+    String days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+    final (icon, title, hint, colour, wash) = d.unpaid <= 0
+        ? (Icons.check_circle, 'Everyone has paid', null, c.success, c.panel)
+        : late > 0
+        ? (
+            Icons.schedule,
+            '${d.unpaid} not paid',
+            '${days(late)} overdue',
+            c.dangerText,
+            c.dangerTint,
+          )
+        : (
+            Icons.schedule,
+            '${d.unpaid} not paid yet',
+            late == 0 ? 'Due today' : 'Due in ${days(-late)}',
+            c.text,
+            c.panel,
+          );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: wash,
+        borderRadius: BorderRadius.circular(BrandRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: colour),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleMedium?.copyWith(color: colour)),
+                if (hint != null) Text(hint),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
-}
-
-/// Two or more children in a row, equally wide, all as tall as the tallest.
-/// (IntrinsicHeight guesses heights and gets it wrong for the attendance
-/// card's buttons and slider, so this measures by really laying out.)
-class _EqualHeights extends MultiChildRenderObjectWidget {
-  const _EqualHeights({required super.children});
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderEqualHeights();
-}
-
-class _EqualHeightsParentData extends ContainerBoxParentData<RenderBox> {}
-
-class _RenderEqualHeights extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _EqualHeightsParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _EqualHeightsParentData> {
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _EqualHeightsParentData) {
-      child.parentData = _EqualHeightsParentData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final children = getChildrenAsList();
-    final width = constraints.maxWidth / children.length;
-    var height = 0.0;
-    for (final c in children) {
-      c.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
-      if (c.size.height > height) height = c.size.height;
-    }
-    for (final (i, c) in children.indexed) {
-      // A minimum, not a fixed height: a child with a fixed height wouldn't
-      // tell us when it grows later (e.g. when its numbers arrive).
-      c.layout(
-        BoxConstraints(minWidth: width, maxWidth: width, minHeight: height),
-        parentUsesSize: true,
-      );
-      (c.parentData! as _EqualHeightsParentData).offset = Offset(width * i, 0);
-    }
-    size = constraints.constrain(Size(constraints.maxWidth, height));
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      defaultPaint(context, offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      defaultHitTestChildren(result, position: position);
 }

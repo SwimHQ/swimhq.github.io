@@ -96,7 +96,10 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
                 'swimmers, times and attendance.',
               ),
             ),
-            AttendanceDashboard(club: _club),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: AttendanceDashboard(club: _club),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: Align(

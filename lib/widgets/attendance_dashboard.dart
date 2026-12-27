@@ -9,6 +9,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
 import '../screens/athlete_attendance_screen.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 import 'place_badge.dart';
 import 'swimmer_attendance.dart';
@@ -41,7 +42,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
 
   /// Which month the Month view shows: 0 = this month, 1 = last month...
   int _monthsBack = 0;
-  late Future<List<AttendanceCountRow>> _data = _load();
+  late Future<_Counts> _data = _load();
 
   /// "All who trained" (false) or "On time only" (true, for awards).
   bool _onTimeOnly = false;
@@ -55,17 +56,28 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   /// The slide on screen: a group's id, or null for the first slide.
   String? _slide;
 
-  Future<List<AttendanceCountRow>> _load() async {
+  Future<_Counts> _load() async {
     final today = dateOnly();
-    final (from, to) = _period == 'month'
-        ? dashboardMonth(_monthsBack, today)
-        : (dashboardPeriodStart(_period, today), today);
+    if (_period != 'month') {
+      final from = dashboardPeriodStart(_period, today);
+      return (rows: await _rows((from, today)), before: null);
+    }
+    final both = await Future.wait<List<AttendanceCountRow>?>([
+      _rows(dashboardMonth(_monthsBack, today)),
+      // Only to compare with: the card works without it.
+      _rows(dashboardMonth(_monthsBack + 1, today))
+          .then<List<AttendanceCountRow>?>((r) => r, onError: (_) => null),
+    ]);
+    return (rows: both[0]!, before: both[1]);
+  }
+
+  Future<List<AttendanceCountRow>> _rows((DateTime, DateTime) days) async {
     final rows = await db.rpc(
       'club_attendance_summary',
       params: {
         'p_club_id': widget.club.clubId,
-        'p_from': dbDate(from),
-        'p_to': dbDate(to),
+        'p_from': dbDate(days.$1),
+        'p_to': dbDate(days.$2),
       },
     );
     return [for (final r in rows as List) AttendanceCountRow.fromRow(r)];
@@ -112,13 +124,13 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: FutureBuilder<List<AttendanceCountRow>>(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: FutureBuilder<_Counts>(
           future: _data,
           builder: (context, snapshot) {
-            final rows = snapshot.data;
+            final rows = snapshot.data?.rows;
             final loading =
                 rows == null ||
                 snapshot.connectionState == ConnectionState.waiting;
@@ -130,29 +142,43 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
               for (final g in allGroups)
                 if (_groups.contains(g.id)) g.id,
             };
+            AttendanceDashboardData count(List<AttendanceCountRow> rows) =>
+                AttendanceDashboardData(
+                  rows,
+                  onTimeOnly: _onTimeOnly,
+                  groupIds: picked,
+                );
+            final before = snapshot.data?.before;
+            final data = loading ? null : count(rows);
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              // Beside a taller payment card, the links stay at the bottom.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _titleRow(context, allGroups),
-                _periodRow(context),
-                if (loading)
-                  LoadState(error: snapshot.error, onRetry: _reload)
-                else
-                  _body(
-                    context,
-                    AttendanceDashboardData(
-                      rows,
-                      onTimeOnly: _onTimeOnly,
-                      groupIds: picked,
-                    ),
-                    picked.isEmpty
-                        ? 'Whole club'
-                        : [
-                            for (final g in allGroups)
-                              if (picked.contains(g.id)) g.name,
-                          ].join(' + '),
-                    combined: picked.length > 1,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _titleRow(context, allGroups),
+                    const SizedBox(height: 8),
+                    _periodRow(context),
+                    if (data == null)
+                      LoadState(error: snapshot.error, onRetry: _reload)
+                    else
+                      _body(
+                        context,
+                        data,
+                        before == null ? null : count(before),
+                        picked.isEmpty
+                            ? 'Whole club'
+                            : [
+                                for (final g in allGroups)
+                                  if (picked.contains(g.id)) g.name,
+                              ].join(' + '),
+                        combined: picked.length > 1,
+                      ),
+                  ],
+                ),
+                if (data != null && !data.isEmpty) _links(data),
               ],
             );
           },
@@ -164,85 +190,149 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   Widget _titleRow(BuildContext context, List<AttendanceRate> allGroups) {
     // A dot on Options when the numbers are not counted the usual way.
     final changed = _onTimeOnly || _groups.isNotEmpty || _lateFilter != 'both';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-      child: Row(
-        children: [
-          Expanded(
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
             child: Text(
               'Attendance summary',
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          TextButton.icon(
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            icon: Badge(
-              isLabelVisible: changed,
-              child: const Icon(Icons.tune, size: 18),
-            ),
-            label: const Text('Options'),
-            onPressed: () => _openOptions(allGroups),
+        ),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(tapHeight, tapHeight),
           ),
-        ],
-      ),
+          iconAlignment: IconAlignment.end,
+          icon: Badge(
+            isLabelVisible: changed,
+            child: const Icon(Icons.tune, size: 20),
+          ),
+          label: const Text('Options'),
+          onPressed: () => _openOptions(allGroups),
+        ),
+      ],
     );
   }
 
-  /// Week, month or season, with arrows to earlier months.
+  /// Week, month or season, with arrows to earlier months: beside it when
+  /// there is room, else on their own line.
   Widget _periodRow(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        width: double.infinity,
-        child: OverflowBar(
-          alignment: MainAxisAlignment.spaceBetween,
-          overflowAlignment: OverflowBarAlignment.center,
-          children: [
-            SegmentedButton<String>(
-              style: const ButtonStyle(
-                visualDensity: VisualDensity(horizontal: -2, vertical: -3),
-              ),
-              showSelectedIcon: false,
-              segments: [
-                for (final p in dashboardPeriods)
-                  ButtonSegment(
-                    value: p,
-                    label: Text(dashboardPeriodLabel(p).split(' ').last),
-                  ),
-              ],
-              selected: {_period},
-              onSelectionChanged: (s) {
-                _period = s.first;
-                _reload();
-              },
-            ),
-            if (_period == 'month')
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Earlier month',
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: () => _changeMonth(1),
-                  ),
-                  Flexible(
-                    child: Text(
-                      monthLabel(dashboardMonth(_monthsBack).$1),
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Later month',
-                    icon: const Icon(Icons.chevron_right),
-                    // Can't go past this month.
-                    onPressed: _monthsBack == 0 ? null : () => _changeMonth(-1),
-                  ),
-                ],
-              ),
-          ],
+    final buttons = ButtonRow<String>(
+      options: const [
+        ('week', 'Week'),
+        ('month', 'Month'),
+        ('season', 'Season'),
+      ],
+      selected: _period,
+      onSelected: (p) {
+        _period = p;
+        _reload();
+      },
+    );
+    if (_period != 'month') {
+      return LayoutBuilder(
+        builder: (context, box) => Align(
+          alignment: Alignment.centerLeft,
+          child: SizedBox(
+            width: box.maxWidth < _oneLine ? box.maxWidth : 240,
+            child: buttons,
+          ),
         ),
-      ),
+      );
+    }
+    final month = Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        _arrow(Icons.chevron_left, 'Earlier month', () => _changeMonth(1)),
+        Flexible(
+          child: Text(
+            monthLabel(dashboardMonth(_monthsBack).$1),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        _arrow(
+          Icons.chevron_right,
+          'Later month',
+          // Can't go past this month.
+          _monthsBack == 0 ? null : () => _changeMonth(-1),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth < _oneLine
+          ? Column(children: [buttons, month])
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SizedBox(width: 240, child: buttons),
+                SizedBox(width: 230, child: month),
+              ],
+            ),
+    );
+  }
+
+  /// How wide the card's inside must be for the buttons and the month to
+  /// sit next to each other.
+  static const _oneLine = 480.0;
+
+  Widget _arrow(IconData icon, String tooltip, VoidCallback? onPressed) =>
+      IconButton(
+        tooltip: tooltip,
+        constraints: const BoxConstraints(
+          minWidth: tapHeight,
+          minHeight: tapHeight,
+        ),
+        icon: Icon(icon),
+        onPressed: onPressed,
+      );
+
+  /// Every swimmer, and the ones who were late or left early.
+  Widget _links(AttendanceDashboardData data) {
+    final scheme = Theme.of(context).colorScheme;
+    void open(WidgetBuilder page) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: page));
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 4,
+      children: [
+        if (data.swimmers.isNotEmpty)
+          CardLink(
+            label: 'See all swimmers',
+            onPressed: () => open(
+              (_) => Scaffold(
+                appBar: AppBar(
+                  actions: const [TopBarEnd()],
+                  title: Text('Attendance, $_when'),
+                ),
+                body: ListView(
+                  children: [
+                    // Highest first.
+                    for (final (i, s) in data.highestFirst.indexed)
+                      _swimmerTile(s, scheme, i + 1),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (data.lateOrEarlyUp(_lateFilter).isNotEmpty)
+          CardLink(
+            label: lateFilterLabels[_lateFilter]!,
+            onPressed: () => open(
+              (_) => _LateEarlyUpPage(
+                data: data,
+                when: _when,
+                initialFilter: _lateFilter,
+                // Most times late first: a count, not a prize, so no medals.
+                tile: (s, i) => _swimmerTile(s, scheme, i, medals: false),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -369,16 +459,17 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   }
 
   /// [who] is "Whole club" or the combined groups, e.g. "Seniors + Juniors 2".
+  /// [before] is the month before, counted the same way.
   Widget _body(
     BuildContext context,
     AttendanceDashboardData data,
+    AttendanceDashboardData? before,
     String who, {
     required bool combined,
   }) {
-    final scheme = Theme.of(context).colorScheme;
     if (data.isEmpty) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
           _pastMonth
               ? 'No attendance taken in $_when.'
@@ -386,15 +477,19 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
         ),
       );
     }
-    final lateLabel = lateFilterLabels[_lateFilter]!;
-    Widget slide(Widget badge, String name, AttendanceSummary summary) =>
-        _GroupSlide(
-          badge: badge,
-          name: name,
-          summary: summary,
-          colour: _colour(summary.percent, scheme),
-          lateFilter: _lateFilter,
-        );
+    final lastMonth = _period == 'month'
+        ? monthLabel(dashboardMonth(_monthsBack + 1).$1).split(' ').first
+        : '';
+    Widget slide(
+      String? name,
+      AttendanceSummary summary,
+      AttendanceSummary? old,
+    ) => _GroupSlide(
+      name: name,
+      summary: summary,
+      change: _change(summary.percent, old?.percent, lastMonth),
+      lateFilter: _lateFilter,
+    );
     final slides = <({String? id, String label, Widget page})>[
       // With a single group the total would only say the same thing twice.
       if (data.groups.length != 1)
@@ -402,24 +497,17 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
           id: null,
           // Combined groups: their names are on the slide itself.
           label: combined ? 'Combined' : who,
-          page: slide(
-            CircleAvatar(
-              backgroundColor: scheme.surfaceContainerHighest,
-              foregroundColor: scheme.onSurfaceVariant,
-              child: const Icon(Icons.groups),
-            ),
-            who,
-            data.club,
-          ),
+          page: slide(combined ? who : null, data.club, before?.club),
         ),
       for (final g in data.groups)
         (
           id: g.id,
           label: g.name,
           page: slide(
-            LevelBadge(level: g.level, colour: g.colour),
-            g.name,
+            // No button says which group it is when there is only one.
+            data.groups.length == 1 ? g.name : null,
             g.summary,
+            before?.groups.where((b) => b.id == g.id).firstOrNull?.summary,
           ),
         ),
     ];
@@ -429,37 +517,16 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       slides: [for (final s in slides) s.page],
       index: found < 0 ? 0 : found,
       onChanged: (i) => setState(() => _slide = slides[i].id),
-      buttons: [
-        if (data.swimmers.isNotEmpty)
-          SeeAllButton(
-            count: data.swimmers.length,
-            title: 'Attendance, $_when',
-            page: Column(
-              children: [
-                // Highest first.
-                for (final (i, s) in data.highestFirst.indexed)
-                  _swimmerTile(s, scheme, i + 1),
-              ],
-            ),
-          ),
-        if (data.lateOrEarlyUp(_lateFilter).isNotEmpty)
-          TextButton(
-            child: Text(lateLabel),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => _LateEarlyUpPage(
-                  data: data,
-                  when: _when,
-                  initialFilter: _lateFilter,
-                  // Most times late first: a count, not a prize, so no medals.
-                  tile: (s, i) => _swimmerTile(s, scheme, i, medals: false),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
+
+  /// "Up from 74% in November", or null with nothing to compare.
+  static String? _change(int? now, int? before, String month) =>
+      now == null || before == null
+      ? null
+      : now == before
+      ? 'Same as in $month'
+      : '${now > before ? 'Up' : 'Down'} from $before% in $month';
 
   /// [rank] is the swimmer's place in the list (1, 2, 3...), shown in the
   /// circle so it isn't mistaken for their group's level.
@@ -482,10 +549,17 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   static Color? _colour(int? percent, ColorScheme scheme) {
     if (percent == null) return null;
     return percent < lowAttendancePercent
-        ? scheme.error
+        ? BrandPalette.forBrightness(scheme.brightness).dangerText
         : BrandPalette.forBrightness(scheme.brightness).success;
   }
 }
+
+/// The rows for the period on screen, and for the month before it (null
+/// when there is nothing to compare with).
+typedef _Counts = ({
+  List<AttendanceCountRow> rows,
+  List<AttendanceCountRow>? before,
+});
 
 /// The Late / Early-Up filter's choices and how they read.
 const lateFilterLabels = {
@@ -504,13 +578,15 @@ class _MarkCounts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final p = BrandPalette.of(context);
     final c = summary.count;
+    final meets = c('competition');
     final boxes = [
       (
         'Present',
-        c('present') + c('competition'),
-        BrandPalette.of(context).success,
+        c('present') + meets,
+        p.success,
+        meets == 0 ? 'on time' : '$meets at meets',
       ),
       (
         lateFilterLabels[lateFilter]!,
@@ -519,115 +595,193 @@ class _MarkCounts extends StatelessWidget {
           'early_up' => c('early_up'),
           _ => c('late') + c('early_up') + c('dnf'),
         },
-        null,
+        p.text,
+        summary.onTimeOnly ? 'count as missed' : 'count as half',
       ),
-      ('Absent', c('absent'), theme.colorScheme.error),
-      ('Excused', c('excused'), null),
+      (
+        'Absent',
+        c('absent'),
+        p.dangerText,
+        summary.marks == 0
+            ? 'none missed'
+            : '${(c('absent') * 100 / summary.marks).round()}% missed',
+      ),
+      ('Excused', c('excused'), p.text, 'not counted'),
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 440;
+        final perRow = wide ? 4 : 2;
+        return Column(
           children: [
-            for (final (label, n, colour) in boxes)
-              Expanded(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 10,
-                    horizontal: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
+            for (var i = 0; i < boxes.length; i += perRow)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        '$n',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          color: colour,
-                        ),
-                      ),
-                      Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall,
-                      ),
+                      for (var j = i; j < i + perRow; j++) ...[
+                        if (j > i) const SizedBox(width: 8),
+                        Expanded(child: _box(context, boxes[j], tall: wide)),
+                      ],
                     ],
                   ),
                 ),
               ),
           ],
+        );
+      },
+    );
+  }
+
+  /// The number above its name when [tall], else beside it.
+  Widget _box(
+    BuildContext context,
+    (String, int, Color, String) box, {
+    required bool tall,
+  }) {
+    final text = Theme.of(context).textTheme;
+    final (label, n, colour, hint) = box;
+    final number = Text(
+      '$n',
+      style: text.headlineSmall?.copyWith(
+        color: colour,
+        fontSize: tall ? null : 20,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+    final align = tall ? TextAlign.center : TextAlign.start;
+    final words = [
+      Text(label, textAlign: align, style: text.bodyMedium),
+      Text(hint, textAlign: align, style: smallPrint(context)),
+    ];
+    return MergeSemantics(
+      child: Container(
+        padding: tall
+            ? const EdgeInsets.symmetric(horizontal: 4, vertical: 10)
+            : const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: BrandPalette.of(context).panel,
+          borderRadius: BorderRadius.circular(BrandRadius.md),
         ),
+        child: tall
+            ? Column(children: [number, ...words])
+            : Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: words,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  number,
+                ],
+              ),
       ),
     );
   }
 }
 
-/// One slide: the whole club or one group, with its rate, a bar, the four
-/// counts and every kind of mark.
+/// One slide: the whole club or one group, with its rate, a bar against
+/// the goal and the four counts.
 class _GroupSlide extends StatelessWidget {
   const _GroupSlide({
-    required this.badge,
     required this.name,
     required this.summary,
-    required this.colour,
+    required this.change,
     required this.lateFilter,
   });
-  final Widget badge;
-  final String name;
+
+  /// Only when the buttons above don't say it.
+  final String? name;
   final AttendanceSummary summary;
-  final Color? colour;
+
+  /// "Up from 74% in November".
+  final String? change;
   final String lateFilter;
 
   @override
   Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
     final text = Theme.of(context).textTheme;
     final percent = summary.percent;
+    // What the Late / Early-Up box is made of.
+    final kinds = [
+      for (final st in const ['late', 'early_up', 'dnf'])
+        if (summary.count(st) > 0)
+          '${attendanceLabel(st)} ${summary.count(st)}',
+    ];
+    final low = percent != null && percent < lowAttendancePercent;
+    final colour = percent == null
+        ? c.text
+        : low
+        ? c.dangerText
+        : c.success;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Column(
-            children: [
-              Row(
+        if (name != null) Text(name!, style: text.titleSmall),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              percent == null ? '–' : '$percent%',
+              style: text.displayMedium?.copyWith(color: colour, height: 1.1),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  badge,
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(name, style: text.titleSmall),
-                        Text(trainedLine(summary), style: text.bodySmall),
-                      ],
+                  if (change != null)
+                    Text(
+                      change!,
+                      textAlign: TextAlign.end,
+                      style: text.titleSmall,
                     ),
-                  ),
-                  const SizedBox(width: 12),
                   Text(
-                    percent == null ? '–' : '$percent%',
-                    style: text.headlineSmall?.copyWith(color: colour),
+                    trainedLine(summary, sayHalf: false),
+                    textAlign: TextAlign.end,
+                    style: quietText(context),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: percent == null ? 0 : percent / 100,
-                color: colour,
-                minHeight: 8,
-                borderRadius: BorderRadius.circular(4),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        GoalBar(
+          percent: percent ?? 0,
+          goal: lowAttendancePercent,
+          belowColour: c.dangerText,
+        ),
+        Stack(
+          children: [
+            Align(
+              // About under the goal's line on the bar.
+              alignment: const Alignment(lowAttendancePercent / 50 - 1, 0),
+              child: Text(
+                '$lowAttendancePercent% goal',
+                style: smallPrint(context),
               ),
-            ],
-          ),
+            ),
+            if (percent != null)
+              Text(
+                low ? 'Below goal' : 'On track',
+                style: smallPrint(context)
+                    .copyWith(color: colour, fontWeight: FontWeight.w600),
+              ),
+          ],
         ),
+        const SizedBox(height: 12),
         _MarkCounts(summary: summary, lateFilter: lateFilter),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-          child: Text(marksBreakdown(summary), style: text.bodySmall),
-        ),
+        if (lateFilter == 'both' && kinds.length > 1) ...[
+          const SizedBox(height: 6),
+          Text(kinds.join(' · '), style: smallPrint(context)),
+        ],
       ],
     );
   }
@@ -637,7 +791,7 @@ class _GroupSlide extends StatelessWidget {
 const _slideTime = Duration(milliseconds: 350);
 
 /// One slide at a time, picked with a row of [labels] on top (or by
-/// swiping), with [buttons] underneath. As tall as the tallest slide, so
+/// swiping). As tall as the tallest slide, so
 /// nothing jumps when changing.
 class _Slider extends StatefulWidget {
   const _Slider({
@@ -645,13 +799,11 @@ class _Slider extends StatefulWidget {
     required this.slides,
     required this.index,
     required this.onChanged,
-    required this.buttons,
   });
   final List<String> labels;
   final List<Widget> slides;
   final int index;
   final ValueChanged<int> onChanged;
-  final List<Widget> buttons;
 
   @override
   State<_Slider> createState() => _SliderState();
@@ -715,6 +867,7 @@ class _SliderState extends State<_Slider> {
             index: widget.index,
             onPicked: _slideTo,
           ),
+        const SizedBox(height: 8),
         Stack(
           children: [
             // Every slide, unseen, only to make room for the tallest.
@@ -741,19 +894,12 @@ class _SliderState extends State<_Slider> {
             ),
           ],
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: SizedBox(
-            width: double.infinity,
-            child: Wrap(children: widget.buttons),
-          ),
-        ),
       ],
     );
   }
 }
 
-/// Joined buttons that look like week | month | season, but each only as
+/// Joined buttons that look like Week | Month | Season, but each only as
 /// wide as its name. When they don't all fit they slide sideways, faded
 /// at the edge where there are more, and the picked one moves to the
 /// middle so its neighbours can be reached.
@@ -827,7 +973,7 @@ class _PickOneState extends State<_PickOne> {
   Widget build(BuildContext context) {
     final c = BrandPalette.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: const EdgeInsets.only(top: 8),
       child: Align(
         alignment: Alignment.centerLeft,
         child: NotificationListener<ScrollMetricsNotification>(
@@ -859,21 +1005,33 @@ class _PickOneState extends State<_PickOne> {
                         i == widget.index,
                     ],
                     onPressed: widget.onPicked,
-                    constraints: const BoxConstraints(minHeight: 32),
-                    borderRadius: BorderRadius.circular(BrandRadius.sm),
-                    borderColor: c.borderStrong,
-                    selectedBorderColor: c.borderStrong,
+                    constraints: const BoxConstraints(minHeight: tapHeight - 2),
+                    borderRadius: BorderRadius.circular(BrandRadius.md),
+                    borderColor: c.fieldBorder,
+                    selectedBorderColor: c.fieldBorder,
                     color: c.text,
                     selectedColor: c.accent,
                     fillColor: c.blueTint,
-                    textStyle: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontSize: 13),
+                    textStyle: Theme.of(context).textTheme.labelLarge,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     children: [
                       for (final (i, label) in widget.labels.indexed)
-                        Padding(
+                        Container(
                           key: i == widget.index ? _pickedKey : null,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          height: tapHeight - 2,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          alignment: Alignment.center,
+                          // Underlined too, not only blue.
+                          foregroundDecoration: i == widget.index
+                              ? BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: c.accent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                )
+                              : null,
                           child: Text(label),
                         ),
                     ],

@@ -6,6 +6,7 @@ import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
+import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/place_badge.dart';
 
@@ -324,15 +325,19 @@ class LeaderboardLine extends StatelessWidget {
     final theme = Theme.of(context);
     final name = Text(
       r.swimmerName ?? 'Hidden name',
+      style: dense ? theme.textTheme.titleMedium : null,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
     return ListTile(
-      dense: dense,
-      visualDensity: dense ? const VisualDensity(vertical: -4) : null,
+      // Inside a card, which has its own space at the sides.
+      contentPadding: dense ? EdgeInsets.zero : null,
+      minVerticalPadding: dense ? 6 : null,
+      minTileHeight: dense ? 54 : null,
+      horizontalTitleGap: dense ? 12 : null,
       onTap: !r.nameHidden && blurred ? onReveal : null,
-      leading: PlaceBadge(r.place, radius: dense ? 12 : 14),
-      minLeadingWidth: dense ? 24 : null,
+      leading: PlaceBadge(r.place, radius: dense ? 15 : 14),
+      minLeadingWidth: dense ? 30 : null,
       title: blurred
           ? ImageFiltered(
               imageFilter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
@@ -344,17 +349,16 @@ class LeaderboardLine extends StatelessWidget {
           if (!blurred && r.groupName != null) r.groupName!,
           improved ? improvementBoardLine(r) : attendanceBoardLine(r),
         ].join(' · '),
+        style: dense ? quietText(context) : null,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Text(
         improved ? formatPoints(r.points) : formatPercent(r.percent),
-        style:
-            (dense ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)
-                ?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }

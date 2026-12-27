@@ -415,8 +415,9 @@ String marksBreakdown(AttendanceSummary s) => [
 /// "Trained 24 of 26 · Late / Early-Up count as half" (the second part only
 /// when there are Late, Early-Up or Did not finish marks). On time only:
 /// "On time 20 of 26 · Trained 24". Ends with " · 2 extra (half each)" when
-/// some of them were extra sessions.
-String trainedLine(AttendanceSummary s) {
+/// some of them were extra sessions. [sayHalf] false leaves out the part
+/// about halves, where the screen already says it.
+String trainedLine(AttendanceSummary s, {bool sayHalf = true}) {
   final half = s.count('late') + s.count('early_up') + s.count('dnf');
   final extra = s.extras > 0 ? ' · ${s.extras} extra (half each)' : '';
   if (s.onTimeOnly) {
@@ -424,7 +425,7 @@ String trainedLine(AttendanceSummary s) {
     return 'On time $onTime of ${s.marks} · Trained ${trainedCount(s)}$extra';
   }
   return 'Trained ${trainedCount(s)} of ${s.marks}'
-      '${half > 0 ? ' · Late / Early-Up count as half' : ''}$extra';
+      '${sayHalf && half > 0 ? ' · Late / Early-Up count as half' : ''}$extra';
 }
 
 /// The first session in [entries] that is going ahead and hasn't finished

@@ -1,10 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
+import '../widgets/dashboard_cards.dart' show sideBySideWidth;
 import 'change_day_screen.dart';
 import 'check_times_screen.dart';
 import 'club_tab.dart';
@@ -188,7 +193,11 @@ class _ClubScreenState extends State<ClubScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(club.clubName),
+        toolbarHeight: clubBarHeight,
+        title: ClubBarTitle(
+          clubName: club.clubName,
+          wide: MediaQuery.sizeOf(context).width >= sideBySideWidth,
+        ),
         actions: const [
           NotificationBell(),
           TopBarEnd(),
@@ -239,6 +248,8 @@ class CoachTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
+  static const _maxWidth = 920.0;
+
   static const _tabs = [
     (Icons.today, 'Team\nDashboard'),
     (Icons.groups, 'Training\nGroups'),
@@ -249,27 +260,32 @@ class CoachTabBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // On very small phones (under 360 wide) shrink the text a little so
-    // "Management" still fits on one line.
-    final narrow = MediaQuery.sizeOf(context).width < 360;
+    final width = math.min(MediaQuery.sizeOf(context).width, _maxWidth);
+    final each = width / _tabs.length;
+    // "Management" is the longest word: about 75 wide at size 12. On small phones
+    // the words are a little smaller, and with large text they only grow
+    // as far as they fit.
+    final size = each < 78 ? each / 78 * 12 : 12.0;
+    final grow = math.max(1.0, each / 78);
+    final theme = NavigationBarTheme.of(context);
+    final c = BrandPalette.of(context);
     // Keeps the app's bar style (white, blue for the selected tab) and
-    // only makes it taller with smaller two-line labels.
-    return NavigationBarTheme(
-      data: NavigationBarTheme.of(context).copyWith(
+    // only makes it taller with two-line labels.
+    final bar = NavigationBarTheme(
+      data: theme.copyWith(
         height: 88,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => Theme.of(context).textTheme.labelSmall?.copyWith(
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final on = states.contains(WidgetState.selected);
+          return Theme.of(context).textTheme.labelSmall?.copyWith(
             height: 1.15,
-            letterSpacing: 0,
-            fontSize: narrow ? 10 : null,
-            color: states.contains(WidgetState.selected)
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.onSurfaceVariant,
-            fontWeight: states.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w500,
-          ),
-        ),
+            letterSpacing: -0.2,
+            fontSize: size,
+            color: on ? c.accent : c.secondaryText,
+            fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+          );
+        }),
       ),
       child: NavigationBar(
         selectedIndex: selectedIndex,
@@ -282,6 +298,22 @@ class CoachTabBar extends StatelessWidget {
               child: NavigationDestination(icon: Icon(icon), label: label),
             ),
         ],
+      ),
+    );
+    // On computers the tabs stay together in the middle of the bar.
+    return Material(
+      color: theme.backgroundColor,
+      elevation: theme.elevation ?? 0,
+      shadowColor: theme.shadowColor,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxWidth),
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: grow,
+            child: bar,
+          ),
+        ),
       ),
     );
   }

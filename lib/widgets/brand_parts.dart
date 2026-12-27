@@ -15,14 +15,42 @@ const double tapHeight = 48;
 /// Height of a top bar that holds a [ClubBarTitle].
 const double clubBarHeight = 68;
 
+/// Small print inside a card: hints and captions, still easy to read.
+TextStyle smallPrint(BuildContext context) =>
+    Theme.of(context).textTheme.bodySmall!.copyWith(fontSize: 13);
+
+/// Less important text at the normal reading size: dates, times, places.
+TextStyle quietText(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium!
+        .copyWith(color: BrandPalette.of(context).secondaryText);
+
 /// The title of a club's top bar: the SwimHQ logo with the club's name
-/// under it.
+/// under it, or beside it when there is room ([wide]).
 class ClubBarTitle extends StatelessWidget {
-  const ClubBarTitle({super.key, required this.clubName});
+  const ClubBarTitle({super.key, required this.clubName, this.wide = false});
   final String clubName;
+  final bool wide;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) =>
+      wide ? _beside(context) : _under(context);
+
+  Widget _beside(BuildContext context) => Row(
+    children: [
+      const SwimHQLogo.horizontal(height: 30),
+      Container(
+        width: 1,
+        height: 28,
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        color: BrandPalette.of(context).border,
+      ),
+      Flexible(
+        child: Text(clubName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ],
+  );
+
+  Widget _under(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -134,6 +162,8 @@ class ButtonRow<T> extends StatelessWidget {
         child: Ink(
           width: width,
           height: tapHeight,
+          // The line at the bottom doesn't push the words up.
+          padding: EdgeInsets.only(top: on ? 3 : 0),
           decoration: BoxDecoration(
             color: on ? c.blueTint : null,
             border: on
@@ -248,11 +278,15 @@ class TitledCard extends StatelessWidget {
   const TitledCard({
     super.key,
     required this.title,
+    this.icon,
     this.action,
     required this.child,
     this.onTap,
   });
   final String title;
+
+  /// In front of the title, when the card needs attention.
+  final Widget? icon;
   final Widget? action;
   final Widget child;
 
@@ -275,12 +309,20 @@ class TitledCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[icon!, const SizedBox(width: 8)],
+                    Flexible(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 ?action,
               ],
@@ -378,11 +420,17 @@ class DateBlock extends StatelessWidget {
 }
 
 /// A percentage as a bar, with a line at the goal. Green once the goal is
-/// reached.
+/// reached, [belowColour] (blue unless given) until then.
 class GoalBar extends StatelessWidget {
-  const GoalBar({super.key, required this.percent, required this.goal});
+  const GoalBar({
+    super.key,
+    required this.percent,
+    required this.goal,
+    this.belowColour,
+  });
   final int percent;
   final int goal;
+  final Color? belowColour;
 
   @override
   Widget build(BuildContext context) {
@@ -398,7 +446,7 @@ class GoalBar extends StatelessWidget {
               minHeight: 10,
               borderRadius: BorderRadius.circular(5),
               backgroundColor: c.border,
-              color: percent >= goal ? c.success : c.accent,
+              color: percent >= goal ? c.success : belowColour ?? c.accent,
             ),
             Positioned.fill(
               child: FractionallySizedBox(
@@ -415,4 +463,134 @@ class GoalBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A drop-down that shows what is picked, as tall as a button. [label]
+/// says what it picks ("Event") to screen readers and on hover.
+class PickMenu<T> extends StatelessWidget {
+  const PickMenu({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+  final String label;
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme.bodyMedium!;
+    final index = options.indexWhere((o) => o.$1 == selected);
+    // By number, because the menu can't tell "all ages" (null) from closing
+    // it without picking.
+    return PopupMenuButton<int>(
+      tooltip: label,
+      position: PopupMenuPosition.under,
+      constraints: const BoxConstraints(maxHeight: 400),
+      borderRadius: BorderRadius.circular(BrandRadius.md),
+      initialValue: index < 0 ? null : index,
+      onSelected: (i) => onSelected(options[i].$1),
+      itemBuilder: (context) => [
+        for (final (i, (_, name)) in options.indexed)
+          PopupMenuItem(
+            value: i,
+            height: tapHeight,
+            child: Text(
+              name,
+              style: i == index
+                  ? text.copyWith(color: c.accent, fontWeight: FontWeight.w600)
+                  : text,
+            ),
+          ),
+      ],
+      child: Ink(
+        decoration: BoxDecoration(
+          color: c.surface,
+          border: Border.all(color: c.fieldBorder),
+          borderRadius: BorderRadius.circular(BrandRadius.md),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: tapHeight - 2),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    index < 0 ? label : options[index].$2,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.expand_more, size: 20, color: c.secondaryText),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// [PickMenu]s two by two on phones, in one line where there is room.
+class PickMenus extends StatelessWidget {
+  const PickMenus({super.key, required this.menus});
+  final List<Widget> menus;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      if (box.maxWidth >= 480) {
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: Wrap(spacing: 8, runSpacing: 8, children: menus),
+        );
+      }
+      return Column(
+        children: [
+          for (var i = 0; i < menus.length; i += 2)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              child: Row(
+                children: [
+                  Expanded(child: menus[i]),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < menus.length
+                        ? menus[i + 1]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+/// Rows with a thin line between them.
+class LinedRows extends StatelessWidget {
+  const LinedRows({super.key, required this.rows});
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (i, row) in rows.indexed) ...[
+        if (i > 0) const Divider(height: 1),
+        row,
+      ],
+    ],
+  );
 }
