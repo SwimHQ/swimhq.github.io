@@ -42,6 +42,24 @@ String safeFileName(String name) {
   return trimmed.isEmpty ? 'file' : trimmed;
 }
 
+/// Deletes an event and the PDFs uploaded to it. The database only forgets
+/// the files with the event; the PDFs hold names, so they are removed from
+/// storage too.
+Future<void> deleteEventAndFiles(String eventId) async {
+  final paths = [
+    for (final row
+        in await db.from('event_files').select('path').eq('event_id', eventId))
+      row['path'] as String,
+  ];
+  await db.rpc('delete_event', params: {'p_event_id': eventId});
+  if (paths.isEmpty) return;
+  try {
+    await db.storage.from(meetFilesBucket).remove(paths);
+  } catch (_) {
+    // The event is gone; nobody can open the files from the app any more.
+  }
+}
+
 /// Opens a meet file (a short-lived private link) in the browser.
 Future<void> openMeetFile(BuildContext context, MeetFile f) async {
   final messenger = ScaffoldMessenger.of(context);

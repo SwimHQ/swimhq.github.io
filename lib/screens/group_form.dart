@@ -126,23 +126,30 @@ class _GroupFormState extends State<_GroupForm> {
               runSpacing: 8,
               children: [
                 for (final entry in groupColours.entries)
-                  Tooltip(
-                    message: entry.key,
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => setState(
-                        () => _colour = _colour == entry.key ? null : entry.key,
-                      ),
-                      child: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: entry.value,
-                        child: _colour == entry.key
-                            ? const Icon(
-                                Icons.check,
-                                size: 18,
-                                color: Colors.white,
-                              )
-                            : null,
+                  Semantics(
+                    button: true,
+                    selected: _colour == entry.key,
+                    child: Tooltip(
+                      message: entry.key,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => setState(
+                          () =>
+                              _colour = _colour == entry.key ? null : entry.key,
+                        ),
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: entry.value,
+                          child: _colour == entry.key
+                              ? Icon(
+                                  Icons.check,
+                                  size: 18,
+                                  color: entry.value.computeLuminance() > 0.35
+                                      ? Colors.black
+                                      : Colors.white,
+                                )
+                              : null,
+                        ),
                       ),
                     ),
                   ),

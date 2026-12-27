@@ -259,6 +259,7 @@ class _SchoolCoachesScreenState extends State<SchoolCoachesScreen> {
             trailing: c.isHead
                 ? null
                 : PopupMenuButton<String>(
+                    tooltip: 'More for this coach',
                     onSelected: (v) => v == 'head'
                         ? _makeHead(c, clubName)
                         : _remove(c, clubName),

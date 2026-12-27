@@ -456,6 +456,7 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
             actions: [
               if (club.isCoach)
                 PopupMenuButton<String>(
+                  tooltip: 'More for this swimmer',
                   onSelected: (v) => switch (v) {
                     'edit' => _edit(swimmer),
                     'left' => _markLeft(swimmer),

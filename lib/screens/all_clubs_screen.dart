@@ -281,6 +281,14 @@ class _DeleteClubDialogState extends State<DeleteClubDialog> {
                     'Logins are NOT deleted. Coaches, swimmers and parents '
                     'keep their accounts and any other clubs they are in.',
                   ),
+                  const SizedBox(height: 8),
+                  // The database can't reach the PDFs coaches uploaded to
+                  // meets; only the app owner can clear them.
+                  SelectableText(
+                    'Meet PDFs are NOT deleted either. In Supabase, open '
+                    'Storage > meet-files and delete the folder '
+                    '${widget.club['id']}, if there is one.',
+                  ),
                   if ((p['left_without_club'] ?? 0) > 0) ...[
                     const SizedBox(height: 8),
                     Text(

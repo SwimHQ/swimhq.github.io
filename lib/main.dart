@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'config.dart';
+import 'legal.dart';
 import 'settings/app_settings.dart';
 
 Future<void> main() async {
@@ -18,6 +19,8 @@ Future<void> main() async {
 
   // Dark mode, if it was turned on here before.
   await AppSettings.load();
+
+  registerExtraLicences();
 
   runApp(const SwimHQApp());
 }

@@ -50,8 +50,7 @@ class _SignInScreenState extends State<SignInScreen> {
       (_offeredTypes.length == 1 ? _offeredTypes.first : null);
   bool _busy = false;
 
-  /// Ticked "I agree to the privacy policy and I'm 13 or older, or a
-  /// parent agreed". Needed to create an account.
+  /// Ticked [agreeToLegalText]. Needed to create an account.
   bool _agreed = false;
 
   /// Set after a sign-up that needs email confirmation: the address the
@@ -222,7 +221,7 @@ class _SignInScreenState extends State<SignInScreen> {
           "Can't find it? Check your Spam folder.",
           textAlign: TextAlign.center,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.outline,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 16),
@@ -375,33 +374,30 @@ class _SignInScreenState extends State<SignInScreen> {
                           : (v) => setState(() => _agreed = v ?? false),
                       controlAffinity: ListTileControlAffinity.leading,
                       contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'I agree to the terms of use and privacy policy, '
-                        'and I am '
-                        '$ownLoginAge or older or my parent or guardian '
-                        'agreed.',
-                      ),
-                      subtitle: Wrap(
-                        spacing: 16,
-                        children: [
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 32),
-                            ),
-                            onPressed: () => openLegalPage(privacyPolicyUrl),
-                            child: const Text('Read the privacy policy'),
+                      title: const Text(agreeToLegalText),
+                    ),
+                    // Under the tick box, not inside it: inside, screen readers
+                    // can't tell the links from the box.
+                    Wrap(
+                      spacing: 16,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 32),
                           ),
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 32),
-                            ),
-                            onPressed: () => openLegalPage(termsUrl),
-                            child: const Text('Read the terms of use'),
+                          onPressed: () => openLegalPage(privacyPolicyUrl),
+                          child: const Text('Read the privacy policy'),
+                        ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 32),
                           ),
-                        ],
-                      ),
+                          onPressed: () => openLegalPage(termsUrl),
+                          child: const Text('Read the terms of use'),
+                        ),
+                      ],
                     ),
                   ],
                   SizedBox(height: _creating ? 20 : 8),
@@ -439,6 +435,10 @@ class _SignInScreenState extends State<SignInScreen> {
                         child: const Text('Terms of use'),
                       ),
                       TextButton(
+                        onPressed: () => openLegalPage(cookiePolicyUrl),
+                        child: const Text('Cookies'),
+                      ),
+                      TextButton(
                         onPressed: () => openLegalPage(deleteAccountUrl),
                         child: const Text('Delete an account'),
                       ),
@@ -451,7 +451,7 @@ class _SignInScreenState extends State<SignInScreen> {
                     'Server: ${Uri.tryParse(AppConfig.supabaseUrl)?.host ?? AppConfig.supabaseUrl}',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

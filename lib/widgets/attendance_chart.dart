@@ -81,9 +81,34 @@ class _AttendanceChartState extends State<AttendanceChart> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            detail,
-            style: theme.textTheme.titleSmall?.copyWith(color: detailColour),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  detail,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: detailColour,
+                  ),
+                ),
+              ),
+              // The same as tapping a point, for keyboards and screen
+              // readers.
+              IconButton(
+                tooltip: 'Earlier ${widget.period}',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: selected == null || selected == 0
+                    ? null
+                    : () => setState(() => _selected = selected - 1),
+              ),
+              IconButton(
+                tooltip: 'Later ${widget.period}',
+                icon: const Icon(Icons.chevron_right),
+                onPressed:
+                    selected == null || selected == widget.periods.length - 1
+                    ? null
+                    : () => setState(() => _selected = selected + 1),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           SizedBox(
@@ -92,6 +117,7 @@ class _AttendanceChartState extends State<AttendanceChart> {
             child: LayoutBuilder(
               builder: (context, box) => GestureDetector(
                 behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
                 onTapDown: (d) {
                   final i = painter.nearestIndex(
                     d.localPosition.dx,
@@ -99,7 +125,13 @@ class _AttendanceChartState extends State<AttendanceChart> {
                   );
                   if (i != null) setState(() => _selected = i);
                 },
-                child: CustomPaint(painter: painter, size: box.biggest),
+                child: Semantics(
+                  image: true,
+                  label:
+                      'Attendance graph: ${[for (final p in widget.periods)
+                        if (p.summary.percent != null) '${p.longLabel(widget.period)} ${p.summary.percent}%'].join(', ')}',
+                  child: CustomPaint(painter: painter, size: box.biggest),
+                ),
               ),
             ),
           ),

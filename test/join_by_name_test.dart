@@ -37,6 +37,13 @@ Future<void> _open(WidgetTester tester, {bool joinLink = false}) async {
   await tester.pumpAndSettle();
 }
 
+/// Ticks "I am this swimmer's parent or guardian, and I agree...".
+Future<void> _agree(WidgetTester tester) async {
+  await tester.ensureVisible(find.byType(Checkbox));
+  await tester.tap(find.byType(Checkbox));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _fillIn(WidgetTester tester) async {
   await tester.enterText(find.widgetWithText(TextField, 'First name'), 'Lia ');
   await tester.enterText(find.widgetWithText(TextField, 'Last name'), 'Santos');
@@ -66,6 +73,10 @@ void main() {
     final send = find.widgetWithText(FilledButton, 'Send request to the coach');
     expect(tester.widget<FilledButton>(send).onPressed, isNull);
     await _fillIn(tester);
+    // Not before the parent agrees.
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    await _agree(tester);
+    await tester.ensureVisible(send);
     await tester.tap(send);
     await settle(tester);
     expect(sent['request_link_by_name'], {
@@ -85,10 +96,13 @@ void main() {
     const ask = 'Not sure of the birthday? Ask the head coach instead';
     expect(find.text(ask), findsNothing);
     await _fillIn(tester);
+    await _agree(tester);
+    await tester.ensureVisible(find.text('Link me'));
     await tester.tap(find.text('Link me'));
     await settle(tester);
     expect(sent['request_link_by_name']!['p_token'], 'TESTLINK');
     expect(find.textContaining('4 tries left today'), findsOneWidget);
+    await tester.ensureVisible(find.text(ask));
     await tester.tap(find.text(ask));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Ask the head coach'));
@@ -106,10 +120,13 @@ void main() {
     functions['request_new_swimmer'] = {'status': 'sent'};
     await _open(tester, joinLink: true);
     await _fillIn(tester);
+    await _agree(tester);
+    await tester.ensureVisible(find.text('New to the club? Ask to be added'));
     await tester.tap(find.text('New to the club? Ask to be added'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Female'));
     await tester.pump();
+    await tester.ensureVisible(find.text('Add this swimmer'));
     await tester.tap(find.text('Add this swimmer'));
     await settle(tester);
     expect(sent['request_new_swimmer']!['p_first_name'], 'Lia');

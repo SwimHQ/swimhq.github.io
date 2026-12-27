@@ -71,8 +71,8 @@ void main() {
     expect(find.text('XSSJ  ·  age 12 at the meet'), findsOneWidget);
     expect(find.text('Add 2 swimmers'), findsOneWidget);
 
-    // Untick Ben.
-    await tester.tap(find.byType(Checkbox).last);
+    // Untick Ben (the last box is "a parent or guardian agreed").
+    await tester.tap(find.byType(Checkbox).at(1));
     await tester.pumpAndSettle();
     expect(find.text('Add 1 swimmer'), findsOneWidget);
 
@@ -89,6 +89,11 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('the results say'), findsNothing);
+
+    // Nobody is added before the coach says the parents agreed.
+    await tester.tap(find.text('Add 1 swimmer'));
+    await tester.pump();
+    expect(find.textContaining('Tick the box at the end'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

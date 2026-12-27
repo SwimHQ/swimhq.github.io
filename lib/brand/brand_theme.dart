@@ -31,7 +31,7 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
         onSecondary: dark ? BrandColors.navy : BrandColors.white,
         secondaryContainer: c.blueTint,
         onSecondaryContainer: c.text,
-        tertiary: dark ? BrandColors.cyan : const Color(0xFF00A6BF),
+        tertiary: dark ? BrandColors.cyan : const Color(0xFF007A8F),
         onTertiary: dark ? BrandColors.navy : BrandColors.white,
         surface: c.surface,
         onSurface: c.text,
@@ -197,7 +197,7 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
               states.contains(WidgetState.hovered)) {
             return BrandColors.blueDark;
           }
-          return BrandColors.blue;
+          return BrandColors.action;
         }),
         foregroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.disabled)
@@ -263,7 +263,7 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
       style: IconButton.styleFrom(foregroundColor: c.secondaryText),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      backgroundColor: BrandColors.blue,
+      backgroundColor: BrandColors.action,
       foregroundColor: BrandColors.white,
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: radiusLg),
@@ -283,13 +283,13 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
         color: c.accent,
         fontWeight: FontWeight.w500,
       ),
-      hintStyle: text.bodyMedium?.copyWith(color: c.disabledText),
+      hintStyle: text.bodyMedium?.copyWith(color: c.hintText),
       helperStyle: text.bodySmall,
       errorStyle: text.bodySmall?.copyWith(color: c.danger),
       prefixIconColor: c.secondaryText,
       suffixIconColor: c.secondaryText,
-      border: field(c.borderStrong),
-      enabledBorder: field(c.borderStrong),
+      border: field(c.fieldBorder),
+      enabledBorder: field(c.fieldBorder),
       focusedBorder: field(c.accent, 1.6),
       errorBorder: field(c.danger),
       focusedErrorBorder: field(c.danger, 1.6),
@@ -371,11 +371,11 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? BrandColors.blue
+            ? BrandColors.action
             : Colors.transparent,
       ),
       checkColor: const WidgetStatePropertyAll(BrandColors.white),
-      side: BorderSide(color: c.borderStrong, width: 1.6),
+      side: BorderSide(color: c.fieldBorder, width: 1.6),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(4)),
       ),
@@ -389,13 +389,13 @@ ThemeData brandTheme([Brightness brightness = Brightness.light]) {
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? BrandColors.blue
+            ? BrandColors.action
             : c.surfaceMuted,
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? BrandColors.blue
-            : c.borderStrong,
+            ? BrandColors.action
+            : c.fieldBorder,
       ),
     ),
 

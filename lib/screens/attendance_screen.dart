@@ -438,6 +438,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               actions: [
                 if (_canEdit && !_combined && s.isMarked)
                   PopupMenuButton<String>(
+                    tooltip: 'More for this attendance',
                     onSelected: (_) => _clear(),
                     itemBuilder: (_) => const [
                       PopupMenuItem(
