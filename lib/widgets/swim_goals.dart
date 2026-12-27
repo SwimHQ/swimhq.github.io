@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 
 /// A swimmer's target time in one event, with their best time now.
@@ -189,32 +191,36 @@ class SwimGoalsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Card(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       clipBehavior: Clip.antiAlias,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Text(title, style: text.titleMedium),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(title, style: text.titleMedium),
+                  if (onAdd case final add?)
+                    CardLink(
+                      label: 'Set a goal',
+                      icon: Icons.flag_outlined,
+                      onPressed: add,
+                    ),
+                ],
+              ),
             ),
             if (goals.isEmpty)
               const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text('Pick an event and a time to aim for.'),
               ),
             for (final g in goals) _row(context, g),
-            if (onAdd != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: OutlinedButton.icon(
-                  onPressed: onAdd,
-                  icon: const Icon(Icons.flag_outlined),
-                  label: const Text('Set a goal'),
-                ),
-              ),
           ],
         ),
       ),
@@ -223,7 +229,7 @@ class SwimGoalsView extends StatelessWidget {
 
   Widget _row(BuildContext context, SwimGoal g) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
+    final c = BrandPalette.of(context);
     final tap = onTap;
     return InkWell(
       onTap: tap == null ? null : () => tap(g),
@@ -243,11 +249,7 @@ class SwimGoalsView extends StatelessWidget {
                 if (g.reached)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Icon(
-                      Icons.check_circle,
-                      size: 18,
-                      color: scheme.primary,
-                    ),
+                    child: Icon(Icons.check_circle, size: 18, color: c.success),
                   ),
                 Text(
                   formatSwimTime(g.targetCs),
@@ -260,14 +262,16 @@ class SwimGoalsView extends StatelessWidget {
             const SizedBox(height: 6),
             LinearProgressIndicator(
               value: g.progress,
-              minHeight: 6,
-              borderRadius: BorderRadius.circular(3),
+              minHeight: 10,
+              borderRadius: BorderRadius.circular(5),
+              backgroundColor: c.border,
+              color: g.reached ? c.success : c.accent,
             ),
             const SizedBox(height: 4),
             Text(
               g.status,
-              style: text.bodySmall?.copyWith(
-                color: g.reached ? scheme.primary : scheme.onSurfaceVariant,
+              style: text.bodyMedium?.copyWith(
+                color: g.reached ? c.success : c.secondaryText,
               ),
             ),
           ],

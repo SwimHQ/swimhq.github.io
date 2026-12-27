@@ -4,6 +4,7 @@ import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 
 /// How the attendance percentage is worked out, in words.
@@ -15,6 +16,125 @@ const attendanceRule =
 const extraSessionRule =
     'Extra sessions are optional: coming adds half a session, and missing '
     'one is not counted.';
+
+/// One swimmer's marks this season (1 Jan to today).
+Future<List<AttendanceRecord>> loadSeasonAttendance(String swimmerId) async {
+  final today = dateOnly();
+  final rows = await db.rpc(
+    'swimmer_attendance',
+    params: {
+      'p_swimmer_id': swimmerId,
+      'p_from': dbDate(DateTime(today.year, 1, 1)),
+      'p_to': dbDate(today),
+    },
+  );
+  return [for (final r in rows as List) AttendanceRecord.fromRow(r)];
+}
+
+/// The season in one look, for families: the percentage against the goal,
+/// and what each kind of mark counts as.
+class _FamilySummary extends StatelessWidget {
+  const _FamilySummary({required this.summary, required this.marked});
+  final AttendanceSummary summary;
+  final int marked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final soft = text.bodyMedium!.copyWith(color: c.secondaryText);
+    final percent = summary.percent;
+    final meets = summary.count('competition');
+    final half =
+        summary.count('late') +
+        summary.count('early_up') +
+        summary.count('dnf');
+    Widget tile(String label, String note, int n, Color colour) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? c.surfaceMuted
+            : c.background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: text.titleSmall),
+                Text(note, style: soft),
+              ],
+            ),
+          ),
+          Text(
+            '$n',
+            style: text.headlineSmall!.copyWith(color: n == 0 ? null : colour),
+          ),
+        ],
+      ),
+    );
+    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: a),
+          const SizedBox(width: 8),
+          Expanded(child: b),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                percent == null ? '–' : '$percent%',
+                style: text.displayMedium!.copyWith(
+                  color: (percent ?? 0) >= lowAttendancePercent
+                      ? c.success
+                      : c.text,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'This season, goal $lowAttendancePercent%\n'
+                  '$marked sessions marked',
+                  textAlign: TextAlign.end,
+                  style: soft,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          GoalBar(percent: percent ?? 0, goal: lowAttendancePercent),
+          const SizedBox(height: 10),
+          pair(
+            tile(
+              'Present',
+              meets == 0 ? 'count in full' : '$meets at meets',
+              summary.count('present') + meets,
+              c.success,
+            ),
+            tile('Late / Early-Up', 'count as half', half, c.warning),
+          ),
+          const SizedBox(height: 8),
+          pair(
+            tile('Absent', 'count as zero', summary.count('absent'), c.danger),
+            tile('Excused', 'not counted', summary.count('excused'), c.text),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}
 
 /// One swimmer's attendance this season (1 Jan to today): the percentage,
 /// the count of each mark, and the most recent sessions. Families see
@@ -29,7 +149,8 @@ class SwimmerAttendance extends StatefulWidget {
   final String swimmerId;
 
   /// List only the sessions from the last this many calendar days
-  /// (today counts as one) before "Show all". Null: the latest 10.
+  /// (today counts as one) before "Show all", with the summary drawn for
+  /// families. Null: the latest 10, as coaches see it.
   final int? recentDays;
 
   /// Coaches see which group each session was in. Families don't, so
@@ -51,18 +172,8 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
   late Future<List<AttendanceRecord>> _records = _load();
   bool _showAll = false;
 
-  Future<List<AttendanceRecord>> _load() async {
-    final today = dateOnly();
-    final rows = await db.rpc(
-      'swimmer_attendance',
-      params: {
-        'p_swimmer_id': widget.swimmerId,
-        'p_from': dbDate(DateTime(today.year, 1, 1)),
-        'p_to': dbDate(today),
-      },
-    );
-    return [for (final r in rows as List) AttendanceRecord.fromRow(r)];
-  }
+  Future<List<AttendanceRecord>> _load() =>
+      loadSeasonAttendance(widget.swimmerId);
 
   @override
   void didUpdateWidget(SwimmerAttendance old) {
@@ -104,42 +215,46 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    summary.percent == null ? '–' : '${summary.percent}%',
-                    style: text.displaySmall?.copyWith(color: scheme.primary),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'this season (since 1 Jan)\n'
-                      '${records.length} sessions marked',
-                      style: text.bodySmall,
+            if (days != null)
+              _FamilySummary(summary: summary, marked: records.length)
+            else ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      summary.percent == null ? '–' : '${summary.percent}%',
+                      style: text.displaySmall?.copyWith(color: scheme.primary),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final st in attendanceStatuses)
-                    if (summary.count(st) > 0)
-                      Chip(
-                        label: Text(
-                          '${attendanceLabel(st)} ${summary.count(st)}',
-                        ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'this season (since 1 Jan)\n'
+                        '${records.length} sessions marked',
+                        style: text.bodySmall,
                       ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final st in attendanceStatuses)
+                      if (summary.count(st) > 0)
+                        Chip(
+                          label: Text(
+                            '${attendanceLabel(st)} ${summary.count(st)}',
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ],
             // Families get this behind a "How it counts" link instead.
             if (widget.showGroup)
               const Padding(

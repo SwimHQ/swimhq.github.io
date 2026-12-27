@@ -38,10 +38,12 @@ List<CalendarChoice> calendarChoices({
     CalendarChoice.file,
 ];
 
-/// The "Add to my calendar" line on an event.
+/// The "Add to my calendar" line on an event. With [builder], anything
+/// else that adds the event when tapped.
 class AddToCalendarTile extends StatefulWidget {
-  const AddToCalendarTile({super.key, required this.event});
+  const AddToCalendarTile({super.key, required this.event, this.builder});
   final ClubEvent event;
+  final Widget Function(VoidCallback onTap)? builder;
 
   @override
   State<AddToCalendarTile> createState() => _AddToCalendarTileState();
@@ -125,10 +127,12 @@ class _AddToCalendarTileState extends State<AddToCalendarTile> {
   }
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: const Icon(Icons.edit_calendar),
-    title: const Text('Add to my calendar'),
-    onTap: _tap,
-  );
+  Widget build(BuildContext context) =>
+      widget.builder?.call(_tap) ??
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.edit_calendar),
+        title: const Text('Add to my calendar'),
+        onTap: _tap,
+      );
 }

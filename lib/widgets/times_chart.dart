@@ -8,16 +8,48 @@ import '../models.dart';
 /// down means the swimmer is getting faster. The best time is marked.
 /// Drawn by hand so the app needs no chart package.
 class TimesChart extends StatelessWidget {
-  const TimesChart({super.key, required this.swims});
+  const TimesChart({super.key, required this.swims}) : labelled = false;
+
+  /// The same graph for inside a card: no heading, and the times written
+  /// at the dots where there is room.
+  const TimesChart.labelled({super.key, required this.swims}) : labelled = true;
 
   /// The swims to draw, in any order.
   final List<SwimResult> swims;
+  final bool labelled;
 
   @override
   Widget build(BuildContext context) {
     final sorted = [...swims]..sort((a, b) => a.date.compareTo(b.date));
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final graph = SizedBox(
+      height: labelled ? 170 : 200,
+      width: double.infinity,
+      child: Semantics(
+        image: true,
+        label:
+            'Graph of times: ${[for (final s in sorted) '${formatSwimTime(s.timeCs)} on ${formatDate(s.date)}'].join(', ')}',
+        child: CustomPaint(
+          painter: _TimesPainter(
+            swims: sorted,
+            line: scheme.primary,
+            best: labelled ? scheme.primary : scheme.tertiary,
+            grid: scheme.outlineVariant,
+            label: theme.textTheme.bodySmall!.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+            timeLabel: labelled
+                ? theme.textTheme.titleSmall!.copyWith(color: scheme.onSurface)
+                : null,
+            scaler: labelled
+                ? MediaQuery.textScalerOf(context)
+                : TextScaler.noScaling,
+          ),
+        ),
+      ),
+    );
+    if (labelled) return graph;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Column(
@@ -28,26 +60,7 @@ class TimesChart extends StatelessWidget {
             style: theme.textTheme.titleSmall,
           ),
           const SizedBox(height: 8),
-          SizedBox(
-            height: 200,
-            width: double.infinity,
-            child: Semantics(
-              image: true,
-              label:
-                  'Graph of times: ${[for (final s in sorted) '${formatSwimTime(s.timeCs)} on ${formatDate(s.date)}'].join(', ')}',
-              child: CustomPaint(
-                painter: _TimesPainter(
-                  swims: sorted,
-                  line: scheme.primary,
-                  best: scheme.tertiary,
-                  grid: scheme.outlineVariant,
-                  label: theme.textTheme.bodySmall!.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-          ),
+          graph,
         ],
       ),
     );
@@ -61,6 +74,8 @@ class _TimesPainter extends CustomPainter {
     required this.best,
     required this.grid,
     required this.label,
+    required this.timeLabel,
+    required this.scaler,
   });
 
   final List<SwimResult> swims;
@@ -69,9 +84,14 @@ class _TimesPainter extends CustomPainter {
   final Color grid;
   final TextStyle label;
 
-  TextPainter _text(String s) => TextPainter(
-    text: TextSpan(text: s, style: label),
+  /// How to write the times at the dots. Null = beside the graph instead.
+  final TextStyle? timeLabel;
+  final TextScaler scaler;
+
+  TextPainter _text(String s, [TextStyle? style]) => TextPainter(
+    text: TextSpan(text: s, style: style ?? label),
     textDirection: TextDirection.ltr,
+    textScaler: scaler,
   )..layout();
 
   @override
@@ -84,13 +104,17 @@ class _TimesPainter extends CustomPainter {
     // Room on the left for time labels and at the bottom for dates.
     final fastLabel = _text(formatSwimTime(fastest));
     final slowLabel = _text(formatSwimTime(slowest));
-    final left =
-        (fastLabel.width > slowLabel.width
-            ? fastLabel.width
-            : slowLabel.width) +
-        8;
-    const top = 8.0;
-    final bottom = size.height - fastLabel.height - 8;
+    final timeStyle = timeLabel;
+    final left = timeStyle != null
+        ? 8.0
+        : (fastLabel.width > slowLabel.width
+                  ? fastLabel.width
+                  : slowLabel.width) +
+              8;
+    // Room above the highest dot for its time.
+    final top = timeStyle == null ? 8.0 : _text('0', timeStyle).height + 12;
+    final bottom =
+        size.height - fastLabel.height - (timeStyle == null ? 8 : 16);
     const rightPad = 8.0;
     final right = size.width - rightPad;
     final plotW = right - left;
@@ -116,11 +140,14 @@ class _TimesPainter extends CustomPainter {
     for (final (cs, tp) in [(fastest, fastLabel), (slowest, slowLabel)]) {
       final y = yOf(cs);
       canvas.drawLine(Offset(left, y), Offset(right, y), gridPaint);
-      tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
+      if (timeStyle == null) {
+        tp.paint(canvas, Offset(left - 8 - tp.width, y - tp.height / 2));
+      }
       if (slowest == fastest) break;
     }
 
     // First and last dates under the graph.
+    final dateTop = bottom + (timeStyle == null ? 6 : 14);
     final firstLabel = _text(formatDate(swims.first.date));
     firstLabel.paint(
       canvas,
@@ -129,12 +156,12 @@ class _TimesPainter extends CustomPainter {
           0,
           size.width - firstLabel.width,
         ),
-        bottom + 6,
+        dateTop,
       ),
     );
     if (days > 0) {
       final lastLabel = _text(formatDate(swims.last.date));
-      lastLabel.paint(canvas, Offset(size.width - lastLabel.width, bottom + 6));
+      lastLabel.paint(canvas, Offset(size.width - lastLabel.width, dateTop));
     }
 
     // The line and the dots.
@@ -157,9 +184,49 @@ class _TimesPainter extends CustomPainter {
       final isBest = swims[i].timeCs == fastest;
       canvas.drawCircle(p, isBest ? 6 : 4, isBest ? bestDot : dot);
     }
+    if (timeStyle != null) _paintTimes(canvas, size, points, timeStyle);
+  }
+
+  /// Writes each time above its dot: the fastest, the newest and the
+  /// first swim, then the others where they don't touch a dot or another
+  /// time.
+  void _paintTimes(
+    Canvas canvas,
+    Size size,
+    List<Offset> points,
+    TextStyle style,
+  ) {
+    var fastest = 0;
+    for (var i = 1; i < swims.length; i++) {
+      if (swims[i].timeCs <= swims[fastest].timeCs) fastest = i;
+    }
+    final used = <Rect>[];
+    for (final i in {
+      fastest,
+      swims.length - 1,
+      0,
+      for (var i = 1; i < swims.length - 1; i++) i,
+    }) {
+      final tp = _text(formatSwimTime(swims[i].timeCs), style);
+      final at = Offset(
+        (points[i].dx - tp.width / 2).clamp(0, size.width - tp.width),
+        points[i].dy - tp.height - 7,
+      );
+      final box = (at & tp.size).inflate(2);
+      final blocked =
+          used.any(box.overlaps) ||
+          points.indexed.any((p) => p.$1 != i && box.contains(p.$2));
+      if (blocked) continue;
+      used.add(box);
+      tp.paint(canvas, at);
+    }
   }
 
   @override
   bool shouldRepaint(_TimesPainter old) =>
-      old.swims != swims || old.line != line || old.label != label;
+      old.swims != swims ||
+      old.line != line ||
+      old.label != label ||
+      old.timeLabel != timeLabel ||
+      old.scaler != scaler;
 }

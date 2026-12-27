@@ -73,7 +73,7 @@ void main() {
     expect(tapped, FamilyTab.times);
   });
 
-  testWidgets('The child picker offers All only on Home', (tester) async {
+  testWidgets('The child picker offers All only when asked', (tester) async {
     String? picked = 'none';
     Widget picker(bool showAll) => app(
       ChildPicker(
@@ -92,34 +92,42 @@ void main() {
     expect(find.text('All'), findsNothing);
   });
 
-  testWidgets('Home shows points to swimmers and this week to parents', (
-    tester,
-  ) async {
+  testWidgets('Home shows points to swimmers, not to parents', (tester) async {
+    tester.view.physicalSize = const Size(360, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     var times = 0;
     Widget home(SeasonImprovement? points) => app(
-      HomeOverviewView(
-        summary: ChildSummary(
-          nextTraining: null,
-          nextMeet: null,
-          seasonPercent: 85,
-          week: '1/6',
+      SingleChildScrollView(
+        child: HomeOverviewView(
+          data: HomeData(
+            swimmer: child('m', 'Mia'),
+            summary: ChildSummary(
+              nextTraining: null,
+              nextMeet: null,
+              seasonPercent: 85,
+              week: '1/6',
+            ),
+            best: swim('lcm', 50, 2990, DateTime(2026, 6, 1)),
+            fasterByCs: 62,
+            points: points,
+          ),
+          onSchedule: () {},
+          onTimes: () => times++,
         ),
-        best: swim('lcm', 50, 2990, DateTime(2026, 6, 1)),
-        points: points,
-        onSchedule: () {},
-        onTimes: () => times++,
       ),
     );
     await tester.pumpWidget(home(SeasonImprovement(const [])));
     expect(find.text('85%'), findsOneWidget);
     expect(find.text('Improvement points'), findsOneWidget);
-    expect(find.text('1/6'), findsNothing);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.text('0.62 seconds faster'), findsOneWidget);
     await tester.tap(find.text('29.90'));
     expect(times, 1);
 
     await tester.pumpWidget(home(null));
     expect(find.text('Improvement points'), findsNothing);
-    expect(find.text('1/6'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
   });
 
   testWidgets('A help link opens its explanation', (tester) async {

@@ -4,6 +4,7 @@ import 'package:swimbase/app.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/widgets/cant_make_it.dart';
+import 'package:swimbase/widgets/family_schedule.dart';
 import 'package:swimbase/widgets/swimmer_schedule.dart';
 
 ScheduleEntry session(
@@ -20,6 +21,22 @@ ScheduleEntry session(
   end: 1140,
   label: 'PM',
 );
+
+Swimmer _child(String id, String first) => Swimmer(
+  id: id,
+  firstName: first,
+  lastName: 'Santos',
+  birthDate: DateTime(2014, 5, 1),
+  gender: 'female',
+);
+
+/// The part of the sheet that scrolls.
+final _sheetList = find
+    .descendant(
+      of: find.byType(CantMakeItSheet),
+      matching: find.byType(Scrollable),
+    )
+    .first;
 
 Widget app(Widget child) => MaterialApp(
   theme: brandTheme(),
@@ -69,11 +86,16 @@ void main() {
           builder: (context) => TextButton(
             onPressed: () async => sent = await showCantMakeIt(
               context,
-              entries: [
-                for (var i = 0; i < 12; i++)
-                  session('s$i', day.add(Duration(days: i))),
-              ],
-              absences: {'s0': (reason: 'family', note: null)},
+              sessions: missableSessions([
+                (
+                  swimmer: _child('m', 'Mia'),
+                  entries: [
+                    for (var i = 0; i < 12; i++)
+                      session('s$i', day.add(Duration(days: i))),
+                  ],
+                  absences: {'s0': (reason: 'family', note: null)},
+                ),
+              ]),
             ),
             child: const Text('open'),
           ),
@@ -89,38 +111,94 @@ void main() {
     await tester.tap(send);
     await tester.pumpAndSettle();
     expect(sent, isNull, reason: 'nothing picked yet');
-    await tester.enterText(find.byType(TextField), ' Exam week ');
     await tester.tap(
       find.textContaining(formatDayShort(day.add(const Duration(days: 1)))),
     );
+    Future<void> show(Finder f) =>
+        tester.scrollUntilVisible(f, 80, scrollable: _sheetList);
+    // Only the first five days, until asked for more.
+    await show(find.text('Show more days (6)'));
+    await show(find.text('School'));
     await tester.tap(find.text('School'));
+    await show(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), ' Exam week ');
     await tester.pump();
     await tester.tap(send);
     await tester.pumpAndSettle();
-    expect(sent?.sessionIds, ['s1']);
+    expect(sent?.sessions, {
+      'm': ['s1'],
+    });
     expect(sent?.reason, 'school');
     expect(sent?.note, 'Exam week');
   });
 
-  testWidgets('The schedule shows what was reported, with Undo', (
+  testWidgets('Two children in the same session are told apart', (
     tester,
   ) async {
-    ScheduleEntry? undone;
+    CantMakeIt? sent;
+    final trainings = [
+      for (final s in [_child('m', 'Mia'), _child('l', 'Leo')])
+        (
+          swimmer: s,
+          entries: [session('same', day)],
+          absences: const <String, Absence>{},
+        ),
+    ];
     await tester.pumpWidget(
       app(
-        SwimmerScheduleView(
-          entries: [session('a', day), session('b', day)],
-          firstDays: 7,
-          absences: const {'a': (reason: 'medical', note: 'Fever')},
-          onReport: () {},
-          onTakeBack: (e) => undone = e,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => sent = await showCantMakeIt(
+              context,
+              sessions: missableSessions(trainings),
+            ),
+            child: const Text('open'),
+          ),
         ),
       ),
     );
-    expect(find.text('Can\'t make it (Medical): Fever'), findsOneWidget);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Leo'));
+    await tester.tap(find.text('Family'));
+    await tester.pump();
+    await tester.tap(find.text('Tell the coaches'));
+    await tester.pumpAndSettle();
+    expect(sent?.sessions, {
+      'l': ['same'],
+    });
+  });
+
+  testWidgets('Training shows what was reported, with Undo', (tester) async {
+    (String, String?)? undone;
+    await tester.pumpWidget(
+      app(
+        FamilyTrainingView(
+          trainings: [
+            (
+              swimmer: _child('m', 'Mia'),
+              entries: [session('a', day), session('b', day)],
+              absences: const {'a': (reason: 'medical', note: 'Fever')},
+            ),
+            (
+              swimmer: _child('l', 'Leo'),
+              entries: [session('a', day)],
+              absences: const {},
+            ),
+          ],
+          onReport: () {},
+          onTakeBack: (id, e) => undone = (id, e.sessionId),
+        ),
+      ),
+    );
+    // Only Mia's, not Leo's in the same session.
+    expect(
+      find.textContaining('Can\'t make it (Medical): Fever'),
+      findsOneWidget,
+    );
     expect(find.text('Can\'t make it'), findsOneWidget);
     await tester.tap(find.text('Undo'));
-    expect(undone?.sessionId, 'a');
+    expect(undone, ('m', 'a'));
   });
 
   testWidgets('Coaches get no button', (tester) async {
