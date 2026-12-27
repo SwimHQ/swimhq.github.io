@@ -4,6 +4,7 @@ import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import '../widgets/attendance_chart.dart';
 import '../widgets/common.dart';
 import '../widgets/swimmer_attendance.dart';
@@ -28,7 +29,11 @@ class AthleteAttendanceScreen extends StatefulWidget {
       _AthleteAttendanceScreenState();
 }
 
-class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen> {
+class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() => _records = _load();
+
   String _period = 'week';
   late Future<List<AttendanceRecord>> _records = _load();
 

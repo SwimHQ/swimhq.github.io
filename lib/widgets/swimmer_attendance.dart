@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import 'common.dart';
 
 /// How the attendance percentage is worked out, in words.
@@ -39,7 +40,14 @@ class SwimmerAttendance extends StatefulWidget {
   State<SwimmerAttendance> createState() => _SwimmerAttendanceState();
 }
 
-class _SwimmerAttendanceState extends State<SwimmerAttendance> {
+class _SwimmerAttendanceState extends State<SwimmerAttendance>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() {
+    _records = _load();
+    _showAll = false;
+  }
+
   late Future<List<AttendanceRecord>> _records = _load();
   bool _showAll = false;
 
@@ -108,7 +116,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'this season\n'
+                      'this season (since 1 Jan)\n'
                       '${records.length} sessions marked',
                       style: text.bodySmall,
                     ),
