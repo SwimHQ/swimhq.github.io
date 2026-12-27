@@ -19,7 +19,8 @@ import 'place_badge.dart';
 typedef EventPage = (String title, List<Widget> lines);
 
 /// One event at a time, picked in the Event menu (next to the other
-/// [menus]) or by swiping left or right. Mouse dragging works too (web).
+/// [menus]), with the arrows and "3 / 18" underneath, or by swiping left
+/// or right. Mouse dragging works too (web).
 class EventPages extends StatefulWidget {
   const EventPages({
     super.key,
@@ -65,6 +66,23 @@ class _EventPagesState extends State<EventPages> {
     super.dispose();
   }
 
+  void _go(int index) => _controller.animateToPage(
+    index,
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+  );
+
+  Widget _arrow(IconData icon, String tooltip, VoidCallback? onPressed) =>
+      IconButton(
+        tooltip: tooltip,
+        constraints: const BoxConstraints(
+          minWidth: tapHeight,
+          minHeight: tapHeight,
+        ),
+        icon: Icon(icon),
+        onPressed: onPressed,
+      );
+
   @override
   Widget build(BuildContext context) {
     final pages = widget.pages;
@@ -91,7 +109,7 @@ class _EventPagesState extends State<EventPages> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(widget.empty),
           )
-        else
+        else ...[
           Stack(
             children: [
               // Every event, unseen, only to make room for the tallest.
@@ -123,6 +141,23 @@ class _EventPagesState extends State<EventPages> {
               ),
             ],
           ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _arrow(
+                Icons.chevron_left,
+                'Previous event',
+                index > 0 ? () => _go(index - 1) : null,
+              ),
+              Text('${index + 1} / ${pages.length}'),
+              _arrow(
+                Icons.chevron_right,
+                'Next event',
+                index < pages.length - 1 ? () => _go(index + 1) : null,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -225,6 +260,7 @@ class SideBySide extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
               child: Semantics(
+                container: true,
                 header: true,
                 child: Text(
                   title!,

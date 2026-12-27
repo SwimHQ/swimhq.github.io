@@ -222,6 +222,7 @@ class HeroCard extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Semantics(
+                    container: true,
                     header: true,
                     child: Text(
                       title,
@@ -315,6 +316,7 @@ class TitledCard extends StatelessWidget {
                     if (icon != null) ...[icon!, const SizedBox(width: 8)],
                     Flexible(
                       child: Semantics(
+                        container: true,
                         header: true,
                         child: Text(
                           title,

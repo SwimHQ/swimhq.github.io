@@ -188,6 +188,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                 children: [
                   const SizedBox(height: 12),
                   Semantics(
+                    container: true,
                     header: true,
                     child: Text('Payment summary', style: text.titleMedium),
                   ),

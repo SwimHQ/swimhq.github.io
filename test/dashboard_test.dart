@@ -256,9 +256,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('100 Free'), findsOneWidget);
     expect(badges(), findsOneWidget);
+    expect(find.text('2 / 2'), findsOneWidget);
     await tester.fling(find.byType(PageView), const Offset(300, 0), 1000);
     await tester.pumpAndSettle();
     expect(find.text('50 Free'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_right));
+    await tester.pumpAndSettle();
+    expect(find.text('100 Free'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 2'), findsOneWidget);
   });
 
   test('relay Team Rankings: only today\'s swimmers, each line-up once', () {

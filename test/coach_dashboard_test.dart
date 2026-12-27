@@ -6,7 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
+import 'package:swimbase/screens/attendance_screen.dart';
 import 'package:swimbase/screens/club_screen.dart';
+import 'package:swimbase/screens/club_view_screen.dart';
+import 'package:swimbase/screens/dues_screen.dart';
+import 'package:swimbase/screens/leaderboards_screen.dart';
+import 'package:swimbase/screens/team_bests_screen.dart';
+import 'package:swimbase/screens/team_records_screen.dart';
 import 'package:swimbase/screens/today_tab.dart';
 
 import 'support/pretend_supabase.dart';
@@ -243,6 +249,180 @@ void main() {
     await _show(tester, const Size(1440, 3000));
     expect(find.text('70% goal'), findsWidgets);
     expect(find.textContaining(' from '), findsNothing);
+  });
+
+  for (final width in [320.0, 1200.0]) {
+    testWidgets('A new club with nothing in it yet, $width wide', (
+      tester,
+    ) async {
+      functions.updateAll((name, _) => <Object>[]);
+      await _show(tester, Size(width, 4000), text: 1.3);
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('No attendance taken'), findsOneWidget);
+      expect(find.text('Payment summary'), findsNothing);
+      expect(find.text('No training today.'), findsOneWidget);
+      expect(find.text('No training in the next two weeks.'), findsOneWidget);
+      expect(find.text('All caught up for the last 7 days.'), findsOneWidget);
+    });
+  }
+
+  for (final (name, dues, words) in [
+    (
+      'not started',
+      {'started': false},
+      'Dues haven\'t started yet this month.',
+    ),
+    ('all paid', {'paid': 80}, 'Everyone has paid'),
+    ('due today', {'due_date': dbDate(_day(0))}, 'Due today'),
+    ('due tomorrow', {'due_date': dbDate(_day(1))}, 'Due in 1 day'),
+    ('one day late', {'due_date': dbDate(_day(-1))}, '1 day overdue'),
+    ('nobody pays', {'owing': 0, 'paid': 0}, 'Everyone has paid'),
+  ]) {
+    testWidgets('Payment card: $name', (tester) async {
+      functions['dues_summary'] = [
+        {...(functions['dues_summary']! as List).first as Map, ...dues},
+      ];
+      await _show(tester, const Size(360, 5000), text: 1.3);
+      expect(tester.takeException(), isNull);
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('Open the dues list'), findsOneWidget);
+    });
+  }
+
+  testWidgets('Coaches who can\'t see payments don\'t get the card', (
+    tester,
+  ) async {
+    functions['dues_summary'] = [
+      {
+        ...(functions['dues_summary']! as List).first as Map,
+        'expected': null,
+        'collected': null,
+      },
+    ];
+    await _show(tester, const Size(390, 5000));
+    expect(find.text('Payment summary'), findsNothing);
+    expect(find.text('Take attendance'), findsOneWidget);
+  });
+
+  group('Every button still goes where it did', () {
+    Future<void> tapAndSettle(WidgetTester tester, Finder what) async {
+      await tester.tap(what);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    }
+
+    for (final (button, index, page) in [
+      ('Open the dues list', 0, DuesScreen),
+      ('See all', 0, TeamRecordsScreen),
+      ('See all', 1, TeamBestsScreen),
+      ('See all', 2, TeamRecordsScreen),
+      ('See all', 3, LeaderboardsScreen),
+      ('Take attendance', 0, AttendanceScreen),
+      ('Taken, 18 marked', 0, AttendanceScreen),
+    ]) {
+      testWidgets('$button ($index)', (tester) async {
+        await _show(tester, const Size(390, 5000));
+        await tapAndSettle(tester, find.text(button).at(index));
+        expect(find.byType(page), findsOneWidget);
+      });
+    }
+
+    testWidgets('Reminder: open a group, then a session', (tester) async {
+      await _show(tester, const Size(390, 5000));
+      await tapAndSettle(tester, find.text('Juniors 2'));
+      final sessions = find.descendant(
+        of: find.byType(ReminderGroupTile),
+        matching: find.byType(SessionAttendanceTile),
+      );
+      expect(sessions, findsNWidgets(2));
+      await tapAndSettle(tester, sessions.last);
+      expect(find.byType(AttendanceScreen), findsOneWidget);
+    });
+
+    testWidgets('A cancelled session doesn\'t open', (tester) async {
+      await _show(tester, const Size(390, 5000));
+      await tapAndSettle(
+        tester,
+        find.text('Cancelled: Pool closed for cleaning'),
+      );
+      expect(find.byType(AttendanceScreen), findsNothing);
+    });
+
+    testWidgets('See all swimmers and Late / Early-Up', (tester) async {
+      await _show(tester, const Size(390, 5000));
+      await tapAndSettle(tester, find.text('See all (2)'));
+      expect(find.textContaining('Attendance, this month'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tapAndSettle(
+        tester,
+        find.widgetWithText(TextButton, 'Late / Early-Up'),
+      );
+      expect(
+        find.textContaining('Late / Early-Up, this month'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Months: earlier, later, but never past this one', (
+      tester,
+    ) async {
+      await _show(tester, const Size(390, 5000));
+      String asked() => calls
+          .where((c) => c.name == 'club_attendance_summary')
+          .map((c) => c.sent['p_from'] as String)
+          .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+      expect(asked(), dbDate(DateTime(_today.year, _today.month)));
+      calls.clear();
+      await tapAndSettle(tester, find.byTooltip('Earlier month'));
+      expect(asked(), dbDate(DateTime(_today.year, _today.month - 1)));
+      await tapAndSettle(tester, find.byTooltip('Later month'));
+      final later = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byTooltip('Later month'),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(later.onPressed, isNull);
+    });
+
+    testWidgets('Pulling down loads everything again', (tester) async {
+      await _show(tester, const Size(390, 800));
+      calls.clear();
+      await tester.fling(
+        find.text('Payment summary'),
+        const Offset(0, 400),
+        1500,
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(called, contains('club_attendance_overview'));
+      expect(called, contains('club_attendance_summary'));
+      expect(called, contains('dues_summary'));
+    });
+  });
+
+  testWidgets('The view-only club page keeps the attendance card', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: brandTheme(),
+        home: const ClubViewScreen(
+          clubId: 'club',
+          clubName: 'Bluefin',
+          clubStatus: 'approved',
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Attendance summary'), findsOneWidget);
+    expect(find.text('Hall of Fame'), findsOneWidget);
+    expect(tester.getTopLeft(find.byType(Card).first).dx, 16);
   });
 
   test('Training now: on, not marked, not cancelled', () {

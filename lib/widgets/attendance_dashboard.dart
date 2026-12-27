@@ -194,6 +194,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       children: [
         Expanded(
           child: Semantics(
+            container: true,
             header: true,
             child: Text(
               'Attendance summary',
@@ -302,7 +303,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       children: [
         if (data.swimmers.isNotEmpty)
           CardLink(
-            label: 'See all swimmers',
+            label: 'See all (${data.swimmers.length})',
             onPressed: () => open(
               (_) => Scaffold(
                 appBar: AppBar(
@@ -778,7 +779,7 @@ class _GroupSlide extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _MarkCounts(summary: summary, lateFilter: lateFilter),
-        if (lateFilter == 'both' && kinds.length > 1) ...[
+        if (kinds.length > 1 || summary.count('dnf') > 0) ...[
           const SizedBox(height: 6),
           Text(kinds.join(' · '), style: smallPrint(context)),
         ],
