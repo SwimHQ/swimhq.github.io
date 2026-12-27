@@ -24,7 +24,7 @@ class TimesChart extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final graph = SizedBox(
-      height: labelled ? 170 : 200,
+      height: labelled ? 190 : 200,
       width: double.infinity,
       child: Semantics(
         image: true,
@@ -111,10 +111,11 @@ class _TimesPainter extends CustomPainter {
                   ? fastLabel.width
                   : slowLabel.width) +
               8;
-    // Room above the highest dot for its time.
-    final top = timeStyle == null ? 8.0 : _text('0', timeStyle).height + 12;
+    // Room above and under the dots for their times.
+    final timeRoom = timeStyle == null ? 0.0 : _text('0', timeStyle).height + 8;
+    final top = timeStyle == null ? 8.0 : timeRoom + 4;
     final bottom =
-        size.height - fastLabel.height - (timeStyle == null ? 8 : 16);
+        size.height - fastLabel.height - (timeStyle == null ? 8 : timeRoom + 8);
     const rightPad = 8.0;
     final right = size.width - rightPad;
     final plotW = right - left;
@@ -147,7 +148,7 @@ class _TimesPainter extends CustomPainter {
     }
 
     // First and last dates under the graph.
-    final dateTop = bottom + (timeStyle == null ? 6 : 14);
+    final dateTop = bottom + (timeStyle == null ? 6 : timeRoom + 6);
     final firstLabel = _text(formatDate(swims.first.date));
     firstLabel.paint(
       canvas,
@@ -188,8 +189,8 @@ class _TimesPainter extends CustomPainter {
   }
 
   /// Writes each time above its dot: the fastest, the newest and the
-  /// first swim, then the others where they don't touch a dot or another
-  /// time.
+  /// first swim, then the others, each where it doesn't touch the line or
+  /// another time.
   void _paintTimes(
     Canvas canvas,
     Size size,
@@ -208,18 +209,35 @@ class _TimesPainter extends CustomPainter {
       for (var i = 1; i < swims.length - 1; i++) i,
     }) {
       final tp = _text(formatSwimTime(swims[i].timeCs), style);
-      final at = Offset(
-        (points[i].dx - tp.width / 2).clamp(0, size.width - tp.width),
-        points[i].dy - tp.height - 7,
-      );
-      final box = (at & tp.size).inflate(2);
-      final blocked =
-          used.any(box.overlaps) ||
-          points.indexed.any((p) => p.$1 != i && box.contains(p.$2));
-      if (blocked) continue;
-      used.add(box);
-      tp.paint(canvas, at);
+      final x = (points[i].dx - tp.width / 2)
+          .clamp(0, size.width - tp.width)
+          .toDouble();
+      // Above the dot, or else under it.
+      for (final y in [points[i].dy - tp.height - 7, points[i].dy + 8]) {
+        final at = Offset(x, y);
+        final box = (at & tp.size).inflate(2);
+        if (used.any(box.overlaps) || _lineCrosses(points, box)) continue;
+        used.add(box);
+        tp.paint(canvas, at);
+        break;
+      }
     }
+  }
+
+  /// Whether the line through [points] runs through [box].
+  static bool _lineCrosses(List<Offset> points, Rect box) {
+    for (var i = 0; i < points.length; i++) {
+      final a = points[i];
+      if (box.contains(a)) return true;
+      if (i == 0) continue;
+      final from = points[i - 1];
+      // Checking every other pixel is close enough for words.
+      final steps = ((a - from).distance / 2).ceil();
+      for (var k = 1; k < steps; k++) {
+        if (box.contains(Offset.lerp(from, a, k / steps)!)) return true;
+      }
+    }
+    return false;
   }
 
   @override

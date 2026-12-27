@@ -581,7 +581,7 @@ class _TimesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(0, 16, 0, 24),
+    padding: const EdgeInsets.fromLTRB(4, 12, 4, 24),
     children: [
       if (swimmer.active)
         SwimGoalsCard(
@@ -591,7 +591,7 @@ class _TimesTab extends StatelessWidget {
         ),
       _bests(club, swimmer, ownPage),
       if (ownPage && swimmer.active) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         // Worked out live from their times each time the page opens, so
         // new results show up straight away.
         SideBySide(

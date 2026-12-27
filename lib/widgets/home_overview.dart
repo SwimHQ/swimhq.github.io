@@ -68,11 +68,6 @@ class HomeData {
 
   /// What was said about the next training, if they can't make it.
   Absence? get nextAbsence => absences?[summary.nextTraining?.sessionId];
-
-  /// Whether [meetSwims] belong to the next meet.
-  bool get swimsAtNextMeet =>
-      meetSwims.isNotEmpty &&
-      meetSwims.first['event_id'] == summary.nextMeet?.id;
 }
 
 /// A group's name, level and colour; null when it can't be read.
@@ -1133,10 +1128,7 @@ class AttendanceCard extends StatelessWidget {
               ),
               GoalBar(percent: percent ?? 0, goal: lowAttendancePercent),
               const SizedBox(height: 4),
-              Text(
-                'This season, goal $lowAttendancePercent%',
-                style: _soft(context),
-              ),
+              Text('Goal $lowAttendancePercent%', style: _soft(context)),
             ],
           ),
         ),

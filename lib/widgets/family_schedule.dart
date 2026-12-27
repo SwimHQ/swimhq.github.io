@@ -180,11 +180,9 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
     final today = dateOnly(e.date) == dateOnly();
     final details = [
       if (many) t.swimmer.firstName,
-      if (absence != null) absenceText(absence),
-      if (e.isCancelled) 'Cancelled${e.note != null ? ': ${e.note}' : ''}',
       if (manyGroups) e.groupName,
-      ?e.venue,
-      if (!e.isCancelled) ?e.sessionNotes,
+      if (!off) ?e.venue,
+      if (!off) ?e.sessionNotes,
       if (e.isExtra) 'Extra session',
     ].join('  ·  ');
     return Padding(
@@ -209,13 +207,13 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
                     decoration: off ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                if (details.isNotEmpty)
+                if (e.isCancelled)
                   Text(
-                    details,
-                    style: e.isCancelled
-                        ? soft.copyWith(color: c.danger)
-                        : soft,
+                    'Cancelled${e.note != null ? ': ${e.note}' : ''}',
+                    style: soft.copyWith(color: c.danger),
                   ),
+                if (absence != null) Text(absenceText(absence)),
+                if (details.isNotEmpty) Text(details, style: soft),
               ],
             ),
           ),

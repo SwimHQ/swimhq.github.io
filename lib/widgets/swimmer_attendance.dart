@@ -268,7 +268,11 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
               ),
             for (final r in shown)
               ListTile(
-                dense: true,
+                // Larger words for families.
+                dense: days == null,
+                visualDensity: days == null
+                    ? null
+                    : const VisualDensity(vertical: -3),
                 leading: CircleAvatar(
                   radius: 14,
                   backgroundColor: _colour(r.status, scheme),

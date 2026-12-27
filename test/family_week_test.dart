@@ -56,6 +56,8 @@ void main() {
       AttendanceRecord.fromRow({
         'session_id': 's14',
         'session_date': '2026-12-14',
+        'start_time': '16:30:00',
+        'end_time': '19:00:00',
         'status': 'present',
       }),
     ],

@@ -274,9 +274,10 @@ class FamilyEventRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = event;
     final text = Theme.of(context).textTheme;
-    final line = [
-      if (e.kind == 'meet') 'Meet',
-      eventWhen(e),
+    final soft = text.bodyMedium!.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final details = [
       ?e.venue,
       if (e.course != null) e.course!.toUpperCase(),
       if (recentlyUpdated(e)) 'Updated',
@@ -299,12 +300,8 @@ class FamilyEventRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(e.title, style: text.titleSmall),
-                  Text(
-                    line,
-                    style: text.bodyMedium!.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  Text(eventWhen(e), style: soft),
+                  if (details.isNotEmpty) Text(details, style: soft),
                 ],
               ),
             ),
