@@ -164,18 +164,28 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            // Beside a taller attendance card, the lines spread out to fill
+            // this one instead of leaving a gap at the bottom.
+            mainAxisAlignment: d.started
+                ? MainAxisAlignment.spaceBetween
+                : MainAxisAlignment.start,
             children: [
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text('Payment summary', style: text.titleMedium),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('Payment summary', style: text.titleMedium),
+                      ),
+                      if (money) const Icon(Icons.chevron_right),
+                    ],
                   ),
-                  if (money) const Icon(Icons.chevron_right),
+                  Text(
+                    '${monthLabel(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
+                    style: text.bodySmall,
+                  ),
                 ],
-              ),
-              Text(
-                '${monthLabel(d.month)}  ·  due ${formatDayShort(d.dueDate)}',
-                style: text.bodySmall,
               ),
               if (!d.started)
                 const Padding(
@@ -183,15 +193,24 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                   child: Text('Dues haven\'t started yet this month.'),
                 )
               else ...[
-                const SizedBox(height: 12),
-                Text('${d.paid} of ${d.owing} paid', style: text.headlineSmall),
-                const SizedBox(height: 6),
-                LinearProgressIndicator(
-                  value: d.owing == 0 ? 0 : d.paid / d.owing,
-                  minHeight: 8,
-                  borderRadius: BorderRadius.circular(4),
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${d.paid} of ${d.owing} paid',
+                        style: text.headlineSmall,
+                      ),
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(
+                        value: d.owing == 0 ? 0 : d.paid / d.owing,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
                 line(
                   overdue ? 'Not paid (overdue)' : 'Not paid yet',
                   '${d.unpaid}',

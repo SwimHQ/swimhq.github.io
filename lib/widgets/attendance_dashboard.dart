@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
+import '../brand/brand_tokens.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/athlete_attendance_screen.dart';
@@ -145,6 +146,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                             for (final g in allGroups)
                               if (picked.contains(g.id)) g.name,
                           ].join(' + '),
+                    combined: picked.length > 1,
                   ),
               ],
             );
@@ -362,7 +364,12 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
   }
 
   /// [who] is "Whole club" or the combined groups, e.g. "Seniors + Juniors 2".
-  Widget _body(BuildContext context, AttendanceDashboardData data, String who) {
+  Widget _body(
+    BuildContext context,
+    AttendanceDashboardData data,
+    String who, {
+    required bool combined,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     if (data.isEmpty) {
       return Padding(
@@ -383,12 +390,14 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
           colour: _colour(summary.percent, scheme),
           lateFilter: _lateFilter,
         );
-    final slides = <(String?, Widget)>[
+    final slides = <({String? id, String label, Widget page})>[
       // With a single group the total would only say the same thing twice.
       if (data.groups.length != 1)
         (
-          null,
-          slide(
+          id: null,
+          // Combined groups: their names are on the slide itself.
+          label: combined ? 'Combined' : who,
+          page: slide(
             CircleAvatar(
               backgroundColor: scheme.surfaceContainerHighest,
               foregroundColor: scheme.onSurfaceVariant,
@@ -400,19 +409,21 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         ),
       for (final g in data.groups)
         (
-          g.id,
-          slide(
+          id: g.id,
+          label: g.name,
+          page: slide(
             LevelBadge(level: g.level, colour: g.colour),
             g.name,
             g.summary,
           ),
         ),
     ];
-    final found = slides.indexWhere((s) => s.$1 == _slide);
+    final found = slides.indexWhere((s) => s.id == _slide);
     return _Slider(
-      slides: [for (final s in slides) s.$2],
+      labels: [for (final s in slides) s.label],
+      slides: [for (final s in slides) s.page],
       index: found < 0 ? 0 : found,
-      onChanged: (i) => setState(() => _slide = slides[i].$1),
+      onChanged: (i) => setState(() => _slide = slides[i].id),
       buttons: [
         if (data.swimmers.isNotEmpty)
           SeeAllButton(
@@ -617,16 +628,18 @@ class _GroupSlide extends StatelessWidget {
   }
 }
 
-/// Swipe left or right through [slides] (or use the arrows), with
-/// [buttons] and "1 / 7" underneath. As tall as the tallest slide, so
-/// nothing jumps while swiping.
+/// One slide at a time, picked with a row of [labels] on top (or by
+/// swiping), with [buttons] underneath. As tall as the tallest slide, so
+/// nothing jumps when changing.
 class _Slider extends StatefulWidget {
   const _Slider({
+    required this.labels,
     required this.slides,
     required this.index,
     required this.onChanged,
     required this.buttons,
   });
+  final List<String> labels;
   final List<Widget> slides;
   final int index;
   final ValueChanged<int> onChanged;
@@ -658,18 +671,17 @@ class _SliderState extends State<_Slider> {
     super.dispose();
   }
 
-  void _go(int index) => _controller.animateToPage(
-    index,
-    duration: const Duration(milliseconds: 250),
-    curve: Curves.easeOut,
-  );
-
   @override
   Widget build(BuildContext context) {
     final slides = widget.slides;
-    final index = widget.index;
     return Column(
       children: [
+        if (slides.length > 1)
+          _PickOne(
+            labels: widget.labels,
+            index: widget.index,
+            onPicked: _controller.jumpToPage,
+          ),
         Stack(
           children: [
             // Every slide, unseen, only to make room for the tallest.
@@ -701,37 +713,143 @@ class _SliderState extends State<_Slider> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: SizedBox(
             width: double.infinity,
-            child: OverflowBar(
-              alignment: MainAxisAlignment.spaceBetween,
-              overflowAlignment: OverflowBarAlignment.center,
-              children: [
-                Wrap(alignment: WrapAlignment.center, children: widget.buttons),
-                if (slides.length > 1)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Previous group',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: index > 0 ? () => _go(index - 1) : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Text('${index + 1} / ${slides.length}'),
-                      IconButton(
-                        tooltip: 'Next group',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: index < slides.length - 1
-                            ? () => _go(index + 1)
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-              ],
-            ),
+            child: Wrap(children: widget.buttons),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Joined buttons that look like week | month | season, but each only as
+/// wide as its name. When they don't all fit they slide sideways, faded
+/// at the edge where there are more, and the picked one moves to the
+/// middle so its neighbours can be reached.
+class _PickOne extends StatefulWidget {
+  const _PickOne({
+    required this.labels,
+    required this.index,
+    required this.onPicked,
+  });
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onPicked;
+
+  @override
+  State<_PickOne> createState() => _PickOneState();
+}
+
+class _PickOneState extends State<_PickOne> {
+  final _scroll = ScrollController();
+  final _pickedKey = GlobalKey();
+  bool _moreLeft = false;
+  bool _moreRight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _centrePicked();
+  }
+
+  @override
+  void didUpdateWidget(_PickOne old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) _centrePicked();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _centrePicked() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final box = _pickedKey.currentContext?.findRenderObject();
+    if (!mounted || box == null || !_scroll.hasClients) return;
+    // Only this row: Scrollable.ensureVisible would move the whole
+    // dashboard too.
+    _scroll.position.ensureVisible(
+      box,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  });
+
+  bool _onMetrics(ScrollMetrics m) {
+    final left = m.extentBefore > 1;
+    final right = m.extentAfter > 1;
+    if (left != _moreLeft || right != _moreRight) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _moreLeft = left;
+          _moreRight = right;
+        });
+      });
+    }
+    return true; // not the dashboard's scrolling
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => _onMetrics(n.metrics),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) => _onMetrics(n.metrics),
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => LinearGradient(
+                colors: [
+                  _moreLeft ? Colors.transparent : Colors.black,
+                  Colors.black,
+                  Colors.black,
+                  _moreRight ? Colors.transparent : Colors.black,
+                ],
+                stops: const [0, 0.08, 0.92, 1],
+              ).createShader(rect),
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  dragDevices: PointerDeviceKind.values.toSet(),
+                  scrollbars: false,
+                ),
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  scrollDirection: Axis.horizontal,
+                  child: ToggleButtons(
+                    isSelected: [
+                      for (var i = 0; i < widget.labels.length; i++)
+                        i == widget.index,
+                    ],
+                    onPressed: widget.onPicked,
+                    constraints: const BoxConstraints(minHeight: 32),
+                    borderRadius: BorderRadius.circular(BrandRadius.sm),
+                    borderColor: c.borderStrong,
+                    selectedBorderColor: c.borderStrong,
+                    color: c.text,
+                    selectedColor: c.accent,
+                    fillColor: c.blueTint,
+                    textStyle: Theme.of(context).textTheme.labelLarge,
+                    children: [
+                      for (final (i, label) in widget.labels.indexed)
+                        Padding(
+                          key: i == widget.index ? _pickedKey : null,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text(label),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

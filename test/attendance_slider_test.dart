@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
@@ -68,12 +71,31 @@ Future<void> show(
 Finder slide(String text) =>
     find.descendant(of: find.byType(PageView), matching: find.text(text));
 
+/// The button for a group (or the whole club).
+Finder button(String text) =>
+    find.descendant(of: find.byType(ToggleButtons), matching: find.text(text));
+
+/// Which button is picked, counting from 0.
+int picked(WidgetTester tester) => tester
+    .widget<ToggleButtons>(find.byType(ToggleButtons))
+    .isSelected
+    .indexOf(true);
+
 Rect card(WidgetTester tester, String title) => tester.getRect(
   find.ancestor(of: find.text(title), matching: find.byType(Card)).first,
 );
 
 void main() {
-  setUpAll(startPretendSupabase);
+  setUpAll(() async {
+    await startPretendSupabase();
+    // The app's real font: the test font is about twice as wide.
+    final inter = FontLoader('Inter');
+    for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      final bytes = File('assets/fonts/Inter-$weight.ttf').readAsBytesSync();
+      inter.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await inter.load();
+  });
   setUp(() {
     clearPretendSupabase();
     functions['club_attendance_summary'] = [
@@ -95,30 +117,57 @@ void main() {
     ];
   });
 
-  testWidgets('One slide for the club, then one for each group', (
-    tester,
-  ) async {
+  testWidgets('Whole club first, then a button for each group', (tester) async {
     await show(tester, const Size(390, 1200));
     expect(slide('Whole club'), findsOneWidget);
-    expect(find.text('1 / 4'), findsOneWidget);
+    expect(picked(tester), 0);
 
-    await tester.tap(find.byTooltip('Next group'));
+    await tester.tap(button('Seniors'));
     await tester.pumpAndSettle();
     expect(slide('Seniors'), findsOneWidget);
     expect(slide('82%'), findsOneWidget);
-    expect(find.text('2 / 4'), findsOneWidget);
+    expect(picked(tester), 1);
 
     // Swiping works too.
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
     expect(slide('Juniors'), findsOneWidget);
     expect(slide('25%'), findsOneWidget);
+    expect(picked(tester), 2);
 
     // Another period keeps the same group on screen.
     await tester.tap(find.text('season'));
     await settle(tester);
     expect(slide('Juniors'), findsOneWidget);
-    expect(find.text('3 / 4'), findsOneWidget);
+    expect(picked(tester), 2);
+  });
+
+  testWidgets('On a phone every group can be reached by tapping along', (
+    tester,
+  ) async {
+    const names = [
+      'Seniors',
+      'Juniors 2',
+      'Juniors 1',
+      'Developmental Group 2',
+      'Developmental Group 1',
+      'Alumni / Masters',
+    ];
+    functions['club_attendance_summary'] = [
+      for (final (i, n) in names.indexed) marks(n, 6 - i, {'present': i + 1}),
+    ];
+    await show(tester, const Size(390, 1200));
+    for (final (i, n) in names.indexed) {
+      // The start of the name is enough: a long one may be cut off.
+      await tester.tapAt(
+        tester.getRect(button(n)).centerLeft + const Offset(10, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(picked(tester), i + 1);
+      expect(slide(n), findsOneWidget);
+      final at = tester.getRect(button(n));
+      expect(at.center.dx, inInclusiveRange(0, 390), reason: n);
+    }
   });
 
   testWidgets('Options: combine groups and count on time only', (tester) async {
@@ -133,16 +182,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(slide('Seniors + Juniors'), findsOneWidget);
     expect(slide('60%'), findsOneWidget); // 9 of 15
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(button('Combined'), findsOneWidget);
+    expect(picked(tester), 0);
   });
 
-  testWidgets('A club with one group has nothing to swipe', (tester) async {
+  testWidgets('A club with one group has no group buttons', (tester) async {
     functions['club_attendance_summary'] = [
       marks('Seniors', 3, {'present': 8}),
     ];
     await show(tester, const Size(390, 1200));
     expect(slide('Seniors'), findsOneWidget);
-    expect(find.byTooltip('Next group'), findsNothing);
+    expect(find.byType(ToggleButtons), findsNothing);
   });
 
   testWidgets('Wide screens: as tall as the payment summary', (tester) async {
