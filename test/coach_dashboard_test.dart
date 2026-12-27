@@ -197,9 +197,9 @@ void main() {
       // The cards stay in this order.
       final order = [
         for (final title in [
+          'Today', // first, because Juniors 1 isn't marked yet
           'Attendance summary',
           'Payment summary',
-          'Today',
           'Individual events',
           'Relay events',
           'Leaderboards',
@@ -209,7 +209,7 @@ void main() {
           tester.getTopLeft(find.text(title)).dy,
       ];
       for (var i = 1; i < order.length; i++) {
-        if (i == 1 && width >= 800) continue; // side by side
+        if (i == 2 && width >= 800) continue; // side by side
         expect(order[i], greaterThan(order[i - 1]), reason: '$i');
       }
       expect(find.text('Coral Delgado-Villanueva'), findsWidgets);
@@ -391,11 +391,7 @@ void main() {
     testWidgets('Pulling down loads everything again', (tester) async {
       await _show(tester, const Size(390, 800));
       calls.clear();
-      await tester.fling(
-        find.text('Payment summary'),
-        const Offset(0, 400),
-        1500,
-      );
+      await tester.fling(find.text('Today'), const Offset(0, 400), 1500);
       await settle(tester);
       await settle(tester);
       expect(called, contains('club_attendance_overview'));
@@ -426,6 +422,76 @@ void main() {
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Take attendance'), findsOneWidget);
     expect(find.text('See all (2)'), findsOneWidget);
+  });
+
+  group('Today is first until attendance is taken', () {
+    bool todayFirst(WidgetTester tester) =>
+        tester.getTopLeft(find.text('Today')).dy <
+        tester.getTopLeft(find.text('Attendance summary')).dy;
+
+    for (final (name, sessions, first) in [
+      (
+        'one group is left',
+        [_session('Seniors', 5, 0, marked: 18), _session('Juniors 1', 3, 0)],
+        true,
+      ),
+      (
+        'it has not started',
+        [_session('Seniors', 5, 0, start: '23:59:00')],
+        true,
+      ),
+      ('all are taken', [_session('Seniors', 5, 0, marked: 18)], false),
+      (
+        'the only one left is cancelled',
+        [
+          _session('Seniors', 5, 0, marked: 18),
+          _session('Devs 1', 2, 0, status: 'cancelled'),
+        ],
+        false,
+      ),
+      (
+        'the only one left has no swimmers',
+        [
+          {..._session('Seniors', 5, 0), 'swimmers': 0},
+        ],
+        false,
+      ),
+      ('only another day is left', [_session('Seniors', 5, -1)], false),
+      ('there is no training', <Map<String, dynamic>>[], false),
+    ]) {
+      testWidgets('$name: ${first ? 'first' : 'usual place'}', (tester) async {
+        functions['club_attendance_overview'] = sessions;
+        await _show(tester, const Size(390, 5000));
+        expect(todayFirst(tester), first);
+        expect(find.text('Today'), findsOneWidget);
+      });
+    }
+
+    testWidgets('it moves back when the last one is marked, and the picked '
+        'week stays', (tester) async {
+      functions['club_attendance_overview'] = [_session('Juniors 1', 3, 0)];
+      await _show(tester, const Size(390, 900));
+      // The first thing on the screen, without scrolling.
+      expect(find.text('Take attendance').hitTestable(), findsOneWidget);
+      expect(todayFirst(tester), isTrue);
+      tester.view.physicalSize = const Size(390, 5000);
+      await settle(tester);
+      await tester.tap(find.text('Week'));
+      await settle(tester);
+      expect(find.byTooltip('Earlier month'), findsNothing);
+
+      functions['club_attendance_overview'] = [
+        _session('Juniors 1', 3, 0, marked: 20),
+      ];
+      await tester.tap(find.text('Take attendance'));
+      await settle(tester);
+      Navigator.of(tester.element(find.byType(AttendanceScreen))).pop(true);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(todayFirst(tester), isFalse);
+      expect(find.text('Taken, 20 marked'), findsOneWidget);
+      expect(find.byTooltip('Earlier month'), findsNothing);
+    });
   });
 
   group('Hide names for the awards', () {

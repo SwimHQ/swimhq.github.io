@@ -67,14 +67,16 @@ class DuesSummaryCard extends StatefulWidget {
     super.key,
     required this.club,
     required this.besides,
+    this.over,
     this.under,
     this.refreshCount = 0,
   });
   final Membership club;
   final Widget besides;
 
-  /// Shown under both cards, full width. The Team Dashboard puts today's
-  /// training here.
+  /// Shown above or under both cards, full width. The Team Dashboard puts
+  /// today's training in one of them.
+  final Widget? over;
   final Widget? under;
   final int refreshCount;
 
@@ -117,25 +119,23 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
         final d = snapshot.data;
         // Only the head coach, secretaries and school admins get the
         // amounts back; other coaches don't see the card at all.
+        final cards = d == null || d.expected == null
+            ? widget.besides
+            : SideBySide(
+                padding: EdgeInsets.zero,
+                gap: 16,
+                sameHeight: true,
+                left: widget.besides,
+                right: _card(context, d),
+              );
+        final over = widget.over;
         final under = widget.under;
-        if (d == null || d.expected == null) {
-          if (under == null) return widget.besides;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [widget.besides, const SizedBox(height: 16), under],
-          );
-        }
-        final card = _card(context, d);
+        if (over == null && under == null) return cards;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SideBySide(
-              padding: EdgeInsets.zero,
-              gap: 16,
-              sameHeight: true,
-              left: widget.besides,
-              right: card,
-            ),
+            if (over != null) ...[over, const SizedBox(height: 16)],
+            cards,
             if (under != null) ...[const SizedBox(height: 16), under],
           ],
         );

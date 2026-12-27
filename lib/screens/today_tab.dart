@@ -71,12 +71,18 @@ bool _started(SessionOverview s, DateTime now) {
 
 /// Whether [s] is on at [now] and nobody has taken its attendance yet.
 bool trainingNow(SessionOverview s, DateTime now) =>
+    toTakeToday(s, now) &&
+    _started(s, now) &&
+    now.hour * 60 + now.minute < s.end;
+
+/// Whether [s] is today and still needs its attendance taken, also when it
+/// hasn't started yet. Cancelled sessions and groups without swimmers have
+/// nothing to take.
+bool toTakeToday(SessionOverview s, DateTime now) =>
     !s.cancelled &&
     !s.isMarked &&
     s.swimmers > 0 &&
-    dateOnly(s.date) == dateOnly(now) &&
-    _started(s, now) &&
-    now.hour * 60 + now.minute < s.end;
+    dateOnly(s.date) == dateOnly(now);
 
 /// One session as a list row, with its attendance status on the right
 /// (under the time when it doesn't fit).
@@ -311,10 +317,10 @@ class ReminderGroupTile extends StatelessWidget {
 }
 
 /// The coach's home tab (Team Dashboard), in this order: the attendance
-/// and payment summaries, today's
-/// training, Hall of Fame and Team Rankings (swipe through the events), the
-/// next training sessions and sessions still needing attendance (by
-/// group). "Attendance for another day", "Upload attendance PDF" and
+/// and payment summaries, today's training (first of all until today's
+/// attendance is taken), Hall of Fame and Team Rankings (swipe through the
+/// events), the next training sessions and sessions still needing
+/// attendance (by group). "Attendance for another day", "Upload attendance PDF" and
 /// Reports are in the side menu (coach_menu.dart).
 class TodayTab extends StatefulWidget {
   const TodayTab({super.key, required this.club, this.refreshCount = 0});
@@ -390,6 +396,37 @@ class _TodayTabState extends State<TodayTab> {
             ],
           ),
         );
+        final todayFirst = todays.any((s) => toTakeToday(s, now));
+        final todayCard = TitledCard(
+          title: 'Today',
+          action: Text(
+            '${weekdayNames[today.weekday - 1]} '
+            '${formatDayShort(today).substring(4)}',
+            style: quietText(context),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (todays.isEmpty) note('No training today.'),
+              for (final s in onNow)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _TrainingNow(session: s, onOpen: () => _open(s)),
+                ),
+              LinedRows(
+                rows: [
+                  for (final s in todays)
+                    if (!onNow.contains(s))
+                      SessionAttendanceTile(
+                        session: s,
+                        padding: EdgeInsets.zero,
+                        onTap: () => _open(s),
+                      ),
+                ],
+              ),
+            ],
+          ),
+        );
         // A little more space around the cards on computers.
         final side = MediaQuery.sizeOf(context).width >= sideBySideWidth
             ? BrandSpacing.xl
@@ -399,9 +436,10 @@ class _TodayTabState extends State<TodayTab> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(side, side, side, 24),
             children: [
-              // Attendance and payment summaries first, side by side on wide
+              // 1. Attendance and payment summaries, side by side on wide
               // screens (one under the other on phones), with today's
-              // training under them.
+              // training under them, or above them until its attendance is
+              // taken.
               DuesSummaryCard(
                 club: widget.club,
                 refreshCount: _refreshCount,
@@ -412,40 +450,8 @@ class _TodayTabState extends State<TodayTab> {
                   club: widget.club,
                   refreshCount: _refreshCount,
                 ),
-                // 1. Today, right under the two summaries.
-                under: TitledCard(
-                  title: 'Today',
-                  action: Text(
-                    '${weekdayNames[today.weekday - 1]} '
-                    '${formatDayShort(today).substring(4)}',
-                    style: quietText(context),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (todays.isEmpty) note('No training today.'),
-                      for (final s in onNow)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: _TrainingNow(
-                            session: s,
-                            onOpen: () => _open(s),
-                          ),
-                        ),
-                      LinedRows(
-                        rows: [
-                          for (final s in todays)
-                            if (!onNow.contains(s))
-                              SessionAttendanceTile(
-                                session: s,
-                                padding: EdgeInsets.zero,
-                                onTap: () => _open(s),
-                              ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
+                over: todayFirst ? todayCard : null,
+                under: todayFirst ? null : todayCard,
               ),
               const SizedBox(height: 24),
               // 2. Hall of Fame and Team Rankings (individual, then
