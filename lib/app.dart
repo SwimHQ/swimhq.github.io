@@ -18,6 +18,7 @@ import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'screens/setup_needed_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'season_watch.dart';
 import 'settings/app_settings.dart';
 import 'update/update_banner.dart';
 
@@ -42,8 +43,10 @@ class SwimHQApp extends StatelessWidget {
         darkTheme: brandTheme(Brightness.dark),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         // On the website, offers a Reload when a new version is published.
-        builder: (context, child) =>
-            UpdateBanner(child: child ?? const SizedBox.shrink()),
+        // Season totals start again at New Year, even if it was left open.
+        builder: (context, child) => SeasonWatch(
+          child: UpdateBanner(child: child ?? const SizedBox.shrink()),
+        ),
         home: home,
       ),
       child: isConfigured ? const AuthGate() : const SetupNeededScreen(),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import '../widgets/common.dart';
 import '../widgets/place_badge.dart';
 
@@ -31,8 +32,17 @@ class _Boards {
   final bool hasGenders;
 }
 
-class _LeaderboardsScreenState extends State<LeaderboardsScreen> {
-  late final int _thisYear = DateTime.now().year;
+class _LeaderboardsScreenState extends State<LeaderboardsScreen>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() {
+    _thisYear = dateOnly().year;
+    _year = _thisYear;
+    _showAll = false;
+    _boards = _load();
+  }
+
+  late int _thisYear = DateTime.now().year;
   late int _year = _thisYear;
   bool _improved = false; // false = attendance board
   BoardGender _who = BoardGender.combined;

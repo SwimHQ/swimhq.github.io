@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import '../screens/leaderboards_screen.dart';
 import '../screens/team_bests_screen.dart';
 import '../screens/team_records_screen.dart';
@@ -853,7 +854,11 @@ class LeaderboardsCard extends StatefulWidget {
   State<LeaderboardsCard> createState() => _LeaderboardsCardState();
 }
 
-class _LeaderboardsCardState extends State<LeaderboardsCard> {
+class _LeaderboardsCardState extends State<LeaderboardsCard>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() => _boards = _load();
+
   late Future<_Boards> _boards = _load();
   bool _improved = false; // false = attendance board
   final Set<String> _revealed = {}; // names tapped open

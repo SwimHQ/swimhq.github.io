@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import 'common.dart';
 import 'place_badge.dart';
 
@@ -68,7 +69,11 @@ class ImprovementCard extends StatefulWidget {
   State<ImprovementCard> createState() => _ImprovementCardState();
 }
 
-class _ImprovementCardState extends State<ImprovementCard> {
+class _ImprovementCardState extends State<ImprovementCard>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() => _data = _load();
+
   late Future<SeasonImprovement> _data = _load();
 
   Future<SeasonImprovement> _load() =>
@@ -135,7 +140,7 @@ class _ImprovementCardState extends State<ImprovementCard> {
                         Expanded(
                           child: Text(
                             '${data.total == 1 ? 'point' : 'points'} '
-                            'this season\n'
+                            'this season (since 1 Jan)\n'
                             '${data.swims.length} faster '
                             '${data.swims.length == 1 ? 'swim' : 'swims'} '
                             'than seed',

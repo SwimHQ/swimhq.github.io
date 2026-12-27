@@ -7,6 +7,7 @@ import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import '../screens/athlete_attendance_screen.dart';
 import 'common.dart';
 import 'place_badge.dart';
@@ -31,7 +32,11 @@ class AttendanceDashboard extends StatefulWidget {
   State<AttendanceDashboard> createState() => _AttendanceDashboardState();
 }
 
-class _AttendanceDashboardState extends State<AttendanceDashboard> {
+class _AttendanceDashboardState extends State<AttendanceDashboard>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() => _data = _load();
+
   String _period = 'month';
 
   /// Which month the Month view shows: 0 = this month, 1 = last month...

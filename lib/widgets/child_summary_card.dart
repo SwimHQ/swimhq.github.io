@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../season_watch.dart';
 import 'common.dart';
 
 /// Everything one summary card shows, loaded together.
@@ -117,7 +118,11 @@ class ChildSummaryCard extends StatefulWidget {
   State<ChildSummaryCard> createState() => _ChildSummaryCardState();
 }
 
-class _ChildSummaryCardState extends State<ChildSummaryCard> {
+class _ChildSummaryCardState extends State<ChildSummaryCard>
+    with NewSeasonReload {
+  @override
+  void loadNewSeason() => _summary = loadChildSummary(widget.swimmer.id);
+
   late Future<ChildSummary> _summary = loadChildSummary(widget.swimmer.id);
 
   @override
