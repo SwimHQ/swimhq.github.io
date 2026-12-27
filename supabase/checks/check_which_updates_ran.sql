@@ -726,7 +726,17 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261225000107', 'join_by_typed_name.sql', 'function_body', 'public', 'ask_head_coach_by_name', 'e35b747f5366111e78bf88ee216be364'),
   ('20261225000108', 'faster_privacy_checks.sql', 'function_body', 'public', 'my_school_club_ids', '36ef9d71afefa8ea49e2a49f63a128d3'),
   ('20261225000108', 'faster_privacy_checks.sql', 'function_body', 'public', 'my_coach_club_ids', '120191ebe6206707eddd50edc2f7d0ca'),
-  ('20261225000108', 'faster_privacy_checks.sql', 'function_body', 'public', 'my_member_club_ids', '14f29f3203ca3c8298c41b28ec171582')
+  ('20261225000108', 'faster_privacy_checks.sql', 'function_body', 'public', 'my_member_club_ids', '14f29f3203ca3c8298c41b28ec171582'),
+  ('20261227000109', 'parent_consent.sql', 'function_body', 'public', 'parent_link_consent', 'ee93483bdd9c668d07adc484c743f6b6'),
+  ('20261227000109', 'parent_consent.sql', 'function_body', 'public', 'agree_on_link_request', '77643f4e147cb37792f86b07b5edfcbd'),
+  ('20261227000109', 'parent_consent.sql', 'function_body', 'public', 'save_parent_consent', 'a6c6a1bc221101ed7cc5fb04ebb99f12'),
+  ('20261227000109', 'parent_consent.sql', 'function_body', 'public', 'agree_for_children', '3e6726c0fd42c2c400f99654bfe6f023'),
+  ('20261227000109', 'parent_consent.sql', 'function_body', 'public', 'children_to_agree', '55bfbadbe95295222c6c00c39edcb976'),
+  ('20261227000109', 'parent_consent.sql', 'table', 'public', 'parent_consents', null),
+  ('20261227000109', 'parent_consent.sql', 'index', 'public', 'parent_consents_swimmer_idx', null),
+  ('20261227000109', 'parent_consent.sql', 'column', 'public', 'link_requests', 'parent_agreed_at'),
+  ('20261227000109', 'parent_consent.sql', 'column', 'public', 'link_requests', 'parent_agreed_version'),
+  ('20261227000109', 'parent_consent.sql', 'trigger', 'public', 'parent_links', 'parent_link_consent')
 ),
 results as (
   select c.*,

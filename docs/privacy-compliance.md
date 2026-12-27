@@ -54,7 +54,9 @@ here in order of importance.
 9. **Keep the breach plan handy**: see docs/breach-response.md. File the
    NPC annual security incident report each year.
 10. **Club consent**: clubs now promise, when they register, to get parents'
-    consent. Give clubs a simple consent form to use (Claude can draft one).
+    consent. Parents who use the app agree once per child under 18; see who
+    did in Supabase > Table Editor > parent_consents. Parents without an
+    account aren't covered by that. Give clubs a simple consent form to use (Claude can draft one).
 11. **Deleting a club**: the app can't reach the PDFs coaches uploaded to
     its meets. The delete box shows the folder to remove by hand in
     Supabase > Storage > meet-files.
