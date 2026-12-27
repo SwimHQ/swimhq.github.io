@@ -214,6 +214,38 @@ void main() {
     }
   });
 
+  testWidgets('A report or Undo on one tab shows on the other too', (
+    tester,
+  ) async {
+    one(login: true);
+    tables['absence_notices'] = [];
+    functions['report_absence'] = (Map<String, dynamic> body) {
+      tables['absence_notices'] = [
+        for (final id in body['p_session_ids'] as List)
+          {'session_id': id, 'reason': body['p_reason'], 'note': null},
+      ];
+    };
+    functions['cancel_absence'] = (Map<String, dynamic> body) {
+      tables['absence_notices'] = [];
+    };
+    final told = find.textContaining('Can\'t make it (Family)');
+    await _show(tester, 'swimmer');
+    await _tab(tester, 'Schedule');
+    await _tab(tester, 'Home');
+    // Home ticks the next training itself.
+    await _tap(tester, find.text('Can\'t make it'));
+    await _tap(tester, find.text('Family'));
+    await _tap(tester, find.text('Tell the coaches'));
+    expect(told, findsOneWidget);
+    await _tab(tester, 'Schedule');
+    expect(told, findsOneWidget);
+    await _tap(tester, find.text('Undo'));
+    expect(told, findsNothing);
+    await _tab(tester, 'Home');
+    expect(told, findsNothing);
+    expect(find.text('Can\'t make it'), findsOneWidget);
+  });
+
   testWidgets('What a parent reads and changes on their child\'s Home', (
     tester,
   ) async {

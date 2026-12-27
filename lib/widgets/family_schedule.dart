@@ -138,7 +138,8 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
           ),
         for (final (i, r) in shown.indexed) ...[
           if (i > 0) Divider(height: 1, color: c.border),
-          _row(context, r.training, r.entry),
+          // Screen readers read each session as one line.
+          Semantics(container: true, child: _row(context, r.training, r.entry)),
         ],
         if (all.length > shown.length || _showAll)
           Align(
