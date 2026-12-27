@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -20,6 +22,7 @@ import 'club_screen.dart';
 import 'family_screen.dart';
 import 'join_club_screen.dart';
 import 'link_requests.dart';
+import 'parent_consent_screen.dart';
 import 'school_screen.dart';
 
 /// A simple first home screen: shows your clubs and lets you register a
@@ -87,8 +90,26 @@ class _HomeScreenState extends State<HomeScreen> {
         PendingJoin.fromMetadata(meta) != null;
     await _acceptInvite();
     if (mounted) await _openJoinLink();
+    _claimsDone = true;
+    await _askParentConsent();
+    // Signed out instead of agreeing.
+    if (_db.auth.currentUser == null) return;
     if (mounted) await askForPushIfNeeded(context);
     if (!hadInvite && gate == EmailGate.open) await _openOnlyClub();
+  }
+
+  /// True once an invite or join link this person opened has been used, so
+  /// parents are asked to agree after claiming their child, not during it.
+  bool _claimsDone = false;
+  Future<void>? _asking;
+
+  /// Asks a parent to agree for each child they haven't agreed for yet,
+  /// however they were linked. Only one question at a time.
+  Future<void> _askParentConsent() async {
+    if (!_claimsDone || !mounted) return;
+    final asking = _asking ??= askParentConsentIfNeeded(context);
+    await asking;
+    _asking = null;
   }
 
   /// Checks again whether the email is confirmed. With [tell], says so
@@ -385,13 +406,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return clubs;
   }
 
-  void _refresh() => setState(() {
-    _linkVersion++;
-    _clubs = _loadClubs();
-    _pending = _loadPending();
-    _schools = _loadSchools();
-    _pendingSchools = _loadPendingSchools();
-  });
+  void _refresh() {
+    setState(() {
+      _linkVersion++;
+      _clubs = _loadClubs();
+      _pending = _loadPending();
+      _schools = _loadSchools();
+      _pendingSchools = _loadPendingSchools();
+    });
+    // A child may have just been linked.
+    unawaited(_askParentConsent());
+  }
 
   Future<void> _approve(Map<String, dynamic> club) async {
     final yes = await showDialog<bool>(

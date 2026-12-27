@@ -277,7 +277,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         if (_fromJoinLink) 'p_token': widget.joinToken,
       });
     });
-    if (ok) unawaited(recordLinkConsent());
+    if (ok) await recordLinkConsent();
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -324,7 +324,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         'p_role': _role,
       });
     });
-    if (ok) unawaited(recordLinkConsent());
+    if (ok) await recordLinkConsent();
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
@@ -377,7 +377,7 @@ class _FindMyChildScreenState extends State<FindMyChildScreen> {
         },
       );
     });
-    if (ok) unawaited(recordLinkConsent());
+    if (ok) await recordLinkConsent();
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;

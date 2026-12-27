@@ -35,6 +35,14 @@ String linkConsentText({required bool swimmer}) => swimmer
     : 'I am this swimmer\'s parent or guardian, and I agree to the club '
           'keeping their training records in SwimHQ.';
 
+/// Ticked once by a parent for each linked child (ParentConsentScreen).
+String childConsentText({required String name, required String club}) =>
+    'I am $name\'s parent or guardian, and I agree to $club keeping their '
+    'training records in SwimHQ.';
+
+/// Where people can write to SwimHQ (also in the privacy policy).
+const contactEmail = 'swimhq.projectz@gmail.com';
+
 /// True when [metadata] (the signed-in user's metadata) does not show the
 /// current privacy policy and terms as accepted.
 bool needsToAcceptLegal(Map<String, dynamic>? metadata) =>
@@ -93,11 +101,31 @@ Future<void> recordClubTermsAccepted() => _record({
 });
 
 /// Notes on the signed-in account that a parent (or swimmer) ticked
-/// [linkConsentText], and under which privacy policy.
-Future<void> recordLinkConsent() => _record({
-  'link_consent_at': DateTime.now().toUtc().toIso8601String(),
-  'link_consent_version': privacyPolicyVersion,
-});
+/// [linkConsentText], and under which privacy policy. For a parent it is
+/// also saved for that child, so [agreeForChildren] isn't needed later.
+/// Wait for this before looking for children who still need a yes.
+Future<void> recordLinkConsent() async {
+  try {
+    await Supabase.instance.client.rpc(
+      'agree_on_link_request',
+      params: {'p_version': privacyPolicyVersion},
+    );
+  } catch (_) {
+    // Not saved: the parent is simply asked once more after linking.
+  }
+  await _record({
+    'link_consent_at': DateTime.now().toUtc().toIso8601String(),
+    'link_consent_version': privacyPolicyVersion,
+  });
+}
+
+/// Saves that the signed-in parent agreed ([childConsentText]) for these
+/// children. Throws when it couldn't be saved.
+Future<void> agreeForChildren(List<String> swimmerIds) =>
+    Supabase.instance.client.rpc(
+      'agree_for_children',
+      params: {'p_swimmer_ids': swimmerIds, 'p_version': privacyPolicyVersion},
+    );
 
 /// Best effort: what the person was doing still works if this fails.
 Future<void> _record(Map<String, dynamic> data) async {
