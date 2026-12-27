@@ -17,6 +17,7 @@ import '../notifications/push_prompt.dart';
 import '../widgets/child_summary_card.dart';
 import '../widgets/common.dart' show LoadState, PageWidth, confirm, runAction;
 import '../widgets/my_profile_card.dart';
+import 'admin_screen.dart';
 import 'all_clubs_screen.dart';
 import 'club_screen.dart';
 import 'family_screen.dart';
@@ -715,10 +716,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (snapshot.data != true) return const SizedBox.shrink();
                     return Padding(
                       padding: const EdgeInsets.only(top: 16),
-                      child: OutlinedButton.icon(
-                        onPressed: _openAllClubs,
-                        icon: const Icon(Icons.admin_panel_settings),
-                        label: const Text('All clubs (app owner)'),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const AdminScreen(),
+                              ),
+                            ),
+                            icon: const Icon(Icons.admin_panel_settings),
+                            label: const Text('Admin page (app owner)'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _openAllClubs,
+                            icon: const Icon(Icons.groups),
+                            label: const Text('All clubs (app owner)'),
+                          ),
+                        ],
                       ),
                     );
                   },

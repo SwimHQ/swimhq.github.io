@@ -4,6 +4,26 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../password_reset.dart';
 import '../widgets/password_field.dart';
 
+/// Sends a "reset your password" email. Returns null when it was sent, or
+/// a message to show when it wasn't.
+Future<String?> sendPasswordEmail(String email) async {
+  try {
+    await Supabase.instance.client.auth.resetPasswordForEmail(
+      email,
+      // The link in the email opens the app again, here.
+      redirectTo: appAddress(Uri.base),
+    );
+    return null;
+  } on AuthException catch (e) {
+    return e.statusCode == '429'
+        ? 'Too many emails were sent in the last hour. '
+              'Please wait a while and try again.'
+        : e.message;
+  } catch (_) {
+    return 'Something went wrong. Please try again.';
+  }
+}
+
 /// Asks for an email address and sends a "reset your password" email.
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key, this.email = ''});
@@ -37,21 +57,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _busy = true;
       _message = null;
     });
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        email,
-        // The link in the email opens the app again, here.
-        redirectTo: appAddress(Uri.base),
-      );
-      _sent = true;
-    } on AuthException catch (e) {
-      _message = e.statusCode == '429'
-          ? 'Too many emails were sent in the last hour. '
-                'Please wait a while and try again.'
-          : e.message;
-    } catch (_) {
-      _message = 'Something went wrong. Please try again.';
-    }
+    _message = await sendPasswordEmail(email);
+    _sent = _message == null;
     if (mounted) setState(() => _busy = false);
   }
 

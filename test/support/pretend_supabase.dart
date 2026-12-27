@@ -75,7 +75,11 @@ Future<http.Response> _answer(http.Request request) async {
   );
   final name = request.url.pathSegments.last;
   if (request.url.path.contains('/rpc/')) {
-    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    // A function called without details sends nothing at all.
+    final body =
+        (request.body.isEmpty ? null : jsonDecode(request.body))
+            as Map<String, dynamic>? ??
+        {};
     calls.add((name: name, sent: body));
     var answer = functions[name];
     if (answer is Object? Function(Map<String, dynamic>)) {
