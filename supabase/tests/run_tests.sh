@@ -92,6 +92,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000106_coach_nickname
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000107_join_by_typed_name.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000108_faster_privacy_checks.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000109_parent_consent.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000110_admin_page.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -156,6 +157,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/email_verified_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/return_swimmer_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dq_swims_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_in_many_schools_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/admin_page_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it (it is safe to run twice).
