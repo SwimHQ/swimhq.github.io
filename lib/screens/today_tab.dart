@@ -238,7 +238,7 @@ class _TodayTabState extends State<TodayTab> {
             children: [
               // Attendance and payment summaries first, side by side on wide
               // screens (one under the other on phones), with today's
-              // training under the payment summary.
+              // training under them.
               DuesSummaryCard(
                 club: widget.club,
                 refreshCount: _refreshCount,
@@ -249,7 +249,7 @@ class _TodayTabState extends State<TodayTab> {
                   club: widget.club,
                   refreshCount: _refreshCount,
                 ),
-                // 1. Today, right under the payment summary.
+                // 1. Today, right under the two summaries.
                 under: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
