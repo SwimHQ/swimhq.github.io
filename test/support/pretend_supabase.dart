@@ -49,6 +49,39 @@ Future<void> startPretendSupabase() async {
   );
 }
 
+/// The details saved with the signed-in account (see [pretendSignIn]).
+Map<String, dynamic> accountDetails = {};
+
+Map<String, dynamic> _account() => {
+  'id': 'user-1',
+  'aud': 'authenticated',
+  'email': 'someone@example.com',
+  'created_at': '2026-01-01T00:00:00Z',
+  'app_metadata': <String, dynamic>{},
+  'user_metadata': accountDetails,
+};
+
+/// Signs in as an account with these [details], such as its account type.
+Future<void> pretendSignIn(Map<String, dynamic> details) async {
+  accountDetails = {...details};
+  String part(Object o) =>
+      base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
+  final expires = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 36000;
+  final token =
+      '${part({'alg': 'HS256', 'typ': 'JWT'})}.'
+      '${part({'sub': 'user-1', 'exp': expires})}.${part('signature')}';
+  await Supabase.instance.client.auth.recoverSession(
+    jsonEncode({
+      'access_token': token,
+      'refresh_token': 'refresh',
+      'token_type': 'bearer',
+      'expires_in': 36000,
+      'expires_at': expires,
+      'user': _account(),
+    }),
+  );
+}
+
 void clearPretendSupabase() {
   tables.clear();
   functions.clear();
@@ -74,6 +107,13 @@ Future<http.Response> _answer(http.Request request) async {
     headers: {'content-type': 'application/json; charset=utf-8'},
   );
   final name = request.url.pathSegments.last;
+  if (request.url.path.endsWith('/auth/v1/user')) {
+    if (request.method == 'PUT') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      accountDetails = {...accountDetails, ...?body['data'] as Map?};
+    }
+    return json(_account());
+  }
   if (request.url.path.contains('/rpc/')) {
     // A function called without details sends nothing at all.
     final body =

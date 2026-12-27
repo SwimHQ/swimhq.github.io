@@ -278,8 +278,11 @@ class _SignInScreenState extends State<SignInScreen> {
                         title: const Text("You've been invited to a swim club"),
                         subtitle: Text(
                           _creating
-                              ? 'Create your account. You will be linked '
-                                    'once you sign in.'
+                              ? _invite.role == 'swimmer'
+                                    ? 'Create your swimmer account here and '
+                                          'you are linked straight away.'
+                                    : 'Create your account. You will be '
+                                          'linked once you sign in.'
                               : 'Sign in to accept the invite.',
                         ),
                       ),
