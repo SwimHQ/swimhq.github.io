@@ -15,6 +15,8 @@ import 'package:swimbase/screens/team_bests_screen.dart';
 import 'package:swimbase/screens/team_records_screen.dart';
 import 'package:swimbase/screens/today_tab.dart';
 
+import 'package:swimbase/widgets/dashboard_cards.dart';
+
 import 'support/pretend_supabase.dart';
 
 // The coaches' main screen on phones and computers, with large text and in
@@ -424,6 +426,120 @@ void main() {
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Take attendance'), findsOneWidget);
     expect(find.text('See all (2)'), findsOneWidget);
+  });
+
+  group('Hide names for the awards', () {
+    // The switch saves to the club, like the real database.
+    void saveable({bool hidden = false}) {
+      tables['clubs'] = [
+        {'leaderboard_names_hidden': hidden},
+      ];
+      functions['set_leaderboard_names_hidden'] = (Map<String, dynamic> sent) {
+        tables['clubs'] = [
+          {'leaderboard_names_hidden': sent['p_hidden']},
+        ];
+        return null;
+      };
+    }
+
+    final onOff = find.widgetWithText(
+      SwitchListTile,
+      'Hide names for the awards',
+    );
+    bool isOn(WidgetTester tester) =>
+        tester.widget<SwitchListTile>(onOff).value;
+    Iterable<bool> blurred(WidgetTester tester) => tester
+        .widgetList<LeaderboardLine>(find.byType(LeaderboardLine))
+        .map((l) => l.blurred);
+
+    testWidgets('the switch on the card hides and shows them', (tester) async {
+      saveable();
+      await _show(tester, const Size(360, 6000), text: 1.3);
+      expect(isOn(tester), isFalse);
+      expect(blurred(tester), everyElement(isFalse));
+
+      await tester.tap(onOff);
+      await settle(tester);
+      expect(sent['set_leaderboard_names_hidden'], {
+        'p_club_id': 'club',
+        'p_hidden': true,
+      });
+      expect(isOn(tester), isTrue);
+      expect(blurred(tester), everyElement(isTrue));
+
+      // Tapping a name still reveals just that one.
+      await tester.tap(find.byType(LeaderboardLine).first);
+      await settle(tester);
+      expect(blurred(tester).first, isFalse);
+
+      await tester.tap(onOff);
+      await settle(tester);
+      expect(sent['set_leaderboard_names_hidden']!['p_hidden'], isFalse);
+      expect(isOn(tester), isFalse);
+      expect(blurred(tester), everyElement(isFalse));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('it stays as it was when saving fails', (tester) async {
+      saveable();
+      functions['set_leaderboard_names_hidden'] = Exception();
+      await _show(tester, const Size(390, 6000));
+      await tester.tap(onOff);
+      await settle(tester);
+      expect(isOn(tester), isFalse);
+      expect(blurred(tester), everyElement(isFalse));
+    });
+
+    testWidgets('it is there before anyone is on the leaderboard', (
+      tester,
+    ) async {
+      saveable();
+      functions['season_attendance_leaderboard'] = <Object>[];
+      await _show(tester, const Size(390, 6000));
+      expect(onOff, findsOneWidget);
+    });
+
+    testWidgets('no switch inside Leaderboards, names still blurred', (
+      tester,
+    ) async {
+      saveable(hidden: true);
+      await _show(tester, const Size(360, 6000), text: 1.3);
+      await tester.tap(find.text('See all').at(3));
+      await settle(tester);
+      expect(find.byType(LeaderboardsScreen), findsOneWidget);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.textContaining('Turn this off on the Team'), findsOneWidget);
+      expect(blurred(tester), everyElement(isTrue));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('swimmers and parents get no switch', (tester) async {
+      saveable(hidden: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: brandTheme(),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: LeaderboardsCard(
+                club: Membership(
+                  clubId: 'club',
+                  clubName: 'Bluefin',
+                  clubStatus: 'approved',
+                  role: 'swimmer',
+                  canCreateGroups: false,
+                  canMoveSwimmers: false,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.byType(Switch), findsNothing);
+      expect(find.text('Names are hidden until the awards.'), findsOneWidget);
+      expect(find.text('Hidden name'), findsWidgets);
+      expect(find.textContaining('Turn this off'), findsNothing);
+    });
   });
 
   testWidgets('The view-only club page keeps the attendance card', (
