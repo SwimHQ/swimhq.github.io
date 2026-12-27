@@ -76,10 +76,13 @@ void main() {
     expect(warmUpParts.fold(0, (sum, p) => sum + p.minutes), 15);
   });
 
-  testWidgets('Swimmers see both buttons, between group and overview', (
+  testWidgets('Swimmers see both buttons, between training and the week', (
     tester,
   ) async {
     _phone(tester);
+    for (final f in ['schedule', 'attendance', 'events']) {
+      functions['swimmer_$f'] = <Object>[];
+    }
     await tester.pumpWidget(_family('swimmer'));
     await settle(tester);
     expect(find.text('Race pace'), findsOneWidget);
@@ -90,9 +93,18 @@ void main() {
       greaterThanOrEqualTo(tester.getRect(find.text('No group yet')).bottom),
     );
     expect(
-      buttons.bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(HomeOverview)).top),
+      buttons.top,
+      greaterThan(tester.getRect(find.byType(NextTrainingCard)).bottom),
     );
+    expect(buttons.bottom, lessThan(tester.getRect(find.byType(WeekCard)).top));
+  });
+
+  testWidgets('Both buttons still show when Home can\'t load', (tester) async {
+    functions['swimmer_schedule'] = Exception();
+    await tester.pumpWidget(_family('swimmer'));
+    await settle(tester);
+    expect(find.text('Try again'), findsWidgets);
+    expect(find.text('Race pace'), findsOneWidget);
   });
 
   testWidgets('Parents see neither button', (tester) async {

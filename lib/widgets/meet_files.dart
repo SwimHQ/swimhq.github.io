@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../brand/brand_colors.dart';
 import '../hytek.dart' show NamedSwimmer;
 import '../import/pdf_picker.dart';
 import '../meet_program.dart';
@@ -387,114 +388,112 @@ class _MeetFilesSectionState extends State<MeetFilesSection> {
   }
 }
 
-/// A swimmer's swims at meets that haven't ended, for the card next to
-/// their name: one entry per meet, swims in program order.
-class MeetSwimsCard extends StatefulWidget {
-  const MeetSwimsCard({super.key, required this.swimmerId});
-  final String swimmerId;
-
-  @override
-  State<MeetSwimsCard> createState() => _MeetSwimsCardState();
+/// A swimmer's swims at the soonest meet that hasn't ended and has a
+/// program, in program order. Empty when there are none, or before the
+/// database update for meet files.
+Future<List<Map<String, dynamic>>> loadMeetSwims(String swimmerId) async {
+  try {
+    final rows = List<Map<String, dynamic>>.from(
+      await db.rpc('swimmer_meet_swims', params: {'p_swimmer_id': swimmerId})
+          as List,
+    );
+    return [
+      for (final r in rows)
+        if (r['event_id'] == rows.first['event_id']) r,
+    ];
+  } catch (_) {
+    return const [];
+  }
 }
 
-class _MeetSwimsCardState extends State<MeetSwimsCard> {
-  late Future<List<Map<String, dynamic>>> _rows = _load();
-
-  Future<List<Map<String, dynamic>>> _load() async {
-    try {
-      final rows = await db.rpc(
-        'swimmer_meet_swims',
-        params: {'p_swimmer_id': widget.swimmerId},
-      );
-      return List<Map<String, dynamic>>.from(rows as List);
-    } catch (_) {
-      // Database update not run yet, or no access: no card.
-      return const [];
-    }
-  }
-
-  @override
-  void didUpdateWidget(MeetSwimsCard old) {
-    super.didUpdateWidget(old);
-    if (old.swimmerId != widget.swimmerId) _rows = _load();
-  }
+/// A swimmer's swims at one meet: session, event, heat and lane, one line
+/// each (two when the words don't fit).
+class MeetSwimsTable extends StatelessWidget {
+  const MeetSwimsTable({super.key, required this.rows, this.heading});
+  final List<Map<String, dynamic>> rows;
+  final String? heading;
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _rows,
-      builder: (context, snap) {
-        final rows = snap.data ?? const [];
-        if (rows.isEmpty) return const SizedBox.shrink();
-        final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
-        // Only the soonest meet, so the card stays small.
-        final meetId = rows.first['event_id'];
-        final title = rows.first['title'] as String? ?? 'Meet';
-        final swims = [
-          for (final r in rows)
-            if (r['event_id'] == meetId) r,
-        ];
-        return Card(
-          margin: EdgeInsets.zero,
-          color: scheme.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.emoji_events,
-                      size: 18,
-                      color: scheme.onPrimaryContainer,
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final strong = text.bodyMedium!.copyWith(fontWeight: FontWeight.w600);
+    TextSpan number(String word, Object value) => TextSpan(
+      children: [
+        TextSpan(text: '$word '),
+        TextSpan(text: '$value', style: strong),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? c.surfaceMuted
+            : c.background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (heading != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(heading!, style: text.titleSmall),
+            ),
+          for (final (i, r) in rows.indexed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 7),
+              decoration: i == 0 && heading == null
+                  ? null
+                  : BoxDecoration(
+                      border: Border(top: BorderSide(color: c.border)),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 12,
+                children: [
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (_said(r['session']) case final session?)
+                          TextSpan(
+                            text: '${titleCaseWords(session)}   ',
+                            style: TextStyle(color: c.secondaryText),
+                          ),
+                        TextSpan(
+                          text:
+                              '#${r['event_number']} ${_said(r['race']) ?? ''}'
+                                  .trim(),
+                          style: strong,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                for (final r in swims)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      meetSwimLine(r),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                      ),
+                      ],
                     ),
                   ),
-              ],
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        if (r['heat'] != null) number('Heat', r['heat']),
+                        if (r['lane'] != null) ...[
+                          if (r['heat'] != null) const TextSpan(text: '   '),
+                          number('Lane', r['lane']),
+                        ],
+                        if (_said(r['relay_team']) case final team?)
+                          TextSpan(text: '   $team'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+        ],
+      ),
     );
   }
-}
 
-/// "Day 3 AM · #301 50 Free · Heat 6 · Lane 5" (relays add the team).
-String meetSwimLine(Map<String, dynamic> r) {
-  final session = (r['session'] as String?)?.trim();
-  final race = (r['race'] as String?)?.trim() ?? '';
-  final relay = (r['relay_team'] as String?)?.trim();
-  return [
-    if (session != null && session.isNotEmpty) titleCaseWords(session),
-    '#${r['event_number']} $race'.trim(),
-    if (r['heat'] != null) 'Heat ${r['heat']}',
-    if (r['lane'] != null) 'Lane ${r['lane']}',
-    if (relay != null && relay.isNotEmpty) relay,
-  ].join(' · ');
+  static String? _said(Object? value) {
+    final s = (value as String?)?.trim() ?? '';
+    return s.isEmpty ? null : s;
+  }
 }
 
 /// "DAY 3 AM" -> "Day 3 AM" (AM/PM kept).

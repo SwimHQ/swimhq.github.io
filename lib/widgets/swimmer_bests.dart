@@ -1,11 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../brand/brand_colors.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../screens/race_pace_screen.dart';
 import '../screens/time_form.dart';
 import '../time_standards.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 import 'times_chart.dart';
 
@@ -25,6 +29,7 @@ class SwimmerBests extends StatefulWidget {
     required this.club,
     this.title,
     this.titlePadding = const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    this.family = false,
   });
   final Swimmer swimmer;
   final Membership club;
@@ -32,6 +37,10 @@ class SwimmerBests extends StatefulWidget {
   /// The heading ("Personal bests"); the Race pace button sits beside it.
   final String? title;
   final EdgeInsets titlePadding;
+
+  /// The swimmer's or parent's own Times page: a graph on top that follows
+  /// the time you tap, buttons to pick a stroke, and larger small print.
+  final bool family;
 
   @override
   State<SwimmerBests> createState() => _SwimmerBestsState();
@@ -48,6 +57,16 @@ class _SwimmerBestsState extends State<SwimmerBests> {
   List<SwimmerStandard> _standards = const [];
   String _course = 'lcm';
   bool _courseChosen = false;
+
+  /// The time in the graph on the family page. Null = the latest best.
+  (SwimEvent, String)? _picked;
+
+  /// The stroke the family page is narrowed to. Null = all.
+  String? _stroke;
+  final _graphKey = GlobalKey();
+
+  /// The space beside the text; cards on the family page bring their own.
+  double get _side => widget.family ? 0 : 16;
 
   bool get _isCoach => widget.club.isCoach;
   bool get _isParent => widget.club.role == 'parent';
@@ -109,6 +128,8 @@ class _SwimmerBestsState extends State<SwimmerBests> {
     if (old.swimmer.id != widget.swimmer.id) {
       _courseChosen = false;
       _course = 'lcm';
+      _picked = null;
+      _stroke = null;
       _results = _load();
     }
   }
@@ -185,6 +206,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
       future: _results,
       builder: (context, snapshot) {
         final all = snapshot.data;
+        if (widget.family) return _familyBody(all, snapshot.error);
         final body = _body(all, snapshot.error);
         if (widget.title == null) return body;
         return Column(
@@ -193,6 +215,189 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         );
       },
     );
+  }
+
+  /// The Times page of a swimmer or parent: the graph, then the table.
+  Widget _familyBody(List<SwimResult>? all, Object? error) {
+    if (all == null) return LoadState(error: error, onRetry: _refresh);
+    final theme = Theme.of(context);
+    final latest = latestBest(all);
+    final picked =
+        _picked ?? (latest == null ? null : (latest.event, latest.course));
+    return Theme(
+      // Nothing smaller than 14 here.
+      data: theme.copyWith(
+        textTheme: theme.textTheme.copyWith(
+          bodySmall: theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1000),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Builder(
+              builder: (context) => _familyCards(context, all, picked),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _familyCards(
+    BuildContext context,
+    List<SwimResult> all,
+    (SwimEvent, String)? picked,
+  ) {
+    final unofficial = _unofficialSection();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (picked != null) ...[
+          _graphCard(context, all, picked.$1, picked.$2),
+          const SizedBox(height: 12),
+        ],
+        TitledCard(
+          title: widget.title ?? 'Personal bests',
+          action: _isSwimmer && all.isNotEmpty
+              ? CardLink(
+                  label: 'Race pace',
+                  icon: Icons.speed,
+                  onPressed: () => _openRacePace(all),
+                )
+              : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (all.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: ButtonRow<String?>(
+                    options: const [
+                      (null, 'All'),
+                      ('free', 'Free'),
+                      ('back', 'Back'),
+                      ('breast', 'Breast'),
+                      ('fly', 'Fly'),
+                      ('im', 'IM'),
+                    ],
+                    selected: _stroke,
+                    onSelected: (s) => setState(() => _stroke = s),
+                  ),
+                ),
+              ..._table(context, all, picked: picked),
+              if (all.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    'Tap a time to see it in the graph. '
+                    'New = best time set in the last 30 days.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ..._standardGaps(context, all),
+            ],
+          ),
+        ),
+        if (unofficial.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: unofficial,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// The picked best time, with every swim in that event as a graph.
+  Widget _graphCard(
+    BuildContext context,
+    List<SwimResult> all,
+    SwimEvent event,
+    String course,
+  ) {
+    final swims = swimsIn(all, course, event);
+    if (swims.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    final best = swims.first;
+    return Card(
+      key: _graphKey,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${event.label} ${course.toUpperCase()}',
+                        style: text.titleMedium,
+                      ),
+                      SwumAt(result: best),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  formatSwimTime(best.timeCs),
+                  style: text.headlineMedium!.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            if (swims.length > 1) ...[
+              const SizedBox(height: 8),
+              TimesChart.labelled(swims: swims),
+              const SizedBox(height: 4),
+              Text('Lower is faster.', style: text.bodySmall),
+            ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: CardLink(
+                label: swims.length == 1
+                    ? 'See this swim'
+                    : 'See every swim (${swims.length})',
+                onPressed: () => _openEvent(all, event, course),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Shows [event] in the graph, and moves the page up to it.
+  void _pick(SwimEvent event, String course) {
+    setState(() => _picked = (event, course));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final graph = _graphKey.currentContext;
+      if (graph == null || !graph.mounted) return;
+      Scrollable.ensureVisible(
+        graph,
+        duration: MediaQuery.disableAnimationsOf(graph)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    });
   }
 
   Widget _body(List<SwimResult>? all, Object? error) {
@@ -206,7 +411,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ..._table(all),
+            ..._table(context, all),
             if (all.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -216,7 +421,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            ..._standardGaps(all),
+            ..._standardGaps(context, all),
             if (_isCoach ||
                 (_isSwimmer && all.isNotEmpty && widget.title == null))
               Padding(
@@ -250,7 +455,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
   /// A line for each standard that has no times for the swimmer's age
   /// in some of their best times (e.g. a PDF with no age 12 table), so
   /// the missing letters don't look like a fault.
-  List<Widget> _standardGaps(List<SwimResult> all) {
+  List<Widget> _standardGaps(BuildContext context, List<SwimResult> all) {
     final out = <Widget>[];
     final rows = bestsTable(all);
     for (final st in _standards) {
@@ -262,7 +467,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
       if (ages.isEmpty) continue;
       out.add(
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          padding: EdgeInsets.fromLTRB(_side, 4, _side, 0),
           child: Text(
             '${st.name} (${courseShort(st.course)}) has no times for age '
             '${ages.join(', ')}, so ${ages.length == 1 ? 'that age gets' : 'those ages get'} '
@@ -362,13 +567,29 @@ class _SwimmerBestsState extends State<SwimmerBests> {
 
   /// One table: Event | LCM | SCM, one row per event. Each time has the
   /// meet and date under it; "–" where there's no time. Tap a time to
-  /// see every swim in that event and course.
-  List<Widget> _table(List<SwimResult> all) {
-    final rows = bestsTable(all);
+  /// see every swim in that event and course; on the family page that puts
+  /// it in the graph, where the [picked] one is.
+  List<Widget> _table(
+    BuildContext context,
+    List<SwimResult> all, {
+    (SwimEvent, String)? picked,
+  }) {
+    final rows = [
+      for (final r in bestsTable(all))
+        if (_stroke == null || r.$1.stroke == _stroke) r,
+    ];
+    if (rows.isEmpty && all.isNotEmpty) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text('No times in this stroke yet.'),
+        ),
+      ];
+    }
     if (rows.isEmpty) {
       return [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: _side, vertical: 8),
           child: Text(
             _isCoach
                 ? 'No times yet. Tap Add a time to enter one.'
@@ -378,71 +599,128 @@ class _SwimmerBestsState extends State<SwimmerBests> {
         ),
       ];
     }
-    final theme = Theme.of(context);
-    final head = theme.textTheme.titleSmall;
-    Widget row(List<Widget> cells) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Wide enough for "100 Breast" on one line.
-          SizedBox(width: 98, child: cells[0]),
-          Expanded(child: cells[1]),
-          const SizedBox(width: 8),
-          Expanded(child: cells[2]),
-        ],
-      ),
-    );
+    final head = Theme.of(context).textTheme.titleSmall;
+    final inset = widget.family ? 0.0 : 8.0;
     return [
       const SizedBox(height: 8),
-      row([
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Text('Event', style: head),
-        ),
-        for (final c in courses)
-          Padding(
+      LayoutBuilder(
+        builder: (context, box) {
+          final scaler = MediaQuery.textScalerOf(context);
+          // Wide enough for "100 Breast" on one line.
+          final eventWidth = widget.family
+              ? math.max(98.0, scaler.scale(90))
+              : 98.0;
+          // On a small phone or with large text, the event gets its own
+          // line and the two times the whole width.
+          final stacked =
+              widget.family &&
+              (box.maxWidth - eventWidth - 8) / 2 < scaler.scale(82);
+          Widget row(Widget event, Widget lcm, Widget scm) {
+            final times = [
+              Expanded(child: lcm),
+              const SizedBox(width: 8),
+              Expanded(child: scm),
+            ];
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: stacked
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        event,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: times,
+                        ),
+                      ],
+                    )
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: eventWidth, child: event),
+                        ...times,
+                      ],
+                    ),
+            );
+          }
+
+          Widget heading(String course) => Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(courseShort(c), style: head),
-          ),
-      ]),
-      const Divider(height: 1),
-      for (final (event, lcm, scm) in rows) ...[
-        row([
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
-            child: Text(
-              event.label,
-              style: const TextStyle(fontWeight: FontWeight.w500),
-            ),
-          ),
-          _cell(all, event, 'lcm', lcm),
-          _cell(all, event, 'scm', scm),
-        ]),
-        const Divider(height: 1),
-      ],
+            child: Text(courseShort(course), style: head),
+          );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row(
+                stacked
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding: EdgeInsets.fromLTRB(inset, 8, 8, 8),
+                        child: Text('Event', style: head),
+                      ),
+                heading('lcm'),
+                heading('scm'),
+              ),
+              const Divider(height: 1),
+              for (final (event, lcm, scm) in rows) ...[
+                row(
+                  Padding(
+                    padding: stacked
+                        ? const EdgeInsets.fromLTRB(8, 10, 8, 0)
+                        : EdgeInsets.fromLTRB(inset, 10, 8, 10),
+                    child: Text(
+                      event.label,
+                      style: stacked
+                          ? head
+                          : const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  _cell(context, all, event, 'lcm', lcm, picked),
+                  _cell(context, all, event, 'scm', scm, picked),
+                ),
+                const Divider(height: 1),
+              ],
+            ],
+          );
+        },
+      ),
     ];
   }
 
   /// One time in the table: bold time (with NEW), meet and date under it,
   /// then the time standard level it reaches and what the next needs.
   Widget _cell(
+    BuildContext context,
     List<SwimResult> all,
     SwimEvent event,
     String course,
     SwimResult? best,
+    (SwimEvent, String)? picked,
   ) {
+    final family = widget.family;
     if (best == null) {
-      return const Padding(
-        padding: EdgeInsets.fromLTRB(8, 10, 8, 10),
-        child: Text('–'),
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+        child: family
+            ? Text('No time yet', style: Theme.of(context).textTheme.bodySmall)
+            : const Text('–'),
       );
     }
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: () => _openEvent(all, event, course),
+    final brand = BrandPalette.of(context);
+    final inGraph = picked == (event, course);
+    final cell = InkWell(
+      onTap: family
+          ? () => _pick(event, course)
+          : () => _openEvent(all, event, course),
       borderRadius: BorderRadius.circular(6),
-      child: Padding(
+      child: Ink(
+        decoration: inGraph
+            ? BoxDecoration(
+                color: brand.blueTint,
+                borderRadius: BorderRadius.circular(6),
+              )
+            : null,
         padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,15 +745,19 @@ class _SwimmerBestsState extends State<SwimmerBests> {
                           vertical: 1,
                         ),
                         decoration: BoxDecoration(
-                          color: scheme.tertiaryContainer,
+                          color: family
+                              ? brand.accent
+                              : scheme.tertiaryContainer,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'NEW',
+                          family ? 'New' : 'NEW',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: family ? 12 : 10,
                             fontWeight: FontWeight.bold,
-                            color: scheme.onTertiaryContainer,
+                            color: family
+                                ? scheme.onPrimary
+                                : scheme.onTertiaryContainer,
                           ),
                         ),
                       ),
@@ -500,6 +782,13 @@ class _SwimmerBestsState extends State<SwimmerBests> {
           ],
         ),
       ),
+    );
+    if (!family) return cell;
+    return Semantics(
+      button: true,
+      selected: inGraph,
+      hint: 'Shows it in the graph',
+      child: cell,
     );
   }
 }

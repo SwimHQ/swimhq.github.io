@@ -12,11 +12,23 @@ class ChildSummary {
     required this.nextMeet,
     required this.seasonPercent,
     required this.week,
+    this.schedule = const [],
+    this.marks = const [],
+    this.meets = const [],
   });
   final ScheduleEntry? nextTraining;
   final ClubEvent? nextMeet;
   final int? seasonPercent;
   final String week; // like "3/6"
+
+  /// Training from this Monday to 2 weeks from now, soonest first.
+  final List<ScheduleEntry> schedule;
+
+  /// This season's attendance marks.
+  final List<AttendanceRecord> marks;
+
+  /// The coming meets, soonest first.
+  final List<ClubEvent> meets;
 }
 
 /// Loads one child's next training, next meet, season attendance % and
@@ -81,6 +93,9 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
       schedule.where((e) => inWeek(e.date)).toList(),
       marks.where((m) => inWeek(m.date)).toList(),
     ),
+    schedule: schedule,
+    marks: marks,
+    meets: meets,
   );
 }
 

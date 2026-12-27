@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:swimbase/app.dart';
 import 'package:swimbase/hytek.dart';
 import 'package:swimbase/meet_program.dart';
 import 'package:swimbase/widgets/meet_files.dart';
@@ -229,26 +231,42 @@ void main() {
   test('meet file helpers', () {
     expect(safeFileName('Day 3 (AM) program.pdf'), 'Day-3-AM-program.pdf');
     expect(titleCaseWords('DAY 3 AM'), 'Day 3 AM');
-    expect(
-      meetSwimLine({
-        'session': 'DAY 3 AM',
-        'event_number': '301',
-        'race': '50 Free',
-        'heat': 6,
-        'lane': 5,
-      }),
-      'Day 3 AM · #301 50 Free · Heat 6 · Lane 5',
+  });
+
+  testWidgets('Heats and lanes, one line each', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: brandTheme(),
+        home: const Scaffold(
+          body: MeetSwimsTable(
+            rows: [
+              {
+                'session': 'DAY 3 AM',
+                'event_number': '301',
+                'race': '50 Free',
+                'heat': 6,
+                'lane': 5,
+              },
+              {
+                'event_number': '311',
+                'race': '200 Med Relay',
+                'heat': 1,
+                'lane': 3,
+                'relay_team': 'Our City A',
+              },
+            ],
+          ),
+        ),
+      ),
     );
-    expect(
-      meetSwimLine({
-        'event_number': '311',
-        'race': '200 Med Relay',
-        'heat': 1,
-        'lane': 3,
-        'relay_team': 'Our City A',
-      }),
-      '#311 200 Med Relay · Heat 1 · Lane 3 · Our City A',
-    );
+    for (final line in [
+      'Day 3 AM   #301 50 Free',
+      'Heat 6   Lane 5',
+      '#311 200 Med Relay',
+      'Heat 1   Lane 3   Our City A',
+    ]) {
+      expect(find.text(line, findRichText: true), findsOneWidget);
+    }
   });
 
   test('collated per swimmer', () {

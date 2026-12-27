@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 
 /// The sessions a swimmer said they can't make, with what was said, by
@@ -40,40 +41,162 @@ Future<Map<String, Absence>?> _absences(
   }
 }
 
-/// What was picked in "Can't make it".
-typedef CantMakeIt = ({List<String> sessionIds, String reason, String? note});
+/// Goes up when someone reports or takes back a "Can't make it", so every
+/// page showing training loads it again.
+final absencesChanged = ValueNotifier<int>(0);
 
-/// Asks which of the coming sessions the swimmer will miss, and why. The
-/// ones in [absences] are already reported and left out. Null = closed.
+/// For anything that shows who can't make training: loads it again after
+/// a change on another tab.
+mixin AbsenceReload<T extends StatefulWidget> on State<T> {
+  /// Load it again (this is called inside setState).
+  void loadAbsences();
+
+  void _onAbsence() => setState(() {
+    loadAbsences();
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    absencesChanged.addListener(_onAbsence);
+  }
+
+  @override
+  void dispose() {
+    absencesChanged.removeListener(_onAbsence);
+    super.dispose();
+  }
+}
+
+/// One swimmer's coming training, and what was already reported by session
+/// id. No [absences] (null) means it can't be reported yet.
+typedef SwimmerTraining = ({
+  Swimmer swimmer,
+  List<ScheduleEntry> entries,
+  Map<String, Absence>? absences,
+});
+
+/// A session that can still be missed. [name] says whose it is, when a
+/// parent has more than one child.
+typedef MissableSession = ({
+  String swimmerId,
+  String? name,
+  ScheduleEntry entry,
+});
+
+/// The sessions still to come that nobody has reported yet, soonest first.
+List<MissableSession> missableSessions(List<SwimmerTraining> trainings) =>
+    [
+      for (final t in trainings)
+        if (t.absences case final absences?)
+          for (final e in t.entries)
+            if (canReportAbsence(e) && !absences.containsKey(e.sessionId))
+              (
+                swimmerId: t.swimmer.id,
+                name: trainings.length > 1 ? t.swimmer.firstName : null,
+                entry: e,
+              ),
+    ]..sort(
+      byDayThenStart(
+        (m) => m.entry.date.millisecondsSinceEpoch,
+        (m) => m.entry.start,
+      ),
+    );
+
+/// What was picked in "Can't make it": the session ids of each swimmer.
+typedef CantMakeIt = ({
+  Map<String, List<String>> sessions,
+  String reason,
+  String? note,
+});
+
+/// Asks which of [sessions] will be missed, and why. With [pickFirst] the
+/// soonest one is already ticked. Null = closed.
 Future<CantMakeIt?> showCantMakeIt(
   BuildContext context, {
-  required List<ScheduleEntry> entries,
-  required Map<String, Absence> absences,
+  required List<MissableSession> sessions,
+  bool pickFirst = false,
 }) => showModalBottomSheet<CantMakeIt>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => CantMakeItSheet(
-    sessions: [
-      for (final e in entries)
-        if (canReportAbsence(e) && !absences.containsKey(e.sessionId)) e,
-    ],
-  ),
+  builder: (_) => CantMakeItSheet(sessions: sessions, pickFirst: pickFirst),
 );
 
-/// The form behind the "Can't make it" button: pick a reason, add a
-/// message if you like, tick the sessions, send.
+/// Asks what will be missed and tells the coaches.
+Future<void> reportCantMakeIt(
+  BuildContext context,
+  List<SwimmerTraining> trainings, {
+  bool pickFirst = false,
+}) async {
+  final picked = await showCantMakeIt(
+    context,
+    sessions: missableSessions(trainings),
+    pickFirst: pickFirst,
+  );
+  if (picked == null || !context.mounted) return;
+  await runAction(context, () async {
+    try {
+      for (final MapEntry(key: swimmerId, value: ids)
+          in picked.sessions.entries) {
+        await db.rpc(
+          'report_absence',
+          params: {
+            'p_swimmer_id': swimmerId,
+            'p_session_ids': ids,
+            'p_reason': picked.reason,
+            'p_note': picked.note,
+          },
+        );
+      }
+    } finally {
+      // Also when only the first child went through.
+      absencesChanged.value++;
+    }
+  }, done: 'The coaches will see this when they take attendance.');
+}
+
+/// Takes back a "Can't make it".
+Future<void> takeBackCantMakeIt(
+  BuildContext context,
+  String swimmerId,
+  ScheduleEntry e,
+) async {
+  final ok = await runAction(
+    context,
+    () => db.rpc(
+      'cancel_absence',
+      params: {'p_swimmer_id': swimmerId, 'p_session_id': e.sessionId},
+    ),
+    done: 'Taken back. Training is on as usual.',
+  );
+  if (ok) absencesChanged.value++;
+}
+
+/// The form behind the "Can't make it" button: tick the sessions, pick a
+/// reason, add a message if you like, send.
 class CantMakeItSheet extends StatefulWidget {
-  const CantMakeItSheet({super.key, required this.sessions});
-  final List<ScheduleEntry> sessions;
+  const CantMakeItSheet({
+    super.key,
+    required this.sessions,
+    this.pickFirst = false,
+  });
+  final List<MissableSession> sessions;
+  final bool pickFirst;
 
   @override
   State<CantMakeItSheet> createState() => _CantMakeItSheetState();
 }
 
 class _CantMakeItSheetState extends State<CantMakeItSheet> {
-  final Set<String> _picked = {};
+  /// How many sessions show before "Show more", so the reason stays near.
+  static const _first = 5;
+
+  late final Set<MissableSession> _picked = {
+    if (widget.pickFirst) ?widget.sessions.firstOrNull,
+  };
+  bool _showAll = false;
   String? _reason;
   final _note = TextEditingController();
 
@@ -83,14 +206,25 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
     super.dispose();
   }
 
+  Map<String, List<String>> _bySwimmer() {
+    final out = <String, List<String>>{};
+    for (final m in _picked) {
+      (out[m.swimmerId] ??= []).add(m.entry.sessionId!);
+    }
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final muted = text.bodySmall?.copyWith(
+    final muted = text.bodyMedium?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final reason = _reason;
     final ready = _picked.isNotEmpty && reason != null;
+    final shown = _showAll
+        ? widget.sessions
+        : widget.sessions.take(_first).toList();
     return SafeArea(
       child: Padding(
         // Stays above the keyboard while typing.
@@ -119,38 +253,6 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text('Reason', style: text.titleSmall),
-                        for (final r in excuseReasons)
-                          ChoiceChip(
-                            label: Text(excuseLabel(r)),
-                            showCheckmark: false,
-                            selected: r == reason,
-                            onSelected: (_) => setState(() => _reason = r),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: TextField(
-                      controller: _note,
-                      maxLength: 200,
-                      minLines: 1,
-                      maxLines: 3,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        labelText: 'Message to the coaches (optional)',
-                        helperText: 'No need to share medical details.',
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: Text(
                       'Which training will be missed?',
                       style: text.titleSmall,
@@ -164,24 +266,68 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                         'next 2 weeks.',
                       ),
                     ),
-                  for (final e in widget.sessions)
+                  for (final m in shown)
                     CheckboxListTile(
-                      dense: true,
                       controlAffinity: ListTileControlAffinity.leading,
-                      value: _picked.contains(e.sessionId),
+                      value: _picked.contains(m),
                       title: Text(
                         [
-                          formatDayShort(e.date),
-                          timeRange(e.start!, e.end!),
-                          ?e.label,
+                          ?m.name,
+                          formatDayShort(m.entry.date),
+                          timeRange(m.entry.start!, m.entry.end!),
+                          ?m.entry.label,
                         ].join('  ·  '),
+                        style: text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                       onChanged: (on) => setState(
-                        () => on == true
-                            ? _picked.add(e.sessionId!)
-                            : _picked.remove(e.sessionId),
+                        () => on == true ? _picked.add(m) : _picked.remove(m),
                       ),
                     ),
+                  if (widget.sessions.length > shown.length)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: TextButton.icon(
+                          onPressed: () => setState(() => _showAll = true),
+                          icon: const Icon(Icons.expand_more),
+                          label: Text(
+                            'Show more days '
+                            '(${widget.sessions.length - shown.length})',
+                          ),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Text('Reason', style: text.titleSmall),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ButtonRow<String>(
+                      options: [
+                        for (final r in excuseReasons) (r, excuseLabel(r)),
+                      ],
+                      selected: reason,
+                      onSelected: (r) => setState(() => _reason = r),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: TextField(
+                      controller: _note,
+                      maxLength: 200,
+                      minLines: 1,
+                      maxLines: 3,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        labelText: 'Message to the coaches (optional)',
+                        helperText: 'No need to share medical details.',
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -190,7 +336,7 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
               child: FilledButton(
                 onPressed: ready
                     ? () => Navigator.pop(context, (
-                        sessionIds: _picked.toList(),
+                        sessions: _bySwimmer(),
                         reason: reason,
                         note: _note.text.trim().isEmpty
                             ? null

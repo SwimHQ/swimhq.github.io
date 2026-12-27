@@ -3,7 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../logic.dart';
 import '../models.dart';
+import '../settings/settings_button.dart';
 import 'add_to_calendar.dart';
+import 'brand_parts.dart';
 import 'common.dart';
 import 'meet_files.dart';
 
@@ -127,46 +129,74 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
   );
 }
 
-/// One swimmer's upcoming events (the next 6 months): whole-club events
-/// and events for the swimmer's group. With [limit], shows only the first
-/// few and a "See all" button.
+/// The coming events (the next 6 months) of one swimmer, or of all of a
+/// parent's children together: whole-club events and events for their
+/// groups. With [limit], shows only the first few and a "See all" button.
 class SwimmerEvents extends StatefulWidget {
-  const SwimmerEvents({super.key, required this.swimmerId, this.limit});
-  final String swimmerId;
+  const SwimmerEvents({super.key, required this.swimmers, this.limit});
+  final List<Swimmer> swimmers;
   final int? limit;
 
   @override
   State<SwimmerEvents> createState() => _SwimmerEventsState();
 }
 
-class _SwimmerEventsState extends State<SwimmerEvents> {
-  late Future<List<ClubEvent>> _events = _load();
+/// An event, and the first names of the children it is for when it isn't
+/// for all of them.
+typedef FamilyEvent = ({ClubEvent event, List<String> only});
 
-  Future<List<ClubEvent>> _load() async {
-    final from = dateOnly();
-    final rows = await db.rpc(
-      'swimmer_events',
-      params: {
-        'p_swimmer_id': widget.swimmerId,
-        'p_from': dbDate(from),
-        'p_to': dbDate(from.add(const Duration(days: 183))),
-      },
-    );
-    // Soonest first.
-    return [for (final r in rows as List) ClubEvent.fromRow(r)]..sort(
+/// Puts each child's events in one list, soonest first, each event once.
+List<FamilyEvent> mergeEvents(List<(String, List<ClubEvent>)> byChild) {
+  final events = <String, ClubEvent>{};
+  final names = <String, List<String>>{};
+  for (final (name, list) in byChild) {
+    for (final e in list) {
+      events[e.id] = e;
+      (names[e.id] ??= []).add(name);
+    }
+  }
+  final sorted = events.values.toList()
+    ..sort(
       byDayThenStart((e) => e.startDate.millisecondsSinceEpoch, (e) => e.start),
     );
-  }
+  return [
+    for (final e in sorted)
+      (
+        event: e,
+        only: names[e.id]!.length == byChild.length ? const [] : names[e.id]!,
+      ),
+  ];
+}
 
-  @override
-  void didUpdateWidget(SwimmerEvents old) {
-    super.didUpdateWidget(old);
-    if (old.swimmerId != widget.swimmerId) _events = _load();
+class _SwimmerEventsState extends State<SwimmerEvents> {
+  late Future<List<FamilyEvent>> _events = _load();
+
+  Future<List<FamilyEvent>> _load() async {
+    final from = dateOnly();
+    return mergeEvents(
+      await Future.wait([
+        for (final s in widget.swimmers)
+          () async {
+            final rows = await db.rpc(
+              'swimmer_events',
+              params: {
+                'p_swimmer_id': s.id,
+                'p_from': dbDate(from),
+                'p_to': dbDate(from.add(const Duration(days: 183))),
+              },
+            );
+            return (
+              s.firstName,
+              [for (final r in rows as List) ClubEvent.fromRow(r)],
+            );
+          }(),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<ClubEvent>>(
+    return FutureBuilder<List<FamilyEvent>>(
       future: _events,
       builder: (context, snapshot) {
         final events = snapshot.data;
@@ -176,28 +206,128 @@ class _SwimmerEventsState extends State<SwimmerEvents> {
             onRetry: () => setState(() => _events = _load()),
           );
         }
-        if (events.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text('No upcoming events yet.'),
-          );
-        }
         final limit = widget.limit;
-        final shown = limit == null ? events : events.take(limit);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        final more = limit != null && events.length > limit;
+        final line = Theme.of(context).colorScheme.outlineVariant;
+        final list = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final e in shown)
-              EventTile(event: e, onTap: () => showEventDetails(context, e)),
-            if (limit != null && events.length > limit)
-              SeeAllButton(
-                count: events.length,
-                title: 'Upcoming events',
-                page: SwimmerEvents(swimmerId: widget.swimmerId),
+            if (events.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text('No upcoming events yet.'),
               ),
+            for (final (i, e)
+                in events.take(limit ?? events.length).indexed) ...[
+              if (i > 0) Divider(height: 1, color: line),
+              FamilyEventRow(event: e.event, only: e.only),
+            ],
           ],
         );
+        if (limit == null) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: list,
+          );
+        }
+        return TitledCard(
+          title: 'Upcoming events',
+          action: more
+              ? CardLink(
+                  label: 'See all (${events.length})',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(
+                          actions: const [TopBarEnd()],
+                          title: const Text('Upcoming events'),
+                        ),
+                        body: PageWidth(
+                          child: ListView(
+                            children: [
+                              SwimmerEvents(swimmers: widget.swimmers),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          child: list,
+        );
       },
+    );
+  }
+}
+
+/// One event for families: its first day, the title, when and where, and
+/// "Add" to put it in their own calendar. Tapping it opens the details.
+class FamilyEventRow extends StatelessWidget {
+  const FamilyEventRow({super.key, required this.event, this.only = const []});
+  final ClubEvent event;
+
+  /// The children it is for, when it isn't for all of them.
+  final List<String> only;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = event;
+    final text = Theme.of(context).textTheme;
+    final soft = text.bodyMedium!.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final details = [
+      if (e.kind == 'meet') 'Meet',
+      ?e.venue,
+      if (e.course != null) e.course!.toUpperCase(),
+      if (recentlyUpdated(e)) 'Updated',
+      if (only.isNotEmpty) 'For ${only.join(' and ')}',
+    ].join('  ·  ');
+    return InkWell(
+      onTap: () => showEventDetails(context, e),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            DateBlock(
+              day: weekdayShort(e.startDate.weekday),
+              date: e.startDate.day,
+              tinted: true,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(e.title, style: text.titleSmall),
+                  Text(eventWhen(e), style: soft),
+                  if (details.isNotEmpty) Text(details, style: soft),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AddToCalendarTile(
+              event: e,
+              builder: (add) => Semantics(
+                container: true,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(tapHeight, tapHeight),
+                  ),
+                  onPressed: add,
+                  icon: const Icon(Icons.edit_calendar, size: 20),
+                  label: Text(
+                    'Add',
+                    semanticsLabel: 'Add ${e.title} to my calendar',
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
