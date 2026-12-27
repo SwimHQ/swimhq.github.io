@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dues.dart';
@@ -69,9 +70,8 @@ class DuesSummaryCard extends StatefulWidget {
   final Membership club;
   final Widget besides;
 
-  /// Shown right under the payment summary (on wide screens in the same
-  /// column, next to [besides]). Without a payment card it goes under
-  /// [besides]. The Team Dashboard puts today's training here.
+  /// Shown under both cards, full width. The Team Dashboard puts today's
+  /// training here.
   final Widget? under;
   final int refreshCount;
 
@@ -123,14 +123,12 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
           );
         }
         final card = _card(context, d);
-        return SideBySide(
-          left: widget.besides,
-          right: under == null
-              ? card
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [card, const SizedBox(height: 16), under],
-                ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SideBySide(left: widget.besides, right: card),
+            if (under != null) ...[const SizedBox(height: 16), under],
+          ],
         );
       },
     );
@@ -216,7 +214,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
 }
 
 /// Puts [left] and [right] side by side on wide screens (tablet,
-/// computer) and one under the other on phones.
+/// computer), equally tall, and one under the other on phones.
 class SideBySide extends StatelessWidget {
   const SideBySide({super.key, required this.left, required this.right});
   final Widget left;
@@ -226,14 +224,62 @@ class SideBySide extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) => box.maxWidth >= 760
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: left),
-                Expanded(child: right),
-              ],
-            )
+          ? _EqualHeights(children: [left, right])
           : Column(children: [left, right]),
     );
   }
+}
+
+/// Two or more children in a row, equally wide, all as tall as the tallest.
+/// (IntrinsicHeight guesses heights and gets it wrong for the attendance
+/// card's buttons and slider, so this measures by really laying out.)
+class _EqualHeights extends MultiChildRenderObjectWidget {
+  const _EqualHeights({required super.children});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEqualHeights();
+}
+
+class _EqualHeightsParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEqualHeights extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EqualHeightsParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EqualHeightsParentData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EqualHeightsParentData) {
+      child.parentData = _EqualHeightsParentData();
+    }
+  }
+
+  @override
+  void performLayout() {
+    final children = getChildrenAsList();
+    final width = constraints.maxWidth / children.length;
+    var height = 0.0;
+    for (final c in children) {
+      c.layout(BoxConstraints.tightFor(width: width), parentUsesSize: true);
+      if (c.size.height > height) height = c.size.height;
+    }
+    for (final (i, c) in children.indexed) {
+      // A minimum, not a fixed height: a child with a fixed height wouldn't
+      // tell us when it grows later (e.g. when its numbers arrive).
+      c.layout(
+        BoxConstraints(minWidth: width, maxWidth: width, minHeight: height),
+        parentUsesSize: true,
+      );
+      (c.parentData! as _EqualHeightsParentData).offset = Offset(width * i, 0);
+    }
+    size = constraints.constrain(Size(constraints.maxWidth, height));
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
