@@ -170,6 +170,62 @@ void main() {
     }
   });
 
+  testWidgets('Picking a group slides the row and the numbers, both ways', (
+    tester,
+  ) async {
+    functions['club_attendance_summary'] = [
+      for (var i = 0; i < 8; i++)
+        marks('Long group name $i', 9 - i, {'present': i + 1}),
+    ];
+    await show(tester, const Size(390, 1200));
+    ScrollPosition row() => tester
+        .state<ScrollableState>(
+          find
+              .ancestor(
+                of: find.byType(ToggleButtons),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position;
+    double page() =>
+        tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+    void pick(int i) =>
+        tester.widget<ToggleButtons>(find.byType(ToggleButtons)).onPressed!(i);
+
+    pick(4);
+    await tester.pump();
+    expect(picked(tester), 4); // straight away
+    await tester.pump(const Duration(milliseconds: 16)); // the row sets off
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(row().pixels, greaterThan(0));
+    expect(page(), inExclusiveRange(0, 4)); // on its way
+    await tester.pumpAndSettle();
+    expect((picked(tester), page()), (4, 4));
+    final middle = row().pixels;
+
+    pick(8); // the last one
+    await tester.pumpAndSettle();
+    expect((picked(tester), page()), (8, 8));
+    expect(row().pixels, row().maxScrollExtent);
+
+    pick(4); // back again
+    await tester.pumpAndSettle();
+    expect(row().pixels, moreOrLessEquals(middle, epsilon: 1));
+
+    // Two quick picks: the second one wins.
+    pick(7);
+    await tester.pump(const Duration(milliseconds: 100));
+    pick(0);
+    await tester.pumpAndSettle();
+    expect((picked(tester), page(), row().pixels), (0, 0, 0));
+
+    // Swiping still picks the group after that.
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(picked(tester), 1);
+  });
+
   testWidgets('Options: combine groups and count on time only', (tester) async {
     await show(tester, const Size(390, 1200));
     await tester.tap(find.text('Options'));

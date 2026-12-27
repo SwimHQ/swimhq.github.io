@@ -628,6 +628,9 @@ class _GroupSlide extends StatelessWidget {
   }
 }
 
+/// How long the group buttons and the numbers take to slide.
+const _slideTime = Duration(milliseconds: 350);
+
 /// One slide at a time, picked with a row of [labels] on top (or by
 /// swiping), with [buttons] underneath. As tall as the tallest slide, so
 /// nothing jumps when changing.
@@ -652,6 +655,31 @@ class _Slider extends StatefulWidget {
 class _SliderState extends State<_Slider> {
   late final _controller = PageController(initialPage: widget.index);
   late int _shown = widget.index;
+
+  /// Sliding to a picked group: the ones passed on the way don't count.
+  bool _sliding = false;
+
+  void _show(int index) {
+    if (index == _shown) return;
+    _shown = index;
+    widget.onChanged(index);
+  }
+
+  /// The numbers slide the same way as the row of buttons.
+  Future<void> _slideTo(int index) async {
+    _show(index);
+    _sliding = true;
+    await _controller.animateToPage(
+      index,
+      duration: _slideTime,
+      curve: Curves.easeInOut,
+    );
+    // Another group was picked meanwhile: that slide finishes the job.
+    if (!mounted || _shown != index) return;
+    _sliding = false;
+    // A finger stopped it halfway: show what is on screen.
+    if (_controller.hasClients) _show(_controller.page!.round());
+  }
 
   @override
   void didUpdateWidget(_Slider old) {
@@ -680,7 +708,7 @@ class _SliderState extends State<_Slider> {
           _PickOne(
             labels: widget.labels,
             index: widget.index,
-            onPicked: _controller.jumpToPage,
+            onPicked: _slideTo,
           ),
         Stack(
           children: [
@@ -700,8 +728,7 @@ class _SliderState extends State<_Slider> {
                 child: PageView(
                   controller: _controller,
                   onPageChanged: (i) {
-                    _shown = i;
-                    widget.onChanged(i);
+                    if (!_sliding) _show(i);
                   },
                   children: slides,
                 ),
@@ -771,8 +798,8 @@ class _PickOneState extends State<_PickOne> {
     _scroll.position.ensureVisible(
       box,
       alignment: 0.5,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
+      duration: _slideTime,
+      curve: Curves.easeInOut,
     );
   });
 
@@ -834,12 +861,14 @@ class _PickOneState extends State<_PickOne> {
                     color: c.text,
                     selectedColor: c.accent,
                     fillColor: c.blueTint,
-                    textStyle: Theme.of(context).textTheme.labelLarge,
+                    textStyle: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontSize: 13),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     children: [
                       for (final (i, label) in widget.labels.indexed)
                         Padding(
                           key: i == widget.index ? _pickedKey : null,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(label),
                         ),
                     ],
