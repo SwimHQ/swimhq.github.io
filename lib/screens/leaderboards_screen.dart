@@ -75,7 +75,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
     );
   }
 
-  void _reload() => setState(() => _boards = _load());
+  void _reload() => setState(() {
+    _boards = _load();
+  });
 
   void _setYear(int year) => setState(() {
     _year = year;

@@ -463,7 +463,9 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
           if (records == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _records = _load()),
+              onRetry: () => setState(() {
+                _records = _load();
+              }),
             );
           }
           final ages = recordAges(records, _gender);
@@ -600,7 +602,9 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
           if (data == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _data = _load()),
+              onRetry: () => setState(() {
+                _data = _load();
+              }),
             );
           }
           final pages = [
@@ -724,7 +728,9 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
           if (relays == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _relays = _load()),
+              onRetry: () => setState(() {
+                _relays = _load();
+              }),
             );
           }
           return EventPages(
@@ -852,7 +858,9 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
           if (data == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _data = _load()),
+              onRetry: () => setState(() {
+                _data = _load();
+              }),
             );
           }
           return EventPages(
@@ -964,7 +972,11 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
           ),
         );
         // The names may have been hidden or shown there.
-        if (mounted) setState(() => _boards = _load());
+        if (mounted) {
+          setState(() {
+            _boards = _load();
+          });
+        }
       }),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -986,7 +998,9 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
               if (data == null) {
                 return LoadState(
                   error: snapshot.error,
-                  onRetry: () => setState(() => _boards = _load()),
+                  onRetry: () => setState(() {
+                    _boards = _load();
+                  }),
                 );
               }
               final rows = _improved ? data.improvement : data.attendance;

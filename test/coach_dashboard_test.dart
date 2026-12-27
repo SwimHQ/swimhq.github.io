@@ -402,6 +402,30 @@ void main() {
     });
   });
 
+  testWidgets('Nothing loads, then Try again brings every card back', (
+    tester,
+  ) async {
+    final good = Map.of(functions);
+    for (final name in functions.keys) {
+      functions[name] = (Map<String, dynamic> _) =>
+          throw const FormatException('no signal');
+    }
+    await _show(tester, const Size(390, 5000));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Try again'), findsWidgets);
+    functions.addAll(good);
+    for (var left = 12; left > 0; left--) {
+      final button = find.text('Try again');
+      if (button.evaluate().isEmpty) break;
+      await tester.tap(button.first);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+    }
+    expect(find.text('Try again'), findsNothing);
+    expect(find.text('Take attendance'), findsOneWidget);
+    expect(find.text('See all (2)'), findsOneWidget);
+  });
+
   testWidgets('The view-only club page keeps the attendance card', (
     tester,
   ) async {

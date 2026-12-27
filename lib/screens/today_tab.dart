@@ -546,7 +546,9 @@ class _DayAttendanceScreenState extends State<DayAttendanceScreen> {
           if (sessions == null) {
             return LoadState(
               error: snapshot.error,
-              onRetry: () => setState(() => _sessions = _load()),
+              onRetry: () => setState(() {
+                _sessions = _load();
+              }),
             );
           }
           if (sessions.isEmpty) {
@@ -563,7 +565,9 @@ class _DayAttendanceScreenState extends State<DayAttendanceScreen> {
                   onTap: () async {
                     if (await openAttendance(context, widget.club, s) &&
                         mounted) {
-                      setState(() => _sessions = _load());
+                      setState(() {
+                        _sessions = _load();
+                      });
                     }
                   },
                 ),

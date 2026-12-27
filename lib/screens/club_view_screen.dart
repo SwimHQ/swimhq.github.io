@@ -135,7 +135,9 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
                 if (data == null) {
                   return LoadState(
                     error: snapshot.error,
-                    onRetry: () => setState(() => _data = _load()),
+                    onRetry: () => setState(() {
+                      _data = _load();
+                    }),
                   );
                 }
                 final (swimmers, groups) = data;
