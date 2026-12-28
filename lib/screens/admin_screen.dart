@@ -127,6 +127,7 @@ const _changeWords = {
   'dues_fee_type_months': 'Fee months changed',
   'dues_fee_type_saved': 'Fee saved',
   'dues_hold_changed': 'Dues hold changed',
+  'dues_inactive_changed': 'Inactive dates for dues changed',
   'dues_marked_paid': 'Dues marked paid',
   'dues_marked_unpaid': 'Dues marked not paid',
   'dues_settings_changed': 'Dues settings changed',

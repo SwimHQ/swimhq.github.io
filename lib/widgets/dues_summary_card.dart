@@ -234,7 +234,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                       ),
                       bar(d.paid, d.owing),
                       if (d.free > 0)
-                        line('Free, care of or on hold', '${d.free}'),
+                        line('Free, care of, on hold or inactive', '${d.free}'),
                     ],
                   ),
                 ),
