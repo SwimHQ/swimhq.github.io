@@ -1212,6 +1212,23 @@ List<(String, List<RelayRecord>)> relaysByEvent(
 
 // ---------- Coaches' Team Dashboard ----------
 
+/// The swimmers who take part in Team Rankings: not those whose group is
+/// left out of rankings (e.g. Alumni / Masters). The Hall of Fame still
+/// has everyone.
+List<Swimmer> rankedSwimmers(
+  Iterable<Swimmer> swimmers,
+  Iterable<Group> groups,
+) {
+  final leftOut = {
+    for (final g in groups)
+      if (g.leftOutOfAttendance) g.id,
+  };
+  return [
+    for (final s in swimmers)
+      if (!leftOut.contains(s.currentGroupId)) s,
+  ];
+}
+
 /// The top 3 places of Team Rankings for each event in [course], for the
 /// dashboard's swipe cards: only swimmers of [gender], and of the age
 /// group at [ageGroup] (an index into [ageGroups]; null = all ages) by
@@ -1244,8 +1261,8 @@ List<(SwimEvent, List<TeamBest>)> teamBestsByEvent(
 
 /// Team Rankings for relays: the fastest relays that today's team swam,
 /// for one course and gender, top 3 places per relay event. A relay
-/// counts only when every leg is a swimmer in [swimmers] (active swimmers
-/// now in the club), and each line-up of 4 shows once, at its best time.
+/// counts only when every leg is a swimmer in [swimmers] (see
+/// [rankedSwimmers]), and each line-up of 4 shows once, at its best time.
 /// Tied times share a place: 1, 2, 2, 3. Grouped like [relaysByEvent].
 List<(String, List<RelayRecord>)> teamRelayRankings(
   Iterable<RelayRecord> relays,

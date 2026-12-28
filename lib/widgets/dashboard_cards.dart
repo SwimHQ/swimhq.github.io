@@ -522,7 +522,7 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
 class _BestsData {
   _BestsData(this.results, this.swimmers);
   final List<SwimResult> results;
-  final List<Swimmer> swimmers; // active swimmers
+  final List<Swimmer> swimmers; // active, see rankedSwimmers
 }
 
 /// Team Rankings on the dashboard, in the same style as Hall of Fame: the
@@ -552,10 +552,14 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
           .select(swimmerColumns)
           .eq('club_id', widget.club.clubId)
           .eq('status', 'active'),
+      db.from('groups').select().eq('club_id', widget.club.clubId),
     ]);
     return _BestsData(
       [for (final r in rows[0]) SwimResult.fromRow(r)],
-      [for (final r in rows[1]) Swimmer.fromRow(r)],
+      rankedSwimmers(
+        [for (final r in rows[1]) Swimmer.fromRow(r)],
+        [for (final r in rows[2]) Group.fromRow(r)],
+      ),
     );
   }
 
@@ -787,11 +791,12 @@ List<EventPage> _relayPages(List<(String, List<RelayRecord>)> groups) => [
 class _RelayData {
   _RelayData(this.relays, this.swimmers);
   final List<RelayRecord> relays;
-  final List<Swimmer> swimmers; // active swimmers
+  final List<Swimmer> swimmers; // active, see rankedSwimmers
 }
 
 /// Team Rankings relays on the dashboard: the fastest relays swum by
-/// swimmers who are all still in the club, top 3 per relay event.
+/// swimmers who are all still in the club and in the rankings, top 3 per
+/// relay event.
 class RelayRankingsCard extends StatefulWidget {
   const RelayRankingsCard({
     super.key,
@@ -832,10 +837,14 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
           .select(swimmerColumns)
           .eq('club_id', widget.club.clubId)
           .eq('status', 'active'),
+      db.from('groups').select().eq('club_id', widget.club.clubId),
     ]);
     return _RelayData(
       [for (final r in rows[0]) RelayRecord.fromRelayRow(r)],
-      [for (final r in rows[1]) Swimmer.fromRow(r)],
+      rankedSwimmers(
+        [for (final r in rows[1]) Swimmer.fromRow(r)],
+        [for (final r in rows[2]) Group.fromRow(r)],
+      ),
     );
   }
 

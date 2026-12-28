@@ -78,7 +78,8 @@ class Group {
   final bool archived;
 
   /// Swimmers in this group (e.g. Alumni / Masters) aren't in the
-  /// attendance rankings or the whole-club %.
+  /// attendance rankings, the whole-club % or Team Rankings. They stay in
+  /// the Hall of Fame.
   final bool leftOutOfAttendance;
 }
 
