@@ -14,6 +14,7 @@ import 'change_day_screen.dart';
 import 'check_times_screen.dart';
 import 'club_tab.dart';
 import 'coach_menu.dart';
+import 'day_summary_screen.dart';
 import 'delete_attendance_month_screen.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
@@ -96,6 +97,11 @@ class _ClubScreenState extends State<ClubScreen> {
     (
       'Attendance',
       [
+        (
+          Icons.how_to_reg,
+          'Who trained on a day',
+          () => _push((_) => DaySummaryScreen(club: club)),
+        ),
         (
           Icons.calendar_month,
           'Attendance for another day',
