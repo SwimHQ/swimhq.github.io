@@ -144,6 +144,72 @@ class ChildDues {
   }
 }
 
+/// How many swimmers on one fee are settled this month, for the Payment
+/// summary card.
+class DuesFeeCount {
+  const DuesFeeCount(this.name, {required this.paid, required this.swimmers});
+
+  /// "Club fee", the club's own fee name ("Varsity A"), or "Special amount".
+  final String name;
+
+  /// Paid, or on a fee that is free this month.
+  final int paid;
+  final int swimmers;
+
+  bool get complete => paid >= swimmers;
+
+  /// "4/8".
+  String get text => '$paid/$swimmers';
+
+  /// For screen readers, which read "4/8" as a date or a fraction.
+  String get spoken => '$paid of $swimmers paid';
+}
+
+/// Paid counts per fee, from the Dues list's [rows]. Club fee first, then
+/// the club's own fees A to Z, then special amounts.
+///
+/// Swimmers on a fee that isn't charged this month have nothing left to
+/// pay, so they count as paid: Varsity A says "8/8" in December too. That
+/// means the counts can add up to more than the card's "52 of 80 paid",
+/// which leaves them out. Free, care of, on hold and inactive swimmers
+/// aren't on a fee, so they aren't counted. Empty when everyone is on the
+/// same fee, because the card already says that number.
+List<DuesFeeCount> duesByFee(
+  Iterable<({String? feeName, num fee, bool paid})> rows,
+) {
+  const clubFee = 'Club fee';
+  const special = 'Special amount';
+  // How the database's dues_list names a fee in a month it isn't charged.
+  const freeMonth = ' (free this month)';
+  final swimmers = <String, int>{};
+  final paid = <String, int>{};
+  for (final r in rows) {
+    var name = r.feeName ?? clubFee;
+    final free = r.fee <= 0;
+    if (free) {
+      if (!name.endsWith(freeMonth)) continue;
+      name = name.substring(0, name.length - freeMonth.length);
+    }
+    swimmers[name] = (swimmers[name] ?? 0) + 1;
+    if (r.paid || free) paid[name] = (paid[name] ?? 0) + 1;
+  }
+  if (swimmers.length < 2) return const [];
+  int place(String name) => switch (name) {
+    clubFee => 0,
+    special => 2,
+    _ => 1,
+  };
+  final names = swimmers.keys.toList()
+    ..sort((a, b) {
+      final c = place(a).compareTo(place(b));
+      return c != 0 ? c : _naturalCompare(a, b);
+    });
+  return [
+    for (final n in names)
+      DuesFeeCount(n, paid: paid[n] ?? 0, swimmers: swimmers[n]!),
+  ];
+}
+
 DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String);
 
 /// A swimmer's latest break from the club: no dues from one date until the

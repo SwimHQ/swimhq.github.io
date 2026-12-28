@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
+import 'package:swimbase/brand/brand_colors.dart';
 import 'package:swimbase/screens/attendance_screen.dart';
 import 'package:swimbase/screens/club_screen.dart';
 import 'package:swimbase/screens/club_view_screen.dart';
@@ -118,6 +119,23 @@ void _fill() {
       'expected': 200000,
       'collected': 130000,
     },
+  ];
+  functions['dues_list'] = [
+    for (final (name, fee, owing, paid) in [
+      (null, 4000, 40, 30),
+      ('Non-Xavier', 4500, 32, 18),
+      ('Varsity B', 2000, 8, 4),
+      ('Varsity A (free this month)', 0, 7, 0),
+    ])
+      for (var i = 0; i < owing; i++)
+        {
+          'swimmer_id': '$name$i',
+          'first_name': 'Coral',
+          'last_name': 'Delgado',
+          'fee_name': name,
+          'monthly_fee': fee,
+          'paid': i < paid,
+        },
   ];
   functions['team_records'] = [
     for (final d in [50, 100])
@@ -291,6 +309,39 @@ void main() {
     });
   }
 
+  testWidgets('Payment card: paid count for each fee', (tester) async {
+    await _show(tester, const Size(360, 5000), text: 1.3);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Paid by fee'), findsOneWidget);
+    for (final words in [
+      'Club fee',
+      '30/40',
+      'Non-Xavier',
+      '18/32',
+      'Varsity A',
+      '7/7',
+      'Varsity B',
+      '4/8',
+    ]) {
+      expect(find.text(words), findsOneWidget, reason: words);
+    }
+    Color? colour(String words) =>
+        tester.widget<Text>(find.text(words)).style?.color;
+    expect(colour('7/7'), BrandColors.success);
+    expect(colour('4/8'), isNot(BrandColors.success));
+  });
+
+  testWidgets('Payment card still shows when the fees can\'t be read', (
+    tester,
+  ) async {
+    functions['dues_list'] = (Map<String, dynamic> _) =>
+        throw const FormatException('no signal');
+    await _show(tester, const Size(390, 5000));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Payment summary'), findsOneWidget);
+    expect(find.text('Paid by fee'), findsNothing);
+  });
+
   testWidgets('Coaches who can\'t see payments don\'t get the card', (
     tester,
   ) async {
@@ -303,6 +354,7 @@ void main() {
     ];
     await _show(tester, const Size(390, 5000));
     expect(find.text('Payment summary'), findsNothing);
+    expect(called, isNot(contains('dues_list')));
     expect(find.text('Take attendance'), findsOneWidget);
   });
 

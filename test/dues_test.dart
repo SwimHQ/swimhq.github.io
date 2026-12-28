@@ -144,6 +144,55 @@ void main() {
     expect(d.expected, isNull);
   });
 
+  group('paid count per fee', () {
+    ({String? feeName, num fee, bool paid}) row(
+      String? name,
+      num fee, {
+      bool paid = false,
+    }) => (feeName: name, fee: fee, paid: paid);
+    List<String> say(List<DuesFeeCount> fees) => [
+      for (final f in fees) '${f.name} ${f.text}',
+    ];
+
+    test('club fee first, and only swimmers who are on a fee', () {
+      final fees = duesByFee([
+        row('Varsity B', 2000, paid: true),
+        row('Varsity B', 2000),
+        row('Special amount', 500, paid: true),
+        row(null, 4000, paid: true),
+        row('Non-Xavier', 4500),
+        // Not on a fee, so they aren't in any count.
+        row('Free', 0),
+        row('Care of Xavier', 0),
+        row('On hold until March 2027', 0, paid: true),
+        row('Inactive since 15 Jan 2027', 0),
+        row('Left the club', 0, paid: true),
+      ]);
+      expect(say(fees), [
+        'Club fee 1/1',
+        'Non-Xavier 0/1',
+        'Varsity B 1/2',
+        'Special amount 1/1',
+      ]);
+      expect([for (final f in fees) f.complete], [true, false, false, true]);
+      expect(fees.last.spoken, '1 of 1 paid');
+    });
+
+    test('a fee that is free this month counts as complete', () {
+      final fees = duesByFee([
+        row(null, 4000),
+        row('Varsity A (free this month)', 0),
+        row('Varsity A (free this month)', 0),
+      ]);
+      expect(say(fees), ['Club fee 0/1', 'Varsity A 2/2']);
+      expect(fees.last.complete, isTrue);
+    });
+
+    test('nothing extra when everyone is on one fee', () {
+      expect(duesByFee([row(null, 4000), row('Free', 0)]), isEmpty);
+    });
+  });
+
   test('on hold', () {
     final d = ChildDues.fromRow({
       'month': '2027-01-01',

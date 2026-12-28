@@ -85,9 +85,40 @@ class DuesSummaryCard extends StatefulWidget {
 }
 
 class _DuesSummaryCardState extends State<DuesSummaryCard> {
-  late Future<DuesSummary?> _data = _load();
+  late Future<(DuesSummary, List<DuesFeeCount>)?> _data = _load();
 
-  Future<DuesSummary?> _load() async {
+  Future<(DuesSummary, List<DuesFeeCount>)?> _load() async {
+    final summary = await _loadSummary();
+    if (summary == null) return null;
+    // Other coaches don't see the card, and may not read the Dues list.
+    final fees = summary.started && summary.expected != null
+        ? await _loadFees(summary.month)
+        : const <DuesFeeCount>[];
+    return (summary, fees);
+  }
+
+  /// Who has paid, per fee. Empty when it can't be read, so the rest of the
+  /// card still shows.
+  Future<List<DuesFeeCount>> _loadFees(DateTime month) async {
+    try {
+      final rows = await rpcAllRows(
+        'dues_list',
+        params: {'p_club_id': widget.club.clubId, 'p_month': dbDate(month)},
+      );
+      return duesByFee([
+        for (final r in rows)
+          (
+            feeName: r['fee_name'] as String?,
+            fee: (r['monthly_fee'] as num?) ?? 0,
+            paid: r['paid'] == true,
+          ),
+      ]);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<DuesSummary?> _loadSummary() async {
     try {
       final rows = await db.rpc(
         'dues_summary',
@@ -113,10 +144,11 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<DuesSummary?>(
+    return FutureBuilder<(DuesSummary, List<DuesFeeCount>)?>(
       future: _data,
       builder: (context, snapshot) {
-        final d = snapshot.data;
+        final d = snapshot.data?.$1;
+        final fees = snapshot.data?.$2 ?? const <DuesFeeCount>[];
         // Only the head coach, secretaries and school admins get the
         // amounts back; other coaches don't see the card at all.
         final cards = d == null || d.expected == null
@@ -126,7 +158,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                 gap: 16,
                 sameHeight: true,
                 left: widget.besides,
-                right: _card(context, d),
+                right: _card(context, d, fees),
               );
         final over = widget.over;
         final under = widget.under;
@@ -143,18 +175,23 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
     );
   }
 
-  Widget _card(BuildContext context, DuesSummary d) {
+  Widget _card(BuildContext context, DuesSummary d, List<DuesFeeCount> fees) {
     final text = Theme.of(context).textTheme;
     final quiet = quietText(context);
     // Head coach and secretaries can open the Dues list from here.
     void open() => Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => DuesScreen(club: widget.club)));
-    Widget line(String label, String value, {TextStyle? style}) => Row(
+    Widget line(
+      String label,
+      String value, {
+      TextStyle? style,
+      String? spoken,
+    }) => Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(child: Text(label, style: quiet)),
         const SizedBox(width: 8),
-        Text(value, style: style ?? text.titleSmall),
+        Text(value, style: style ?? text.titleSmall, semanticsLabel: spoken),
       ],
     );
     Widget bar(num part, num whole) => Padding(
@@ -239,6 +276,31 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                   ),
                 ),
                 _unpaid(context, d),
+                if (fees.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Paid by fee', style: text.titleSmall),
+                        for (final f in fees)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: line(
+                              f.name,
+                              f.text,
+                              spoken: f.spoken,
+                              // Green once nobody on this fee owes.
+                              style: f.complete
+                                  ? text.titleSmall?.copyWith(
+                                      color: BrandPalette.of(context).success,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
                   child: Column(
