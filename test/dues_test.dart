@@ -153,52 +153,43 @@ void main() {
     List<String> say(List<DuesFeeCount> fees) => [
       for (final f in fees) '${f.name} ${f.text}',
     ];
-    final december = DateTime(2026, 12);
 
-    test('counts only swimmers who pay, club fee first', () {
-      final fees = duesByFee(
-        [
-          row('Varsity B', 2000, paid: true),
-          row('Varsity B', 2000),
-          row('Special amount', 500, paid: true),
-          row(null, 4000, paid: true),
-          row('Non-Xavier', 4500),
-          // Pay nothing, so they aren't in any count.
-          row('Free', 0),
-          row('Care of Xavier', 0),
-          row('On hold until March 2027', 0, paid: true),
-          row('Left the club', 0, paid: true),
-          row('Varsity A (free this month)', 0),
-        ],
-        [
-          (name: 'Varsity A', swimmers: 1, months: [4, 5]),
-          (name: 'Varsity B', swimmers: 2, months: null),
-          (name: 'Non-Xavier', swimmers: 1, months: null),
-          (name: 'Never used', swimmers: 0, months: null),
-        ],
-        december,
-      );
+    test('club fee first, and only swimmers who are on a fee', () {
+      final fees = duesByFee([
+        row('Varsity B', 2000, paid: true),
+        row('Varsity B', 2000),
+        row('Special amount', 500, paid: true),
+        row(null, 4000, paid: true),
+        row('Non-Xavier', 4500),
+        // Not on a fee, so they aren't in any count.
+        row('Free', 0),
+        row('Care of Xavier', 0),
+        row('On hold until March 2027', 0, paid: true),
+        row('Inactive since 15 Jan 2027', 0),
+        row('Left the club', 0, paid: true),
+      ]);
       expect(say(fees), [
         'Club fee 1/1',
         'Non-Xavier 0/1',
-        'Varsity A Free in December',
         'Varsity B 1/2',
         'Special amount 1/1',
       ]);
+      expect([for (final f in fees) f.complete], [true, false, false, true]);
       expect(fees.last.spoken, '1 of 1 paid');
     });
 
-    test('a fee whose swimmers are all on hold', () {
-      final fees = duesByFee(
-        [row(null, 4000), row('On hold until March 2027', 0)],
-        [(name: 'Varsity B', swimmers: 1, months: null)],
-        december,
-      );
-      expect(say(fees), ['Club fee 0/1', 'Varsity B No one to pay']);
+    test('a fee that is free this month counts as complete', () {
+      final fees = duesByFee([
+        row(null, 4000),
+        row('Varsity A (free this month)', 0),
+        row('Varsity A (free this month)', 0),
+      ]);
+      expect(say(fees), ['Club fee 0/1', 'Varsity A 2/2']);
+      expect(fees.last.complete, isTrue);
     });
 
     test('nothing extra when everyone is on one fee', () {
-      expect(duesByFee([row(null, 4000), row('Free', 0)], [], december), []);
+      expect(duesByFee([row(null, 4000), row('Free', 0)]), isEmpty);
     });
   });
 

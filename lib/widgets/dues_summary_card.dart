@@ -101,31 +101,18 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
   /// card still shows.
   Future<List<DuesFeeCount>> _loadFees(DateTime month) async {
     try {
-      final (rows, types) = await (
-        rpcAllRows(
-          'dues_list',
-          params: {'p_club_id': widget.club.clubId, 'p_month': dbDate(month)},
-        ),
-        rpcAllRows(
-          'dues_fee_types_get',
-          params: {'p_club_id': widget.club.clubId},
-        ),
-      ).wait;
-      return duesByFee(
-        [
-          for (final r in rows)
-            (
-              feeName: r['fee_name'] as String?,
-              fee: (r['monthly_fee'] as num?) ?? 0,
-              paid: r['paid'] == true,
-            ),
-        ],
-        [
-          for (final t in types.map(FeeType.fromRow))
-            (name: t.name, swimmers: t.swimmers, months: t.months),
-        ],
-        month,
+      final rows = await rpcAllRows(
+        'dues_list',
+        params: {'p_club_id': widget.club.clubId, 'p_month': dbDate(month)},
       );
+      return duesByFee([
+        for (final r in rows)
+          (
+            feeName: r['fee_name'] as String?,
+            fee: (r['monthly_fee'] as num?) ?? 0,
+            paid: r['paid'] == true,
+          ),
+      ]);
     } catch (_) {
       return const [];
     }
@@ -303,7 +290,12 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                               f.name,
                               f.text,
                               spoken: f.spoken,
-                              style: f.note == null ? null : quiet,
+                              // Green once nobody on this fee owes.
+                              style: f.complete
+                                  ? text.titleSmall?.copyWith(
+                                      color: BrandPalette.of(context).success,
+                                    )
+                                  : null,
                             ),
                           ),
                       ],

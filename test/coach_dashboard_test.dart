@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
+import 'package:swimbase/brand/brand_colors.dart';
 import 'package:swimbase/screens/attendance_screen.dart';
 import 'package:swimbase/screens/club_screen.dart';
 import 'package:swimbase/screens/club_view_screen.dart';
@@ -124,6 +125,7 @@ void _fill() {
       (null, 4000, 40, 30),
       ('Non-Xavier', 4500, 32, 18),
       ('Varsity B', 2000, 8, 4),
+      ('Varsity A (free this month)', 0, 7, 0),
     ])
       for (var i = 0; i < owing; i++)
         {
@@ -134,20 +136,6 @@ void _fill() {
           'monthly_fee': fee,
           'paid': i < paid,
         },
-  ];
-  functions['dues_fee_types_get'] = [
-    for (final (name, months) in [
-      ('Varsity A', [_today.month % 12 + 1]),
-      ('Varsity B', null),
-      ('Non-Xavier', null),
-    ])
-      {
-        'id': name,
-        'name': name,
-        'monthly_fee': 2000,
-        'swimmers': 8,
-        'charge_months': months,
-      },
   ];
   functions['team_records'] = [
     for (final d in [50, 100])
@@ -331,12 +319,16 @@ void main() {
       'Non-Xavier',
       '18/32',
       'Varsity A',
-      'Free in ${monthName(_today.month)}',
+      '7/7',
       'Varsity B',
       '4/8',
     ]) {
       expect(find.text(words), findsOneWidget, reason: words);
     }
+    Color? colour(String words) =>
+        tester.widget<Text>(find.text(words)).style?.color;
+    expect(colour('7/7'), BrandColors.success);
+    expect(colour('4/8'), isNot(BrandColors.success));
   });
 
   testWidgets('Payment card still shows when the fees can\'t be read', (
