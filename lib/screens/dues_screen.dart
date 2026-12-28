@@ -110,18 +110,28 @@ class FeeType {
 
 /// Everything the Dues screen shows.
 class _DuesData {
-  _DuesData(this.settings, this.rows, this.types);
+  _DuesData(this.settings, this.rows, this.types, this.breaks);
   final DuesSettings? settings;
   final List<_Row> rows;
 
   /// Null when the "different amounts" SQL update hasn't been run yet.
   final List<FeeType>? types;
+
+  /// Each swimmer's latest inactive dates, by swimmer id. Null when the
+  /// "inactive" SQL update hasn't been run yet.
+  final Map<String, DuesBreak>? breaks;
 }
 
 /// What the "Fee" dialog picked: the club fee, a named fee, or a special
 /// amount.
 class _FeeChoice {
-  const _FeeChoice({this.typeId, this.custom, this.careOf, this.holdUntil});
+  const _FeeChoice({
+    this.typeId,
+    this.custom,
+    this.careOf,
+    this.holdUntil,
+    this.inactiveFrom,
+  });
   final String? typeId;
   final num? custom;
 
@@ -130,6 +140,9 @@ class _FeeChoice {
 
   /// On hold up to and including this month.
   final DateTime? holdUntil;
+
+  /// Inactive from this date, until someone sets when they're back.
+  final DateTime? inactiveFrom;
 }
 
 class _DuesScreenState extends State<DuesScreen> {
@@ -184,6 +197,29 @@ class _DuesScreenState extends State<DuesScreen> {
     }
   }
 
+  Future<Map<String, DuesBreak>?> _loadBreaks() async {
+    try {
+      final rows = await rpcAllRows(
+        'dues_inactive_list',
+        params: {'p_club_id': _clubId},
+      );
+      return {
+        for (final r in rows)
+          r['swimmer_id'] as String: DuesBreak.fromRow(
+            Map<String, dynamic>.from(r),
+          ),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// [r]'s inactive dates, when they matter for the month on screen.
+  DuesBreak? _breakOf(_Row r) {
+    final b = _last?.breaks?[r.id];
+    return b != null && b.matters(_month, dateOnly()) ? b : null;
+  }
+
   Future<_DuesData> _load() async {
     final results = await Future.wait<dynamic>([
       db.rpc('dues_settings_get', params: {'p_club_id': _clubId}),
@@ -192,6 +228,7 @@ class _DuesScreenState extends State<DuesScreen> {
         params: {'p_club_id': _clubId, 'p_month': dbDate(_month)},
       ),
       _loadTypes(),
+      _loadBreaks(),
     ]);
     final s = results[0] as List;
     final rows = [
@@ -212,10 +249,13 @@ class _DuesScreenState extends State<DuesScreen> {
           : DuesSettings.fromRow(Map<String, dynamic>.from(s.first)),
       rows,
       results[2] as List<FeeType>?,
+      results[3] as Map<String, DuesBreak>?,
     );
   }
 
-  void _refresh() => setState(() => _data = _load());
+  void _refresh() => setState(() {
+    _data = _load();
+  });
 
   void _moveMonth(int by) {
     _month = addMonths(_month, by);
@@ -573,6 +613,11 @@ class _DuesScreenState extends State<DuesScreen> {
               if (!r.free && r.paid)
                 'Paid${r.markedBy == null ? '' : ' (ticked by ${r.markedBy})'}',
               if (!r.free && !r.paid) 'Not paid',
+              // Coming up, while this month is still charged.
+              if (_breakOf(r) case final b? when !b.freeIn(_month))
+                b.from.isAfter(_month)
+                    ? 'Inactive from ${formatDate(b.from)}'
+                    : 'Active again ${formatDate(b.activeOn!)}',
             ].join('  ·  '),
           ),
           secondary: canSetFees && _selected == null
@@ -845,10 +890,27 @@ class _DuesScreenState extends State<DuesScreen> {
     num clubFee,
   ) async {
     final one = rows.length == 1;
+    final breaks = [for (final r in rows) ?_breakOf(r)];
+    // Everyone here is inactive: ask when they're back instead.
+    var feeForReturn = false;
+    if (breaks.isNotEmpty && breaks.length == rows.length) {
+      final change = await showDialog<_BreakChange>(
+        context: context,
+        builder: (_) => _InactiveDialog(
+          title: one ? rows.first.name : '${rows.length} inactive swimmers',
+          breaks: breaks,
+        ),
+      );
+      if (change == null || !mounted) return;
+      if (!change.changeFee) return _changeBreaks(breaks, change);
+      feeForReturn = true;
+    }
     final choice = await showDialog<_FeeChoice>(
       context: context,
       builder: (_) => _FeeDialog(
-        title: one
+        title: feeForReturn
+            ? 'Fee when active again'
+            : one
             ? 'Fee for ${rows.first.name}'
             : 'Fee for ${rows.length} swimmers'
                   '$_inGroupText',
@@ -856,14 +918,33 @@ class _DuesScreenState extends State<DuesScreen> {
         clubFee: clubFee,
         allowSpecial: true,
         current: one ? rows.first : null,
+        currentBreak: one && feeForReturn ? breaks.first : null,
+        canPause: !feeForReturn,
+        canMarkInactive: !feeForReturn && _last?.breaks != null,
+        alreadyInactive: feeForReturn ? 0 : breaks.length,
         fromMonth: _month,
       ),
     );
     if (choice == null || !mounted) return;
+    // A hold or a new inactive date leaves out those already inactive.
+    final ids = [
+      for (final r in rows)
+        if ((choice.inactiveFrom == null && choice.holdUntil == null) ||
+            _breakOf(r) == null)
+          r.id,
+    ];
     setState(() => _bulkBusy = true);
     final ok = await runAction(
       context,
-      () => choice.holdUntil != null
+      () => choice.inactiveFrom != null
+          ? db.rpc(
+              'mark_dues_inactive',
+              params: {
+                'p_swimmer_ids': ids,
+                'p_from': dbDate(choice.inactiveFrom!),
+              },
+            )
+          : choice.holdUntil != null
           ? db.rpc(
               'set_dues_hold',
               params: {
@@ -888,7 +969,42 @@ class _DuesScreenState extends State<DuesScreen> {
                 'p_custom_fee': choice.custom,
               },
             ),
-      done: one ? 'Fee changed.' : 'Fee changed for ${rows.length} swimmers.',
+      done: choice.inactiveFrom != null
+          ? '${one ? 'Marked' : '${ids.length} swimmers marked'} inactive '
+                'from ${formatDate(choice.inactiveFrom!)}.'
+          : one
+          ? 'Fee changed.'
+          : 'Fee changed for ${ids.length} swimmers.',
+    );
+    if (!mounted) return;
+    setState(() => _bulkBusy = false);
+    if (ok) _refresh();
+  }
+
+  /// Saves new inactive dates, or takes them away.
+  Future<void> _changeBreaks(
+    List<DuesBreak> breaks,
+    _BreakChange change,
+  ) async {
+    setState(() => _bulkBusy = true);
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'change_dues_inactive',
+        params: {
+          'p_ids': [for (final b in breaks) b.id],
+          'p_active_on': change.activeOn == null
+              ? null
+              : dbDate(change.activeOn!),
+          if (change.from != null) 'p_from': dbDate(change.from!),
+          if (change.remove) 'p_remove': true,
+        },
+      ),
+      done: change.remove
+          ? 'Inactive dates removed.'
+          : change.activeOn == null
+          ? 'Dates saved.'
+          : 'Active again from ${formatDate(change.activeOn!)}.',
     );
     if (!mounted) return;
     setState(() => _bulkBusy = false);
@@ -942,6 +1058,10 @@ class _FeeDialog extends StatefulWidget {
     required this.clubFee,
     required this.allowSpecial,
     this.current,
+    this.currentBreak,
+    required this.canPause,
+    required this.canMarkInactive,
+    required this.alreadyInactive,
     required this.fromMonth,
   });
   final String title;
@@ -951,6 +1071,16 @@ class _FeeDialog extends StatefulWidget {
 
   /// The one swimmer being changed, to start on their current fee.
   final _Row? current;
+
+  /// Their inactive dates, when picking the fee they go back to.
+  final DuesBreak? currentBreak;
+
+  /// Whether to offer "On hold", and "Inactive".
+  final bool canPause;
+  final bool canMarkInactive;
+
+  /// How many of the swimmers being changed are inactive now.
+  final int alreadyInactive;
   final List<FeeType> types;
   final num clubFee;
   final bool allowSpecial;
@@ -960,17 +1090,30 @@ class _FeeDialog extends StatefulWidget {
 }
 
 class _FeeDialogState extends State<_FeeDialog> {
-  // '' = club fee, 'free', 'careof', 'special' = special amount, else a
-  // named fee's id.
+  // '' = club fee, 'free', 'hold', 'inactive', 'careof', 'special' =
+  // special amount, else a named fee's id.
   String _picked = '';
   final _amount = TextEditingController();
   final _careOf = TextEditingController();
   String? _error;
   late DateTime _holdUntil = widget.fromMonth;
+  DateTime _inactiveFrom = dateOnly();
 
   @override
   void initState() {
     super.initState();
+    if (widget.currentBreak case final b?) {
+      if (b.careOf != null) {
+        _picked = 'careof';
+        _careOf.text = b.careOf!;
+      } else if (b.customFee != null) {
+        _picked = b.customFee == 0 ? 'free' : 'special';
+        if (b.customFee != 0) _amount.text = _plainAmount(b.customFee!);
+      } else {
+        _picked = b.feeTypeId ?? '';
+      }
+      return;
+    }
     final r = widget.current;
     final name = r?.feeName;
     if (r == null || name == null) return;
@@ -1005,6 +1148,8 @@ class _FeeDialogState extends State<_FeeDialog> {
   void _done() {
     if (_picked == 'hold') {
       Navigator.pop(context, _FeeChoice(holdUntil: _holdUntil));
+    } else if (_picked == 'inactive') {
+      Navigator.pop(context, _FeeChoice(inactiveFrom: _inactiveFrom));
     } else if (_picked == 'free') {
       Navigator.pop(context, const _FeeChoice(custom: 0));
     } else if (_picked == 'careof') {
@@ -1041,6 +1186,15 @@ class _FeeDialogState extends State<_FeeDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.alreadyInactive > 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '${widget.alreadyInactive} of them '
+                    '${widget.alreadyInactive == 1 ? 'is' : 'are'} inactive '
+                    'and will stay inactive.',
+                  ),
+                ),
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
                 value: '',
@@ -1062,15 +1216,16 @@ class _FeeDialogState extends State<_FeeDialog> {
                   title: Text('Free'),
                   subtitle: Text('No dues and no reminders.'),
                 ),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'hold',
-                  title: const Text('On hold'),
-                  subtitle: Text(
-                    'Pays nothing from ${monthLabel(widget.fromMonth)} '
-                    'until the month you pick, then goes back to their fee.',
+                if (widget.canPause)
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'hold',
+                    title: const Text('On hold'),
+                    subtitle: Text(
+                      'Pays nothing from ${monthLabel(widget.fromMonth)} '
+                      'until the month you pick, then goes back to their fee.',
+                    ),
                   ),
-                ),
                 if (_picked == 'hold')
                   DropdownButtonFormField<DateTime>(
                     initialValue: _holdUntil,
@@ -1090,6 +1245,27 @@ class _FeeDialogState extends State<_FeeDialog> {
                       if (v != null) setState(() => _holdUntil = v);
                     },
                   ),
+                if (widget.canMarkInactive)
+                  const RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'inactive',
+                    title: Text('Inactive'),
+                    subtitle: Text(
+                      'Pays nothing from the date you pick, until you set '
+                      'the date they are active again.',
+                    ),
+                  ),
+                if (_picked == 'inactive') ...[
+                  _DateField(
+                    label: 'Inactive from',
+                    value: _inactiveFrom,
+                    onChanged: (d) => setState(() => _inactiveFrom = d!),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(breakEffect(_inactiveFrom, null)),
+                  ),
+                ],
                 const RadioListTile<String>(
                   contentPadding: EdgeInsets.zero,
                   value: 'careof',
@@ -1311,6 +1487,189 @@ class _SettingsDialogState extends State<_SettingsDialog> {
           child: const Text('Save'),
         ),
       ],
+    );
+  }
+}
+
+/// What the "Inactive" dialog decided.
+class _BreakChange {
+  const _BreakChange({
+    this.from,
+    this.activeOn,
+    this.remove = false,
+    this.changeFee = false,
+  });
+
+  /// Null when changing many at once: each keeps its own first date.
+  final DateTime? from;
+  final DateTime? activeOn;
+
+  /// They were never inactive: take the dates away.
+  final bool remove;
+
+  /// Pick the fee they go back to instead.
+  final bool changeFee;
+}
+
+/// For swimmers who are inactive: set the date they are active again,
+/// correct the dates, or take them away.
+class _InactiveDialog extends StatefulWidget {
+  const _InactiveDialog({required this.title, required this.breaks});
+  final String title;
+  final List<DuesBreak> breaks;
+
+  @override
+  State<_InactiveDialog> createState() => _InactiveDialogState();
+}
+
+class _InactiveDialogState extends State<_InactiveDialog> {
+  late DateTime? _from = widget.breaks.length == 1
+      ? widget.breaks.first.from
+      : null;
+  late DateTime? _activeOn = widget.breaks.length == 1
+      ? widget.breaks.first.activeOn
+      : null;
+  String? _error;
+
+  void _save() {
+    final latest =
+        _from ??
+        widget.breaks.map((b) => b.from).reduce((a, b) => a.isAfter(b) ? a : b);
+    if (_activeOn != null && !_activeOn!.isAfter(latest)) {
+      setState(() => _error = 'Pick a date after ${formatDate(latest)}.');
+      return;
+    }
+    if (_from == null && _activeOn == null) {
+      setState(() => _error = 'Pick the date they are active again.');
+      return;
+    }
+    Navigator.pop(context, _BreakChange(from: _from, activeOn: _activeOn));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final from = _from;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Inactive: no dues and no reminders until the date they are '
+              'active again.',
+            ),
+            const SizedBox(height: 16),
+            if (from != null) ...[
+              _DateField(
+                label: 'Inactive from',
+                value: from,
+                onChanged: (d) => setState(() {
+                  _from = d;
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 12),
+            ],
+            _DateField(
+              label: 'Active again from',
+              value: _activeOn,
+              error: _error,
+              canClear: true,
+              onChanged: (d) => setState(() {
+                _activeOn = d;
+                _error = null;
+              }),
+            ),
+            if (from != null &&
+                (_activeOn == null || _activeOn!.isAfter(from))) ...[
+              const SizedBox(height: 12),
+              Text(breakEffect(from, _activeOn)),
+            ],
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(
+                    context,
+                    const _BreakChange(changeFee: true),
+                  ),
+                  icon: const Icon(Icons.sell_outlined),
+                  label: const Text('Fee when active again'),
+                ),
+                TextButton.icon(
+                  onPressed: () =>
+                      Navigator.pop(context, const _BreakChange(remove: true)),
+                  icon: const Icon(Icons.undo),
+                  label: const Text('Remove, it was a mistake'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
+/// A box showing a date; tap it to pick another on a calendar.
+class _DateField extends StatelessWidget {
+  const _DateField({
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.error,
+    this.canClear = false,
+  });
+  final String label;
+  final DateTime? value;
+  final ValueChanged<DateTime?> onChanged;
+  final String? error;
+  final bool canClear;
+
+  Future<void> _pick(BuildContext context) async {
+    final today = dateOnly();
+    final first = DateTime(today.year - 3);
+    final last = DateTime(today.year + 3, 12, 31);
+    final start = value ?? today;
+    final day = await showDatePicker(
+      context: context,
+      initialDate: start,
+      firstDate: start.isBefore(first) ? start : first,
+      lastDate: start.isAfter(last) ? start : last,
+      helpText: label,
+    );
+    if (day != null) onChanged(day);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _pick(context),
+      child: InputDecorator(
+        isEmpty: value == null,
+        decoration: InputDecoration(
+          labelText: label,
+          errorText: error,
+          suffixIcon: canClear && value != null
+              ? IconButton(
+                  tooltip: 'Clear date',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => onChanged(null),
+                )
+              : const Icon(Icons.calendar_today_outlined),
+        ),
+        child: value == null ? null : Text(formatDate(value!)),
+      ),
     );
   }
 }
