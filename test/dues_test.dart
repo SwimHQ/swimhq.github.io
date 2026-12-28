@@ -144,6 +144,64 @@ void main() {
     expect(d.expected, isNull);
   });
 
+  group('paid count per fee', () {
+    ({String? feeName, num fee, bool paid}) row(
+      String? name,
+      num fee, {
+      bool paid = false,
+    }) => (feeName: name, fee: fee, paid: paid);
+    List<String> say(List<DuesFeeCount> fees) => [
+      for (final f in fees) '${f.name} ${f.text}',
+    ];
+    final december = DateTime(2026, 12);
+
+    test('counts only swimmers who pay, club fee first', () {
+      final fees = duesByFee(
+        [
+          row('Varsity B', 2000, paid: true),
+          row('Varsity B', 2000),
+          row('Special amount', 500, paid: true),
+          row(null, 4000, paid: true),
+          row('Non-Xavier', 4500),
+          // Pay nothing, so they aren't in any count.
+          row('Free', 0),
+          row('Care of Xavier', 0),
+          row('On hold until March 2027', 0, paid: true),
+          row('Left the club', 0, paid: true),
+          row('Varsity A (free this month)', 0),
+        ],
+        [
+          (name: 'Varsity A', swimmers: 1, months: [4, 5]),
+          (name: 'Varsity B', swimmers: 2, months: null),
+          (name: 'Non-Xavier', swimmers: 1, months: null),
+          (name: 'Never used', swimmers: 0, months: null),
+        ],
+        december,
+      );
+      expect(say(fees), [
+        'Club fee 1/1',
+        'Non-Xavier 0/1',
+        'Varsity A Free in December',
+        'Varsity B 1/2',
+        'Special amount 1/1',
+      ]);
+      expect(fees.last.spoken, '1 of 1 paid');
+    });
+
+    test('a fee whose swimmers are all on hold', () {
+      final fees = duesByFee(
+        [row(null, 4000), row('On hold until March 2027', 0)],
+        [(name: 'Varsity B', swimmers: 1, months: null)],
+        december,
+      );
+      expect(say(fees), ['Club fee 0/1', 'Varsity B No one to pay']);
+    });
+
+    test('nothing extra when everyone is on one fee', () {
+      expect(duesByFee([row(null, 4000), row('Free', 0)], [], december), []);
+    });
+  });
+
   test('on hold', () {
     final d = ChildDues.fromRow({
       'month': '2027-01-01',

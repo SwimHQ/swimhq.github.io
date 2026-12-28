@@ -129,6 +129,75 @@ class ChildDues {
   }
 }
 
+/// How many swimmers on one fee have paid this month, for the Payment
+/// summary card.
+class DuesFeeCount {
+  const DuesFeeCount(this.name, {this.paid = 0, this.owing = 0, this.note});
+
+  /// "Club fee", the club's own fee name ("Varsity A"), or "Special amount".
+  final String name;
+  final int paid;
+
+  /// Swimmers who pay something on this fee this month.
+  final int owing;
+
+  /// Said instead of the numbers when nobody pays: "Free in December".
+  final String? note;
+
+  /// "4/8", or the note.
+  String get text => note ?? '$paid/$owing';
+
+  /// For screen readers, which read "4/8" as a date or a fraction.
+  String get spoken => note ?? '$paid of $owing paid';
+}
+
+/// Paid counts per fee in [month], from the Dues list's [rows] and the
+/// club's other fees ([types]). Club fee first, then the club's own fees A
+/// to Z, then special amounts.
+///
+/// Only swimmers who pay something are counted, so the numbers add up to
+/// the card's "52 of 80 paid". A fee with swimmers on it but nobody paying
+/// this month still shows, with the reason. Empty when everyone is on the
+/// same fee, because the card already says that number.
+List<DuesFeeCount> duesByFee(
+  Iterable<({String? feeName, num fee, bool paid})> rows,
+  Iterable<({String name, int swimmers, List<int>? months})> types,
+  DateTime month,
+) {
+  const clubFee = 'Club fee';
+  const special = 'Special amount';
+  final owing = <String, int>{};
+  final paid = <String, int>{};
+  for (final r in rows) {
+    if (r.fee <= 0) continue;
+    final name = r.feeName ?? clubFee;
+    owing[name] = (owing[name] ?? 0) + 1;
+    if (r.paid) paid[name] = (paid[name] ?? 0) + 1;
+  }
+  final notes = {
+    for (final t in types)
+      if (t.swimmers > 0 && !owing.containsKey(t.name))
+        t.name: t.months != null && !t.months!.contains(month.month)
+            ? 'Free in ${monthName(month.month)}'
+            : 'No one to pay',
+  };
+  int place(String name) => switch (name) {
+    clubFee => 0,
+    special => 2,
+    _ => 1,
+  };
+  final names = [...owing.keys, ...notes.keys]
+    ..sort((a, b) {
+      final c = place(a).compareTo(place(b));
+      return c != 0 ? c : _naturalCompare(a, b);
+    });
+  if (names.length < 2) return const [];
+  return [
+    for (final n in names)
+      DuesFeeCount(n, paid: paid[n] ?? 0, owing: owing[n] ?? 0, note: notes[n]),
+  ];
+}
+
 /// The "All groups" choice on the Dues list.
 const allGroups = 'All groups';
 
