@@ -9,6 +9,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
 import '../screens/athlete_attendance_screen.dart';
+import '../screens/day_summary_screen.dart';
 import 'brand_parts.dart';
 import 'common.dart';
 import 'place_badge.dart';
@@ -17,7 +18,8 @@ import 'swimmer_attendance.dart';
 /// The coach's attendance summary at the top of the Today tab: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
 /// season, one slide for the whole club and one for each group. "See all"
-/// lists every swimmer; "Options" holds the other ways to count.
+/// lists every swimmer; "Options" holds the other ways to count. A button
+/// opens who trained on one day.
 class AttendanceDashboard extends StatefulWidget {
   const AttendanceDashboard({
     super.key,
@@ -178,7 +180,30 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
                       ),
                   ],
                 ),
-                if (data != null && !data.isEmpty) _links(data),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (data != null && !data.isEmpty) _links(data),
+                    // The database shows names by day to coaches only.
+                    if (!widget.club.isViewer)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 8),
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(tapHeight, tapHeight),
+                          ),
+                          icon: const Icon(Icons.how_to_reg, size: 20),
+                          label: const Text('See who trained on a day'),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  DaySummaryScreen(club: widget.club),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             );
           },
