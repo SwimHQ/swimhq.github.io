@@ -91,6 +91,11 @@ select tests.fails('a parent can''t save seed times',
   format('select public.set_seed_times(%L, %L, null, %L)', tests.v('clubL'), '2025-03-01', '[]'));
 reset role;
 
+-- Eve is in LAlumni, a group left out of rankings: her drop of 10 seconds
+-- would be 1st.
+insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, time_cs, seed_cs, meet_name, swim_date, source)
+values (tests.v('clubL'), tests.v('leve'), 'lcm', 'free', 50, 3000, 4000, 'Meet X', '2025-03-01', 'import');
+
 -- Places for the meet report: Cy won Division A; a row with no place is
 -- skipped; a second upload doesn't change a place already saved.
 select set_config('request.jwt.claim.sub', tests.who('lcoach')::text, false);
@@ -166,6 +171,26 @@ select tests.ok('Ana: 2 meets, 2 faster swims (no seed / NT and slower swims ear
   exists (select 1 from limp where swimmer_name = 'Ana Lee' and meets = 2 and improved_swims = 2));
 select tests.eq('left swimmers not listed',
   (select count(*) from limp where swimmer_name = 'Fin Lee'), 0);
+select tests.eq('Alumni (left out) not listed as most improved',
+  (select count(*) from limp where swimmer_name = 'Eve Lee'), 0);
+update public.groups set left_out_of_attendance = false where id = tests.v('lalumni');
+select tests.ok('unticking the group puts her back on it straight away',
+  (select swimmer_name || ':' || points
+     from public.work_out_season_improvement(tests.v('clubL'), 2025, true) where place = 1)
+  = 'Eve Lee:20.00');
+select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
+set role authenticated;
+select tests.ok('also in what the app gets',
+  exists (select 1 from public.season_improvement_leaderboard(tests.v('clubL'), 2025)
+           where swimmer_name = 'Eve Lee' and place = 1));
+reset role;
+update public.groups set left_out_of_attendance = true where id = tests.v('lalumni');
+select set_config('request.jwt.claim.sub', tests.who('lparent')::text, false);
+set role authenticated;
+select tests.eq('and ticking it takes her off again',
+  (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2025)
+    where swimmer_name = 'Eve Lee'), 0);
+reset role;
 select tests.eq('another season is empty',
   (select count(*) from public.season_improvement_leaderboard(tests.v('clubL'), 2023)), 0);
 

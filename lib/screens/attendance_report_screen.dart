@@ -160,7 +160,7 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
   });
 
   /// Only the picked groups' sessions; whole club leaves out groups ticked
-  /// "Leave out of attendance rankings".
+  /// "Leave out of rankings".
   List<ReportMark> _filter(List<ReportMark> marks, List<Group> groups) {
     if (_groups.isEmpty) {
       final leftOut = {

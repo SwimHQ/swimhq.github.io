@@ -168,11 +168,12 @@ class _GroupFormState extends State<_GroupForm> {
               contentPadding: EdgeInsets.zero,
               value: _leftOut,
               onChanged: (v) => setState(() => _leftOut = v ?? false),
-              title: const Text('Leave out of attendance rankings'),
+              title: const Text('Leave out of rankings'),
               subtitle: const Text(
                 'For groups like Alumni / Masters. Attendance is still '
-                'taken, but these swimmers aren\'t in the Highest and '
-                'Lowest lists or the whole-club %.',
+                'taken, but these swimmers aren\'t in Team Rankings, the '
+                'leaderboards or the whole-club %. They stay in the Hall '
+                'of Fame and the reports.',
               ),
             ),
             if (_error != null) ...[

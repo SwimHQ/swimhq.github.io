@@ -94,6 +94,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000108_faster_privacy
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000109_parent_consent.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000110_admin_page.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000111_saved_club_lists.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000112_most_improved_leaves_out_groups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

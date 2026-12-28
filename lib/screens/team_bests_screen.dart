@@ -22,8 +22,8 @@ class TeamBestsScreen extends StatefulWidget {
 
 class _TeamData {
   _TeamData(this.swimmers, this.groups);
-  final List<Swimmer> swimmers; // active swimmers
-  final List<Group> groups;
+  final List<Swimmer> swimmers; // active, see rankedSwimmers
+  final List<Group> groups; // groups in the rankings
 }
 
 class _TeamBestsScreenState extends State<TeamBestsScreen> {
@@ -48,9 +48,14 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
           .eq('club_id', widget.club.clubId)
           .isFilter('archived_at', null),
     ]);
-    return _TeamData([
-      for (final r in results[0]) Swimmer.fromRow(r),
-    ], sortGroups([for (final r in results[1]) Group.fromRow(r)]));
+    final groups = [for (final r in results[1]) Group.fromRow(r)];
+    return _TeamData(
+      rankedSwimmers([for (final r in results[0]) Swimmer.fromRow(r)], groups),
+      sortGroups([
+        for (final g in groups)
+          if (!g.leftOutOfAttendance) g,
+      ]),
+    );
   }
 
   Future<List<SwimResult>> _loadResults() async {
