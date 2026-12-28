@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'password_reset.dart' show appAddress;
+import 'password_reset.dart' show appAddress, linkBase;
 
 /// Signing in before confirming your email.
 ///
@@ -82,7 +82,7 @@ class EmailCheck {
   static Future<void> sendLink(String email) => _auth.signInWithOtp(
     email: email,
     shouldCreateUser: false,
-    emailRedirectTo: appAddress(Uri.base),
+    emailRedirectTo: appAddress(linkBase()),
   );
 
   /// Uses the code from a confirmation link: signs in with it, which marks

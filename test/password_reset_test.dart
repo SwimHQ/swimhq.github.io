@@ -14,6 +14,14 @@ void main() {
     );
   });
 
+  test('links use the open page on the website, the site in a phone app', () {
+    final page = Uri.parse('http://localhost:8080/#/');
+    expect(linkBase(web: true, current: page), page);
+    // In a phone app Uri.base is a folder on the phone.
+    final folder = Uri.parse('file:///');
+    expect(appAddress(linkBase(web: false, current: folder)), site);
+  });
+
   test('reads the one-time code from a reset link', () {
     final link = ResetLink.fromUri(
       Uri.parse('$site?token_hash=pkce_123&type=recovery'),

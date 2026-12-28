@@ -1,0 +1,72 @@
+# Builds the iPhone app on one of GitHub's Mac computers, to check that it
+# still builds and opens. It is not signed, so it can't be installed on a
+# real iPhone or sent to Apple yet: that needs the Apple developer account.
+#
+# Runs when a pull request changes the iPhone project or the app's
+# packages. You can also run it by hand from the Actions tab. The picture
+# of the app is saved under "Artifacts" on the run's page.
+name: iPhone test build
+
+on:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the iPhone app
+    # Has Xcode 26, the oldest version Apple accepts uploads from.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          cache: true
+      - run: xcodebuild -version
+      - run: flutter pub get
+      - name: Build the version for real iPhones (not signed)
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Build the version for the pretend iPhone
+        run: |
+          flutter build ios --simulator --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+      - name: Open it on a pretend iPhone and take a picture
+        run: |
+          PHONE=$(xcrun simctl list devices available | grep -E '^ +iPhone' | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$PHONE"
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl install "$PHONE" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$PHONE" com.swimhq.swimbase
+          sleep 45
+          xcrun simctl io "$PHONE" screenshot iphone.png
+          # Fails if the app closed itself (crashed) after opening.
+          xcrun simctl spawn "$PHONE" launchctl list | grep com.swimhq.swimbase
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: iphone-picture
+          path: iphone.png
+          if-no-files-found: ignore

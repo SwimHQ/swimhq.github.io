@@ -115,7 +115,7 @@ class _SignInScreenState extends State<SignInScreen> {
             if (_join != null) 'join_token': _join.token,
           },
           // On the website, the confirmation email links back here.
-          emailRedirectTo: Uri.base.removeFragment().toString(),
+          emailRedirectTo: linkBase().removeFragment().toString(),
         );
         if (result.session != null) {
           // Supabase's "Confirm email" is off: they are signed in already.
@@ -173,7 +173,7 @@ class _SignInScreenState extends State<SignInScreen> {
       await Supabase.instance.client.auth.resend(
         type: OtpType.signup,
         email: email,
-        emailRedirectTo: Uri.base.removeFragment().toString(),
+        emailRedirectTo: linkBase().removeFragment().toString(),
       );
       _resendNote = 'Sent again. It can take a few minutes.';
     } on AuthException catch (e) {
