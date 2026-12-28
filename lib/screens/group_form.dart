@@ -172,8 +172,8 @@ class _GroupFormState extends State<_GroupForm> {
               subtitle: const Text(
                 'For groups like Alumni / Masters. Attendance is still '
                 'taken, but these swimmers aren\'t in Team Rankings, the '
-                'attendance rankings or the whole-club %. They stay in '
-                'the Hall of Fame.',
+                'leaderboards or the whole-club %. They stay in the Hall '
+                'of Fame and the reports.',
               ),
             ),
             if (_error != null) ...[
