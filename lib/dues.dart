@@ -86,6 +86,8 @@ class ChildDues {
     required this.paid,
     this.careOf,
     this.holdUntil,
+    this.inactiveSince,
+    this.activeOn,
   });
 
   factory ChildDues.fromRow(Map<String, dynamic> r) => ChildDues(
@@ -97,6 +99,8 @@ class ChildDues {
     holdUntil: r['hold_until'] == null
         ? null
         : DateTime.parse(r['hold_until'] as String),
+    inactiveSince: _date(r['inactive_since']),
+    activeOn: _date(r['active_on']),
   );
 
   final DateTime month;
@@ -110,6 +114,12 @@ class ChildDues {
   /// On hold (pays nothing) up to and including this month.
   final DateTime? holdUntil;
 
+  /// Marked inactive from this date (pays nothing this month).
+  final DateTime? inactiveSince;
+
+  /// When an inactive child is active again, once the club has set it.
+  final DateTime? activeOn;
+
   /// Pays nothing (free, or care of someone).
   bool get free => fee <= 0;
 
@@ -119,6 +129,11 @@ class ChildDues {
   /// "Paid for December", "₱3,000 due Sat 5 Dec",
   /// "₱3,000 overdue (was due Sat 5 Dec)", "Free" or "Care of Xavier".
   String line(DateTime today) {
+    if (inactiveSince != null) {
+      return activeOn == null
+          ? 'Inactive since ${formatDate(inactiveSince!)}'
+          : 'Inactive, active again ${formatDate(activeOn!)}';
+    }
     if (holdUntil != null) return 'On hold until ${monthLabel(holdUntil!)}';
     if (free) return careOf == null ? 'Free' : 'Care of $careOf';
     if (paid) return 'Paid for ${monthName(month.month)}';
@@ -193,6 +208,78 @@ List<DuesFeeCount> duesByFee(
     for (final n in names)
       DuesFeeCount(n, paid: paid[n] ?? 0, swimmers: swimmers[n]!),
   ];
+}
+
+DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String);
+
+/// A swimmer's latest break from the club: no dues from one date until the
+/// date they are active again.
+class DuesBreak {
+  DuesBreak({
+    required this.id,
+    required this.swimmerId,
+    required this.from,
+    this.activeOn,
+    this.feeTypeId,
+    this.customFee,
+    this.careOf,
+  });
+
+  factory DuesBreak.fromRow(Map<String, dynamic> r) => DuesBreak(
+    id: r['id'] as String,
+    swimmerId: r['swimmer_id'] as String,
+    from: DateTime.parse(r['from_date'] as String),
+    activeOn: _date(r['active_on']),
+    feeTypeId: r['fee_type_id'] as String?,
+    customFee: r['custom_fee'] as num?,
+    careOf: r['care_of'] as String?,
+  );
+
+  final String id;
+  final String swimmerId;
+  final DateTime from;
+
+  /// The first day they are active again. Null = not set yet.
+  final DateTime? activeOn;
+
+  /// The fee they go back to: a named fee, a special amount or care of
+  /// someone. All null = the club fee.
+  final String? feeTypeId;
+  final num? customFee;
+  final String? careOf;
+
+  /// Pays nothing for the whole of [month] (its first day).
+  bool freeIn(DateTime month) =>
+      !from.isAfter(month) &&
+      (activeOn == null || !activeOn!.isBefore(addMonths(month, 1)));
+
+  /// Not over yet, or it makes the [month] on screen free: changing their
+  /// fee then means changing these dates.
+  bool matters(DateTime month, DateTime today) =>
+      activeOn == null || activeOn!.isAfter(today) || freeIn(month);
+}
+
+/// What a break does to the dues, in words. Dues are per month, and a
+/// month they were active in for even one day is charged in full.
+String breakEffect(DateTime from, DateTime? activeOn) {
+  final first = from.day == 1 ? firstOfMonth(from) : addMonths(from, 1);
+  final part = from.day == 1
+      ? ''
+      : ' ${monthLabel(from)} is still charged, because they were active for '
+            'part of it.';
+  if (activeOn == null) {
+    return 'No dues from ${monthLabel(first)}, until you set the date they '
+        'are active again.$part';
+  }
+  final back = firstOfMonth(activeOn);
+  if (!first.isBefore(back)) {
+    return 'No month is free: they are active for part of every month.';
+  }
+  final last = addMonths(back, -1);
+  final free = first == last
+      ? 'in ${monthLabel(first)}'
+      : 'from ${monthLabel(first)} to ${monthLabel(last)}';
+  return 'No dues $free. Charged again from ${monthLabel(back)}.$part';
 }
 
 /// The "All groups" choice on the Dues list.

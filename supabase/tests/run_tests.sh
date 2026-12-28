@@ -95,6 +95,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000109_parent_consent
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000110_admin_page.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000111_saved_club_lists.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000112_most_improved_leaves_out_groups.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -141,6 +142,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/monthly_dues_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_amounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_summary_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_hold_test.sql
+# (the merge test above re-ran the older merge, so this goes again first)
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_inactive_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/staff_titles_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_records_test.sql
@@ -163,8 +167,10 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/admin_page_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
-# delete/merge update runs again after it (it is safe to run twice).
+# delete/merge update runs again after it, then the dues update that adds
+# to it (both are safe to run twice).
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')
