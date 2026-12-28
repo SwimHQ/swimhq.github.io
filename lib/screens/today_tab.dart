@@ -84,8 +84,8 @@ bool toTakeToday(SessionOverview s, DateTime now) =>
     s.swimmers > 0 &&
     dateOnly(s.date) == dateOnly(now);
 
-/// One session as a list row, with its attendance status on the right
-/// (under the time when it doesn't fit).
+/// One session as a list row, with its attendance status under the time, so
+/// that every row lines up whatever the length of the names.
 class SessionAttendanceTile extends StatelessWidget {
   const SessionAttendanceTile({
     super.key,
@@ -143,38 +143,29 @@ class SessionAttendanceTile extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          s.groupName,
-                          style: text.titleMedium?.copyWith(
-                            height: 1.3,
-                            decoration: s.cancelled
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        Text(
-                          [
-                            if (showDate) formatDayShort(s.date),
-                            timeRange(s.start, s.end),
-                            if (s.label != null) s.label!,
-                          ].join(', '),
-                          style: quietText(context).copyWith(height: 1.35),
-                        ),
-                      ],
+                    Text(
+                      s.groupName,
+                      style: text.titleMedium?.copyWith(
+                        height: 1.3,
+                        decoration: s.cancelled
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
                     ),
-                    if (status != null)
+                    Text(
+                      [
+                        if (showDate) formatDayShort(s.date),
+                        timeRange(s.start, s.end),
+                        if (s.label != null) s.label!,
+                      ].join(', '),
+                      style: quietText(context).copyWith(height: 1.35),
+                    ),
+                    if (status != null) ...[
+                      const SizedBox(height: 2),
                       Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           if (icon != null) ...[
                             Icon(icon, size: 18, color: colour),
@@ -193,6 +184,7 @@ class SessionAttendanceTile extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ],
                   ],
                 ),
               ),

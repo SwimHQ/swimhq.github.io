@@ -494,6 +494,43 @@ void main() {
     });
   });
 
+  for (final width in [320.0, 402.0, 1440.0]) {
+    testWidgets('The status is under the time on every row, $width wide', (
+      tester,
+    ) async {
+      functions['club_attendance_overview'] = [
+        _session('Seniors', 5, 0, marked: 9),
+        _session('Developmental Group 2', 3, 0, marked: 27),
+        _session('Juniors 1', 4, 0, start: '23:59:00'),
+        _session('Devs 1', 2, 0, status: 'cancelled'),
+      ];
+      await _show(tester, Size(width, 5000));
+      final left = tester
+          .getTopLeft(
+            find.descendant(
+              of: find.byType(SessionAttendanceTile),
+              matching: find.text('Seniors'),
+            ),
+          )
+          .dx;
+      for (final (group, status) in [
+        ('Seniors', find.text('Taken, 9 marked')),
+        ('Developmental Group 2', find.text('Taken, 27 marked')),
+        ('Juniors 1', find.text('Starts 11:59 PM')),
+        ('Devs 1', find.textContaining('Cancelled')),
+      ]) {
+        final tile = find.widgetWithText(SessionAttendanceTile, group);
+        final name = find.descendant(of: tile, matching: find.text(group));
+        expect(tester.getTopLeft(name).dx, left, reason: group);
+        final under = tester.getRect(status);
+        expect(under.top, greaterThan(tester.getRect(name).bottom + 10));
+        // A tick is the only thing that may come before it.
+        expect(under.left - left, lessThan(24), reason: group);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('Hide names for the awards', () {
     // The switch saves to the club, like the real database.
     void saveable({bool hidden = false}) {
