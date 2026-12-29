@@ -16,7 +16,7 @@ class ChildSummary {
     this.schedule = const [],
     this.marks = const [],
     this.meets = const [],
-    this.streak = 0,
+    this.streak = const Streak(),
   });
   final ScheduleEntry? nextTraining;
   final ClubEvent? nextMeet;
@@ -32,8 +32,7 @@ class ChildSummary {
   /// The coming meets, soonest first.
   final List<ClubEvent> meets;
 
-  /// Training days in a row on time ([attendanceStreak]).
-  final int streak;
+  final Streak streak;
 }
 
 /// Loads one child's next training, next meet, season attendance % and

@@ -6,6 +6,7 @@ import '../family_week.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
+import '../streak.dart';
 import 'add_to_calendar.dart';
 import 'brand_parts.dart';
 import 'cant_make_it.dart';
@@ -167,7 +168,7 @@ class HomeOverview extends StatefulWidget {
   final Widget? shortcuts;
 
   /// Drawn on top at all times, with the training streak once it is known.
-  final Widget Function(int? streak)? header;
+  final Widget Function(Streak? streak)? header;
 
   /// Opens the Schedule tab.
   final VoidCallback onSchedule;

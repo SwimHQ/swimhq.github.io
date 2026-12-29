@@ -38,6 +38,13 @@ class _Fire {
       [Color(0xFF1F0D0A), Color(0xFF571A0B)],
       32,
     ),
+    FireLevel.embers => const _Fire(
+      Color(0xFF7F2410),
+      Color(0xFFEA580C),
+      Color(0xFFFBA94C),
+      [Color(0xFF14161B), Color(0xFF261A17)],
+      24,
+    ),
     _ => const _Fire(Color(0xFF7F2410), Color(0xFFEA580C), Color(0xFFFBBF24), [
       Color(0xFF1B1210),
       Color(0xFF3E160C),
@@ -46,7 +53,8 @@ class _Fire {
 }
 
 /// A swimmer's name with their streak under it. From [FireLevel.onFire] the
-/// whole plate burns, and the fire grows with the streak.
+/// whole plate burns, and the fire grows with the streak. When it goes out,
+/// embers glow for a while.
 class FirePlate extends StatefulWidget {
   const FirePlate({
     super.key,
@@ -56,7 +64,7 @@ class FirePlate extends StatefulWidget {
   });
 
   /// Null until it has loaded: only the name shows.
-  final int? streak;
+  final Streak? streak;
 
   /// The swimmer's own page, not a parent's.
   final bool ownPage;
@@ -74,9 +82,10 @@ class _FirePlateState extends State<FirePlate> {
 
   @override
   Widget build(BuildContext context) {
-    final days = widget.streak ?? 0;
+    final streak = widget.streak ?? const Streak();
+    final days = streak.days;
     final name = KeyedSubtree(key: _name, child: widget.child);
-    final level = FireLevel.of(days);
+    final level = streak.level;
     if (level == FireLevel.none) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -91,13 +100,14 @@ class _FirePlateState extends State<FirePlate> {
                 text: days == 0
                     ? 'Come on time ${FireLevel.onFire.days} training days in '
                           'a row and your name catches fire'
-                    : '${streakText(days)}, ${nextFireText(days)}',
+                    : '${streakText(days)}, ${nextFireText(streak)}',
               ),
           ],
         ),
       );
     }
     final fire = _Fire.of(level);
+    final embers = level == FireLevel.embers;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: DecoratedBox(
@@ -105,7 +115,7 @@ class _FirePlateState extends State<FirePlate> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: fire.middle.withValues(alpha: 0.45),
+              color: fire.middle.withValues(alpha: embers ? 0.2 : 0.45),
               blurRadius: 14,
             ),
           ],
@@ -122,7 +132,9 @@ class _FirePlateState extends State<FirePlate> {
             ),
             child: Stack(
               children: [
-                Positioned.fill(child: _Flames(fire: fire)),
+                Positioned.fill(
+                  child: _Flames(fire: fire, embers: embers),
+                ),
                 // White words, in light mode too.
                 Theme(
                   data: brandTheme(Brightness.dark),
@@ -138,8 +150,14 @@ class _FirePlateState extends State<FirePlate> {
                           const SizedBox(height: 6),
                           _StreakLine(
                             level: level,
-                            text: '${level.title}: ${streakText(days)}',
-                            more: nextFireText(days),
+                            text: !embers
+                                ? '${level.title}: ${streakText(days)}'
+                                : '${widget.ownPage ? 'Your best' : 'Best'} '
+                                      'streak: ${streak.best} days',
+                            more: embers
+                                ? 'Come on time to the next training to '
+                                      'relight it!'
+                                : nextFireText(streak),
                           ),
                         ],
                       ),
@@ -220,12 +238,14 @@ Future<void> showStreakRule(BuildContext context) => showDialog<void>(
 /// when the swimmer isn't on fire.
 class StreakBadge extends StatelessWidget {
   const StreakBadge({super.key, required this.streak});
-  final int streak;
+  final Streak streak;
 
   @override
   Widget build(BuildContext context) {
-    final level = FireLevel.of(streak);
-    if (level == FireLevel.none) return const SizedBox.shrink();
+    final level = streak.level;
+    if (level == FireLevel.none || level == FireLevel.embers) {
+      return const SizedBox.shrink();
+    }
     final c = BrandPalette.of(context);
     final colour = level == FireLevel.blue ? c.accent : c.warning;
     return Row(
@@ -235,7 +255,7 @@ class StreakBadge extends StatelessWidget {
         const SizedBox(width: 4),
         Flexible(
           child: Text(
-            streakText(streak),
+            streakText(streak.days),
             style: Theme.of(context).textTheme.titleSmall!
                 .copyWith(color: colour),
           ),
@@ -256,7 +276,7 @@ class SwimmerStreak extends StatefulWidget {
 }
 
 class _SwimmerStreakState extends State<SwimmerStreak> {
-  int _streak = 0;
+  Streak _streak = const Streak();
 
   @override
   void initState() {
@@ -286,8 +306,8 @@ class _SwimmerStreakState extends State<SwimmerStreak> {
 
   @override
   Widget build(BuildContext context) {
-    if (_streak == 0) return const SizedBox.shrink();
-    final level = FireLevel.of(_streak);
+    if (_streak.days == 0) return const SizedBox.shrink();
+    final level = _streak.level;
     final c = BrandPalette.of(context);
     return ListTile(
       leading: Icon(
@@ -298,7 +318,7 @@ class _SwimmerStreakState extends State<SwimmerStreak> {
           _ => c.warning,
         },
       ),
-      title: Text(streakText(_streak)),
+      title: Text(streakText(_streak.days)),
       subtitle: Text(
         level == FireLevel.none
             ? 'Training streak'
@@ -310,11 +330,12 @@ class _SwimmerStreakState extends State<SwimmerStreak> {
   }
 }
 
-/// Flames along the bottom with sparks rising. They hold still when the
+/// Flames along the bottom with sparks rising, or glowing [embers]. They hold still when the
 /// device asks for less motion. Drawn here, so there is no picture to load.
 class _Flames extends StatefulWidget {
-  const _Flames({required this.fire});
+  const _Flames({required this.fire, required this.embers});
   final _Fire fire;
+  final bool embers;
 
   @override
   State<_Flames> createState() => _FlamesState();
@@ -345,20 +366,24 @@ class _FlamesState extends State<_Flames> with SingleTickerProviderStateMixin {
   @override
   // Only the flames are drawn again for each frame, not the page around them.
   Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(painter: _FlamePainter(widget.fire, _time)),
+    child: CustomPaint(
+      painter: _FlamePainter(widget.fire, _time, widget.embers),
+    ),
   );
 }
 
 class _FlamePainter extends CustomPainter {
-  _FlamePainter(this.fire, this.time) : super(repaint: time);
+  _FlamePainter(this.fire, this.time, this.embers) : super(repaint: time);
   final _Fire fire;
 
   /// 0 to 1, then again from the start. Everything moves a whole number of
   /// times in it, so there is no jump.
   final Animation<double> time;
+  final bool embers;
 
   @override
-  bool shouldRepaint(_FlamePainter old) => old.fire != fire || old.time != time;
+  bool shouldRepaint(_FlamePainter old) =>
+      old.fire != fire || old.time != time || old.embers != embers;
 
   /// The same "random" number from 0 to 1 for the same [i], every frame.
   static double _random(int i) {
@@ -371,6 +396,11 @@ class _FlamePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (embers) {
+      _coals(canvas, size);
+      _sparks(canvas, size);
+      return;
+    }
     // The back flames may reach behind the words, so they stay dark.
     _row(canvas, size, fire.back, fire.height * 2.1, 40, 0);
     _row(canvas, size, fire.middle, fire.height * 0.95, 25, 100);
@@ -424,8 +454,46 @@ class _FlamePainter extends CustomPainter {
     }
   }
 
+  /// Two rows of coals that glow brighter and dimmer, each in its own time.
+  void _coals(Canvas canvas, Size size) {
+    for (final (row, width) in const [(0, 26.0), (1, 30.0)]) {
+      final count = (size.width / width).ceil() + 1;
+      for (var i = 0; i < count; i++) {
+        final seed = 400 + row * 200 + i * 3;
+        final a = _random(seed);
+        final b = _random(seed + 1);
+        final glow = 0.5 + 0.5 * _wave(1 + i % 2, a);
+        final coal = Rect.fromCenter(
+          center: Offset(
+            (i + (a - 0.5) * 0.4) * width,
+            size.height - (row == 0 ? 11 : 1),
+          ),
+          width: width * (1.05 + 0.3 * b),
+          height: 14 + 6 * a,
+        );
+        final colour = Color.lerp(
+          const Color(0xFF3A1A12),
+          fire.middle,
+          glow * (0.45 + 0.55 * b),
+        )!;
+        canvas.drawOval(
+          coal,
+          Paint()
+            ..shader = RadialGradient(
+              colors: [
+                Color.lerp(colour, fire.front, glow * 0.6)!,
+                colour,
+                const Color(0xFF1C1210),
+              ],
+              stops: const [0, 0.55, 1],
+            ).createShader(coal),
+        );
+      }
+    }
+  }
+
   void _sparks(Canvas canvas, Size size) {
-    final count = (size.width / 28).round();
+    final count = (size.width / (embers ? 70 : 28)).round();
     for (var i = 0; i < count; i++) {
       final a = _random(300 + i * 2);
       final b = _random(301 + i * 2);

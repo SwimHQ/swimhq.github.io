@@ -27,19 +27,32 @@ AttendanceRecord _mark(int ago, String status, {bool extra = false}) =>
 
 /// One mark a day, the newest first.
 int _streak(List<String> statuses) =>
-    attendanceStreak([for (final (i, s) in statuses.indexed) _mark(i, s)]);
+    _days([for (final (i, s) in statuses.indexed) _mark(i, s)]);
 
-void _attended(int days) => functions['swimmer_attendance'] = [
-  for (var i = 0; i < days; i++)
-    {
-      'session_id': 's$i',
-      'session_date': dbDate(_day(i + 1)),
-      'start_time': '16:00:00',
-      'end_time': '17:30:00',
-      'group_name': 'Dolphins',
-      'status': 'present',
-    },
-];
+int _days(List<AttendanceRecord> marks) => attendanceStreak(marks).days;
+
+/// From letters, the oldest day first: p present, a absent, l late.
+Streak _from(String letters) => attendanceStreak([
+  for (final (i, c) in letters.split('').indexed)
+    _mark(letters.length - i, switch (c) {
+      'p' => 'present',
+      'l' => 'late',
+      _ => 'absent',
+    }),
+]);
+
+void _attended(int days, {int missed = 0}) =>
+    functions['swimmer_attendance'] = [
+      for (var i = 0; i < days + missed; i++)
+        {
+          'session_id': 's$i',
+          'session_date': dbDate(_day(i + 1)),
+          'start_time': '16:00:00',
+          'end_time': '17:30:00',
+          'group_name': 'Dolphins',
+          'status': i < missed ? 'absent' : 'present',
+        },
+    ];
 
 Future<void> _show(
   WidgetTester tester,
@@ -104,20 +117,16 @@ void main() {
       }
     });
     test('two sessions on one day are one day', () {
-      expect(attendanceStreak([_mark(1, 'present'), _mark(1, 'present')]), 1);
-      expect(attendanceStreak([_mark(1, 'present'), _mark(1, 'late')]), 0);
+      expect(_days([_mark(1, 'present'), _mark(1, 'present')]), 1);
+      expect(_days([_mark(1, 'present'), _mark(1, 'late')]), 0);
       expect(
-        attendanceStreak([
-          _mark(1, 'present'),
-          _mark(1, 'absent'),
-          _mark(2, 'present'),
-        ]),
+        _days([_mark(1, 'present'), _mark(1, 'absent'), _mark(2, 'present')]),
         0,
       );
     });
     test('an extra session adds, and skipping it changes nothing', () {
       expect(
-        attendanceStreak([
+        _days([
           _mark(1, 'excused', extra: true),
           _mark(2, 'absent', extra: true),
           _mark(3, 'present', extra: true),
@@ -128,7 +137,7 @@ void main() {
     });
     test('the order of the marks doesn\'t matter', () {
       expect(
-        attendanceStreak([
+        _days([
           _mark(3, 'absent'),
           _mark(1, 'present'),
           _mark(4, 'present'),
@@ -139,16 +148,40 @@ void main() {
     });
   });
 
+  group('embers', () {
+    test('a fire that ends glows for two missed days, then is cold', () {
+      expect(_from('pppp').level, FireLevel.onFire);
+      expect(_from('ppppa').level, FireLevel.embers);
+      expect(_from('ppppaa').level, FireLevel.embers);
+      expect(_from('ppppaaa').level, FireLevel.none);
+      expect(_from('ppppa').best, 4);
+    });
+    test('the next training on time lights it again', () {
+      final relit = _from('ppppap');
+      expect(relit.level, FireLevel.onFire);
+      expect(relit.days, 1);
+      expect(nextFireText(relit), '9 more to be blazing');
+      expect(_from('ppppal').level, FireLevel.embers);
+      expect(_from('ppppapa').level, FireLevel.embers);
+      expect(_from('ppppapapa').level, FireLevel.none);
+      expect(_from('ppppaaap').level, FireLevel.none);
+    });
+    test('a streak that never burned leaves none', () {
+      expect(_from('ppa').level, FireLevel.none);
+      expect(_from('ppap').level, FireLevel.none);
+    });
+  });
+
   test('fire levels and what comes next', () {
     expect(FireLevel.of(0), FireLevel.none);
     expect(FireLevel.of(2), FireLevel.none);
     expect(FireLevel.of(3), FireLevel.onFire);
     expect(FireLevel.of(10), FireLevel.blazing);
     expect(FireLevel.of(200), FireLevel.blue);
-    expect(nextFireText(2), '1 more to catch fire');
-    expect(nextFireText(3), '7 more to be blazing');
-    expect(nextFireText(12), '8 more for a blue flame');
-    expect(nextFireText(20), isNull);
+    expect(nextFireText(_from('pp')), '1 more to catch fire');
+    expect(nextFireText(_from('ppp')), '7 more to be blazing');
+    expect(nextFireText(_from('p' * 12)), '8 more for a blue flame');
+    expect(nextFireText(_from('p' * 20)), isNull);
     expect(streakText(1), '1 day in a row');
   });
 
@@ -208,6 +241,19 @@ void main() {
       // Once for the name and once for the cards.
       expect(reads.where((u) => u.path.endsWith('/groups')).length, 2);
     });
+
+    for (final (role, words) in [
+      ('swimmer', 'Your best streak: 12 days'),
+      ('parent', 'Best streak: 12 days'),
+    ]) {
+      testWidgets('Embers after a missed day: $role', (tester) async {
+        _attended(12, missed: 1);
+        await _show(tester, role, width: 320, text: 1.5);
+        expect(tester.takeException(), isNull);
+        expect(find.text(words), findsOneWidget);
+        expect(find.textContaining('relight it'), findsOneWidget);
+      });
+    }
 
     testWidgets('A swimmer without a streak is told how to start', (
       tester,
