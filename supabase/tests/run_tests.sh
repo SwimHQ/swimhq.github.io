@@ -99,6 +99,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000114_saturday_playday.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000115_inactive_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000116_active_if_came_this_month.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000117_playday_on_off.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

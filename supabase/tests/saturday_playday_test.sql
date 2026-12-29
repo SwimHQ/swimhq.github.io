@@ -143,6 +143,39 @@ select tests.ok('both teams, their own first and marked',
 reset role;
 delete from public.playday_teams where id = (select team_id from public.playday_team_groups where group_id = tests.v('pgreen'));
 
+-- ===== Turning the game off and on =====
+select set_config('request.jwt.claim.sub', tests.who('pdasst')::text, false);
+set role authenticated;
+select tests.ok('the game starts out on, and any coach can see that', public.playday_is_on(tests.v('pdclub')));
+select tests.fails('a plain assistant can''t turn it off', format('select public.set_playday_on(%L, false)', tests.v('pdclub')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('pdother')::text, false);
+set role authenticated;
+select tests.fails('nor can another club''s head coach', format('select public.set_playday_on(%L, false)', tests.v('pdclub')));
+select tests.fails('who can''t see it either', format('select public.playday_is_on(%L)', tests.v('pdclub')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('pdhead')::text, false);
+set role authenticated;
+select public.set_playday_on(tests.v('pdclub'), false);
+select public.set_playday_on(tests.v('pdclub'), false);
+select tests.ok('off', not public.playday_is_on(tests.v('pdclub')));
+select tests.eq('coaches keep the teams', (select count(*) from public.club_playday(tests.v('pdclub'))), 2);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('pdkid')::text, false);
+set role authenticated;
+select tests.eq('swimmers see no race while it is off', (select count(*) from public.swimmer_playday(tests.v('pdkid'))), 0);
+select tests.fails('a swimmer can''t turn it on', format('select public.set_playday_on(%L, true)', tests.v('pdclub')));
+select tests.fails('or read who turned it off', 'select * from public.playday_off');
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('pdhead')::text, false);
+set role authenticated;
+select public.set_playday_on(tests.v('pdclub'), true);
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('pdkid')::text, false);
+set role authenticated;
+select tests.eq('on again: the race is back', (select count(*) from public.swimmer_playday(tests.v('pdkid'))), 1);
+reset role;
+
 -- ===== Parents, and removing it =====
 select set_config('request.jwt.claim.sub', tests.who('pdpar')::text, false);
 set role authenticated;

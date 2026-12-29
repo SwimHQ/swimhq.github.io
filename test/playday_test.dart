@@ -406,6 +406,42 @@ void main() {
       );
     });
 
+    testWidgets('The game can be turned off and on', (tester) async {
+      functions['set_playday_on'] = null;
+      functions['playday_is_on'] = true;
+      await _show(tester, PlaydayScreen(club: _club('head_coach')));
+      expect(find.text('The game is on'), findsOneWidget);
+      expect(find.byType(PlaydayRaceCard), findsOneWidget);
+      functions['playday_is_on'] = false;
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(sent['set_playday_on'], {'p_club_id': 'club', 'p_on': false});
+      expect(find.text('The game is off'), findsOneWidget);
+      expect(find.byType(PlaydayRaceCard), findsNothing);
+      // The teams are kept.
+      expect(find.text('Goal 60%'), findsOneWidget);
+      functions['playday_is_on'] = true;
+      await tester.tap(find.byType(SwitchListTile));
+      await settle(tester);
+      expect(sent['set_playday_on'], {'p_club_id': 'club', 'p_on': true});
+      expect(find.byType(PlaydayRaceCard), findsOneWidget);
+    });
+
+    testWidgets('No on/off button before its SQL has been run, and only for '
+        'coaches who set up the game', (tester) async {
+      functions['playday_is_on'] = Exception();
+      await _show(tester, PlaydayScreen(club: _club('head_coach')));
+      expect(find.byType(SwitchListTile), findsNothing);
+      expect(find.byType(PlaydayRaceCard), findsOneWidget);
+      functions['playday_is_on'] = true;
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, PlaydayScreen(club: _club('assistant_coach')));
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+        isNull,
+      );
+    });
+
     testWidgets('A plain assistant can mark swimmers but not change teams', (
       tester,
     ) async {

@@ -782,11 +782,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261228000113', 'dues_inactive.sql', 'table', 'public', 'dues_inactive', null),
   ('20261228000113', 'dues_inactive.sql', 'index', 'public', 'dues_inactive_swimmer', null),
   ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'set_training_elsewhere', 'fe0dcf5ed84c0bb0c7a4a52d57280a3a'),
-  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'swimmer_playday', '412c9ae86c16dc66f48aa5ca5ffca386'),
   ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'club_playday', 'de1bc045d092d7f15b1bacdadf8b4cf9'),
   ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'save_playday_team', 'ca2975c650b57b8d92bdfe9819e305d3'),
   ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'delete_playday_team', 'ba9d876c57b19cdcfe8705b3c4d61ec6'),
   ('20261229000114', 'saturday_playday.sql', 'function', 'public', 'work_out_playday', null),
+  ('20261229000114', 'saturday_playday.sql', 'function', 'public', 'swimmer_playday', null),
   ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'playday_teams', null),
   ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'playday_team_groups', null),
   ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'training_elsewhere', null),
@@ -826,7 +826,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000116', 'active_if_came_this_month.sql', 'function_body', 'public', 'swimmers_came_this_month', 'cb5d26b4de39906a72ccce976e5395d9'),
   ('20261229000116', 'active_if_came_this_month.sql', 'function_body', 'public', 'recheck_breaks', 'a6941b5f1250ac807b4c36e0a1eed4fb'),
   ('20261229000116', 'active_if_came_this_month.sql', 'function_body', 'public', 'set_swimmer_active', '6dac42bcae0fc4a43cd38c606a7361cc'),
-  ('20261229000116', 'active_if_came_this_month.sql', 'column', 'public', 'swimmer_breaks', 'streak_from')
+  ('20261229000116', 'active_if_came_this_month.sql', 'column', 'public', 'swimmer_breaks', 'streak_from'),
+  ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'playday_is_on', '06348e0f677f25deff91b77630a0d8c3'),
+  ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'set_playday_on', '2380298d1e02145b7efbfe90c3cac042'),
+  ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'swimmer_playday', 'bb394d94919269cb9a680fb612e9d314'),
+  ('20261229000117', 'playday_on_off.sql', 'table', 'public', 'playday_off', null)
 ),
 results as (
   select c.*,
