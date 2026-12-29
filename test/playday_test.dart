@@ -273,6 +273,35 @@ void main() {
       });
     }
 
+    testWidgets('The horse runs, but not before the start or when the phone '
+        'asks for less motion', (tester) async {
+      Future<bool> runs({int? percent = 41, bool still = false}) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: brandTheme(Brightness.light),
+            home: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: still),
+                child: Scaffold(
+                  body: PlaydayRaceCard(race: [_race(percent: percent)]),
+                ),
+              ),
+            ),
+          ),
+        );
+        // Long after it has reached its place on the track.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pump(const Duration(seconds: 5));
+        return tester.hasRunningAnimations;
+      }
+
+      expect(await runs(), isTrue);
+      expect(await runs(percent: 100), isTrue);
+      expect(await runs(percent: null), isFalse);
+      expect(await runs(still: true), isFalse);
+    });
+
     testWidgets('Parents don\'t get the race, with one child or two', (
       tester,
     ) async {

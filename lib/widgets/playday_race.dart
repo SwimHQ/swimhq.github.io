@@ -314,7 +314,8 @@ class _Track extends StatelessWidget {
                       bottom: ground - 3,
                       child: RaceHorse(
                         mood: horseMood(at, goal ?? 60),
-                        stride: at / 9,
+                        // Nobody has come yet: it waits at the start.
+                        moving: at > 0,
                         width: horseWidth,
                       ),
                     ),
