@@ -234,12 +234,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
       : ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            PlaydayRace(
-              swimmers: [
-                for (final s in swimmers)
-                  if (s.active) s,
-              ],
-            ),
             AllChildrenHome(
               swimmers: swimmers,
               clubId: widget.club.clubId,
@@ -414,7 +408,8 @@ class _HomeTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        if (swimmer.active) PlaydayRace(swimmers: [swimmer]),
+        // For swimmers only: Miguel doesn't want the race on parents' pages.
+        if (ownPage && swimmer.active) PlaydayRace(swimmers: [swimmer]),
         _NameHeader(
           swimmer: swimmer,
           action: canEdit
@@ -552,7 +547,7 @@ class _ScheduleTab extends StatelessWidget {
         SideBySide(
           left: TitledCard(
             title: 'Training, next 7 days',
-            child: FamilyTraining(swimmers: swimmers),
+            child: FamilyTraining(swimmers: swimmers, showPlayday: ownPage),
           ),
           right: SwimmerEvents(swimmers: swimmers, limit: 3),
         ),

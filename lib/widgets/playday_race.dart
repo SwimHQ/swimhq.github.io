@@ -60,7 +60,7 @@ Future<bool> setTrainsElsewhere(
       : '${swimmer.firstName} counts in the attendance totals again.',
 );
 
-/// The very top of the swimmers' and parents' Home: the race to a relay /
+/// The very top of the swimmers' Home (not the parents'): the race to a relay /
 /// playday on Saturday. Takes no space when there is no race.
 class PlaydayRace extends StatefulWidget {
   const PlaydayRace({super.key, required this.swimmers});

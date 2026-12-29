@@ -133,8 +133,8 @@ class _PlaydayScreenState extends State<PlaydayScreen> {
                       const Text(
                         'Groups in one team add up their attendance from '
                         'Monday to Friday. At the goal or higher, their '
-                        'Saturday is relay / playday. Swimmers and parents '
-                        'see the race at the top of Home.',
+                        'Saturday is relay / playday. Swimmers see '
+                        'the race at the top of Home. Parents don\'t.',
                       ),
                       for (final t in data.teams)
                         ListTile(
