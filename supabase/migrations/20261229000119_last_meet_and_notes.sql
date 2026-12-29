@@ -1,0 +1,215 @@
+-- =====================================================================
+-- SwimHQ update: the last meet's report and attendance notes for parents
+-- =====================================================================
+-- Plain-English summary:
+--   Once a meet is over and a coach has uploaded its results, parents see
+--   a "Last meet" card under "Next meet", and can open the whole team's
+--   meet report for that meet: the same report coaches make (Miguel,
+--   2026-12-29).
+--
+--   Parents still can't open other children's times anywhere else. These
+--   two functions only ever answer for ONE meet, the club's last finished
+--   one, and only for people in that club. The report holds what is
+--   printed in it (name, boy or girl, event, seed and finals time, place,
+--   DQ): no birthdays, no contact details.
+--
+--   Parents also see the note a coach writes with their child's attendance
+--   mark ("Late: 5pm arrive"). Until now the app told coaches "Only
+--   coaches see notes", so notes written BEFORE this update stay private.
+--   A note is shared when it is written or changed from now on. Swimmers'
+--   own logins still don't get notes. Put the new app online before
+--   running this: it tells coaches that parents can read the note.
+--
+-- Run this once in the Supabase SQL Editor. Running it again is safe. It
+-- is all or nothing: if any line fails, nothing changes.
+-- =====================================================================
+
+begin;
+
+-- The club's last finished meet with uploaded results. A meet that is
+-- still going on in the calendar has to wait, even when a first day's
+-- results are in (unless a coach marked it as finished). A Top Times
+-- report is not a meet: its own name is on none of its times. The app
+-- can't call this one.
+create or replace function public.last_finished_meet(p_club_id uuid)
+returns table (meet_name text, first_day date, last_day date)
+language sql stable security definer set search_path = '' as $$
+  select i.meet_name, i.swim_date, coalesce(i.end_date, i.swim_date)
+    from public.result_imports i
+   where i.club_id = p_club_id
+     and coalesce(i.end_date, i.swim_date) <= public.club_today(p_club_id)
+     and exists (
+       select 1 from public.swim_results r
+        where r.club_id = i.club_id and r.meet_name = i.meet_name
+          and r.swim_date between i.swim_date and coalesce(i.end_date, i.swim_date))
+     and not exists (
+       select 1 from public.swim_results r
+         join public.events e on e.id = r.event_id
+        where r.import_id = i.id and e.meet_finished_at is null
+          and e.end_date > public.club_today(p_club_id))
+   order by coalesce(i.end_date, i.swim_date) desc, i.created_at desc
+   limit 1
+$$;
+revoke all on function public.last_finished_meet(uuid) from public, anon, authenticated;
+
+-- For the card: the meet's name and days. No row when there is none.
+create or replace function public.club_last_meet(p_club_id uuid)
+returns table (meet_name text, first_day date, last_day date)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_signed_in();
+  if not (public.is_club_member(p_club_id) or public.is_superadmin()) then
+    raise exception 'Only members of this club can see that.' using errcode = '42501';
+  end if;
+  return query select * from public.last_finished_meet(p_club_id);
+end;
+$$;
+revoke all on function public.club_last_meet(uuid) from public, anon;
+grant execute on function public.club_last_meet(uuid) to authenticated;
+
+-- For the report: every swim and DQ of that meet. "earlier" holds the
+-- best time from before the meet for swims without a seed time, the same
+-- way the coaches' report fills them in. Null when there is no meet.
+create or replace function public.club_last_meet_report(p_club_id uuid)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_meet record;
+begin
+  perform public.require_signed_in();
+  if not (public.is_club_member(p_club_id) or public.is_superadmin()) then
+    raise exception 'Only members of this club can see that.' using errcode = '42501';
+  end if;
+  select * into v_meet from public.last_finished_meet(p_club_id);
+  if not found then
+    return null;
+  end if;
+  return (
+    with swims as (
+      select r.swimmer_id, s.first_name, s.last_name, s.gender, r.course, r.stroke,
+             r.distance, r.time_cs, r.seed_cs, r.place, r.division, r.event_group
+        from public.swim_results r
+        join public.swimmers s on s.id = r.swimmer_id
+       where r.club_id = p_club_id and r.meet_name = v_meet.meet_name
+         and r.swim_date between v_meet.first_day and v_meet.last_day
+    ),
+    dqs as (
+      select d.swimmer_id, s.first_name, s.last_name, s.gender, d.course, d.stroke,
+             d.distance, d.seed_cs, d.event_group
+        from public.dq_swims d
+        join public.swimmers s on s.id = d.swimmer_id
+       where d.club_id = p_club_id and d.meet_name = v_meet.meet_name
+         and d.swim_date between v_meet.first_day and v_meet.last_day
+    ),
+    earlier as (
+      select r.swimmer_id, r.course, r.stroke, r.distance, min(r.time_cs) as time_cs
+        from public.swim_results r
+        join (select distinct w.swimmer_id, w.course, w.stroke, w.distance
+                from swims w where w.seed_cs is null) n
+          on n.swimmer_id = r.swimmer_id and n.course = r.course
+         and n.stroke = r.stroke and n.distance = r.distance
+       where r.swim_date < v_meet.first_day
+       group by r.swimmer_id, r.course, r.stroke, r.distance
+    )
+    select jsonb_build_object(
+      'meet_name', v_meet.meet_name,
+      'first_day', v_meet.first_day,
+      'last_day', v_meet.last_day,
+      'swims', coalesce((select jsonb_agg(to_jsonb(w)) from swims w), '[]'),
+      'dqs', coalesce((select jsonb_agg(to_jsonb(d)) from dqs d), '[]'),
+      'earlier', coalesce((select jsonb_agg(to_jsonb(e)) from earlier e), '[]'))
+  );
+end;
+$$;
+revoke all on function public.club_last_meet_report(uuid) from public, anon;
+grant execute on function public.club_last_meet_report(uuid) to authenticated;
+
+-- ----- Attendance notes for parents ----------------------------------
+
+-- False for every note that is there now.
+alter table public.attendance
+  add column if not exists note_for_parents boolean not null default false;
+
+-- A new or changed note is for parents; saving a mark again with the same
+-- old note keeps that note private.
+create or replace function public.share_new_attendance_note()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    new.note_for_parents := new.note is not null;
+  elsif new.note is distinct from old.note then
+    new.note_for_parents := new.note is not null;
+  else
+    new.note_for_parents := old.note_for_parents;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.share_new_attendance_note() from public, anon, authenticated;
+
+drop trigger if exists attendance_share_note on public.attendance;
+create trigger attendance_share_note
+  before insert or update on public.attendance
+  for each row execute function public.share_new_attendance_note();
+
+-- The same as before, with those notes for the swimmer's parents.
+create or replace function public.swimmer_attendance(p_swimmer_id uuid, p_from date, p_to date)
+returns table (
+  session_id     uuid,
+  session_date   date,
+  start_time     time,
+  end_time       time,
+  label          text,
+  group_name     text,
+  status         text,
+  excuse_reason  text,
+  note           text,
+  is_extra       boolean -- an extra (optional) session: counts as half
+)
+language plpgsql stable security definer set search_path = public
+  set plan_cache_mode = force_custom_plan as $$
+#variable_conflict use_column
+declare
+  v_club uuid;
+  v_coach boolean;
+  v_viewer boolean;  -- an admin of an organization that can only view
+  v_family boolean;
+  v_parent boolean;
+begin
+  perform public.require_signed_in();
+  select club_id into v_club from public.swimmers where id = p_swimmer_id;
+  v_viewer := public.is_school_viewer_of_club(v_club);
+  if v_club is null or not (public.can_see_swimmer(p_swimmer_id) or public.is_superadmin() or v_viewer) then
+    raise exception 'You can''t see this swimmer.' using errcode = '42501';
+  end if;
+  -- Teammates can see each other's records, but not each other's attendance.
+  v_coach := public.is_coach(v_club) or public.is_superadmin();
+  v_family := public.is_self_or_parent_of(p_swimmer_id);
+  v_parent := exists (select 1 from public.parent_links l
+                       where l.swimmer_id = p_swimmer_id and l.parent_user_id = auth.uid());
+  if not (v_coach or v_family or v_viewer) then
+    raise exception 'You can only see your own attendance.' using errcode = '42501';
+  end if;
+  if p_to < p_from or p_to - p_from > 366 then
+    raise exception 'Pick a range of up to one year.';
+  end if;
+
+  return query
+  select s.id, s.session_date, s.start_time, s.end_time, s.label, g.name,
+         a.status::text, case when v_coach or v_family then a.excuse_reason::text end,
+         case when v_coach or (v_parent and a.note_for_parents) then a.note end,
+         public.is_extra_day(s.session_date, w.selected_from, w.selected_until)
+  from public.attendance a
+  join public.sessions s on s.id = a.session_id
+  join public.groups g on g.id = s.group_id
+  left join public.weekly_sessions w on w.id = s.weekly_session_id
+  where a.swimmer_id = p_swimmer_id
+    and s.session_date between p_from and p_to
+    and (a.status <> 'absent' or not public.is_extra_day(s.session_date, w.selected_from, w.selected_until))
+  order by s.session_date desc, s.start_time desc;
+end;
+$$;
+revoke execute on function public.swimmer_attendance(uuid, date, date) from public, anon;
+grant execute on function public.swimmer_attendance(uuid, date, date) to authenticated;
+
+commit;

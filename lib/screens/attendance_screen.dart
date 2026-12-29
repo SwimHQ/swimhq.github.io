@@ -14,7 +14,7 @@ class _Mark {
   _Mark(this.status, this.reason, this.note);
   String status;
   String? reason; // only for Excused
-  String? note; // coaches only
+  String? note; // for coaches and the swimmer's parents
 }
 
 /// Take attendance for one session. Everyone starts as Absent, so the
@@ -201,8 +201,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           autofocus: true,
           maxLength: 200,
           decoration: const InputDecoration(
-            hintText: 'e.g. fever, left early for a test',
-            helperText: 'Only coaches see notes.',
+            hintText: 'e.g. 5pm arrive, left early for a test',
+            helperText: 'The swimmer\'s parents can see this note.',
+            helperMaxLines: 2,
           ),
         ),
         actions: [

@@ -238,6 +238,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
             AllChildrenHome(
               swimmers: swimmers,
               clubId: widget.club.clubId,
+              clubName: widget.club.clubName,
               // Only the real parent can read the dues.
               showDues: !_preview,
               onOpen: (s) => _open(FamilyTab.home, childId: s.id),
@@ -435,6 +436,7 @@ class _HomeTab extends StatelessWidget {
           HomeOverview(
             swimmer: swimmer,
             clubId: club.clubId,
+            clubName: club.clubName,
             ownPage: ownPage,
             header: (streak) =>
                 FirePlate(streak: streak, ownPage: ownPage, child: name),

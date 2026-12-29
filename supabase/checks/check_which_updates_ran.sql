@@ -708,7 +708,7 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261223000102', 'new_bests_7_days.sql', 'function_body', 'public', 'club_new_bests', '84bec83a53f523203af9c8e2e674e4d3'),
   ('20261223000103', 'extra_sessions_half.sql', 'function_body', 'public', 'is_extra_day', '4144ee7f089abdcb4dd3b587c9399820'),
   ('20261223000103', 'extra_sessions_half.sql', 'function_body', 'public', 'swimmer_schedule', '3fbd9815912ca7fdb63d9de39314ab3c'),
-  ('20261223000103', 'extra_sessions_half.sql', 'function_body', 'public', 'swimmer_attendance', '3d0b3a4cf2631a5254a4a5ae9520c9b5'),
+  ('20261223000103', 'extra_sessions_half.sql', 'function', 'public', 'swimmer_attendance', null),
   ('20261223000103', 'extra_sessions_half.sql', 'function', 'public', 'club_attendance_summary', null),
   ('20261223000103', 'extra_sessions_half.sql', 'function', 'public', 'season_attendance_leaderboard', null),
   ('20261223000103', 'extra_sessions_half.sql', 'function', 'public', 'school_club_stats', null),
@@ -833,7 +833,14 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000117', 'playday_on_off.sql', 'table', 'public', 'playday_off', null),
   ('20261229000118', 'playday_alert.sql', 'function_body', 'public', 'send_playday_alerts', 'f156e3653509f69507a6842f18a96207'),
   ('20261229000118', 'playday_alert.sql', 'table', 'public', 'playday_alert_runs', null),
-  ('20261229000118', 'playday_alert.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check')
+  ('20261229000118', 'playday_alert.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'function_body', 'public', 'club_last_meet_report', 'f0605078105c808742c133f1de62b526'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'function_body', 'public', 'share_new_attendance_note', '857cabc622ea97eb6dabbd0ff75546f8'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'function_body', 'public', 'swimmer_attendance', '32d7ee44b49e0cf2508b72307b25ec99'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'function_body', 'public', 'last_finished_meet', 'd0743e3f0c4a18802820eb8a22da5cfb'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'function_body', 'public', 'club_last_meet', 'c17b784b945cc76f1ec838dec35ce1e5'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'column', 'public', 'attendance', 'note_for_parents'),
+  ('20261229000119', 'last_meet_and_notes.sql', 'trigger', 'public', 'attendance', 'attendance_share_note')
 ),
 results as (
   select c.*,

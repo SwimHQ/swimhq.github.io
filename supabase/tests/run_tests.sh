@@ -101,6 +101,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000115_inactive_swimm
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000116_active_if_came_this_month.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000117_playday_on_off.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000118_playday_alert.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000119_last_meet_and_notes.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -173,6 +174,8 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saturday_playday_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/playday_alert_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/inactive_swimmers_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/last_meet_report_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/notes_for_parents_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
 # delete/merge update runs again after it, then the dues update that adds

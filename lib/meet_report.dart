@@ -29,37 +29,39 @@ class ReportSwim {
 
   /// A swim_results row (read with `*`), with its swimmer.
   factory ReportSwim.fromRow(Map<String, dynamic> row, Swimmer swimmer) =>
-      ReportSwim(
-        swimmerId: swimmer.id,
-        firstName: swimmer.firstName,
-        lastName: swimmer.lastName,
-        gender: swimmer.gender,
-        course: row['course'] as String,
-        stroke: row['stroke'] as String,
-        distance: (row['distance'] as num).toInt(),
-        timeCs: (row['time_cs'] as num).toInt(),
-        seedCs: (row['seed_cs'] as num?)?.toInt(),
-        place: (row['place'] as num?)?.toInt(),
-        division: row['division'] as String?,
-        eventGroup: row['event_group'] as String?,
-      );
+      ReportSwim.fromReportRow({...row, ..._names(swimmer)});
 
   /// A dq_swims row: a disqualified swim, with its swimmer. It is listed
   /// with "DQ" as the time and rank, and nothing is worked out from it.
   factory ReportSwim.fromDqRow(Map<String, dynamic> row, Swimmer swimmer) =>
-      ReportSwim(
-        swimmerId: swimmer.id,
-        firstName: swimmer.firstName,
-        lastName: swimmer.lastName,
-        gender: swimmer.gender,
-        course: row['course'] as String,
-        stroke: row['stroke'] as String,
-        distance: (row['distance'] as num).toInt(),
-        timeCs: 0,
-        seedCs: (row['seed_cs'] as num?)?.toInt(),
-        eventGroup: row['event_group'] as String?,
-        dq: true,
-      );
+      ReportSwim.fromReportRow({...row, ..._names(swimmer)}, dq: true);
+
+  /// A row with the swimmer's name in it (from club_last_meet_report).
+  factory ReportSwim.fromReportRow(
+    Map<String, dynamic> row, {
+    bool dq = false,
+  }) => ReportSwim(
+    swimmerId: row['swimmer_id'] as String,
+    firstName: row['first_name'] as String,
+    lastName: row['last_name'] as String,
+    gender: row['gender'] as String,
+    course: row['course'] as String,
+    stroke: row['stroke'] as String,
+    distance: (row['distance'] as num).toInt(),
+    timeCs: dq ? 0 : (row['time_cs'] as num).toInt(),
+    seedCs: (row['seed_cs'] as num?)?.toInt(),
+    place: dq ? null : (row['place'] as num?)?.toInt(),
+    division: dq ? null : row['division'] as String?,
+    eventGroup: row['event_group'] as String?,
+    dq: dq,
+  );
+
+  static Map<String, dynamic> _names(Swimmer s) => {
+    'swimmer_id': s.id,
+    'first_name': s.firstName,
+    'last_name': s.lastName,
+    'gender': s.gender,
+  };
 
   final String swimmerId;
   final String firstName;

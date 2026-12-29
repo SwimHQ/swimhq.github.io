@@ -614,7 +614,7 @@ class AttendanceRecord {
   final String groupName;
   final String status;
   final String? excuseReason;
-  final String? note; // coaches only
+  final String? note; // for coaches and the swimmer's parents
   final bool isExtra; // an extra (optional) session, worth half
 }
 
