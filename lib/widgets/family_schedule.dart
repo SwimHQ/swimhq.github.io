@@ -16,8 +16,15 @@ import 'swimmer_schedule.dart';
 /// Training for one swimmer, or for all of a parent's children together:
 /// the next 7 days (2 weeks with "Show all"), with "Can't make it".
 class FamilyTraining extends StatefulWidget {
-  const FamilyTraining({super.key, required this.swimmers});
+  const FamilyTraining({
+    super.key,
+    required this.swimmers,
+    this.showPlayday = false,
+  });
   final List<Swimmer> swimmers;
+
+  /// Says if Saturday is relay / playday. For swimmers, not for parents.
+  final bool showPlayday;
 
   @override
   State<FamilyTraining> createState() => _FamilyTrainingState();
@@ -50,7 +57,7 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
   void initState() {
     super.initState();
     if (widget.swimmers.length > 1) _loadGroups();
-    _loadPlaydays();
+    if (widget.showPlayday) _loadPlaydays();
   }
 
   Future<void> _loadPlaydays() async {
