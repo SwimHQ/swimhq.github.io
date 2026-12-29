@@ -12,6 +12,7 @@ import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
 import '../widgets/family_schedule.dart';
+import '../widgets/fire_plate.dart';
 import '../widgets/group_coaches.dart';
 import '../widgets/home_overview.dart';
 import '../widgets/improvement_card.dart';
@@ -405,29 +406,28 @@ class _HomeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canEdit = club.role == 'parent' && swimmer.active && !preview;
+    final name = _NameHeader(
+      swimmer: swimmer,
+      action: canEdit
+          ? OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(tapHeight, tapHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                side: BorderSide(color: BrandPalette.of(context).fieldBorder),
+              ),
+              onPressed: () => _edit(context),
+              icon: const Icon(Icons.edit_outlined, size: 20),
+              label: const Text('Edit', semanticsLabel: 'Edit details'),
+            )
+          : null,
+    );
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
         // For swimmers only: Miguel doesn't want the race on parents' pages.
         if (ownPage && swimmer.active) PlaydayRace(swimmers: [swimmer]),
-        _NameHeader(
-          swimmer: swimmer,
-          action: canEdit
-              ? OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(tapHeight, tapHeight),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    side: BorderSide(
-                      color: BrandPalette.of(context).fieldBorder,
-                    ),
-                  ),
-                  onPressed: () => _edit(context),
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  label: const Text('Edit', semanticsLabel: 'Edit details'),
-                )
-              : null,
-        ),
         if (!swimmer.active) ...[
+          FirePlate(streak: null, ownPage: ownPage, child: name),
           _LeftNote(swimmer: swimmer, ownPage: ownPage),
           const Divider(height: 32),
           _bests(club, swimmer, ownPage),
@@ -436,6 +436,8 @@ class _HomeTab extends StatelessWidget {
             swimmer: swimmer,
             clubId: club.clubId,
             ownPage: ownPage,
+            header: (streak) =>
+                FirePlate(streak: streak, ownPage: ownPage, child: name),
             showDues: canEdit,
             shortcuts: ownPage
                 ? SwimmerShortcuts(swimmer: swimmer, clubName: club.clubName)
@@ -729,46 +731,43 @@ class _NameHeaderState extends State<_NameHeader> {
     final swimmer = widget.swimmer;
     final text = Theme.of(context).textTheme;
     final group = _group;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Row(
-        children: [
-          if (swimmer.active) ...[
-            ExcludeSemantics(
-              child: LevelBadge(level: group?.level, colour: group?.colour),
-            ),
-            const SizedBox(width: 12),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(swimmer.displayName, style: text.headlineSmall),
-                if (swimmer.active)
-                  if (swimmer.currentGroupId == null)
-                    const Text('No group yet')
-                  else if (_loaded)
-                    Text(switch ((group?.name ?? 'Your group', _coaches)) {
-                      (final name, null) => name,
-                      (final name, final c?) when c.startsWith('with ') =>
-                        '$name $c',
-                      (final name, final c?) => '$name  ·  $c',
-                    }),
-                Text(
-                  swimmerDetailsLine(swimmer),
-                  style: text.bodyMedium!.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+    return Row(
+      children: [
+        if (swimmer.active) ...[
+          ExcludeSemantics(
+            child: LevelBadge(level: group?.level, colour: group?.colour),
           ),
-          if (widget.action != null) ...[
-            const SizedBox(width: 12),
-            widget.action!,
-          ],
+          const SizedBox(width: 12),
         ],
-      ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(swimmer.displayName, style: text.headlineSmall),
+              if (swimmer.active)
+                if (swimmer.currentGroupId == null)
+                  const Text('No group yet')
+                else if (_loaded)
+                  Text(switch ((group?.name ?? 'Your group', _coaches)) {
+                    (final name, null) => name,
+                    (final name, final c?) when c.startsWith('with ') =>
+                      '$name $c',
+                    (final name, final c?) => '$name  ·  $c',
+                  }),
+              Text(
+                swimmerDetailsLine(swimmer),
+                style: text.bodyMedium!.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (widget.action != null) ...[
+          const SizedBox(width: 12),
+          widget.action!,
+        ],
+      ],
     );
   }
 }

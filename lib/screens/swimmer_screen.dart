@@ -8,6 +8,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/playday_race.dart';
 import '../widgets/common.dart';
+import '../widgets/fire_plate.dart';
 import '../widgets/move_history.dart';
 import '../widgets/swim_goals.dart';
 import '../widgets/swimmer_attendance.dart';
@@ -521,6 +522,11 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                         )
                       : null,
                 ),
+                if (club.isCoach)
+                  SwimmerStreak(
+                    key: ValueKey('streak-$_version'),
+                    swimmerId: swimmer.id,
+                  ),
                 ..._family(swimmer),
                 if (club.canMove)
                   Padding(
