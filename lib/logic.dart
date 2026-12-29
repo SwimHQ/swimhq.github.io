@@ -569,11 +569,15 @@ class AttendanceDashboardData {
   ///
   /// Swimmers in [leftOut] (they train with another club) are in none of
   /// the totals, percentages or lists.
+  ///
+  /// Swimmers in [unlisted] (they are inactive now) aren't in the lists. The
+  /// days they came before that still count, like for swimmers who left.
   AttendanceDashboardData(
     Iterable<AttendanceCountRow> rows, {
     this.onTimeOnly = false,
     Set<String>? groupIds,
     Set<String> leftOut = const {},
+    Set<String> unlisted = const {},
   }) : club = AttendanceSummary(const [], onTimeOnly) {
     final combine = groupIds != null && groupIds.isNotEmpty;
     final groupById = <String, AttendanceRate>{};
@@ -597,6 +601,7 @@ class AttendanceDashboardData {
       // A left-out group the coach picked on purpose does count.
       if (combine || !r.groupLeftOut) _addCounts(club, r);
       if (!r.active) continue; // swimmers who left aren't listed
+      if (unlisted.contains(r.swimmerId)) continue;
       if (r.currentGroupLeftOut) continue;
       final swimmer = swimmerById.putIfAbsent(
         r.swimmerId,

@@ -8,6 +8,7 @@ import '../attendance_report.dart';
 import '../brand/brand_colors.dart';
 import '../club_logo/club_logo.dart';
 import '../export/export.dart';
+import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
@@ -147,7 +148,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
     final names = {for (final s in swimmers) s['id'] as String: s};
     // Swimmers who train with another club aren't in the report.
     final elsewhere = await loadTrainingElsewhere(clubId) ?? const <String>{};
-    return [
+    final breaks = await loadBreaks(clubId);
+    final all = [
       for (final m in marks)
         if (!elsewhere.contains(m['swimmer_id']))
           ?ReportMark.fromRow({
@@ -155,6 +157,11 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
             'sessions': byId[m['session_id']],
             'swimmers': names[m['swimmer_id']],
           }),
+    ];
+    // Days a swimmer was inactive don't count.
+    return [
+      for (final m in all)
+        if (breaks == null || !breaks.leavesOut(m.swimmerId, m.date)) m,
     ];
   }
 
@@ -270,7 +277,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     'they trained (venue) and how often they were Late or '
                     'Early-Up. Save it as a PDF to print or share, or '
                     'download it for Excel. Swimmers marked as training with '
-                    'another club are left out.',
+                    'another club are left out, and so are the days a swimmer '
+                    'was inactive.',
                   ),
                   const SizedBox(height: 16),
                   Row(

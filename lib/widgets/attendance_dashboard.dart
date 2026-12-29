@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
+import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
@@ -60,15 +61,20 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   String? _slide;
 
   Future<_Counts> _load() async {
-    final (counts, elsewhere) = await (
+    final lastDay = _period == 'month'
+        ? dashboardMonth(_monthsBack).$2
+        : dateOnly();
+    final (counts, elsewhere, breaks) = await (
       _loadRows(),
       loadTrainingElsewhere(widget.club.clubId),
+      loadBreaks(widget.club.clubId),
     ).wait;
     return (
       rows: counts.rows,
       before: counts.before,
       // Can't be read before its SQL is run: then everyone counts.
       leftOut: elsewhere ?? const <String>{},
+      unlisted: breaks?.inactiveBy(lastDay) ?? const <String>{},
     );
   }
 
@@ -168,6 +174,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
                   onTimeOnly: _onTimeOnly,
                   groupIds: picked,
                   leftOut: snapshot.data!.leftOut,
+                  unlisted: snapshot.data!.unlisted,
                 );
             final before = snapshot.data?.before;
             final data = loading ? null : count(rows);
@@ -463,7 +470,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       'shown in red. Late / Early-Up also counts Did not finish '
       '(pick Late only or Early-Up only to count just that). '
       'Swimmers marked as training with another club are not counted or '
-      'listed. Tap See all for each swimmer.';
+      'listed. Inactive swimmers aren\'t listed, and the days they were '
+      'inactive are not counted. Tap See all for each swimmer.';
 
   /// Chips to pick groups to combine: "Whole club" or any mix of groups.
   Widget _groupPicker(
@@ -608,6 +616,9 @@ typedef _Counts = ({
 
   /// Swimmers who train with another club: not in any total.
   Set<String> leftOut,
+
+  /// Swimmers who are inactive: not in the lists.
+  Set<String> unlisted,
 });
 
 /// The Late / Early-Up filter's choices and how they read.

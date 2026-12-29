@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
+import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/cant_make_it.dart';
@@ -77,6 +78,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// Nicknames by swimmer id.
   Map<String, String> _nicknames = {};
 
+  /// Swimmers who are inactive now. Marking that they came makes them
+  /// active again.
+  Set<String> _inactive = {};
+
   Future<(List<RosterEntry>, Set<String>, Map<String, Absence>)> _fetch(
     SessionOverview s,
   ) async {
@@ -125,8 +130,10 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   Future<void> _loadAll() async {
     final nicknames = loadNicknames(widget.club.clubId);
+    final breaks = loadBreaks(widget.club.clubId);
     final lists = await Future.wait(_sessions.map(_fetch));
     _nicknames = await nicknames;
+    _inactive = (await breaks)?.inactiveIds ?? {};
     _rosters.clear();
     _later.clear();
     _absences.clear();
@@ -170,11 +177,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   // Swimmers away at a meet keep their Competition mark, those who said
   // they can't make it stay as they are, and "Joined later" swimmers stay Not
-  // marked (they may not have been there yet).
+  // marked (they may not have been there yet). Inactive swimmers are only
+  // marked one by one, because that makes them active again.
   void _allPresent() => setState(() {
     for (final MapEntry(:key, value: m) in _marks.entries) {
       if (m.status == 'competition' || m.status == notMarked) continue;
       if (_absences.containsKey(key)) continue;
+      if (_inactive.contains(key.split('|').last)) continue;
       m.status = 'present';
       m.reason = null;
     }
@@ -611,6 +620,15 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
+        if (_canEdit && rows.any((r) => _inactive.contains(r.$2.swimmerId)))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              'Inactive swimmers are active again once you mark that they '
+              'came. "All present" leaves them out.',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
         if (notice != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -725,11 +743,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (_combined || _isLater(session, e))
+                    if (_combined ||
+                        _isLater(session, e) ||
+                        _inactive.contains(e.swimmerId))
                       Text(
                         [
                           if (_combined) sessionTag(session, _sessions),
                           if (_isLater(session, e)) 'Joined later',
+                          if (_inactive.contains(e.swimmerId)) 'Inactive',
                         ].join('  ·  '),
                         style: Theme.of(context).textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),

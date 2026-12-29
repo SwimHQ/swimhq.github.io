@@ -128,6 +128,8 @@ const _changeWords = {
   'dues_fee_type_saved': 'Fee saved',
   'dues_hold_changed': 'Dues hold changed',
   'dues_inactive_changed': 'Inactive dates for dues changed',
+  'swimmer_active_changed': 'Swimmer marked active or inactive',
+  'inactive_rule_changed': 'Automatic inactive rule changed',
   'dues_marked_paid': 'Dues marked paid',
   'dues_marked_unpaid': 'Dues marked not paid',
   'dues_settings_changed': 'Dues settings changed',

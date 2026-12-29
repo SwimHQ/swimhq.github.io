@@ -19,6 +19,7 @@ import 'delete_attendance_month_screen.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
 import 'import_attendance_screen.dart';
+import 'inactive_screen.dart';
 import 'leaderboards_screen.dart';
 import 'meet_program_screen.dart';
 import 'meet_splits_screen.dart';
@@ -104,6 +105,16 @@ class _ClubScreenState extends State<ClubScreen> {
           () async {
             await Navigator.of(context).push<void>(
               MaterialPageRoute(builder: (_) => PlaydayScreen(club: club)),
+            );
+            _refreshDashboard();
+          },
+        ),
+        (
+          Icons.person_off_outlined,
+          'Inactive swimmers',
+          () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => InactiveScreen(club: club)),
             );
             _refreshDashboard();
           },
