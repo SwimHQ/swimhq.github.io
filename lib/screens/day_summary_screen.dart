@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
 import '../day_summary.dart';
+import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../settings/settings_button.dart';
@@ -31,7 +32,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
     final sessions = await loadOverview(clubId, _day, _day);
     final ids = [for (final s in sessions) s.sessionId];
     if (ids.isEmpty) return DaySummary(sessions, const [], const {});
-    final (marks, swimmers, elsewhere) = await (
+    final (marks, swimmers, elsewhere, breaks) = await (
       selectAllRows(
         () => db
             .from('attendance')
@@ -49,6 +50,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
             .order('id'),
       ),
       loadTrainingElsewhere(clubId),
+      loadBreaks(clubId),
     ).wait;
     return DaySummary(
       sessions,
@@ -63,6 +65,11 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
       ],
       {for (final r in swimmers) r['id'] as String: Swimmer.fromRow(r)},
       elsewhere: elsewhere ?? const {},
+      inactive: {
+        for (final r in swimmers)
+          if (breaks?.leavesOut(r['id'] as String, _day) ?? false)
+            r['id'] as String,
+      },
     );
   }
 
@@ -239,6 +246,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
           _others('Didn\'t train', g.of(DayResult.missed), twice),
           // Not in the totals, but coaches can still see who was there.
           _others('Trains with another club', g.elsewhere, twice),
+          _others('Inactive', g.inactive, twice),
         ],
       ),
     );

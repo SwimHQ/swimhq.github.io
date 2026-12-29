@@ -59,7 +59,12 @@ class DaySwimmer {
 
 /// One training group on the day.
 class DayGroup {
-  DayGroup(this.sessions, this.swimmers, [this.elsewhere = const []]);
+  DayGroup(
+    this.sessions,
+    this.swimmers, [
+    this.elsewhere = const [],
+    this.inactive = const [],
+  ]);
 
   /// The group's sessions that day, earliest first. Never empty.
   final List<SessionOverview> sessions;
@@ -69,6 +74,9 @@ class DayGroup {
 
   /// Those with a mark who train with another club: in none of the totals.
   final List<DaySwimmer> elsewhere;
+
+  /// Those with a mark who were inactive: in none of the totals.
+  final List<DaySwimmer> inactive;
 
   SessionOverview get first => sessions.first;
 
@@ -80,12 +88,14 @@ class DayGroup {
 
 /// Everyone who trained on one day.
 class DaySummary {
-  /// Swimmers in [elsewhere] train with another club and are not counted.
+  /// Swimmers in [elsewhere] train with another club, and those in
+  /// [inactive] were inactive that day: neither are counted.
   DaySummary(
     List<SessionOverview> sessions,
     List<DayMark> marks,
     Map<String, Swimmer> swimmers, {
     Set<String> elsewhere = const {},
+    Set<String> inactive = const {},
   }) {
     final marksOf = <String, List<DayMark>>{};
     for (final m in marks) {
@@ -106,6 +116,7 @@ class DaySummary {
           if (!swimmers.containsKey(m.swimmerId)) continue;
           rows.putIfAbsent(m.swimmerId, () => []).add((s, m));
           if (elsewhere.contains(m.swimmerId)) continue;
+          if (inactive.contains(m.swimmerId)) continue;
           statuses.putIfAbsent(m.swimmerId, () => []).add(m.status);
         }
       }
@@ -113,16 +124,21 @@ class DaySummary {
         for (final e in rows.entries) DaySwimmer(swimmers[e.key]!, e.value),
       ]..sort((a, b) => compareSwimmers(a.swimmer, b.swimmer));
       bool away(DaySwimmer s) => elsewhere.contains(s.swimmer.id);
+      bool idle(DaySwimmer s) => !away(s) && inactive.contains(s.swimmer.id);
       groups.add(
         DayGroup(
           list,
           [
             for (final s in all)
-              if (!away(s)) s,
+              if (!away(s) && !idle(s)) s,
           ],
           [
             for (final s in all)
               if (away(s)) s,
+          ],
+          [
+            for (final s in all)
+              if (idle(s)) s,
           ],
         ),
       );

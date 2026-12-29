@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../settings/settings_button.dart';
 import '../legal.dart';
+import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../widgets/playday_race.dart';
@@ -587,6 +588,12 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                   swimmerId: swimmer.id,
                   showGroup: true,
                 ),
+                if (club.isCoach)
+                  ActiveSwitch(
+                    key: ValueKey('active-$_version'),
+                    clubId: club.clubId,
+                    swimmer: swimmer,
+                  ),
                 if (club.isCoach)
                   TrainsElsewhereSwitch(clubId: club.clubId, swimmer: swimmer),
                 const Divider(),
