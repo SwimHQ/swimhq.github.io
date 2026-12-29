@@ -59,7 +59,7 @@ class HomeData {
   /// This month's dues, for parents. Null when the club doesn't track them.
   final ChildDues? dues;
 
-  /// The club's last meet with results, on a parent's page of one child.
+  /// The club's last meet with a shared report, on a parent's page of one child.
   final LastMeet? lastMeet;
 
   /// The coming 2 weeks of training, for "Can't make it".
@@ -516,7 +516,7 @@ class AllChildrenView extends StatelessWidget {
   });
   final List<HomeData> children;
 
-  /// The club's last meet with results, and how to open its report.
+  /// The club's last meet with a shared report, and how to open its report.
   final LastMeet? lastMeet;
   final VoidCallback? onLastMeet;
 
@@ -1363,8 +1363,8 @@ void openLastMeetReport(BuildContext context, String clubId, String clubName) =>
       ),
     );
 
-/// The last meet that is over and has its results in, with the team's
-/// report. For parents (Miguel, 2026-12-29).
+/// The last meet whose team report a coach shared. For parents (Miguel,
+/// 2026-12-29).
 class LastMeetCard extends StatelessWidget {
   const LastMeetCard({super.key, required this.meet, required this.onOpen});
   final LastMeet meet;

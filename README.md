@@ -162,7 +162,7 @@ the app cannot see another club's data.
 | **Secretary** | The same as an assistant coach (only the name shown is different) | The same as an assistant coach |
 | **School or organization admin** | Every club in their organization | The clubs whose main organization is theirs; view only in the others |
 | **Swimmer** | Their club's groups and teammates | Their own name and phone |
-| **Parent** | Only their own linked children, plus the team report of the club's last meet | Their own name and phone; their child's name and birthday; can remove their own link |
+| **Parent** | Only their own linked children, plus the team report of the club's last meet once a coach shares it | Their own name and phone; their child's name and birthday; can remove their own link |
 | **Another club** | Nothing from your club | Nothing in your club |
 
 Other rules built in:

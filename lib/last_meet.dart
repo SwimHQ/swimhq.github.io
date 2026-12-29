@@ -2,8 +2,8 @@ import 'logic.dart';
 import 'meet_report.dart';
 import 'widgets/common.dart';
 
-// The club's last finished meet with uploaded results, for the "Last meet"
-// card on the parents' Home tab and the team report behind it. The
+// The newest meet whose report a coach shared with parents, for the "Last
+// meet" card on the parents' Home tab and the team report behind it. The
 // database picks the meet, so parents can only open that one report.
 
 /// The meet on the "Last meet" card.
@@ -23,7 +23,7 @@ class LastMeet {
   String get when => formatDateRange(start, end);
 }
 
-/// Null when no meet has results yet, or the database update hasn't been
+/// Null when no meet report was shared yet, or the database update hasn't been
 /// run: the card is then left out.
 Future<LastMeet?> loadLastMeet(String clubId) async {
   try {
@@ -38,7 +38,7 @@ Future<LastMeet?> loadLastMeet(String clubId) async {
 }
 
 /// Every swim of the club's last meet. Null when there is none any more
-/// (a coach took the upload back).
+/// (a coach stopped sharing it or took the upload back).
 Future<({LastMeet meet, List<ReportSwim> swims})?> loadLastMeetReport(
   String clubId,
 ) async {

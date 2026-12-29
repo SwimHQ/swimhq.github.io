@@ -5,6 +5,7 @@ import 'package:swimbase/last_meet.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/screens/family_screen.dart';
+import 'package:swimbase/screens/meet_report_screen.dart';
 import 'package:swimbase/widgets/report_view.dart';
 
 import 'support/pretend_supabase.dart';
@@ -239,5 +240,63 @@ void main() {
     await settle(tester);
     expect(find.text('Finn\'s attendance'), findsNothing);
     expect(find.text('This week'), findsOneWidget);
+  });
+
+  Widget coachReport() => MaterialApp(
+    theme: brandTheme(Brightness.light),
+    home: MeetReportScreen(
+      club: Membership.fromRow({
+        'role': 'assistant_coach',
+        'clubs': {'id': 'club', 'name': 'Bluefin SC', 'status': 'approved'},
+      }),
+      meet: ReportMeet(
+        'HARBOR CUP',
+        DateTime(2026, 12, 12),
+        DateTime(2026, 12, 13),
+      ),
+    ),
+  );
+
+  testWidgets('a coach shares the report with parents, and takes it back', (
+    tester,
+  ) async {
+    screen(tester, 700, 2600);
+    tables['swim_results'] = [
+      _row('Finn', 'male', 'free', time: 6400, seed: 6600, place: 1),
+    ];
+    tables['swimmers'] = [
+      {
+        'id': 'Finn',
+        'first_name': 'Finn',
+        'last_name': 'Reefson',
+        'birth_date': '2014-05-03',
+        'gender': 'male',
+        'status': 'active',
+      },
+    ];
+    functions['share_meet_report'] = null;
+    await tester.pumpWidget(coachReport());
+    await settle(tester);
+    expect(find.text('Not shared with parents'), findsOneWidget);
+    await tester.tap(find.text('Share with parents'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(sent['share_meet_report'], {
+      'p_club_id': 'club',
+      'p_meet_name': 'HARBOR CUP',
+      'p_first_day': '2026-12-12',
+      'p_last_day': '2026-12-13',
+      'p_shared': true,
+    });
+    await tester.tap(find.text('Stop sharing'));
+    await settle(tester);
+    expect(sent['share_meet_report']!['p_shared'], false);
+    expect(find.text('Share with parents'), findsOneWidget);
+
+    // When it can't be saved, it doesn't say it was shared.
+    functions['share_meet_report'] = Exception('down');
+    await tester.tap(find.text('Share with parents'));
+    await settle(tester);
+    expect(find.text('Not shared with parents'), findsOneWidget);
   });
 }

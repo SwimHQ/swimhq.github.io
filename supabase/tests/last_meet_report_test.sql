@@ -1,5 +1,5 @@
--- Checks the last meet's report for families: which meet it picks, what
--- it holds, and who can open it.
+-- Checks the last meet's report for families: nothing before a coach
+-- shares it, which meet it picks, what it holds, and who can open it.
 \set ON_ERROR_STOP 1
 \set QUIET 1
 set client_min_messages = notice;
@@ -59,7 +59,34 @@ reset role;
 
 select set_config('request.jwt.claim.sub', tests.v('lmParent')::text, false);
 set role authenticated;
-select tests.ok('the card shows the last meet with its days',
+select tests.eq('uploaded but not shared: no card', (select count(*) from public.club_last_meet(tests.v('lmClub'))), 0);
+select tests.ok('and no report', public.club_last_meet_report(tests.v('lmClub')) is null);
+select tests.fails('a parent can''t share it',
+  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
+select tests.fails('nor write it directly',
+  format('insert into public.shared_meet_reports (club_id, meet_name, first_day, last_day) values (%L, %L, %L, %L)',
+         tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('lmOutsider')::text, false);
+set role authenticated;
+select tests.fails('nor another club''s coach',
+  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('lmCoach')::text, false);
+set role authenticated;
+select tests.fails('a meet without uploaded results can''t be shared',
+  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'No Such Meet', tests.today(), tests.today()));
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
+select public.share_meet_report(tests.v('lmClub'), 'LM Older Meet', tests.today() - 20, tests.today() - 20, true);
+select tests.eq('the coach sees what is shared', (select count(*) from public.shared_meet_reports where club_id = tests.v('lmClub')), 2);
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('lmParent')::text, false);
+set role authenticated;
+select tests.ok('the card shows the newest shared meet with its days',
   (select (meet_name, first_day, last_day) = ('LM Cup'::text, tests.today() - 4, tests.today() - 3)
      from public.club_last_meet(tests.v('lmClub'))));
 select tests.eq('the parent gets the whole team''s swims',
@@ -74,7 +101,7 @@ select tests.eq('teammates'' times stay closed everywhere else',
   (select count(*) from public.swim_results where swimmer_id = tests.v('lmMate')), 0);
 select tests.eq('DQ swims too', (select count(*) from public.dq_swims), 0);
 select tests.fails('the app can''t call the inside function',
-  format('select * from public.last_finished_meet(%L)', tests.v('lmClub')));
+  format('select * from public.last_shared_meet(%L)', tests.v('lmClub')));
 reset role;
 
 select set_config('request.jwt.claim.sub', tests.v('lmOutsider')::text, false);
@@ -90,18 +117,14 @@ select tests.fails('signed-out people can''t open the report',
   format('select public.club_last_meet_report(%L)', tests.v('lmClub')));
 reset role;
 
--- A meet still going on in the calendar waits, unless marked as finished.
-insert into public.events (club_id, title, kind, start_date, end_date)
-values (tests.v('lmClub'), 'LM Ongoing', 'meet', tests.today() - 1, tests.today() + 1);
-select tests.set_v('lmEvent', (select id from public.events where title = 'LM Ongoing'));
+-- A coach can stop sharing; the newest one still shared shows then.
 select set_config('request.jwt.claim.sub', tests.v('lmCoach')::text, false);
 set role authenticated;
-select public.import_swim_results(tests.v('lmClub'), 'LM Ongoing', tests.today() - 1,
-  jsonb_build_array(jsonb_build_object('swimmer_id', tests.v('lmKid'), 'course', 'lcm',
-    'stroke', 'fly', 'distance', 200, 'time_cs', 20900)), p_event_id => tests.v('lmEvent'));
-select tests.ok('a meet that isn''t over yet waits',
-  (select meet_name = 'LM Cup' from public.club_last_meet(tests.v('lmClub'))));
-select public.set_meet_finished(tests.v('lmEvent'), true);
-select tests.ok('until a coach marks it as finished',
-  (select meet_name = 'LM Ongoing' from public.club_last_meet(tests.v('lmClub'))));
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, false);
+select tests.ok('no longer shared',
+  (select meet_name = 'LM Older Meet' from public.club_last_meet(tests.v('lmClub'))));
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
+select public.undo_result_import(tests.v('lmImport'));
+select tests.ok('undoing the upload takes the report away too',
+  (select meet_name = 'LM Older Meet' from public.club_last_meet(tests.v('lmClub'))));
 reset role;

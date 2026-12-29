@@ -10,6 +10,7 @@ import '../export/report_doc.dart';
 import '../logic.dart';
 import '../meet_report.dart';
 import '../models.dart';
+import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/place_badge.dart';
 
@@ -49,6 +50,11 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   late Future<List<ReportMeet>> _meets = _loadMeets();
   ReportMeet? _meet;
   Future<List<ReportSwim>>? _swims;
+
+  /// Whether parents can open the picked meet's report. Null while it
+  /// loads, or when sharing isn't set up (its SQL hasn't been run).
+  bool? _shared;
+  bool _sharing = false;
 
   /// The logos for the report header (null when there is none): school
   /// on the left, club on the right.
@@ -95,6 +101,50 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     setState(() {
       _meet = meet;
       _swims = _loadSwims(meet);
+      _shared = null;
+    });
+    _loadShared(meet);
+  }
+
+  Future<void> _loadShared(ReportMeet meet) async {
+    if (!widget.club.isCoach) return;
+    try {
+      final rows = await db
+          .from('shared_meet_reports')
+          .select('meet_name')
+          .eq('club_id', widget.club.clubId)
+          .eq('meet_name', meet.meetName)
+          .eq('first_day', dbDate(meet.start))
+          .eq('last_day', dbDate(meet.end ?? meet.start));
+      if (mounted && _meet == meet) {
+        setState(() => _shared = rows.isNotEmpty);
+      }
+    } catch (_) {
+      // Without its SQL there is nothing to share yet.
+    }
+  }
+
+  Future<void> _share(bool share) async {
+    final meet = _meet!;
+    setState(() => _sharing = true);
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'share_meet_report',
+        params: {
+          'p_club_id': widget.club.clubId,
+          'p_meet_name': meet.meetName,
+          'p_first_day': dbDate(meet.start),
+          'p_last_day': dbDate(meet.end ?? meet.start),
+          'p_shared': share,
+        },
+      ),
+      done: share ? 'Shared with parents.' : 'Parents can no longer see it.',
+    );
+    if (!mounted) return;
+    setState(() {
+      _sharing = false;
+      if (ok && _meet == meet) _shared = share;
     });
   }
 
@@ -300,9 +350,22 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                             onRetry: () => _pick(_meet!),
                           );
                         }
-                        return _Preview(
-                          report: _report(swims),
-                          onSave: (how) => _save(swims, how),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_shared case final shared?
+                                when swims.isNotEmpty) ...[
+                              _ShareCard(
+                                shared: shared,
+                                onChanged: _sharing ? null : _share,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
+                            _Preview(
+                              report: _report(swims),
+                              onSave: (how) => _save(swims, how),
+                            ),
+                          ],
                         );
                       },
                     ),
@@ -312,6 +375,51 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// Lets parents open this report, or takes it back. Parents see nothing
+/// of a meet report until a coach shares it (Miguel, 2026-12-29).
+class _ShareCard extends StatelessWidget {
+  const _ShareCard({required this.shared, required this.onChanged});
+  final bool shared;
+
+  /// Null while it is being saved.
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final change = onChanged;
+    return TitledCard(
+      title: shared ? 'Shared with parents' : 'Not shared with parents',
+      icon: Icon(shared ? Icons.visibility : Icons.visibility_off_outlined),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 4),
+          Text(
+            shared
+                ? 'Parents see the newest meet you shared on their Home '
+                      'page, with every swimmer\'s times, places and DQs.'
+                : 'Parents can\'t see this report yet. Sharing shows them '
+                      'the whole team\'s times, places and DQs at this meet. '
+                      'The rankings you type in above are not included.',
+          ),
+          const SizedBox(height: 12),
+          shared
+              ? OutlinedButton.icon(
+                  onPressed: change == null ? null : () => change(false),
+                  icon: const Icon(Icons.visibility_off_outlined),
+                  label: const Text('Stop sharing'),
+                )
+              : FilledButton.icon(
+                  onPressed: change == null ? null : () => change(true),
+                  icon: const Icon(Icons.family_restroom),
+                  label: const Text('Share with parents'),
+                ),
+        ],
       ),
     );
   }
