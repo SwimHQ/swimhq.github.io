@@ -23,6 +23,9 @@ typedef _PlaydayData = ({
   List<Playday> teams,
   ClubData club,
   Set<String> elsewhere,
+
+  /// Whether the game is on. Null when its SQL update hasn't been run.
+  bool? on,
 });
 
 class _PlaydayScreenState extends State<PlaydayScreen> {
@@ -30,16 +33,41 @@ class _PlaydayScreenState extends State<PlaydayScreen> {
 
   Future<_PlaydayData> _load() async {
     final id = widget.club.clubId;
-    final (rows, club, elsewhere) = await (
+    final (rows, club, elsewhere, on) = await (
       db.rpc('club_playday', params: {'p_club_id': id}).then((r) => r as List),
       ClubData.load(id),
       loadTrainingElsewhere(id),
+      _isOn(id),
     ).wait;
     return (
       teams: [for (final r in rows) Playday.fromRow(r)],
       club: club,
       elsewhere: elsewhere ?? const <String>{},
+      on: on,
     );
+  }
+
+  static Future<bool?> _isOn(String clubId) async {
+    try {
+      return await db.rpc('playday_is_on', params: {'p_club_id': clubId})
+          as bool?;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _turn(bool on) async {
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_playday_on',
+        params: {'p_club_id': widget.club.clubId, 'p_on': on},
+      ),
+      done: on
+          ? 'The game is on. Swimmers see the race.'
+          : 'The game is off. Swimmers don\'t see the race.',
+    );
+    if (ok) _reload();
   }
 
   void _reload() => setState(() {
@@ -115,7 +143,32 @@ class _PlaydayScreenState extends State<PlaydayScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                if (data.teams.any((t) => !t.alwaysFun)) ...[
+                if (data.on case final on?) ...[
+                  Card(
+                    margin: EdgeInsets.zero,
+                    clipBehavior: Clip.antiAlias,
+                    child: SwitchListTile(
+                      title: Text(on ? 'The game is on' : 'The game is off'),
+                      subtitle: Text(
+                        [
+                          on
+                              ? 'Swimmers see the race on Home, and what '
+                                    'Saturday will be on Schedule.'
+                              : 'Swimmers see nothing about it. The teams '
+                                    'and swimmers below are kept.',
+                          if (!canEdit)
+                            'The head coach, or coaches who can create '
+                                'groups, can change this.',
+                        ].join(' '),
+                      ),
+                      value: on,
+                      onChanged: canEdit ? _turn : null,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (data.on != false &&
+                    data.teams.any((t) => !t.alwaysFun)) ...[
                   PlaydayRaceCard(
                     race: [
                       for (final t in data.teams)
@@ -143,6 +196,8 @@ class _PlaydayScreenState extends State<PlaydayScreen> {
                           subtitle: Text(
                             t.alwaysFun
                                 ? 'Always fun Saturday'
+                                : data.on == false
+                                ? 'Goal ${t.goal}%'
                                 : 'Goal ${t.goal}%. ${t.message()}',
                           ),
                           trailing: canEdit
