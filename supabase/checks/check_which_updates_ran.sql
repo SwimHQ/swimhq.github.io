@@ -830,7 +830,10 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'playday_is_on', '06348e0f677f25deff91b77630a0d8c3'),
   ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'set_playday_on', '2380298d1e02145b7efbfe90c3cac042'),
   ('20261229000117', 'playday_on_off.sql', 'function_body', 'public', 'swimmer_playday', 'bb394d94919269cb9a680fb612e9d314'),
-  ('20261229000117', 'playday_on_off.sql', 'table', 'public', 'playday_off', null)
+  ('20261229000117', 'playday_on_off.sql', 'table', 'public', 'playday_off', null),
+  ('20261229000118', 'playday_alert.sql', 'function_body', 'public', 'send_playday_alerts', 'f156e3653509f69507a6842f18a96207'),
+  ('20261229000118', 'playday_alert.sql', 'table', 'public', 'playday_alert_runs', null),
+  ('20261229000118', 'playday_alert.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check')
 ),
 results as (
   select c.*,

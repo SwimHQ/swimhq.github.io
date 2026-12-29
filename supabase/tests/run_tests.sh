@@ -100,6 +100,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000114_saturday_playd
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000115_inactive_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000116_active_if_came_this_month.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000117_playday_on_off.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000118_playday_alert.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -170,6 +171,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_in_many_schools_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/admin_page_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saturday_playday_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/playday_alert_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/inactive_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_updates.sql
 # fix_old_updates.sql re-creates the older delete_swimmer, so the coach
