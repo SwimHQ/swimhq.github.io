@@ -6,11 +6,13 @@ import '../family_week.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
+import '../streak.dart';
 import 'add_to_calendar.dart';
 import 'brand_parts.dart';
 import 'cant_make_it.dart';
 import 'child_summary_card.dart';
 import 'common.dart';
+import 'fire_plate.dart';
 import 'improvement_card.dart';
 import 'meet_files.dart';
 import 'place_badge.dart';
@@ -153,6 +155,7 @@ class HomeOverview extends StatefulWidget {
     required this.ownPage,
     this.showDues = false,
     this.shortcuts,
+    this.header,
     required this.onSchedule,
     required this.onTimes,
   });
@@ -163,6 +166,9 @@ class HomeOverview extends StatefulWidget {
 
   /// Buttons right under the training card.
   final Widget? shortcuts;
+
+  /// Drawn on top at all times, with the training streak once it is known.
+  final Widget Function(Streak? streak)? header;
 
   /// Opens the Schedule tab.
   final VoidCallback onSchedule;
@@ -196,38 +202,48 @@ class _HomeOverviewState extends State<HomeOverview>
       future: _data,
       builder: (context, snapshot) {
         final data = snapshot.data;
-        if (data == null) {
-          final shortcuts = widget.shortcuts;
-          return Column(
-            children: [
-              LoadState(
-                error: snapshot.error,
-                onRetry: () => setState(() {
-                  loadAbsences();
-                }),
-              ),
-              // These work without the rest of the page.
-              if (shortcuts != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: shortcuts,
-                ),
-            ],
-          );
-        }
-        return HomeOverviewView(
-          data: data,
-          shortcuts: widget.shortcuts,
-          place: widget.ownPage
-              ? ImprovementPlace(
-                  clubId: widget.clubId,
-                  swimmerId: widget.swimmer.id,
-                )
-              : null,
-          onSchedule: widget.onSchedule,
-          onTimes: widget.onTimes,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?widget.header?.call(data?.summary.streak),
+            _page(data, snapshot.error),
+          ],
         );
       },
+    );
+  }
+
+  Widget _page(HomeData? data, Object? error) {
+    if (data == null) {
+      final shortcuts = widget.shortcuts;
+      return Column(
+        children: [
+          LoadState(
+            error: error,
+            onRetry: () => setState(() {
+              loadAbsences();
+            }),
+          ),
+          // These work without the rest of the page.
+          if (shortcuts != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: shortcuts,
+            ),
+        ],
+      );
+    }
+    return HomeOverviewView(
+      data: data,
+      shortcuts: widget.shortcuts,
+      place: widget.ownPage
+          ? ImprovementPlace(
+              clubId: widget.clubId,
+              swimmerId: widget.swimmer.id,
+            )
+          : null,
+      onSchedule: widget.onSchedule,
+      onTimes: widget.onTimes,
     );
   }
 }
@@ -1008,6 +1024,7 @@ class _ChildCard extends StatelessWidget {
                           'born ${formatDate(s.birthDate)}',
                           style: _soft(context),
                         ),
+                        StreakBadge(streak: data.summary.streak),
                       ],
                     ),
                   ),

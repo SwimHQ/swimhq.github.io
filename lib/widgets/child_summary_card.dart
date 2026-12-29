@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
+import '../streak.dart';
 import 'common.dart';
 
 /// Everything one summary card shows, loaded together.
@@ -15,6 +16,7 @@ class ChildSummary {
     this.schedule = const [],
     this.marks = const [],
     this.meets = const [],
+    this.streak = const Streak(),
   });
   final ScheduleEntry? nextTraining;
   final ClubEvent? nextMeet;
@@ -29,6 +31,8 @@ class ChildSummary {
 
   /// The coming meets, soonest first.
   final List<ClubEvent> meets;
+
+  final Streak streak;
 }
 
 /// Loads one child's next training, next meet, season attendance % and
@@ -52,7 +56,8 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
       'swimmer_attendance',
       params: {
         'p_swimmer_id': swimmerId,
-        'p_from': dbDate(marksFrom),
+        // Further back than the season: a streak carries on over New Year.
+        'p_from': dbDate(streakFrom(today)),
         'p_to': dbDate(today),
       },
     ),
@@ -68,8 +73,12 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
   final schedule = [
     for (final r in results[0] as List) ScheduleEntry.fromRow(r),
   ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));
-  final marks = [
+  final yearMarks = [
     for (final r in results[1] as List) AttendanceRecord.fromRow(r),
+  ];
+  final marks = [
+    for (final m in yearMarks)
+      if (!m.date.isBefore(marksFrom)) m,
   ];
   final meets =
       [for (final r in results[2] as List) ClubEvent.fromRow(r)]
@@ -96,6 +105,7 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
     schedule: schedule,
     marks: marks,
     meets: meets,
+    streak: attendanceStreak(yearMarks),
   );
 }
 
