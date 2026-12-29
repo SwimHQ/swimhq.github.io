@@ -780,7 +780,20 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_list', 'e98bdc36494664bce603881172ed8e8c'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'child_dues_status', 'f768a8bad242c9dad83697abea59c9e6'),
   ('20261228000113', 'dues_inactive.sql', 'table', 'public', 'dues_inactive', null),
-  ('20261228000113', 'dues_inactive.sql', 'index', 'public', 'dues_inactive_swimmer', null)
+  ('20261228000113', 'dues_inactive.sql', 'index', 'public', 'dues_inactive_swimmer', null),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'set_training_elsewhere', 'fe0dcf5ed84c0bb0c7a4a52d57280a3a'),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'swimmer_playday', '412c9ae86c16dc66f48aa5ca5ffca386'),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'club_playday', 'de1bc045d092d7f15b1bacdadf8b4cf9'),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'save_playday_team', 'ca2975c650b57b8d92bdfe9819e305d3'),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'delete_playday_team', 'ba9d876c57b19cdcfe8705b3c4d61ec6'),
+  ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'work_out_playday', 'b009b9e222ad6bc4300e455f5782702a'),
+  ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'playday_teams', null),
+  ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'playday_team_groups', null),
+  ('20261229000114', 'saturday_playday.sql', 'table', 'public', 'training_elsewhere', null),
+  ('20261229000114', 'saturday_playday.sql', 'index', 'public', 'playday_teams_club_idx', null),
+  ('20261229000114', 'saturday_playday.sql', 'index', 'public', 'playday_team_groups_team_idx', null),
+  ('20261229000114', 'saturday_playday.sql', 'index', 'public', 'training_elsewhere_club_idx', null),
+  ('20261229000114', 'saturday_playday.sql', 'policy', 'public', 'training_elsewhere', 'Coaches see who trains elsewhere')
 ),
 results as (
   select c.*,

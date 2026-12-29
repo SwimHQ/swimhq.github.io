@@ -5,6 +5,7 @@ import '../settings/settings_button.dart';
 import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../widgets/playday_race.dart';
 import '../widgets/common.dart';
 import '../widgets/move_history.dart';
 import '../widgets/swim_goals.dart';
@@ -586,6 +587,8 @@ class _SwimmerScreenState extends State<SwimmerScreen> {
                   swimmerId: swimmer.id,
                   showGroup: true,
                 ),
+                if (club.isCoach)
+                  TrainsElsewhereSwitch(clubId: club.clubId, swimmer: swimmer),
                 const Divider(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

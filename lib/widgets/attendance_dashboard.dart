@@ -13,6 +13,7 @@ import '../screens/day_summary_screen.dart';
 import 'brand_parts.dart';
 import 'common.dart';
 import 'place_badge.dart';
+import 'playday_race.dart';
 import 'swimmer_attendance.dart';
 
 /// The coach's attendance summary at the top of the Today tab: the club's
@@ -59,6 +60,20 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   String? _slide;
 
   Future<_Counts> _load() async {
+    final (counts, elsewhere) = await (
+      _loadRows(),
+      loadTrainingElsewhere(widget.club.clubId),
+    ).wait;
+    return (
+      rows: counts.rows,
+      before: counts.before,
+      // Can't be read before its SQL is run: then everyone counts.
+      leftOut: elsewhere ?? const <String>{},
+    );
+  }
+
+  Future<({List<AttendanceCountRow> rows, List<AttendanceCountRow>? before})>
+  _loadRows() async {
     final today = dateOnly();
     if (_period != 'month') {
       final from = dashboardPeriodStart(_period, today);
@@ -149,6 +164,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
                   rows,
                   onTimeOnly: _onTimeOnly,
                   groupIds: picked,
+                  leftOut: snapshot.data!.leftOut,
                 );
             final before = snapshot.data?.before;
             final data = loading ? null : count(rows);
@@ -443,7 +459,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       'sessions are not counted. $extraSessionRule Below $lowAttendancePercent% is '
       'shown in red. Late / Early-Up also counts Did not finish '
       '(pick Late only or Early-Up only to count just that). '
-      'Tap See all for each swimmer.';
+      'Swimmers marked as training with another club are listed, but '
+      'don\'t count in the percentages. Tap See all for each swimmer.';
 
   /// Chips to pick groups to combine: "Whole club" or any mix of groups.
   Widget _groupPicker(
@@ -585,6 +602,9 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
 typedef _Counts = ({
   List<AttendanceCountRow> rows,
   List<AttendanceCountRow>? before,
+
+  /// Swimmers who train with another club: not in any percentage.
+  Set<String> leftOut,
 });
 
 /// The Late / Early-Up filter's choices and how they read.
