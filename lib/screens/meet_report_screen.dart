@@ -8,6 +8,7 @@ import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../export/report_doc.dart';
 import '../logic.dart';
+import '../last_meet.dart';
 import '../meet_report.dart';
 import '../models.dart';
 import '../widgets/brand_parts.dart';
@@ -51,9 +52,13 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   ReportMeet? _meet;
   Future<List<ReportSwim>>? _swims;
 
-  /// Whether parents can open the picked meet's report. Null while it
-  /// loads, or when sharing isn't set up (its SQL hasn't been run).
-  bool? _shared;
+  /// False while the sharing loads, or when it isn't set up (its SQL
+  /// hasn't been run).
+  bool _canShare = false;
+
+  /// Until when parents can open the picked meet's report; null when it
+  /// isn't shared now.
+  DateTime? _sharedUntil;
   bool _sharing = false;
 
   /// The logos for the report header (null when there is none): school
@@ -101,7 +106,8 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     setState(() {
       _meet = meet;
       _swims = _loadSwims(meet);
-      _shared = null;
+      _canShare = false;
+      _sharedUntil = null;
     });
     _loadShared(meet);
   }
@@ -111,20 +117,30 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     try {
       final rows = await db
           .from('shared_meet_reports')
-          .select('meet_name')
+          .select('shared_at')
           .eq('club_id', widget.club.clubId)
           .eq('meet_name', meet.meetName)
           .eq('first_day', dbDate(meet.start))
           .eq('last_day', dbDate(meet.end ?? meet.start));
       if (mounted && _meet == meet) {
-        setState(() => _shared = rows.isNotEmpty);
+        final until = rows.isEmpty
+            ? null
+            : DateTime.parse(rows.first['shared_at'] as String)
+                  .toLocal()
+                  .add(reportSharedFor);
+        setState(() {
+          _canShare = true;
+          _sharedUntil = until != null && until.isAfter(DateTime.now())
+              ? until
+              : null;
+        });
       }
     } catch (_) {
       // Without its SQL there is nothing to share yet.
     }
   }
 
-  Future<void> _share(bool share) async {
+  Future<void> _share() async {
     final meet = _meet!;
     setState(() => _sharing = true);
     final ok = await runAction(
@@ -136,15 +152,16 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
           'p_meet_name': meet.meetName,
           'p_first_day': dbDate(meet.start),
           'p_last_day': dbDate(meet.end ?? meet.start),
-          'p_shared': share,
         },
       ),
-      done: share ? 'Shared with parents.' : 'Parents can no longer see it.',
+      done: 'Shared with parents.',
     );
     if (!mounted) return;
     setState(() {
       _sharing = false;
-      if (ok && _meet == meet) _shared = share;
+      if (ok && _meet == meet) {
+        _sharedUntil = DateTime.now().add(reportSharedFor);
+      }
     });
   }
 
@@ -353,11 +370,10 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (_shared case final shared?
-                                when swims.isNotEmpty) ...[
+                            if (_canShare && swims.isNotEmpty) ...[
                               _ShareCard(
-                                shared: shared,
-                                onChanged: _sharing ? null : _share,
+                                until: _sharedUntil,
+                                onShare: _sharing ? null : _share,
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -380,45 +396,47 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   }
 }
 
-/// Lets parents open this report, or takes it back. Parents see nothing
-/// of a meet report until a coach shares it (Miguel, 2026-12-29).
+/// Lets parents open this report for 7 days. They see nothing of a meet
+/// report until a coach shares it (Miguel, 2026-12-29).
 class _ShareCard extends StatelessWidget {
-  const _ShareCard({required this.shared, required this.onChanged});
-  final bool shared;
+  const _ShareCard({required this.until, required this.onShare});
+
+  /// When parents stop seeing it; null when it isn't shared.
+  final DateTime? until;
 
   /// Null while it is being saved.
-  final ValueChanged<bool>? onChanged;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
-    final change = onChanged;
+    final end = until;
     return TitledCard(
-      title: shared ? 'Shared with parents' : 'Not shared with parents',
-      icon: Icon(shared ? Icons.visibility : Icons.visibility_off_outlined),
+      title: end == null ? 'Not shared with parents' : 'Shared with parents',
+      icon: Icon(
+        end == null ? Icons.visibility_off_outlined : Icons.visibility,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 4),
           Text(
-            shared
-                ? 'Parents see the newest meet you shared on their Home '
-                      'page, with every swimmer\'s times, places and DQs.'
-                : 'Parents can\'t see this report yet. Sharing shows them '
-                      'the whole team\'s times, places and DQs at this meet. '
-                      'The rankings you type in above are not included.',
+            end == null
+                ? 'Parents can\'t see this report now. Sharing shows them '
+                      'the whole team\'s times, places and DQs at this meet '
+                      'for 7 days. The rankings you type in above are not '
+                      'included.'
+                : 'Parents can see it until ${formatDayShort(end)}, then it '
+                      'goes away by itself. If you share more than one '
+                      'meet, they see the newest.',
           ),
-          const SizedBox(height: 12),
-          shared
-              ? OutlinedButton.icon(
-                  onPressed: change == null ? null : () => change(false),
-                  icon: const Icon(Icons.visibility_off_outlined),
-                  label: const Text('Stop sharing'),
-                )
-              : FilledButton.icon(
-                  onPressed: change == null ? null : () => change(true),
-                  icon: const Icon(Icons.family_restroom),
-                  label: const Text('Share with parents'),
-                ),
+          if (end == null) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: onShare,
+              icon: const Icon(Icons.family_restroom),
+              label: const Text('Share with parents for 7 days'),
+            ),
+          ],
         ],
       ),
     );

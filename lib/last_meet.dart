@@ -6,6 +6,10 @@ import 'widgets/common.dart';
 // meet" card on the parents' Home tab and the team report behind it. The
 // database picks the meet, so parents can only open that one report.
 
+/// How long parents see a report after a coach shares it (the database
+/// counts it too).
+const reportSharedFor = Duration(days: 7);
+
 /// The meet on the "Last meet" card.
 class LastMeet {
   const LastMeet({required this.name, required this.start, required this.end});
@@ -38,7 +42,7 @@ Future<LastMeet?> loadLastMeet(String clubId) async {
 }
 
 /// Every swim of the club's last meet. Null when there is none any more
-/// (a coach stopped sharing it or took the upload back).
+/// (its 7 days are over, or a coach took the upload back).
 Future<({LastMeet meet, List<ReportSwim> swims})?> loadLastMeetReport(
   String clubId,
 ) async {

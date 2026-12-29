@@ -5,8 +5,8 @@
 --   Coaches get a "Share with parents" button on the Meet report. Once a
 --   coach taps it, parents see a "Last meet" card under "Next meet", and
 --   can open the whole team's report for that meet: the same report
---   coaches make. Until then parents see nothing of it (Miguel,
---   2026-12-29: a coach shares it first).
+--   coaches make. Until then parents see nothing of it, and 7 days
+--   later it goes away by itself (Miguel, 2026-12-29).
 --
 --   Parents still can't open other children's times anywhere else. The
 --   two functions for it only ever answer for ONE meet, the newest one a coach
@@ -47,9 +47,12 @@ create policy "Coaches see shared meet reports" on public.shared_meet_reports
 revoke all on public.shared_meet_reports from public, anon, authenticated;
 grant select on public.shared_meet_reports to authenticated;
 
--- The "Share with parents" button (and "Stop sharing").
+-- The "Share with parents" button. Parents then see the report for 7
+-- days (Miguel, 2026-12-29). Tapping it again in that time changes
+-- nothing; after it, the 7 days start again.
+drop function if exists public.share_meet_report(uuid, text, date, date, boolean);
 create or replace function public.share_meet_report(
-  p_club_id uuid, p_meet_name text, p_first_day date, p_last_day date, p_shared boolean)
+  p_club_id uuid, p_meet_name text, p_first_day date, p_last_day date)
 returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -57,27 +60,23 @@ begin
   if not coalesce(public.is_coach(p_club_id), false) then
     raise exception 'Only the club''s coaches can do that.' using errcode = '42501';
   end if;
-  if not coalesce(p_shared, false) then
-    delete from public.shared_meet_reports m
-     where m.club_id = p_club_id and m.meet_name = p_meet_name
-       and m.first_day = p_first_day and m.last_day = p_last_day;
-    return;
-  end if;
   if not exists (select 1 from public.result_imports i
                   where i.club_id = p_club_id and i.meet_name = p_meet_name
                     and i.swim_date = p_first_day
                     and coalesce(i.end_date, i.swim_date) = p_last_day) then
     raise exception 'That meet has no uploaded results any more.';
   end if;
-  insert into public.shared_meet_reports (club_id, meet_name, first_day, last_day, shared_by)
+  insert into public.shared_meet_reports as m (club_id, meet_name, first_day, last_day, shared_by)
   values (p_club_id, p_meet_name, p_first_day, p_last_day, auth.uid())
-  on conflict do nothing;
+  on conflict (club_id, meet_name, first_day, last_day) do update
+    set shared_at = now(), shared_by = excluded.shared_by
+    where m.shared_at <= now() - interval '7 days';
 end;
 $$;
-revoke all on function public.share_meet_report(uuid, text, date, date, boolean) from public, anon;
-grant execute on function public.share_meet_report(uuid, text, date, date, boolean) to authenticated;
+revoke all on function public.share_meet_report(uuid, text, date, date) from public, anon;
+grant execute on function public.share_meet_report(uuid, text, date, date) to authenticated;
 
--- The newest meet whose report a coach shared, while its times are still
+-- The newest meet whose report a coach shared in the last 7 days, while its times are still
 -- there (undoing the upload takes the report away). The app can't call
 -- this one.
 create or replace function public.last_shared_meet(p_club_id uuid)
@@ -86,6 +85,7 @@ language sql stable security definer set search_path = '' as $$
   select m.meet_name, m.first_day, m.last_day
     from public.shared_meet_reports m
    where m.club_id = p_club_id
+     and m.shared_at > now() - interval '7 days'
      and exists (
        select 1 from public.swim_results r
         where r.club_id = m.club_id and r.meet_name = m.meet_name

@@ -257,7 +257,7 @@ void main() {
     ),
   );
 
-  testWidgets('a coach shares the report with parents, and takes it back', (
+  testWidgets('a coach shares the report with parents for 7 days', (
     tester,
   ) async {
     screen(tester, 700, 2600);
@@ -274,11 +274,26 @@ void main() {
         'status': 'active',
       },
     ];
-    functions['share_meet_report'] = null;
+    final now = DateTime.now();
+    String daysAgo(int n) =>
+        now.subtract(Duration(days: n)).toUtc().toIso8601String();
+    // Shared before, but its 7 days are over.
+    tables['shared_meet_reports'] = [
+      {'shared_at': daysAgo(8)},
+    ];
+    functions['share_meet_report'] = Exception('down');
+    const button = 'Share with parents for 7 days';
     await tester.pumpWidget(coachReport());
     await settle(tester);
     expect(find.text('Not shared with parents'), findsOneWidget);
-    await tester.tap(find.text('Share with parents'));
+
+    // When it can't be saved, it doesn't say it was shared.
+    await tester.tap(find.text(button));
+    await settle(tester);
+    expect(find.text('Not shared with parents'), findsOneWidget);
+
+    functions['share_meet_report'] = null;
+    await tester.tap(find.text(button));
     await settle(tester);
     expect(tester.takeException(), isNull);
     expect(sent['share_meet_report'], {
@@ -286,17 +301,19 @@ void main() {
       'p_meet_name': 'HARBOR CUP',
       'p_first_day': '2026-12-12',
       'p_last_day': '2026-12-13',
-      'p_shared': true,
     });
-    await tester.tap(find.text('Stop sharing'));
-    await settle(tester);
-    expect(sent['share_meet_report']!['p_shared'], false);
-    expect(find.text('Share with parents'), findsOneWidget);
+    expect(find.text('Shared with parents'), findsOneWidget);
+    expect(find.text(button), findsNothing);
 
-    // When it can't be saved, it doesn't say it was shared.
-    functions['share_meet_report'] = Exception('down');
-    await tester.tap(find.text('Share with parents'));
+    // Shared 2 days ago: 5 more days.
+    tables['shared_meet_reports'] = [
+      {'shared_at': daysAgo(2)},
+    ];
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(coachReport());
     await settle(tester);
-    expect(find.text('Not shared with parents'), findsOneWidget);
+    final end = formatDayShort(now.add(const Duration(days: 5)));
+    expect(find.textContaining('see it until $end'), findsOneWidget);
+    expect(find.text(button), findsNothing);
   });
 }

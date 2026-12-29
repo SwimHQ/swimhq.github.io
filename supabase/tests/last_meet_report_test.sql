@@ -62,7 +62,7 @@ set role authenticated;
 select tests.eq('uploaded but not shared: no card', (select count(*) from public.club_last_meet(tests.v('lmClub'))), 0);
 select tests.ok('and no report', public.club_last_meet_report(tests.v('lmClub')) is null);
 select tests.fails('a parent can''t share it',
-  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
+  format('select public.share_meet_report(%L, %L, %L, %L)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
 select tests.fails('nor write it directly',
   format('insert into public.shared_meet_reports (club_id, meet_name, first_day, last_day) values (%L, %L, %L, %L)',
          tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
@@ -71,16 +71,16 @@ reset role;
 select set_config('request.jwt.claim.sub', tests.v('lmOutsider')::text, false);
 set role authenticated;
 select tests.fails('nor another club''s coach',
-  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
+  format('select public.share_meet_report(%L, %L, %L, %L)', tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3));
 reset role;
 
 select set_config('request.jwt.claim.sub', tests.v('lmCoach')::text, false);
 set role authenticated;
 select tests.fails('a meet without uploaded results can''t be shared',
-  format('select public.share_meet_report(%L, %L, %L, %L, true)', tests.v('lmClub'), 'No Such Meet', tests.today(), tests.today()));
-select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
-select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
-select public.share_meet_report(tests.v('lmClub'), 'LM Older Meet', tests.today() - 20, tests.today() - 20, true);
+  format('select public.share_meet_report(%L, %L, %L, %L)', tests.v('lmClub'), 'No Such Meet', tests.today(), tests.today()));
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3);
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3);
+select public.share_meet_report(tests.v('lmClub'), 'LM Older Meet', tests.today() - 20, tests.today() - 20);
 select tests.eq('the coach sees what is shared', (select count(*) from public.shared_meet_reports where club_id = tests.v('lmClub')), 2);
 reset role;
 
@@ -117,14 +117,29 @@ select tests.fails('signed-out people can''t open the report',
   format('select public.club_last_meet_report(%L)', tests.v('lmClub')));
 reset role;
 
--- A coach can stop sharing; the newest one still shared shows then.
+-- 7 days after sharing, the report goes away by itself.
+update public.shared_meet_reports set shared_at = now() - interval '6 days 23 hours'
+ where club_id = tests.v('lmClub') and meet_name = 'LM Cup';
 select set_config('request.jwt.claim.sub', tests.v('lmCoach')::text, false);
 set role authenticated;
-select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, false);
-select tests.ok('no longer shared',
-  (select meet_name = 'LM Older Meet' from public.club_last_meet(tests.v('lmClub'))));
-select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3, true);
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3);
+select tests.ok('still there on the last day, and sharing again doesn''t add days',
+  (select meet_name = 'LM Cup' from public.club_last_meet(tests.v('lmClub')))
+  and (select shared_at < now() - interval '6 days' from public.shared_meet_reports where meet_name = 'LM Cup'));
+reset role;
+update public.shared_meet_reports set shared_at = now() - interval '7 days 1 minute'
+ where club_id = tests.v('lmClub');
+select set_config('request.jwt.claim.sub', tests.v('lmParent')::text, false);
+set role authenticated;
+select tests.eq('gone after 7 days', (select count(*) from public.club_last_meet(tests.v('lmClub'))), 0);
+select tests.ok('the report too', public.club_last_meet_report(tests.v('lmClub')) is null);
+reset role;
+select set_config('request.jwt.claim.sub', tests.v('lmCoach')::text, false);
+set role authenticated;
+select public.share_meet_report(tests.v('lmClub'), 'LM Cup', tests.today() - 4, tests.today() - 3);
+select tests.ok('a coach can share it again',
+  (select meet_name = 'LM Cup' from public.club_last_meet(tests.v('lmClub'))));
 select public.undo_result_import(tests.v('lmImport'));
-select tests.ok('undoing the upload takes the report away too',
-  (select meet_name = 'LM Older Meet' from public.club_last_meet(tests.v('lmClub'))));
+select tests.eq('undoing the upload takes the report away',
+  (select count(*) from public.club_last_meet(tests.v('lmClub'))), 0);
 reset role;
