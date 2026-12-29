@@ -12,6 +12,7 @@ import '../logic.dart';
 import '../models.dart';
 import '../widgets/common.dart';
 import '../widgets/place_badge.dart';
+import '../widgets/playday_race.dart' show loadTrainingElsewhere;
 
 /// The coach's Attendance report: pick a range of months (and groups),
 /// then save it as a PDF or download it for Excel. One page per month plus
@@ -144,13 +145,16 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
           .order('id'),
     );
     final names = {for (final s in swimmers) s['id'] as String: s};
+    // Swimmers who train with another club aren't in the report.
+    final elsewhere = await loadTrainingElsewhere(clubId) ?? const <String>{};
     return [
       for (final m in marks)
-        ?ReportMark.fromRow({
-          ...m,
-          'sessions': byId[m['session_id']],
-          'swimmers': names[m['swimmer_id']],
-        }),
+        if (!elsewhere.contains(m['swimmer_id']))
+          ?ReportMark.fromRow({
+            ...m,
+            'sessions': byId[m['session_id']],
+            'swimmers': names[m['swimmer_id']],
+          }),
     ];
   }
 
@@ -265,7 +269,8 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
                     'swimmer ranked by the training sessions they came to, where '
                     'they trained (venue) and how often they were Late or '
                     'Early-Up. Save it as a PDF to print or share, or '
-                    'download it for Excel.',
+                    'download it for Excel. Swimmers marked as training with '
+                    'another club are left out.',
                   ),
                   const SizedBox(height: 16),
                   Row(

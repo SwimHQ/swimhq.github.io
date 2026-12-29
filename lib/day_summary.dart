@@ -59,13 +59,16 @@ class DaySwimmer {
 
 /// One training group on the day.
 class DayGroup {
-  DayGroup(this.sessions, this.swimmers);
+  DayGroup(this.sessions, this.swimmers, [this.elsewhere = const []]);
 
   /// The group's sessions that day, earliest first. Never empty.
   final List<SessionOverview> sessions;
 
-  /// Everyone with a mark, A to Z by last name.
+  /// Everyone with a mark who counts, A to Z by last name.
   final List<DaySwimmer> swimmers;
+
+  /// Those with a mark who train with another club: in none of the totals.
+  final List<DaySwimmer> elsewhere;
 
   SessionOverview get first => sessions.first;
 
@@ -77,11 +80,13 @@ class DayGroup {
 
 /// Everyone who trained on one day.
 class DaySummary {
+  /// Swimmers in [elsewhere] train with another club and are not counted.
   DaySummary(
     List<SessionOverview> sessions,
     List<DayMark> marks,
-    Map<String, Swimmer> swimmers,
-  ) {
+    Map<String, Swimmer> swimmers, {
+    Set<String> elsewhere = const {},
+  }) {
     final marksOf = <String, List<DayMark>>{};
     for (final m in marks) {
       marksOf.putIfAbsent(m.sessionId, () => []).add(m);
@@ -100,14 +105,25 @@ class DaySummary {
         for (final m in marksOf[s.sessionId] ?? const <DayMark>[]) {
           if (!swimmers.containsKey(m.swimmerId)) continue;
           rows.putIfAbsent(m.swimmerId, () => []).add((s, m));
+          if (elsewhere.contains(m.swimmerId)) continue;
           statuses.putIfAbsent(m.swimmerId, () => []).add(m.status);
         }
       }
+      final all = [
+        for (final e in rows.entries) DaySwimmer(swimmers[e.key]!, e.value),
+      ]..sort((a, b) => compareSwimmers(a.swimmer, b.swimmer));
+      bool away(DaySwimmer s) => elsewhere.contains(s.swimmer.id);
       groups.add(
         DayGroup(
           list,
-          [for (final e in rows.entries) DaySwimmer(swimmers[e.key]!, e.value)]
-            ..sort((a, b) => compareSwimmers(a.swimmer, b.swimmer)),
+          [
+            for (final s in all)
+              if (!away(s)) s,
+          ],
+          [
+            for (final s in all)
+              if (away(s)) s,
+          ],
         ),
       );
     }
@@ -132,6 +148,6 @@ class DaySummary {
   /// counts once.
   int count(DayResult result) => _counts[result] ?? 0;
 
-  /// Whether anybody has a mark on this day.
+  /// Whether nobody who counts has a mark on this day.
   bool get isEmpty => _counts.isEmpty;
 }

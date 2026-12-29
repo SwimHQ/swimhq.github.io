@@ -120,6 +120,32 @@ void main() {
     expect(day.count(DayResult.missed), 1);
   });
 
+  testWidgets('who trains with another club is shown apart, not counted', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    functions['club_attendance_overview'] = _sessions;
+    tables['attendance'] = _marks;
+    tables['swimmers'] = _swimmers;
+    tables['training_elsewhere'] = [
+      {'swimmer_id': 'isla'},
+      {'swimmer_id': 'reef'},
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: brandTheme(),
+        home: DaySummaryScreen(club: _club()),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('2 swimmers'), findsOneWidget); // Coral, River
+    expect(find.text('1 at a meet'), findsOneWidget);
+    expect(find.text('1 trained'), findsOneWidget); // Seniors: Coral
+    expect(find.text('Trains with another club (1)'), findsNWidgets(2));
+  });
+
   test('groups highest first, sessions earliest first, names A to Z', () {
     final day = _summary();
     expect(

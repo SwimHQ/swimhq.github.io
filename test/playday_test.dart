@@ -186,7 +186,7 @@ void main() {
     );
   });
 
-  test('who trains with another club is listed but not counted', () {
+  test('who trains with another club is in none of the totals', () {
     AttendanceCountRow row(String id, int present, int absent) =>
         AttendanceCountRow.fromRow({
           'swimmer_id': id,
@@ -207,7 +207,7 @@ void main() {
     final without = AttendanceDashboardData(rows, leftOut: {'b'});
     expect(without.club.percent, 90);
     expect(without.groups.single.summary.percent, 90);
-    expect([for (final s in without.swimmers) s.summary.percent], [10, 90]);
+    expect([for (final s in without.swimmers) s.summary.percent], [90]);
   });
 
   group('screens', () {
@@ -273,6 +273,28 @@ void main() {
       });
     }
 
+    testWidgets('Parents don\'t get the race, with one child or two', (
+      tester,
+    ) async {
+      for (final kids in [1, 2]) {
+        tables['swimmers'] = [
+          _swimmer('b', 'Coral', 'Dolphins'),
+          if (kids == 2) _swimmer('c', 'Reef', 'Otters'),
+        ];
+        tables['parent_links'] = [
+          for (final s in tables['swimmers']!) {'swimmer_id': s['id']},
+        ];
+        await tester.pumpWidget(const SizedBox());
+        await _show(tester, FamilyScreen(club: _club('parent')));
+        expect(find.textContaining('Coral'), findsWidgets);
+        expect(find.byType(RaceHorse), findsNothing);
+        await tester.tap(find.text('Schedule').last);
+        await settle(tester);
+        // Not on Schedule either: their app doesn't even ask for it.
+        expect(called, isNot(contains('swimmer_playday')));
+      }
+    });
+
     testWidgets('No race, or no SQL yet: Home looks the same as before', (
       tester,
     ) async {
@@ -308,6 +330,7 @@ void main() {
         Scaffold(
           body: SingleChildScrollView(
             child: FamilyTraining(
+              showPlayday: true,
               swimmers: [Swimmer.fromRow(_swimmer('a', 'Finn', 'Dolphins'))],
             ),
           ),

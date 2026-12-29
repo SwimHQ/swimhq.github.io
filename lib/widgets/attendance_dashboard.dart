@@ -154,7 +154,10 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
             // Every group with marks in this period, for the picker.
             final allGroups = loading
                 ? const <AttendanceRate>[]
-                : AttendanceDashboardData(rows).groups;
+                : AttendanceDashboardData(
+                    rows,
+                    leftOut: snapshot.data!.leftOut,
+                  ).groups;
             final picked = {
               for (final g in allGroups)
                 if (_groups.contains(g.id)) g.id,
@@ -459,8 +462,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       'sessions are not counted. $extraSessionRule Below $lowAttendancePercent% is '
       'shown in red. Late / Early-Up also counts Did not finish '
       '(pick Late only or Early-Up only to count just that). '
-      'Swimmers marked as training with another club are listed, but '
-      'don\'t count in the percentages. Tap See all for each swimmer.';
+      'Swimmers marked as training with another club are not counted or '
+      'listed. Tap See all for each swimmer.';
 
   /// Chips to pick groups to combine: "Whole club" or any mix of groups.
   Widget _groupPicker(
@@ -603,7 +606,7 @@ typedef _Counts = ({
   List<AttendanceCountRow> rows,
   List<AttendanceCountRow>? before,
 
-  /// Swimmers who train with another club: not in any percentage.
+  /// Swimmers who train with another club: not in any total.
   Set<String> leftOut,
 });
 
