@@ -42,6 +42,7 @@ class AppNotification {
     'session_added' => Icons.add_circle_outline,
     'schedule_changed' => Icons.edit_calendar_outlined,
     'high_five' => Icons.celebration_outlined,
+    'playday' => Icons.sports_score,
     'session_restored' => Icons.event_available,
     _ => Icons.notifications_outlined,
   };
