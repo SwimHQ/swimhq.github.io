@@ -118,9 +118,12 @@ class _InactiveScreenState extends State<InactiveScreen> {
 
   Future<void> _pick(_InactiveData data) async {
     final inactive = data.breaks!.inactiveIds;
+    final came = await loadCameThisMonth(widget.club.clubId);
+    if (!mounted) return;
     final picked = await Navigator.of(context).push<List<Swimmer>>(
       MaterialPageRoute(
         builder: (_) => _PickSwimmers(
+          came: came,
           club: data.club,
           swimmers: [
             for (final s in data.club.swimmers)
@@ -215,7 +218,8 @@ class _InactiveScreenState extends State<InactiveScreen> {
             'attendance totals and their monthly dues are paused from the '
             'next month. As soon as they are marked '
             'at a training or a meet, they are active again and that month '
-            'is charged.',
+            'is charged. A swimmer who came at least once in a month can\'t '
+            'be inactive until the next month.',
           ),
           if (!data.canSet) ...[
             const SizedBox(height: 8),
@@ -283,9 +287,16 @@ class _InactiveScreenState extends State<InactiveScreen> {
 
 /// Tick the active swimmers to mark inactive.
 class _PickSwimmers extends StatefulWidget {
-  const _PickSwimmers({required this.club, required this.swimmers});
+  const _PickSwimmers({
+    required this.club,
+    required this.swimmers,
+    required this.came,
+  });
   final ClubData club;
   final List<Swimmer> swimmers;
+
+  /// Those who came this month, who can't be ticked.
+  final Set<String> came;
 
   @override
   State<_PickSwimmers> createState() => _PickSwimmersState();
@@ -326,9 +337,13 @@ class _PickSwimmersState extends State<_PickSwimmers> {
                 itemBuilder: (context, i) => CheckboxListTile(
                   title: Text(shown[i].listName),
                   subtitle: Text(
-                    widget.club.groupById(shown[i].currentGroupId)?.name ??
-                        'No group yet',
+                    [
+                      widget.club.groupById(shown[i].currentGroupId)?.name ??
+                          'No group yet',
+                      if (widget.came.contains(shown[i].id)) 'came this month',
+                    ].join(', '),
                   ),
+                  enabled: !widget.came.contains(shown[i].id),
                   value: _picked.contains(shown[i].id),
                   onChanged: (on) => setState(
                     () => on == true

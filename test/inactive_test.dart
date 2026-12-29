@@ -200,6 +200,18 @@ void main() {
       });
     });
 
+    testWidgets('Who came this month can\'t be ticked', (tester) async {
+      functions['swimmers_came_this_month'] = ['a'];
+      await _show(tester, InactiveScreen(club: _club()));
+      await tester.tap(find.text('Mark swimmers inactive'));
+      await settle(tester);
+      expect(find.text('Dolphins, came this month'), findsOneWidget);
+      await tester.tap(find.text('Aquino, Finn'));
+      await tester.tap(find.text('Santos, Reef'));
+      await tester.pump();
+      expect(find.text('Mark 1 inactive'), findsOneWidget);
+    });
+
     testWidgets('Other coaches see the list but can\'t change it', (
       tester,
     ) async {

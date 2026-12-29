@@ -98,7 +98,29 @@ update ia_today set d = '2026-12-13';
 select tests.ia_mark('iahere', '2026-12-13', 'present'), tests.ia_mark('ianine', '2026-12-13', 'absent'), tests.ia_mark('iagone', '2026-12-13', 'absent');
 select tests.ok('still active until the check runs', tests.ia_active('ianine'));
 select public.nightly_inactive_check();
-select tests.ok('the 10th missed day', not tests.ia_active('ianine'));
+select tests.ok('the 10th missed day, but they came this month: active', tests.ia_active('ianine'));
+select set_config('request.jwt.claim.sub', tests.who('iahead')::text, false);
+set role authenticated;
+select tests.eq('nor in the preview', (select count(*) from public.inactive_rule_preview(tests.v('iaclub'), 10)), 0);
+select tests.fails('nor by hand', format('select public.set_swimmer_active(%L, false)', tests.v('ianine')));
+select tests.eq('the app can show who came this month', (select count(*) from public.swimmers_came_this_month(tests.v('iaclub'))), 2);
+reset role;
+update ia_today set d = '2026-12-31';
+select public.nightly_inactive_check();
+select tests.ok('the last day of the month: still active', tests.ia_active('ianine'));
+update ia_today set d = '2027-01-01';
+select public.nightly_inactive_check();
+select tests.ok('the 1st of the next month: inactive', not tests.ia_active('ianine'));
+select tests.eq('January is on hold', tests.ia_fee('ianine', '2027-01-01'), 0);
+select tests.eq('December was charged', tests.ia_fee('ianine', '2026-12-01'), 1000);
+select set_config('request.jwt.claim.sub', tests.who('iahead')::text, false);
+set role authenticated;
+select tests.eq('and December still counts in the totals', tests.ia_absent('ianine'), 10);
+reset role;
+select tests.ia_mark('ianine', '2026-12-12', 'present');
+select tests.ok('a December day corrected: active', tests.ia_active('ianine'));
+select tests.ia_mark('ianine', '2026-12-12', 'absent');
+select tests.ok('and back: inactive', not tests.ia_active('ianine'));
 
 -- ===== Coming back =====
 update ia_today set d = '2027-02-10';
@@ -131,17 +153,17 @@ select public.nightly_inactive_check();
 select tests.ok('on the day of the meet: active', tests.ia_active('ianine'));
 
 -- ===== By hand =====
-select tests.ia_mark('iahere', '2027-02-20', 'present');
 select set_config('request.jwt.claim.sub', tests.who('iasec')::text, false);
 set role authenticated;
 select public.set_swimmer_active(tests.v('iahere'), false), public.set_swimmer_active(tests.v('iahere'), false);
-select tests.ok('the secretary marks inactive, though they came today', not tests.ia_active('iahere'));
+select tests.ok('the secretary marks inactive: last came in December', not tests.ia_active('iahere'));
 select tests.eq('March is on hold', tests.ia_fee('iahere', '2027-03-01'), 0);
 select public.set_swimmer_active(tests.v('iahere'), true);
 select tests.ok('and active again', tests.ia_active('iahere'));
 select tests.eq('March is charged again', tests.ia_fee('iahere', '2027-03-01'), 1000);
 -- The secretary's own dues date wins.
 select public.set_swimmer_active(tests.v('iahere'), false);
+select tests.eq('both times, one set of dues dates', (select count(*) from public.dues_inactive_list(tests.v('iaclub')) where swimmer_id = tests.v('iahere')), 1);
 select public.change_dues_inactive(array(select id from public.dues_inactive_list(tests.v('iaclub')) where swimmer_id = tests.v('iahere')), '2027-05-01');
 reset role;
 insert into public.sessions (club_id, group_id, session_date, start_time, end_time) values (tests.v('iaclub'), tests.v('ired'), '2027-03-02', '16:00', '17:00');
@@ -149,6 +171,16 @@ update ia_today set d = '2027-03-02';
 select tests.ia_mark('iahere', '2027-03-02', 'present');
 select tests.ok('came: active', tests.ia_active('iahere'));
 select tests.eq('April stays on hold as the secretary set', tests.ia_fee('iahere', '2027-04-01'), 0);
+
+-- An earlier day of the month they were marked inactive in is filled in.
+insert into public.sessions (club_id, group_id, session_date, start_time, end_time) values (tests.v('iaclub'), tests.v('ired'), '2027-03-01', '16:00', '17:00');
+select set_config('request.jwt.claim.sub', tests.who('iahead')::text, false);
+set role authenticated;
+select public.set_swimmer_active(tests.v('iasick'), false);
+reset role;
+select tests.ok('marked by hand on the 2nd', not tests.ia_active('iasick'));
+select tests.ia_mark('iasick', '2027-03-01', 'present');
+select tests.ok('they came on the 1st after all: active', tests.ia_active('iasick'));
 
 -- Turned off: nobody new.
 select set_config('request.jwt.claim.sub', tests.who('iahead')::text, false);

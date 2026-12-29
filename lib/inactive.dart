@@ -111,6 +111,21 @@ Future<bool> loadCanSetInactive(String clubId) async {
   }
 }
 
+/// Who came to a training or a meet this month: they can't be inactive
+/// before the next one. Empty when it can't be read (the database then
+/// says no when saving).
+Future<Set<String>> loadCameThisMonth(String clubId) async {
+  try {
+    final ids = await db.rpc(
+      'swimmers_came_this_month',
+      params: {'p_club_id': clubId},
+    );
+    return {for (final id in ids as List) id as String};
+  } catch (_) {
+    return const {};
+  }
+}
+
 /// Marks swimmers active or inactive from today, after asking.
 Future<bool> setSwimmersActive(
   BuildContext context,
