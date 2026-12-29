@@ -186,7 +186,7 @@ void main() {
     );
   });
 
-  test('who trains with another club is listed but not counted', () {
+  test('who trains with another club is in none of the totals', () {
     AttendanceCountRow row(String id, int present, int absent) =>
         AttendanceCountRow.fromRow({
           'swimmer_id': id,
@@ -207,7 +207,7 @@ void main() {
     final without = AttendanceDashboardData(rows, leftOut: {'b'});
     expect(without.club.percent, 90);
     expect(without.groups.single.summary.percent, 90);
-    expect([for (final s in without.swimmers) s.summary.percent], [10, 90]);
+    expect([for (final s in without.swimmers) s.summary.percent], [90]);
   });
 
   group('screens', () {

@@ -177,9 +177,9 @@ class _PlaydayScreenState extends State<PlaydayScreen> {
                       const SizedBox(height: 4),
                       const Text(
                         'These swimmers stay in their group and keep their '
-                        'own attendance, but don\'t count in the race or in '
-                        'the percentages of the Attendance summary. Only '
-                        'coaches see this.',
+                        'own attendance, but aren\'t in the race, the '
+                        'Attendance summary, the attendance report or the '
+                        '"Who trained" totals. Only coaches see this.',
                       ),
                       const SizedBox(height: 8),
                       Text(

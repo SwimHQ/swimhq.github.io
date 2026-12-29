@@ -56,8 +56,8 @@ Future<bool> setTrainsElsewhere(
     params: {'p_swimmer_id': swimmer.id, 'p_on': on},
   ),
   done: on
-      ? '${swimmer.firstName} no longer counts in the group percentages.'
-      : '${swimmer.firstName} counts in the group percentages again.',
+      ? '${swimmer.firstName} no longer counts in the attendance totals.'
+      : '${swimmer.firstName} counts in the attendance totals again.',
 );
 
 /// The very top of the swimmers' and parents' Home: the race to a relay /
@@ -405,8 +405,9 @@ class _TrainsElsewhereSwitchState extends State<TrainsElsewhereSwitch> {
     return SwitchListTile(
       title: const Text('Trains with another club'),
       subtitle: const Text(
-        'Keeps their own attendance, but doesn\'t count in the group '
-        'percentages or the Saturday playday race. Only coaches see this.',
+        'Keeps their own attendance, but isn\'t in the attendance totals, the '
+        'attendance report or the Saturday playday race. Only coaches see '
+        'this.',
       ),
       value: on,
       onChanged: (v) async {
