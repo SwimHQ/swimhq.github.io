@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../playday.dart';
 import '../season_watch.dart';
 import 'brand_parts.dart';
 import 'cant_make_it.dart';
 import 'common.dart';
 import 'home_overview.dart' show loadGroup;
+import 'playday_race.dart';
 import 'swimmer_attendance.dart';
 import 'swimmer_schedule.dart';
 
@@ -30,6 +32,9 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
   /// The children's groups, for the coloured circles.
   Map<String, Group> _groups = const {};
 
+  /// The race for a relay / playday on Saturday.
+  List<Playday> _playdays = const [];
+
   Future<List<SwimmerTraining>> _load() => Future.wait([
     for (final s in widget.swimmers)
       () async {
@@ -45,6 +50,12 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
   void initState() {
     super.initState();
     if (widget.swimmers.length > 1) _loadGroups();
+    _loadPlaydays();
+  }
+
+  Future<void> _loadPlaydays() async {
+    final races = await loadRace(widget.swimmers);
+    if (mounted) setState(() => _playdays = races);
   }
 
   Future<void> _loadGroups() async {
@@ -72,6 +83,7 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
         return FamilyTrainingView(
           trainings: data,
           groups: _groups,
+          playdays: _playdays,
           onReport: () => reportCantMakeIt(context, data),
           onTakeBack: (id, e) => takeBackCantMakeIt(context, id, e),
         );
@@ -86,6 +98,7 @@ class FamilyTrainingView extends StatefulWidget {
     super.key,
     required this.trainings,
     this.groups = const {},
+    this.playdays = const [],
     required this.onReport,
     required this.onTakeBack,
   });
@@ -93,6 +106,9 @@ class FamilyTrainingView extends StatefulWidget {
 
   /// Groups by id, for the coloured circles.
   final Map<String, Group> groups;
+
+  /// Says what Saturday's training is.
+  final List<Playday> playdays;
 
   /// Opens "Can't make it".
   final VoidCallback onReport;
@@ -181,6 +197,12 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
     final manyGroups = t.entries.map((x) => x.groupId).toSet().length > 1;
     final many = widget.trainings.length > 1;
     final today = dateOnly(e.date) == dateOnly();
+    final saturday = e.isCancelled || e.isRest
+        ? null
+        : widget.playdays
+              .map((p) => p.saturdayLabel(e.date, e.groupId))
+              .nonNulls
+              .firstOrNull;
     final details = [
       if (many) t.swimmer.firstName,
       if (manyGroups) e.groupName,
@@ -214,6 +236,11 @@ class _FamilyTrainingViewState extends State<FamilyTrainingView> {
                   Text(
                     'Cancelled${e.note != null ? ': ${e.note}' : ''}',
                     style: soft.copyWith(color: c.danger),
+                  ),
+                if (saturday != null)
+                  Text(
+                    saturday,
+                    style: text.titleSmall!.copyWith(color: c.accent),
                   ),
                 if (absence != null) Text(absenceText(absence)),
                 if (details.isNotEmpty) Text(details, style: soft),

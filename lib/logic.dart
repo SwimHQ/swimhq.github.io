@@ -566,10 +566,14 @@ class AttendanceDashboardData {
   /// result (e.g. Seniors + Juniors 2): [club] is then their total, and
   /// swimmers are ranked on their marks at those sessions. Null or empty
   /// means every group.
+  ///
+  /// Swimmers in [leftOut] (they train with another club) are still listed,
+  /// but don't count in their group's or the club's percentage.
   AttendanceDashboardData(
     Iterable<AttendanceCountRow> rows, {
     this.onTimeOnly = false,
     Set<String>? groupIds,
+    Set<String> leftOut = const {},
   }) : club = AttendanceSummary(const [], onTimeOnly) {
     final combine = groupIds != null && groupIds.isNotEmpty;
     final groupById = <String, AttendanceRate>{};
@@ -586,11 +590,12 @@ class AttendanceDashboardData {
           onTimeOnly: onTimeOnly,
         ),
       );
-      _addCounts(group.summary, r);
+      final counts = !leftOut.contains(r.swimmerId);
+      if (counts) _addCounts(group.summary, r);
       // Groups like Alumni / Masters still show under "By group", but
       // don't count in the club % and their swimmers aren't ranked.
       // A left-out group the coach picked on purpose does count.
-      if (combine || !r.groupLeftOut) _addCounts(club, r);
+      if (counts && (combine || !r.groupLeftOut)) _addCounts(club, r);
       if (!r.active) continue; // swimmers who left aren't listed
       if (r.currentGroupLeftOut) continue;
       final swimmer = swimmerById.putIfAbsent(

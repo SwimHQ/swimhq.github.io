@@ -22,6 +22,7 @@ import 'import_attendance_screen.dart';
 import 'leaderboards_screen.dart';
 import 'meet_program_screen.dart';
 import 'meet_splits_screen.dart';
+import 'playday_screen.dart';
 import 'relay_teams_screen.dart';
 import 'roster_screen.dart';
 import 'team_bests_screen.dart';
@@ -97,6 +98,16 @@ class _ClubScreenState extends State<ClubScreen> {
     (
       'Attendance',
       [
+        (
+          Icons.sports_score,
+          'Saturday playday race',
+          () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => PlaydayScreen(club: club)),
+            );
+            _refreshDashboard();
+          },
+        ),
         (
           Icons.how_to_reg,
           'Who trained on a day',

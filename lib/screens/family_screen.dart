@@ -7,6 +7,7 @@ import '../legal.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../widgets/playday_race.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart';
@@ -233,6 +234,12 @@ class _FamilyScreenState extends State<FamilyScreen> {
       : ListView(
           padding: const EdgeInsets.only(bottom: 24),
           children: [
+            PlaydayRace(
+              swimmers: [
+                for (final s in swimmers)
+                  if (s.active) s,
+              ],
+            ),
             AllChildrenHome(
               swimmers: swimmers,
               clubId: widget.club.clubId,
@@ -407,6 +414,7 @@ class _HomeTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
+        if (swimmer.active) PlaydayRace(swimmers: [swimmer]),
         _NameHeader(
           swimmer: swimmer,
           action: canEdit
