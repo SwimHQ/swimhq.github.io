@@ -6,17 +6,18 @@ import '../brand/brand_colors.dart';
 import '../playday.dart';
 
 /// A cartoon horse running to the right. It wakes up, gets determined and
-/// then strong as [mood] goes up. [stride] moves the legs: 0 to 1 is one
-/// full step. Drawn here, so there is no picture to load.
-class RaceHorse extends StatelessWidget {
+/// then strong as [mood] goes up, and runs faster too: it sleepwalks, trots,
+/// then gallops. It stands still when [moving] is false or the device asks for
+/// less motion. Drawn here, so there is no picture to load.
+class RaceHorse extends StatefulWidget {
   const RaceHorse({
     super.key,
     required this.mood,
-    this.stride = 0,
+    this.moving = true,
     this.width = 76,
   });
   final HorseMood mood;
-  final double stride;
+  final bool moving;
   final double width;
 
   static const _size = Size(128, 100);
@@ -25,20 +26,69 @@ class RaceHorse extends StatelessWidget {
   static double heightFor(double width) => width * _size.height / _size.width;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: Size(width, heightFor(width)),
-    painter: _HorsePainter(
-      mood,
-      stride,
-      Theme.of(context).brightness == Brightness.dark,
+  State<RaceHorse> createState() => _RaceHorseState();
+}
+
+class _RaceHorseState extends State<RaceHorse>
+    with SingleTickerProviderStateMixin {
+  /// 0 to 1 is one full step.
+  late final _stride = AnimationController(vsync: this);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _run();
+  }
+
+  @override
+  void didUpdateWidget(RaceHorse old) {
+    super.didUpdateWidget(old);
+    if (old.mood != widget.mood || old.moving != widget.moving) _run();
+  }
+
+  void _run() {
+    if (!widget.moving || MediaQuery.disableAnimationsOf(context)) {
+      _stride.value = 0;
+      return;
+    }
+    // Carries on from where the legs are now.
+    _stride.repeat(
+      period: Duration(
+        milliseconds: switch (widget.mood) {
+          HorseMood.sleepy => 1400,
+          HorseMood.trotting => 800,
+          HorseMood.determined => 620,
+          HorseMood.strong => 540,
+          HorseMood.champion => 460,
+        },
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _stride.dispose();
+    super.dispose();
+  }
+
+  @override
+  // Only the horse is drawn again for each frame, not the page around it.
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      size: Size(widget.width, RaceHorse.heightFor(widget.width)),
+      painter: _HorsePainter(
+        widget.mood,
+        _stride,
+        Theme.of(context).brightness == Brightness.dark,
+      ),
     ),
   );
 }
 
 class _HorsePainter extends CustomPainter {
-  _HorsePainter(this.mood, this.stride, this.dark);
+  _HorsePainter(this.mood, this.stride, this.dark) : super(repaint: stride);
   final HorseMood mood;
-  final double stride;
+  final Animation<double> stride;
   final bool dark;
 
   @override
@@ -64,6 +114,11 @@ class _HorsePainter extends CustomPainter {
         ? const Color(0xFF5B3520)
         : const Color(0xFF3F2415);
 
+    final step = stride.value;
+    // Goes from -1 to 1 and back, [times] in every step.
+    double wave(double phase, [int times = 1]) =>
+        math.sin((step * times + phase) * 2 * math.pi);
+
     Paint fill(Color c) => Paint()..color = c;
     Paint line(Color c, double w) => Paint()
       ..color = c
@@ -72,66 +127,129 @@ class _HorsePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    // Speed lines behind it.
     if (running) {
-      final wind = line(
-        dark ? const Color(0xFF64748B) : BrandColors.borderStrong,
-        2.5,
-      );
-      for (final (y, x, long) in [(40.0, 0.0, 9.0), (58.0, 3.0, 13.0)]) {
-        canvas.drawLine(Offset(x, y), Offset(x + long, y), wind);
+      // Wind rushing past, and dust from the hooves. Both fade in and out, so
+      // that nothing jumps when the step starts again.
+      final wind = dark ? const Color(0xFF94A3B8) : BrandColors.borderStrong;
+      for (final (y, phase, long) in [
+        (36.0, 0.0, 10.0),
+        (54.0, .4, 14.0),
+        if (strong) (70.0, .7, 16.0),
+      ]) {
+        final t = (step + phase) % 1;
+        final x = 14 - 26 * t;
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x + long, y),
+          line(wind.withValues(alpha: math.sin(t * math.pi)), 2.5),
+        );
       }
-      if (strong) {
-        canvas.drawLine(const Offset(2, 74), const Offset(18, 74), wind);
+      for (final phase in [.1, .6]) {
+        final t = (step + phase) % 1;
+        canvas.drawCircle(
+          Offset(26 - 24 * t, 90 - 7 * t),
+          2 + 3.5 * t,
+          fill(wind.withValues(alpha: .7 * math.sin(t * math.pi))),
+        );
       }
     }
 
-    // The far legs, then the near ones on top of the body.
-    void leg(double x, double phase, Color colour) {
-      final a = (stride + phase) * 2 * math.pi;
-      final reach = switch (mood) {
-        HorseMood.sleepy => 0.0,
-        HorseMood.trotting => 7.0,
-        _ => 14.0,
-      };
-      final swing = math.sin(a) * reach;
-      final lift = math.max(0.0, math.cos(a)) * reach * 0.7;
-      final hip = Offset(x, 62);
-      final knee = Offset(x + swing * 0.75 + (running ? 2 : 0), 76 - lift * .3);
-      final hoof = Offset(x + swing * 1.25, 91 - lift);
-      final thick = strong ? 10.0 : 8.0;
-      canvas.drawPath(
-        Path()
-          ..moveTo(hip.dx, hip.dy)
-          ..quadraticBezierTo(knee.dx, knee.dy, hoof.dx, hoof.dy),
-        line(colour, thick),
-      );
+    // The body goes up and down, and a galloping one rocks as well.
+    final bob = switch (mood) {
+      HorseMood.sleepy => .8 * wave(0, 2),
+      HorseMood.trotting => 1.8 * wave(0, 2),
+      _ => 3 * wave(.1),
+    };
+    final rock = running ? .06 * wave(.35) : 0.0;
+    const middle = Offset(60, 54);
+    Offset onBody(double x, double y) {
+      final d = Offset(x, y) - middle;
+      return middle +
+          Offset(
+            d.dx * math.cos(rock) - d.dy * math.sin(rock),
+            d.dx * math.sin(rock) + d.dy * math.cos(rock) - bob,
+          );
+    }
+
+    void moveWithBody() {
+      canvas.translate(middle.dx, middle.dy - bob);
+      canvas.rotate(rock);
+      canvas.translate(-middle.dx, -middle.dy);
+    }
+
+    // How far a hoof reaches, how high it lifts, and how much of the step it
+    // is on the ground.
+    final (reach, lift, down) = switch (mood) {
+      HorseMood.sleepy => (7.0, 4.0, .6),
+      HorseMood.trotting => (13.0, 11.0, .5),
+      _ => (20.0, 15.0, .4),
+    };
+
+    // A hoof pushes back along the ground, then swings forward through the
+    // air. The joint in between bends forward on a front leg and back on a
+    // hind leg.
+    void leg(double x, double phase, Color colour, {required bool front}) {
+      final t = (step + phase) % 1;
+      final hip = onBody(x, 60);
+      final double along, up;
+      if (t < down) {
+        along = 1 - 2 * t / down;
+        up = 0;
+      } else {
+        final air = (t - down) / (1 - down);
+        along = -math.cos(air * math.pi);
+        up = math.sin(air * math.pi) * lift;
+      }
+      const bone = 17.0;
+      var way = Offset(x + along * reach + (front ? 2 : -2), 90 - up) - hip;
+      // No longer than the leg is.
+      if (way.distance > bone * 1.98) way *= bone * 1.98 / way.distance;
+      final long = way.distance;
+      final bend = math.sqrt(bone * bone - long * long / 4);
+      final side = Offset(way.dy, -way.dx) / long * (front ? bend : -bend);
+      final joint = hip + way / 2 + side;
+      final hoof = hip + way;
+      final thick = strong ? 10.0 : 8.5;
+      canvas.drawLine(hip, joint, line(colour, thick + 1.5));
+      canvas.drawLine(joint, hoof, line(colour, thick - 1.5));
       canvas.drawLine(
         hoof + const Offset(0, 1.5),
         hoof + const Offset(2.5, 1.5),
-        line(_ink, thick - 0.5),
+        line(_ink, thick - 1),
       );
     }
 
-    leg(41, .55, _coatFar);
-    leg(76, .3, _coatFar);
+    // Walking: one leg after the other. Trotting: opposite corners together.
+    // Galloping: the hind legs push, then the front ones reach.
+    final (hindNear, hindFar, frontNear, frontFar) = switch (mood) {
+      HorseMood.sleepy => (0.0, .5, .75, .25),
+      HorseMood.trotting => (0.0, .5, .5, 0.0),
+      _ => (0.0, .12, .5, .62),
+    };
+
+    leg(41, hindFar, _coatFar, front: false);
+    leg(76, frontFar, _coatFar, front: true);
+
+    canvas.save();
+    moveWithBody();
 
     // Tail: hangs when sleepy, flies when running.
+    final flick = (running ? 3.0 : 1.5) * wave(.2);
     final tail = Path()..moveTo(33, 44);
     if (running) {
       tail
-        ..cubicTo(22, 30, 14, 40, 8, 32)
-        ..cubicTo(8, 46, 14, 50, 11, 58)
-        ..cubicTo(20, 56, 26, 58, 34, 54);
+        ..cubicTo(22, 30 - flick, 14, 40 - flick, 6, 33 + flick * 2)
+        ..cubicTo(7, 46 + flick, 13, 50 + flick, 9, 58 + flick * 2)
+        ..cubicTo(20, 56 + flick, 26, 58, 34, 54);
     } else {
       tail
-        ..cubicTo(20, 42, 20, 60, 16, 74)
-        ..cubicTo(24, 74, 28, 64, 35, 54);
+        ..cubicTo(20, 42, 20 - flick, 60, 16 - flick * 2, 74)
+        ..cubicTo(24 - flick * 2, 74, 28 - flick, 64, 35, 54);
     }
     canvas.drawPath(tail..close(), fill(hair));
 
     // A sleepy head hangs lower.
-    final headDrop = sleepy ? 9.0 : 0.0;
+    final headDrop = sleepy ? 9.0 + wave(.1) : 0.0;
 
     // Body, chest and neck.
     final big = strong ? 2.5 : 0.0;
@@ -160,7 +278,7 @@ class _HorsePainter extends CustomPainter {
     );
 
     // Mane, in tufts down the back of the neck.
-    final blow = running ? 6.0 : 0.0;
+    final blow = running ? 6 + 2.5 * wave(.6) : 1 + wave(.6);
     for (final (x, y, r) in [
       (83.0, 10.0 + headDrop, 7.0),
       (77.0, 18.0 + headDrop, 7.5),
@@ -177,8 +295,12 @@ class _HorsePainter extends CustomPainter {
       );
     }
 
-    leg(48, .05, _coat);
-    leg(83, .8, _coat);
+    // The hooves stay on the ground, whatever the body does.
+    canvas.restore();
+    leg(48, hindNear, _coat, front: false);
+    leg(83, frontNear, _coat, front: true);
+    canvas.save();
+    moveWithBody();
 
     if (strong) {
       // Muscles.
@@ -333,6 +455,7 @@ class _HorsePainter extends CustomPainter {
       canvas.drawPath(crown, fill(BrandColors.gold));
       canvas.drawPath(crown, line(const Color(0xFFB45309), 1.4));
     }
+    canvas.restore();
     canvas.restore();
 
     if (sleepy) {
