@@ -451,7 +451,11 @@ class _HomeTab extends StatelessWidget {
             },
             showDues: canEdit,
             shortcuts: ownPage
-                ? SwimmerShortcuts(swimmer: swimmer, clubName: club.clubName)
+                ? SwimmerShortcuts(
+                    swimmer: swimmer,
+                    clubId: club.clubId,
+                    clubName: club.clubName,
+                  )
                 : null,
             onSchedule: () => onOpen(FamilyTab.schedule),
             onTimes: () => onOpen(FamilyTab.times),

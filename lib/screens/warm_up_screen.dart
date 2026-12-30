@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/settings_button.dart';
 import '../warm_up.dart';
 import '../widgets/common.dart';
+import 'warm_up_edit_screen.dart';
 
 /// The colours of the coach's warm-up poster, which this page copies.
 const _navy = Color(0xFF0B2A49);
@@ -24,51 +25,157 @@ const _dark = [
   Color(0xFF52302A),
 ];
 
-/// "Pre-swim warm-up" (from a swimmer's Home tab): the moves to do on land
-/// before swimming, laid out like the coach's poster. A filled number is
-/// in the short version too; an open one is only in the full version.
-class WarmUpScreen extends StatelessWidget {
-  const WarmUpScreen({super.key, required this.clubName});
+/// "Pre-swim warm-up" (from a swimmer's Home tab or the coach's side menu):
+/// the moves to do on land before swimming, laid out like the coach's
+/// poster. A filled number is in the short version too; an open one is only
+/// in the full version.
+class WarmUpScreen extends StatefulWidget {
+  const WarmUpScreen({
+    super.key,
+    required this.clubId,
+    required this.clubName,
+    this.canEdit = false,
+    this.coachView = false,
+  });
+  final String clubId;
   final String clubName;
+
+  /// The head coach: can change the warm-up.
+  final bool canEdit;
+
+  /// Opened by a coach: says who sees it and who can change it.
+  final bool coachView;
+
+  @override
+  State<WarmUpScreen> createState() => _WarmUpScreenState();
+}
+
+class _WarmUpScreenState extends State<WarmUpScreen> {
+  late Future<WarmUp?> _own = loadClubWarmUp(widget.clubId);
+
+  void _reload() => setState(() {
+    _own = loadClubWarmUp(widget.clubId);
+  });
+
+  Future<void> _edit(WarmUp? own) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => WarmUpEditScreen(clubId: widget.clubId, own: own),
+      ),
+    );
+    if (saved == true && mounted) _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Pre-swim warm-up'),
+      actions: const [TopBarEnd()],
+    ),
+    body: PageWidth(
+      maxWidth: 560,
+      child: FutureBuilder<WarmUp?>(
+        future: _own,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done ||
+              snapshot.hasError) {
+            return LoadState(
+              error: snapshot.connectionState == ConnectionState.done
+                  ? snapshot.error
+                  : null,
+              onRetry: _reload,
+            );
+          }
+          final own = snapshot.data;
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (widget.coachView)
+                  _CoachBar(
+                    isOwn: own != null,
+                    onEdit: widget.canEdit ? () => _edit(own) : null,
+                  ),
+                _Poster(clubName: widget.clubName, warmUp: own ?? swimHQWarmUp),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
+/// Above the poster, for coaches only.
+class _CoachBar extends StatelessWidget {
+  const _CoachBar({required this.isOwn, required this.onEdit});
+  final bool isOwn;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '${isOwn ? 'This is your team\'s own warm-up.' : 'This is the '
+                    'SwimHQ warm-up.'} '
+          'Swimmers open it from their Home page.'
+          '${onEdit == null ? ' The head coach can change it.' : ''}',
+        ),
+        if (onEdit != null) ...[
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: onEdit,
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(isOwn ? 'Edit' : 'Make it your own'),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// The whole warm-up.
+class _Poster extends StatelessWidget {
+  const _Poster({required this.clubName, required this.warmUp});
+  final String clubName;
+  final WarmUp warmUp;
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Pre-swim warm-up'),
-        actions: const [TopBarEnd()],
-      ),
-      body: PageWidth(
-        maxWidth: 560,
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Header(clubName: clubName),
-              for (final (i, part) in warmUpParts.indexed)
-                _Part(
-                  part: part,
-                  fill: (dark ? _dark : _light)[i],
-                  ink: dark ? Colors.white : _navy,
-                ),
-              const _Notes(),
-            ],
+    var first = 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Header(clubName: clubName, warmUp: warmUp),
+        for (final (i, part) in warmUp.parts.indexed)
+          _Part(
+            part: part,
+            firstNumber: (first += part.moves.length) - part.moves.length,
+            // The colours start over after the fourth part.
+            fill: (dark ? _dark : _light)[i % _light.length],
+            ink: dark ? Colors.white : _navy,
+            circles: warmUp.hasShort,
           ),
-        ),
-      ),
+        _Notes(warmUp: warmUp),
+      ],
     );
   }
 }
 
 /// The club, the title, and what the filled and open numbers mean.
 class _Header extends StatelessWidget {
-  const _Header({required this.clubName});
+  const _Header({required this.clubName, required this.warmUp});
   final String clubName;
+  final WarmUp warmUp;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final n = warmUp.moves.length;
     return Container(
       color: _navy,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -77,29 +184,35 @@ class _Header extends StatelessWidget {
         children: [
           Text(clubName, style: text.titleMedium?.copyWith(color: _gold)),
           Text(
-            'Dynamic warm-up',
+            warmUp.title,
             style: text.headlineMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 8),
-          const Wrap(
-            spacing: 24,
-            runSpacing: 4,
-            children: [
-              _Key(
-                filled: true,
-                version: 'Short, 8 min:',
-                which: 'filled only',
-              ),
-              _Key(
-                filled: false,
-                version: 'Full, 15 min:',
-                which: 'all 18 moves',
-              ),
-            ],
-          ),
+          if (warmUp.hasShort)
+            Wrap(
+              spacing: 24,
+              runSpacing: 4,
+              children: [
+                _Key(
+                  filled: true,
+                  version: 'Short, ${warmUp.shortMinutes} min:',
+                  which: 'filled only',
+                ),
+                _Key(
+                  filled: false,
+                  version: 'Full, ${warmUp.fullMinutes} min:',
+                  which: 'all $n moves',
+                ),
+              ],
+            )
+          else
+            Text(
+              '${warmUp.fullMinutes} min, $n move${n == 1 ? '' : 's'}',
+              style: const TextStyle(color: Colors.white),
+            ),
         ],
       ),
     );
@@ -147,8 +260,20 @@ class _Key extends StatelessWidget {
 
 /// One coloured part with its moves.
 class _Part extends StatelessWidget {
-  const _Part({required this.part, required this.fill, required this.ink});
+  const _Part({
+    required this.part,
+    required this.firstNumber,
+    required this.fill,
+    required this.ink,
+    required this.circles,
+  });
   final WarmUpPart part;
+
+  /// The number of its first move; the moves are counted through all parts.
+  final int firstNumber;
+
+  /// False when there is only one version: every circle is then filled.
+  final bool circles;
   final Color fill;
   final Color ink;
 
@@ -170,7 +295,14 @@ class _Part extends StatelessWidget {
             Text('${part.minutes} min', style: TextStyle(color: ink)),
           ],
         ),
-        for (final m in part.moves) _MoveRow(move: m, fill: fill, ink: ink),
+        for (final (i, m) in part.moves.indexed)
+          _MoveRow(
+            number: firstNumber + i,
+            move: m,
+            filled: m.short || !circles,
+            fill: fill,
+            ink: ink,
+          ),
       ],
     ),
   );
@@ -178,7 +310,15 @@ class _Part extends StatelessWidget {
 
 /// One move: its number, name and amount.
 class _MoveRow extends StatelessWidget {
-  const _MoveRow({required this.move, required this.fill, required this.ink});
+  const _MoveRow({
+    required this.number,
+    required this.move,
+    required this.filled,
+    required this.fill,
+    required this.ink,
+  });
+  final int number;
+  final bool filled;
   final WarmUpMove move;
   final Color fill;
   final Color ink;
@@ -194,20 +334,18 @@ class _MoveRow extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: move.short ? ink : null,
+            color: filled ? ink : null,
             border: Border.all(color: ink, width: 2),
           ),
           child: Text(
-            '${move.number}',
+            '$number',
             textScaler: TextScaler.noScaling,
-            semanticsLabel: move.short
-                ? '${move.number}'
-                : '${move.number}, full version only',
+            semanticsLabel: filled ? '$number' : '$number, full version only',
             style: TextStyle(
               fontSize: 12,
               height: 1,
               fontWeight: FontWeight.bold,
-              color: move.short ? fill : ink,
+              color: filled ? fill : ink,
             ),
           ),
         ),
@@ -217,7 +355,7 @@ class _MoveRow extends StatelessWidget {
             move.name,
             style: TextStyle(
               color: ink,
-              fontWeight: move.short ? FontWeight.bold : FontWeight.normal,
+              fontWeight: filled ? FontWeight.bold : FontWeight.normal,
             ),
           ),
         ),
@@ -239,7 +377,8 @@ class _MoveRow extends StatelessWidget {
 
 /// When to do which version, and the safety line.
 class _Notes extends StatelessWidget {
-  const _Notes();
+  const _Notes({required this.warmUp});
+  final WarmUp warmUp;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -248,7 +387,7 @@ class _Notes extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (final (time, plan) in warmUpNotes)
+        for (final (time, plan) in warmUp.notes)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Row(
@@ -276,7 +415,7 @@ class _Notes extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 14),
-        const Text(warmUpSafety, style: TextStyle(color: Colors.white)),
+        Text(warmUp.safety, style: const TextStyle(color: Colors.white)),
       ],
     ),
   );

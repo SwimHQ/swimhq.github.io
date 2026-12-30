@@ -31,6 +31,7 @@ import 'team_records_screen.dart';
 import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
+import 'warm_up_screen.dart';
 
 /// A coach's view of one club, with Team Dashboard, Training Groups, Team
 /// Calendar, Meet Results and Club Management tabs at the bottom, and a
@@ -197,6 +198,23 @@ class _ClubScreenState extends State<ClubScreen> {
           Icons.fact_check_outlined,
           'Check times',
           () => _push((_) => CheckTimesScreen(club: club)),
+        ),
+      ],
+    ),
+    (
+      'Team settings',
+      [
+        (
+          Icons.directions_run,
+          'Pre-swim warm-up',
+          () => _push(
+            (_) => WarmUpScreen(
+              clubId: club.clubId,
+              clubName: club.clubName,
+              coachView: true,
+              canEdit: club.isHeadCoach,
+            ),
+          ),
         ),
       ],
     ),

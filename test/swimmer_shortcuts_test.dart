@@ -61,19 +61,16 @@ void main() {
   setUp(clearPretendSupabase);
 
   test('18 moves in full, 10 of them in short, in 15 minutes', () {
-    final moves = [for (final p in warmUpParts) ...p.moves];
-    expect(
-      [for (final m in moves) m.number],
-      [for (var i = 1; i <= 18; i++) i],
-    );
+    final moves = swimHQWarmUp.moves;
+    expect(moves, hasLength(18));
     expect(
       [
-        for (final m in moves)
-          if (m.short) m.number,
+        for (final (i, m) in moves.indexed)
+          if (m.short) i + 1,
       ],
       [1, 3, 4, 5, 6, 10, 11, 12, 16, 17],
     );
-    expect(warmUpParts.fold(0, (sum, p) => sum + p.minutes), 15);
+    expect(swimHQWarmUp.fullMinutes, 15);
   });
 
   testWidgets('Swimmers see both buttons, between training and the week', (
@@ -120,7 +117,11 @@ void main() {
     await tester.pumpWidget(
       _app(
         Scaffold(
-          body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+          body: SwimmerShortcuts(
+            swimmer: _swimmer,
+            clubId: 'club',
+            clubName: 'Sample Club',
+          ),
         ),
       ),
     );
@@ -144,17 +145,23 @@ void main() {
         MaterialApp(
           theme: brandTheme(dark ? Brightness.dark : Brightness.light),
           home: Scaffold(
-            body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+            body: SwimmerShortcuts(
+              swimmer: _swimmer,
+              clubId: 'club',
+              clubName: 'Sample Club',
+            ),
           ),
         ),
       );
       await tester.tap(find.text(_warmUp));
-      await tester.pumpAndSettle();
+      await settle(tester);
       expect(find.byType(WarmUpScreen), findsOneWidget);
       expect(find.text('Sample Club'), findsOneWidget);
-      for (final part in warmUpParts) {
+      var number = 0;
+      for (final part in swimHQWarmUp.parts) {
         expect(find.text(part.title), findsOneWidget);
         for (final m in part.moves) {
+          number++;
           expect(find.text(m.name), findsOneWidget);
           // Filled circles for the short version, open ones for the rest.
           final circle = tester.widget<Container>(
@@ -165,21 +172,21 @@ void main() {
                       of: find.text(m.name),
                       matching: find.byType(Row),
                     ),
-                    matching: find.text('${m.number}'),
+                    matching: find.text('$number'),
                   ),
                   matching: find.byType(Container),
                 )
                 .first,
           );
           final filled = (circle.decoration! as BoxDecoration).color != null;
-          expect(filled, m.short, reason: 'move ${m.number}');
+          expect(filled, m.short, reason: 'move $number');
         }
       }
-      for (final (time, plan) in warmUpNotes) {
+      for (final (time, plan) in swimHQWarmUp.notes) {
         expect(find.text(time), findsOneWidget);
         expect(find.text(plan), findsOneWidget);
       }
-      expect(find.text(warmUpSafety), findsOneWidget);
+      expect(find.text(swimHQWarmUp.safety), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -190,7 +197,11 @@ void main() {
     await tester.pumpWidget(
       _app(
         Scaffold(
-          body: SwimmerShortcuts(swimmer: _swimmer, clubName: 'Sample Club'),
+          body: SwimmerShortcuts(
+            swimmer: _swimmer,
+            clubId: 'club',
+            clubName: 'Sample Club',
+          ),
         ),
       ),
     );

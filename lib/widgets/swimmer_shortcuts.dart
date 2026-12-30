@@ -12,9 +12,11 @@ class SwimmerShortcuts extends StatelessWidget {
   const SwimmerShortcuts({
     super.key,
     required this.swimmer,
+    required this.clubId,
     required this.clubName,
   });
   final Swimmer swimmer;
+  final String clubId;
   final String clubName;
 
   @override
@@ -39,7 +41,7 @@ class SwimmerShortcuts extends StatelessWidget {
                 Icons.directions_run,
                 // A hyphen that never splits "warm-up" over two lines.
                 'Pre-swim warm\u2011up',
-                WarmUpScreen(clubName: clubName),
+                WarmUpScreen(clubId: clubId, clubName: clubName),
               ),
             ),
           ],

@@ -843,7 +843,12 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000119', 'last_meet_and_notes.sql', 'table', 'public', 'shared_meet_reports', null),
   ('20261229000119', 'last_meet_and_notes.sql', 'policy', 'public', 'shared_meet_reports', 'Coaches see shared meet reports'),
   ('20261229000119', 'last_meet_and_notes.sql', 'column', 'public', 'attendance', 'note_for_parents'),
-  ('20261229000119', 'last_meet_and_notes.sql', 'trigger', 'public', 'attendance', 'attendance_share_note')
+  ('20261229000119', 'last_meet_and_notes.sql', 'trigger', 'public', 'attendance', 'attendance_share_note'),
+  ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_short_text', '24ea03886f0102a205d9725a5dac1383'),
+  ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_warm_up_minutes', '2635a90b985abb0d5990f5ccb12d8bd2'),
+  ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'set_club_warm_up', 'a47b460a9f4378d286b82faecc32cdfa'),
+  ('20261230000120', 'club_warm_up.sql', 'table', 'public', 'club_warm_ups', null),
+  ('20261230000120', 'club_warm_up.sql', 'policy', 'public', 'club_warm_ups', 'Club members read the warm-up')
 ),
 results as (
   select c.*,
