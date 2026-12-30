@@ -10,6 +10,7 @@ import 'package:swimbase/widgets/home_overview.dart';
 import 'package:swimbase/widgets/swimmer_shortcuts.dart';
 
 import 'support/pretend_supabase.dart';
+import 'support/sample_warm_up.dart';
 
 // The Race pace and Pre-swim warm-up buttons on a swimmer's Home tab, and
 // the pages they open. All names are made up.
@@ -59,19 +60,6 @@ void _phone(WidgetTester tester) {
 void main() {
   setUpAll(startPretendSupabase);
   setUp(clearPretendSupabase);
-
-  test('18 moves in full, 10 of them in short, in 15 minutes', () {
-    final moves = swimHQWarmUp.moves;
-    expect(moves, hasLength(18));
-    expect(
-      [
-        for (final (i, m) in moves.indexed)
-          if (m.short) i + 1,
-      ],
-      [1, 3, 4, 5, 6, 10, 11, 12, 16, 17],
-    );
-    expect(swimHQWarmUp.fullMinutes, 15);
-  });
 
   testWidgets('Swimmers see both buttons, between training and the week', (
     tester,
@@ -141,6 +129,7 @@ void main() {
   for (final dark in [false, true]) {
     testWidgets('The warm-up lists every move, dark: $dark', (tester) async {
       _phone(tester);
+      saveSampleWarmUp();
       await tester.pumpWidget(
         MaterialApp(
           theme: brandTheme(dark ? Brightness.dark : Brightness.light),
@@ -158,7 +147,7 @@ void main() {
       expect(find.byType(WarmUpScreen), findsOneWidget);
       expect(find.text('Sample Club'), findsOneWidget);
       var number = 0;
-      for (final part in swimHQWarmUp.parts) {
+      for (final part in sampleWarmUp.parts) {
         expect(find.text(part.title), findsOneWidget);
         for (final m in part.moves) {
           number++;
@@ -182,14 +171,38 @@ void main() {
           expect(filled, m.short, reason: 'move $number');
         }
       }
-      for (final (time, plan) in swimHQWarmUp.notes) {
+      for (final (time, plan) in sampleWarmUp.notes) {
         expect(find.text(time), findsOneWidget);
         expect(find.text(plan), findsOneWidget);
       }
-      expect(find.text(swimHQWarmUp.safety), findsOneWidget);
+      expect(find.text(sampleWarmUp.safety), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('No warm-up yet: a pop-up instead of a page', (tester) async {
+    _phone(tester);
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: SwimmerShortcuts(
+            swimmer: _swimmer,
+            clubId: 'club',
+            clubName: 'Sample Club',
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text(_warmUp));
+    await settle(tester);
+    expect(find.text('Your coach is still warming up!'), findsOneWidget);
+    expect(find.text(noWarmUpText), findsOneWidget);
+    expect(find.byType(WarmUpScreen), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text(noWarmUpText), findsNothing);
+  });
 
   testWidgets('Race pace reads the times and opens the calculator', (
     tester,

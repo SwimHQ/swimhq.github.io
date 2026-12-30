@@ -557,8 +557,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         ),
         TourStep(
           'Pre-swim warm-up',
-          'The warm-up your swimmers and their families see before a race. '
-              'The head coach can change it to your team\'s own.',
+          'The warm-up your swimmers open from their Home page. It is blank '
+              'until the head coach sets it up.',
           at: _menu,
           target: TourTarget.label('Pre-swim warm-up'),
         ),
@@ -707,8 +707,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           TourStep(
             'Fee and reminders',
             head
-                ? 'Set the monthly fee, the day it is due and when parents '
-                      'are reminded.'
+                ? 'Set the monthly fee, the day it is due, and how many '
+                      'reminders parents get and when.'
                 : 'The fee, the day it is due and when parents are '
                       'reminded. The head coach sets these.',
             at: _dues,

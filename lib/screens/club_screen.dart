@@ -22,6 +22,7 @@ import 'check_times_screen.dart';
 import 'club_tab.dart';
 import 'coach_menu.dart';
 import 'day_summary_screen.dart';
+import 'dues_screen.dart';
 import 'delete_attendance_month_screen.dart';
 import 'events_tab.dart';
 import 'groups_screen.dart';
@@ -341,6 +342,17 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
     (
       'Team settings',
       [
+        if (club.isHeadCoach)
+          (
+            Icons.payments_outlined,
+            'Dues and reminders',
+            () async {
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => DuesScreen(club: club)),
+              );
+              _refreshDashboard();
+            },
+          ),
         (
           Icons.directions_run,
           'Pre-swim warm-up',

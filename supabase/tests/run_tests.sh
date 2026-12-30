@@ -103,6 +103,8 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000117_playday_on_off
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000118_playday_alert.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261229000119_last_meet_and_notes.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000120_club_warm_up.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000122_warm_up_starts_blank.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -152,7 +154,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_summary_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_hold_test.sql
 # (the merge test above re-ran the older merge, so this goes again first)
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_inactive_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/dues_reminder_days_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/staff_titles_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_accounts_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/delete_records_test.sql
@@ -184,6 +188,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_update
 # to it (both are safe to run twice).
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')

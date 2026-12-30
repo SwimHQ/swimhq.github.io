@@ -9,6 +9,7 @@ import 'package:swimbase/screens/warm_up_screen.dart';
 import 'package:swimbase/widgets/cant_make_it.dart';
 
 import 'support/pretend_supabase.dart';
+import 'support/sample_warm_up.dart';
 
 // What parents and swimmers can do on their pages, checked by what the app
 // sends to the server and by what they can read. All names are made up.
@@ -439,6 +440,7 @@ void main() {
     expect(find.byType(RacePaceScreen), findsOneWidget);
     await tester.pageBack();
     await settle(tester);
+    saveSampleWarmUp();
     await _tap(tester, find.byIcon(Icons.directions_run));
     expect(find.byType(WarmUpScreen), findsOneWidget);
     await tester.pageBack();

@@ -36,6 +36,7 @@ class WarmUpScreen extends StatefulWidget {
     required this.clubName,
     this.canEdit = false,
     this.coachView = false,
+    this.loaded,
   });
   final String clubId;
   final String clubName;
@@ -46,12 +47,17 @@ class WarmUpScreen extends StatefulWidget {
   /// Opened by a coach: says who sees it and who can change it.
   final bool coachView;
 
+  /// The warm-up, when it has already been read.
+  final WarmUp? loaded;
+
   @override
   State<WarmUpScreen> createState() => _WarmUpScreenState();
 }
 
 class _WarmUpScreenState extends State<WarmUpScreen> {
-  late Future<WarmUp?> _own = loadClubWarmUp(widget.clubId);
+  late Future<WarmUp?> _own = widget.loaded == null
+      ? loadClubWarmUp(widget.clubId)
+      : Future.value(widget.loaded);
 
   void _reload() => setState(() {
     _own = loadClubWarmUp(widget.clubId);
@@ -93,10 +99,16 @@ class _WarmUpScreenState extends State<WarmUpScreen> {
               children: [
                 if (widget.coachView)
                   _CoachBar(
-                    isOwn: own != null,
+                    isSetUp: own != null,
                     onEdit: widget.canEdit ? () => _edit(own) : null,
                   ),
-                _Poster(clubName: widget.clubName, warmUp: own ?? swimHQWarmUp),
+                if (own != null)
+                  _Poster(clubName: widget.clubName, warmUp: own)
+                else if (!widget.coachView)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('$noWarmUpTitle $noWarmUpText'),
+                  ),
               ],
             ),
           );
@@ -108,8 +120,8 @@ class _WarmUpScreenState extends State<WarmUpScreen> {
 
 /// Above the poster, for coaches only.
 class _CoachBar extends StatelessWidget {
-  const _CoachBar({required this.isOwn, required this.onEdit});
-  final bool isOwn;
+  const _CoachBar({required this.isSetUp, required this.onEdit});
+  final bool isSetUp;
   final VoidCallback? onEdit;
 
   @override
@@ -119,17 +131,21 @@ class _CoachBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          '${isOwn ? 'This is your team\'s own warm-up.' : 'This is the '
-                    'SwimHQ warm-up.'} '
-          'Swimmers open it from their Home page.'
-          '${onEdit == null ? ' The head coach can change it.' : ''}',
+          isSetUp
+              ? 'Swimmers open this from their Home page.'
+              : 'Your team has no warm-up yet. Swimmers who tap it on their '
+                    'Home page are told to check back soon.',
         ),
+        if (onEdit == null) ...[
+          const SizedBox(height: 4),
+          Text('The head coach can ${isSetUp ? 'change it' : 'set it up'}.'),
+        ],
         if (onEdit != null) ...[
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined),
-            label: Text(isOwn ? 'Edit' : 'Make it your own'),
+            label: Text(isSetUp ? 'Edit' : 'Set up the warm-up'),
           ),
         ],
       ],
@@ -414,8 +430,10 @@ class _Notes extends StatelessWidget {
               ],
             ),
           ),
-        const SizedBox(height: 14),
-        Text(warmUp.safety, style: const TextStyle(color: Colors.white)),
+        if (warmUp.safety.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(warmUp.safety, style: const TextStyle(color: Colors.white)),
+        ],
       ],
     ),
   );

@@ -771,7 +771,6 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261228000112', 'most_improved_leaves_out_groups.sql', 'function_body', 'public', 'work_out_season_improvement', '350b7e1f9743be25fc1d05922cd15c0e'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_inactive_list', 'aefc8aadf30ae9fae62be243f412cecd'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'merge_swimmer_copy', '999cf69c50aad62eda97923a75b431ae'),
-  ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'send_dues_reminders', '7b655b87339d8700d98a1dc6d6bc2a1c'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_club_counts', '13dbc285caf308773fc364df9c8d5a7a'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_inactive_in', '5b87d027882bb8fbd96e0b1c2e6b45cd'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_inactive_tidy', '7f969f26ff2a3feaa9f87a16e8667b8e'),
@@ -779,6 +778,7 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'change_dues_inactive', '42e5a1542f9d6c4b7b2b926088204aec'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_list', 'e98bdc36494664bce603881172ed8e8c'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'child_dues_status', 'f768a8bad242c9dad83697abea59c9e6'),
+  ('20261228000113', 'dues_inactive.sql', 'function', 'public', 'send_dues_reminders', null),
   ('20261228000113', 'dues_inactive.sql', 'table', 'public', 'dues_inactive', null),
   ('20261228000113', 'dues_inactive.sql', 'index', 'public', 'dues_inactive_swimmer', null),
   ('20261229000114', 'saturday_playday.sql', 'function_body', 'public', 'set_training_elsewhere', 'fe0dcf5ed84c0bb0c7a4a52d57280a3a'),
@@ -846,9 +846,15 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000119', 'last_meet_and_notes.sql', 'trigger', 'public', 'attendance', 'attendance_share_note'),
   ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_short_text', '24ea03886f0102a205d9725a5dac1383'),
   ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_warm_up_minutes', '2635a90b985abb0d5990f5ccb12d8bd2'),
-  ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'set_club_warm_up', 'a47b460a9f4378d286b82faecc32cdfa'),
+  ('20261230000120', 'club_warm_up.sql', 'function', 'public', 'set_club_warm_up', null),
   ('20261230000120', 'club_warm_up.sql', 'table', 'public', 'club_warm_ups', null),
-  ('20261230000120', 'club_warm_up.sql', 'policy', 'public', 'club_warm_ups', 'Club members read the warm-up')
+  ('20261230000120', 'club_warm_up.sql', 'policy', 'public', 'club_warm_ups', 'Club members read the warm-up'),
+  ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'send_dues_reminders', '90bab9d646bdb3c82567411fc4522a0c'),
+  ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'dues_remind_days', '45eb20105597645d909e17ae29df4e44'),
+  ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'save_dues', 'c8fad573880e2dfdad945b2ed2974fdb'),
+  ('20261230000121', 'dues_reminder_days.sql', 'table', 'public', 'dues_reminders_sent', null),
+  ('20261230000121', 'dues_reminder_days.sql', 'column', 'public', 'dues_settings', 'remind_days'),
+  ('20261230000122', 'warm_up_starts_blank.sql', 'function_body', 'public', 'set_club_warm_up', '10d4dc77f545b096454eecb4a0421299')
 ),
 results as (
   select c.*,

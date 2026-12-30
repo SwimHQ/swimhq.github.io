@@ -40,7 +40,7 @@ reset role;
 select set_config('request.jwt.claim.sub', tests.v('wuHead')::text, false);
 set role authenticated;
 select tests.fails('a warm-up needs a name', tests.save_warm_up('{"title": " "}'));
-select tests.fails('a warm-up needs a safety line', tests.save_warm_up('{"safety": null}'));
+select tests.fails('the safety line can be empty, but not missing', tests.save_warm_up('{"safety": null}'));
 select tests.fails('minutes can''t be 0', tests.save_warm_up('{"short_minutes": 0}'));
 select tests.fails('minutes can''t be a word', tests.save_warm_up('{"short_minutes": "five"}'));
 select tests.fails('a warm-up needs a part', tests.save_warm_up('{"parts": []}'));
@@ -52,7 +52,7 @@ select tests.fails('a move needs an amount',
 select tests.fails('a note needs both boxes', tests.save_warm_up('{"notes": [{"when": "Before a race"}]}'));
 select tests.eq('nothing was saved by those', (select count(*) from public.club_warm_ups), 0);
 select public.set_club_warm_up(tests.v('clubA'), tests.warm_up());
-select public.set_club_warm_up(tests.v('clubA'), tests.warm_up('{"title": "New name", "notes": []}'));
+select public.set_club_warm_up(tests.v('clubA'), tests.warm_up('{"title": "New name", "notes": [], "safety": ""}'));
 reset role;
 
 select set_config('request.jwt.claim.sub', tests.v('wuSwim')::text, false);
@@ -71,5 +71,5 @@ select set_config('request.jwt.claim.sub', tests.v('wuHead')::text, false);
 set role authenticated;
 select public.set_club_warm_up(tests.v('clubA'), null);
 reset role;
-select tests.eq('the head coach can go back to the SwimHQ warm-up',
+select tests.eq('the head coach can delete the warm-up',
   (select count(*) from public.club_warm_ups), 0);

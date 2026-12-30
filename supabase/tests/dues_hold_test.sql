@@ -40,13 +40,13 @@ select tests.eq('June: only Ana''s parent and Ana herself are reminded',
   public.send_dues_reminders('2027-06-03'), 2);
 select tests.eq('the June parent reminder is only about Ana',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2027-06-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2027-06-01-before%'
       and body like '₱4,500 for Ana, due%'), 1);
 select tests.eq('August: Ben is back in the reminder',
   public.send_dues_reminders('2027-08-03'), 2);
 select tests.eq('the August parent reminder has both',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2027-08-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2027-08-01-before%'
       and body like '₱7,500 for Ana (₱4,500) and Ben (₱3,000)%'), 1);
 
 -- Setting a fee ends the hold.
@@ -101,7 +101,7 @@ select tests.eq('May 2028: Ben is in the reminder too',
   public.send_dues_reminders('2028-05-03'), 2);
 select tests.eq('the May parent reminder has both',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2028-05-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2028-05-01-before%'
       and body like '₱6,500 for Ana (₱4,500) and Ben (₱2,000)%'), 1);
 select set_config('request.jwt.claim.sub', tests.who('dusec')::text, false);
 set role authenticated;

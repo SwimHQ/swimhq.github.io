@@ -221,6 +221,19 @@ insert into dues_payments (swimmer_id, club_id, month, marked_by, marked_at)
 select sw.id, pg_temp.u('club'), (date_trunc('month', today) - make_interval(months => k))::date, pg_temp.u('coach1'), now() - make_interval(months => k)
 from sw, d, generate_series(0, 4) k where k > 0 or sw.n % 4 <> 0;
 
+-- ---------- The pre-swim warm-up ----------
+insert into club_warm_ups (club_id, content) values (pg_temp.u('club'), '{
+  "title": "Bluefin wake-up", "short_minutes": 4, "safety": "Stop if anything hurts, and tell a coach.",
+  "parts": [
+    {"title": "Get warm", "minutes": 3, "moves": [
+      {"name": "Easy jog on the spot", "amount": "1 min", "short": true},
+      {"name": "Star jumps", "amount": "20", "short": false}]},
+    {"title": "Get loose", "minutes": 5, "moves": [
+      {"name": "Big arm circles", "amount": "10 each way", "short": true},
+      {"name": "Hip circles", "amount": "10 each way", "short": false},
+      {"name": "Reach tall, then touch your toes", "amount": "6", "short": true}]}],
+  "notes": [{"when": "Before every race", "do": "Short version, 15 minutes before"}]}');
+
 -- ---------- The bell ----------
 insert into notifications (user_id, club_id, kind, swimmer_id, event_id, title, body, group_key, created_at, push_sent_at)
 select pg_temp.u(p), pg_temp.u('club'), k, pg_temp.u(s), pg_temp.u(e), t, b, 'demo' || p || t, now() - ago, now() from (values
