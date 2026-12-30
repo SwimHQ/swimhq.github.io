@@ -6,6 +6,7 @@ import '../models.dart';
 import '../playday.dart';
 import 'brand_parts.dart';
 import 'common.dart';
+import 'dashboard_cards.dart' show SideBySide, sideBySideWidth;
 import 'race_horse.dart';
 
 /// The race on these swimmers' pages. Empty when their groups aren't in the
@@ -61,10 +62,14 @@ Future<bool> setTrainsElsewhere(
 );
 
 /// The very top of the swimmers' Home (not the parents'): the race to a relay /
-/// playday on Saturday. Takes no space when there is no race.
+/// playday on Saturday, then the swimmer's [name]. On wide screens they are
+/// next to each other. Only the name shows when there is no race.
 class PlaydayRace extends StatefulWidget {
-  const PlaydayRace({super.key, required this.swimmers});
+  const PlaydayRace({super.key, required this.swimmers, required this.name});
   final List<Swimmer> swimmers;
+
+  /// Draws the name plate; `beside` when it is next to the race.
+  final Widget Function(bool beside) name;
 
   @override
   State<PlaydayRace> createState() => _PlaydayRaceState();
@@ -72,6 +77,10 @@ class PlaydayRace extends StatefulWidget {
 
 class _PlaydayRaceState extends State<PlaydayRace> {
   List<Playday> _race = const [];
+
+  /// Keep both as they are when they move next to each other.
+  final _raceKey = GlobalKey();
+  final _nameKey = GlobalKey();
 
   static String _who(PlaydayRace w) =>
       [for (final s in w.swimmers) '${s.id} ${s.currentGroupId}'].join(',');
@@ -95,17 +104,35 @@ class _PlaydayRaceState extends State<PlaydayRace> {
   }
 
   @override
-  Widget build(BuildContext context) => _race.isEmpty
-      ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: PlaydayRaceCard(
-            race: _race,
-            swimmerGroupIds: {
-              for (final s in widget.swimmers) ?s.currentGroupId,
-            },
-          ),
-        );
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      const sides = 16.0;
+      final beside =
+          _race.isNotEmpty && box.maxWidth - 2 * sides >= sideBySideWidth;
+      final name = KeyedSubtree(key: _nameKey, child: widget.name(beside));
+      if (_race.isEmpty) return name;
+      final race = PlaydayRaceCard(
+        key: _raceKey,
+        race: _race,
+        swimmerGroupIds: {for (final s in widget.swimmers) ?s.currentGroupId},
+      );
+      const padding = EdgeInsets.fromLTRB(sides, 12, sides, 0);
+      return beside
+          ? SideBySide(
+              padding: padding,
+              sameHeight: true,
+              left: race,
+              right: name,
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(padding: padding, child: race),
+                name,
+              ],
+            );
+    },
+  );
 }
 
 /// One lane for each team, with its horse running to the finish line. The
