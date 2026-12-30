@@ -85,6 +85,22 @@ select tests.ok('head coach gets both sessions in one, earliest first',
           and body = 'Today: AR Juniors 3:30 PM, AR Varsity 4:00 PM. Please take attendance before you forget.'
      from public.notifications where kind = 'attendance_reminder' and user_id = tests.who('arhead')));
 
+-- ===== The club's own hour, or no reminder =====
+create function tests.ar_reminded(p_hour integer, p_at time) returns bigint language plpgsql as $$
+begin
+  delete from public.notifications where kind = 'attendance_reminder' and club_id = tests.v('arclub');
+  delete from public.attendance_reminder_runs where club_id = tests.v('arclub');
+  insert into public.club_attendance_rules (club_id, reasons, reminder_hour)
+  values (tests.v('arclub'), '[]', p_hour) on conflict (club_id) do update set reminder_hour = p_hour;
+  perform public.send_attendance_reminders(tests.ar_at(p_at));
+  return (select count(*) from public.notifications where kind = 'attendance_reminder' and club_id = tests.v('arclub'));
+end $$;
+select tests.eq('a 9 PM club hears nothing at 7 PM', tests.ar_reminded(21, '19:00'), 0);
+select tests.eq('...but does at 9 PM', tests.ar_reminded(21, '21:00'), 1);
+select tests.eq('no hour, no reminder', tests.ar_reminded(null, '19:00'), 0);
+delete from public.club_attendance_rules where club_id = tests.v('arclub');
+drop function tests.ar_reminded(integer, time);
+
 -- ===== 5. All taken = no reminder =====
 delete from public.notifications where kind = 'attendance_reminder' and club_id = tests.v('arclub');
 delete from public.attendance_reminder_runs where club_id = tests.v('arclub');

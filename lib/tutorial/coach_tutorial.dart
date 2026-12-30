@@ -294,7 +294,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         TourStep(
           'Missed one?',
           'Sessions nobody took wait here, by group. Open them from Earlier '
-              'days, under today\'s training. Coaches also get an evening '
+              'days, under today\'s training. Coaches also get a '
               'reminder.',
           at: _missed,
           target: const TourTarget.card('Attendance reminder'),
@@ -357,9 +357,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         ),
         const TourStep(
           'Attendance rules',
-          'What Late counts for, the reasons for Excused, and how long '
-              'assistant coaches can change attendance. The head coach sets '
-              'them.',
+          'What Late counts for, the reasons for Excused, the attendance '
+              'goal and when coaches are reminded. The head coach sets them.',
           at: _menu,
           target: TourTarget.label('Attendance rules'),
         ),

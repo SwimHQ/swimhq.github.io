@@ -98,7 +98,18 @@ void main() {
     expect(can(3), isTrue);
     expect(can(4), isFalse);
     expect(can(4, head: true), isTrue);
+    expect(lowAttendancePercent, 70); // before the goal's SQL is run
+    expect(AttendanceRules.shown.reminderHour, 19);
     AttendanceRules.leave('club');
+    tables['club_attendance_rules'] = [
+      {..._row, 'goal': 85, 'reminder_hour': null},
+    ];
+    AttendanceRules.enter('club');
+    await AttendanceRules.ready();
+    expect(lowAttendancePercent, 85);
+    expect(AttendanceRules.shown.reminderHour, isNull);
+    AttendanceRules.leave('club');
+    expect(lowAttendancePercent, 70);
     expect(AttendanceRules.shown.editDays, 7);
   });
 
@@ -116,6 +127,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(Switch).at(1)); // School
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('goal')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('80%').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('reminder')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No reminder').last);
+    await tester.pumpAndSettle();
     await _save(tester);
     expect(sent['set_attendance_rules'], {
       'p_club_id': 'club',
@@ -132,6 +151,8 @@ void main() {
         ],
         'edit_days': 7,
       },
+      'p_goal': 80,
+      'p_reminder_hour': null,
     });
   });
 

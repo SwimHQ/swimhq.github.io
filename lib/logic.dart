@@ -732,8 +732,8 @@ class AttendanceDashboardData {
   }
 }
 
-/// Attendance below this percentage is shown in red on the dashboard.
-const lowAttendancePercent = 70;
+/// The club's attendance goal: below this percentage is shown in red.
+int get lowAttendancePercent => AttendanceRules.shown.goal;
 
 /// One point on a swimmer's attendance graph: one week (Monday to Sunday)
 /// or one calendar month, and the marks in it.
