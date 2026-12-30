@@ -369,6 +369,19 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _menu,
           target: TourTarget.label('Season and age groups'),
         ),
+        const TourStep(
+          'Fun extras',
+          'Turn fire streaks, high fives, or the leaderboards families see '
+              'on or off.',
+          at: _menu,
+          target: TourTarget.label('Fun extras'),
+        ),
+        const TourStep(
+          'Time zone and currency',
+          'Teams outside the Philippines set theirs here.',
+          at: _menu,
+          target: TourTarget.label('Time zone and currency'),
+        ),
         TourStep(
           'Attendance report',
           'Pick the months and groups, then save it as a PDF or for Excel.',

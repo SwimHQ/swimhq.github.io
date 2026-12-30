@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
 import '../dues.dart';
@@ -46,7 +47,7 @@ class DuesSummary {
   /// Free or "care of": they pay nothing.
   final int free;
 
-  /// Pesos: only for the head coach and secretaries (null for others).
+  /// Money: only for the head coach and secretaries (null for others).
   final num? expected;
   final num? collected;
 
@@ -65,6 +66,7 @@ class DuesSummary {
 /// the amounts back), or they can't be read.
 Future<DuesSummary?> loadDuesSummary(String clubId) async {
   try {
+    await OpenClub.ready();
     final rows = await db.rpc(
       'dues_summary',
       params: {
@@ -280,11 +282,11 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
                     children: [
                       line(
                         'Collected',
-                        formatPeso(collected),
+                        formatMoney(collected),
                         style: text.titleLarge,
                       ),
                       bar(collected, expected),
-                      line('Expected this month', formatPeso(expected)),
+                      line('Expected this month', formatMoney(expected)),
                     ],
                   ),
                 ),

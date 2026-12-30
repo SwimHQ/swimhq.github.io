@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_extras.dart';
 import '../season_rules.dart';
 import '../open_club.dart';
 import '../attendance_rules.dart';
@@ -19,7 +20,7 @@ class ChildSummary {
     this.schedule = const [],
     this.marks = const [],
     this.meets = const [],
-    this.streak = const Streak(),
+    this.streak,
   });
   final ScheduleEntry? nextTraining;
   final ClubEvent? nextMeet;
@@ -35,7 +36,8 @@ class ChildSummary {
   /// The coming meets, soonest first.
   final List<ClubEvent> meets;
 
-  final Streak streak;
+  /// Null outside a club's pages, and when the club turned streaks off.
+  final Streak? streak;
 }
 
 /// Loads one child's next training, next meet, season attendance % and
@@ -127,7 +129,9 @@ Future<ChildSummary> loadChildSummary(
     schedule: schedule,
     marks: marks,
     meets: meets,
-    streak: attendanceStreak(yearMarks),
+    streak: clubId == null && ClubExtras.shown.streaks
+        ? attendanceStreak(yearMarks)
+        : null,
   );
 }
 

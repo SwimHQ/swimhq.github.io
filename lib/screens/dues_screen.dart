@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../open_club.dart';
+import '../club_basics.dart';
 import '../settings/settings_button.dart';
 import '../dues.dart';
 import '../logic.dart';
@@ -115,7 +117,7 @@ class FeeType {
   /// "Varsity  ·  ₱2,000" or "Varsity  ·  ₱2,000 in April to June".
   String get label {
     final when = monthsText;
-    return '$name  ·  ${formatPeso(fee)}${when == null ? '' : ' in $when'}';
+    return '$name  ·  ${formatMoney(fee)}${when == null ? '' : ' in $when'}';
   }
 }
 
@@ -250,6 +252,7 @@ class _DuesScreenState extends State<DuesScreen> {
   }
 
   Future<_DuesData> _load() async {
+    await OpenClub.ready();
     final results = await Future.wait<dynamic>([
       db.rpc('dues_settings_get', params: {'p_club_id': _clubId}),
       rpcAllRows(
@@ -375,7 +378,7 @@ class _DuesScreenState extends State<DuesScreen> {
                 'reminders until they have paid.',
           ]
         : [
-            'Club fee ${formatPeso(s.fee)} a month, due on the '
+            'Club fee ${formatMoney(s.fee)} a month, due on the '
                 '${ordinal(s.dueDay)}${s.dueDay > 28 ? ' (or the last day of shorter months)' : ''}.',
             s.enabled
                 ? s.remindDays != null
@@ -648,7 +651,7 @@ class _DuesScreenState extends State<DuesScreen> {
               if (r.fee != null)
                 r.free
                     ? (r.feeName ?? 'Free')
-                    : '${r.feeName ?? 'Club fee'} ${formatPeso(r.fee!)}',
+                    : '${r.feeName ?? 'Club fee'} ${formatMoney(r.fee!)}',
               if (!r.free && r.paid)
                 'Paid${r.markedBy == null ? '' : ' (ticked by ${r.markedBy})'}',
               if (!r.free && !r.paid) 'Not paid',
@@ -816,7 +819,8 @@ class _DuesScreenState extends State<DuesScreen> {
                 ),
                 decoration: InputDecoration(
                   labelText: 'Fee per month',
-                  prefixText: '₱ ',
+                  prefixText:
+                      '${currencySymbol(ClubBasics.shown.currency).trim()} ',
                   errorText: error,
                 ),
               ),
@@ -859,7 +863,7 @@ class _DuesScreenState extends State<DuesScreen> {
             FilledButton(
               onPressed: () {
                 if (name.text.trim().isEmpty ||
-                    parsePesos(amount.text) == null) {
+                    parseMoney(amount.text) == null) {
                   setState(
                     () => error = 'Type a name and an amount, like 2000.',
                   );
@@ -908,7 +912,7 @@ class _DuesScreenState extends State<DuesScreen> {
             'p_club_id': _clubId,
             'p_id': type?.id,
             'p_name': name.text,
-            'p_monthly_fee': parsePesos(amount.text),
+            'p_monthly_fee': parseMoney(amount.text),
             // Months need the newest SQL update; only send them when used.
             if (months != null || type?.months != null)
               'p_charge_months': months == null
@@ -1199,7 +1203,7 @@ class _FeeDialogState extends State<_FeeDialog> {
       }
       Navigator.pop(context, _FeeChoice(careOf: who));
     } else if (_picked == 'special') {
-      final n = parsePesos(_amount.text);
+      final n = parseMoney(_amount.text);
       if (n == null) {
         setState(() => _error = 'Type an amount, like 3000.');
         return;
@@ -1237,7 +1241,7 @@ class _FeeDialogState extends State<_FeeDialog> {
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
                 value: '',
-                title: Text('Club fee  ·  ${formatPeso(widget.clubFee)}'),
+                title: Text('Club fee  ·  ${formatMoney(widget.clubFee)}'),
               ),
               for (final t in widget.types)
                 RadioListTile<String>(
@@ -1339,7 +1343,8 @@ class _FeeDialogState extends State<_FeeDialog> {
                     ),
                     decoration: InputDecoration(
                       labelText: 'Amount per month',
-                      prefixText: '₱ ',
+                      prefixText:
+                          '${currencySymbol(ClubBasics.shown.currency).trim()} ',
                       errorText: _error,
                     ),
                   ),
@@ -1399,9 +1404,9 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   }
 
   Future<void> _save() async {
-    final fee = num.tryParse(_fee.text.replaceAll(RegExp(r'[,\s₱]'), ''));
+    final fee = parseMoney(_fee.text);
     if (fee == null || fee <= 0) {
-      setState(() => _error = 'Type the fee in pesos, like 3000.');
+      setState(() => _error = 'Type the fee as a number, like 3000.');
       return;
     }
     setState(() {
@@ -1545,7 +1550,8 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               ),
               decoration: InputDecoration(
                 labelText: 'Fee per month',
-                prefixText: '₱ ',
+                prefixText:
+                    '${currencySymbol(ClubBasics.shown.currency).trim()} ',
                 errorText: _error,
               ),
             ),

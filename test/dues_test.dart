@@ -28,10 +28,10 @@ void main() {
   });
 
   test('pesos are written with commas, and cents only when needed', () {
-    expect(formatPeso(3000), '₱3,000');
-    expect(formatPeso(500), '₱500');
-    expect(formatPeso(1234567.5), '₱1,234,567.50');
-    expect(formatPeso(0.05), '₱0.05');
+    expect(formatMoney(3000), '₱3,000');
+    expect(formatMoney(500), '₱500');
+    expect(formatMoney(1234567.5), '₱1,234,567.50');
+    expect(formatMoney(0.05), '₱0.05');
   });
 
   test('a due day past the end of a short month is its last day', () {
@@ -105,11 +105,11 @@ void main() {
   });
 
   test('typed amounts', () {
-    expect(parsePesos('3,000'), 3000);
-    expect(parsePesos('₱ 2000.50'), 2000.5);
-    expect(parsePesos('0'), 0);
-    expect(parsePesos('-5'), isNull);
-    expect(parsePesos('abc'), isNull);
+    expect(parseMoney('3,000'), 3000);
+    expect(parseMoney('₱ 2000.50'), 2000.5);
+    expect(parseMoney('0'), 0);
+    expect(parseMoney('-5'), isNull);
+    expect(parseMoney('abc'), isNull);
   });
 
   test('free and care-of children', () {

@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
+import '../club_extras.dart';
 import '../app.dart' show brandTheme;
 import '../brand/brand_colors.dart';
 import '../logic.dart';
@@ -64,7 +66,7 @@ class FirePlate extends StatefulWidget {
     required this.child,
   });
 
-  /// Null until it has loaded: only the name shows.
+  /// Null until it has loaded, or with streaks off: only the name shows.
   final Streak? streak;
 
   /// The swimmer's own page, not a parent's.
@@ -299,6 +301,8 @@ class _SwimmerStreakState extends State<SwimmerStreak> {
 
   Future<void> _load() async {
     try {
+      await OpenClub.ready();
+      if (!ClubExtras.shown.streaks) return;
       final today = dateOnly();
       final rows = await db.rpc(
         'swimmer_attendance',

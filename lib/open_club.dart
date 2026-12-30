@@ -5,13 +5,23 @@ library;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'attendance_rules.dart';
+import 'club_basics.dart';
+import 'club_extras.dart';
 import 'season_rules.dart';
 import 'widgets/common.dart' show db;
 
 /// One such setting: a table with one row for each club that changed it.
 class ClubSetting<T> {
-  ClubSetting(this.table, {required this.standard, required this.fromRow});
+  ClubSetting(
+    this.table, {
+    this.key = 'club_id',
+    required this.standard,
+    required this.fromRow,
+  });
   final String table;
+
+  /// The column with the club's id.
+  final String key;
 
   /// What every club starts with.
   final T standard;
@@ -32,7 +42,7 @@ class ClubSetting<T> {
 
   Future<T> _read(String clubId) async {
     try {
-      final rows = await db.from(table).select().eq('club_id', clubId);
+      final rows = await db.from(table).select().eq(key, clubId);
       return _known[clubId] = rows.isEmpty ? standard : fromRow(rows.first);
     } on PostgrestException catch (e) {
       // The SQL update hasn't been run yet.
@@ -53,6 +63,8 @@ abstract final class OpenClub {
   static final List<ClubSetting> _settings = [
     AttendanceRules.setting,
     SeasonRules.setting,
+    ClubExtras.setting,
+    ClubBasics.setting,
   ];
 
   static String? get id => _open.lastOrNull;

@@ -41,6 +41,8 @@ import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
 import 'attendance_rules_screen.dart';
+import 'club_basics_screen.dart';
+import 'club_extras_screen.dart';
 import 'season_rules_screen.dart';
 import 'group_order_screen.dart';
 import 'improvement_rule_screen.dart';
@@ -380,6 +382,36 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
             final saved = await Navigator.of(context).push<bool>(
               MaterialPageRoute(
                 builder: (_) => SeasonRulesScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            if (saved == true && mounted) setState(() => _version++);
+          },
+        ),
+        (
+          Icons.celebration_outlined,
+          'Fun extras',
+          () async {
+            final saved = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => ClubExtrasScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            if (saved == true && mounted) setState(() => _version++);
+          },
+        ),
+        (
+          Icons.public,
+          'Time zone and currency',
+          () async {
+            final saved = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => ClubBasicsScreen(
                   clubId: club.clubId,
                   canEdit: club.isHeadCoach,
                 ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_basics.dart';
 import '../settings/settings_button.dart';
 import '../club_schools.dart';
 import '../dues.dart';
@@ -67,18 +68,21 @@ class ClubDues {
     required this.free,
     required this.expected,
     required this.collected,
+    this.currency = 'PHP',
   });
 
-  factory ClubDues.fromRow(Map<String, dynamic> r) => ClubDues(
-    clubId: r['club_id'] as String,
-    clubName: r['club_name'] as String? ?? '',
-    hasDues: r['has_dues'] == true,
-    owing: (r['owing'] as num?)?.toInt() ?? 0,
-    paid: (r['paid'] as num?)?.toInt() ?? 0,
-    free: (r['free'] as num?)?.toInt() ?? 0,
-    expected: (r['expected'] as num?) ?? 0,
-    collected: (r['collected'] as num?) ?? 0,
-  );
+  factory ClubDues.fromRow(Map<String, dynamic> r, [String currency = 'PHP']) =>
+      ClubDues(
+        currency: currency,
+        clubId: r['club_id'] as String,
+        clubName: r['club_name'] as String? ?? '',
+        hasDues: r['has_dues'] == true,
+        owing: (r['owing'] as num?)?.toInt() ?? 0,
+        paid: (r['paid'] as num?)?.toInt() ?? 0,
+        free: (r['free'] as num?)?.toInt() ?? 0,
+        expected: (r['expected'] as num?) ?? 0,
+        collected: (r['collected'] as num?) ?? 0,
+      );
 
   /// The clubs added together, as a "Total" row.
   factory ClubDues.total(List<ClubDues> clubs) => ClubDues(
@@ -90,6 +94,7 @@ class ClubDues {
     free: clubs.fold(0, (a, c) => a + c.free),
     expected: clubs.fold<num>(0, (a, c) => a + c.expected),
     collected: clubs.fold<num>(0, (a, c) => a + c.collected),
+    currency: {for (final c in clubs) c.currency}.singleOrNull,
   );
 
   final String clubId;
@@ -100,6 +105,13 @@ class ClubDues {
   final int free;
   final num expected;
   final num collected;
+
+  /// Null for a total of clubs with different currencies.
+  final String? currency;
+
+  /// "₱3,000", or a dash when it can't be added up.
+  String money(num amount) =>
+      currency == null ? '–' : formatMoney(amount, currency);
 
   int? get percent => owing == 0 ? null : (paid * 100 / owing).round();
 }
@@ -217,10 +229,15 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
           'p_month': dbDate(firstOfMonth(DateTime.now())),
         },
       );
-      return [
+      return await Future.wait([
         for (final r in rows as List)
-          ClubDues.fromRow(Map<String, dynamic>.from(r)),
-      ];
+          ClubBasics.setting
+              .load(r['club_id'] as String)
+              .then(
+                (b) =>
+                    ClubDues.fromRow(Map<String, dynamic>.from(r), b.currency),
+              ),
+      ]);
     } catch (_) {
       return null;
     }
@@ -390,7 +407,7 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
     );
   }
 
-  /// "Dues this month": paid / owing and pesos for each picked club
+  /// "Dues this month": paid / owing and the money for each picked club
   /// that tracks dues, with a total when there is more than one.
   Widget _duesSection(BuildContext context, Set<String> picked) {
     return FutureBuilder<List<ClubDues>?>(
@@ -415,8 +432,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
               DataCell(t('${c.paid} of ${c.owing}')),
               DataCell(t(c.percent == null ? '–' : '${c.percent}%')),
               DataCell(t('${c.free}')),
-              DataCell(t(formatPeso(c.collected))),
-              DataCell(t(formatPeso(c.expected))),
+              DataCell(t(c.money(c.collected))),
+              DataCell(t(c.money(c.expected))),
             ],
           );
         }
