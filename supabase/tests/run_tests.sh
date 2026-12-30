@@ -191,6 +191,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_extras_test.sql
 # (the dues updates above were run again, so this one goes after them again)
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_basics_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/report_templates_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/improvement_points_rule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saturday_playday_test.sql

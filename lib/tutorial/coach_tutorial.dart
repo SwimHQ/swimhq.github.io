@@ -382,6 +382,12 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _menu,
           target: TourTarget.label('Time zone and currency'),
         ),
+        const TourStep(
+          'Report templates',
+          'Upload your own Word file and SwimHQ fills it in.',
+          at: _menu,
+          target: TourTarget.label('Report templates'),
+        ),
         TourStep(
           'Attendance report',
           'Pick the months and groups, then save it as a PDF or for Excel.',

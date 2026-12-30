@@ -34,6 +34,7 @@ import 'meet_program_screen.dart';
 import 'meet_splits_screen.dart';
 import 'playday_screen.dart';
 import 'relay_teams_screen.dart';
+import 'report_templates_screen.dart';
 import 'roster_screen.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
@@ -419,6 +420,18 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
             );
             if (saved == true && mounted) setState(() => _version++);
           },
+        ),
+        (
+          Icons.description_outlined,
+          'Report templates',
+          () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => ReportTemplatesScreen(
+                clubId: club.clubId,
+                canEdit: club.isHeadCoach,
+              ),
+            ),
+          ),
         ),
         if (club.canManageGroups)
           (

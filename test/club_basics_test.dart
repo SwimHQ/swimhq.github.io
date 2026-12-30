@@ -35,7 +35,9 @@ void main() {
     ).readAsStringSync();
     expect(
       [
-        for (final m in RegExp(r"when '([A-Z]{3})' then '(.+)'").allMatches(sql))
+        for (final m in RegExp(
+          r"when '([A-Z]{3})' then '(.+)'",
+        ).allMatches(sql))
           (m[1], m[2]),
       ],
       [for (final c in currencies) (c.code, c.symbol)],

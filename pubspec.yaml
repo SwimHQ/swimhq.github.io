@@ -47,6 +47,8 @@ dependencies:
   qr_flutter: ^4.1.0
   qr: ^3.0.3
   shared_preferences: ^2.5.0
+  archive: ^4.0.0
+  xml: ^7.0.0
 
 dev_dependencies:
   flutter_test:
