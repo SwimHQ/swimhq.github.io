@@ -8,6 +8,7 @@ import '../settings/sign_out.dart';
 import '../account_type.dart';
 import '../brand/swimhq_logo.dart';
 import '../club_logo/club_logo.dart';
+import '../config.dart';
 import '../email_check.dart';
 import '../invite/invite_link.dart';
 import '../logic.dart' show onlyFamily, opensStraightToClub;
@@ -173,7 +174,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _openedDashboardFor = me;
     try {
       final clubs = await _clubs;
-      if (!opensStraightToClub([for (final c in clubs) c['role'] as String?])) {
+      // In the demo the coach goes straight to the club too.
+      if (!AppConfig.isDemo &&
+          !opensStraightToClub([for (final c in clubs) c['role'] as String?])) {
         return;
       }
       if ((await _schools).isNotEmpty) return;

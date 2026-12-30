@@ -70,6 +70,22 @@ jobs:
           # The phone app's PDF reader (pdfrx) also ships a 5 MB web copy
           # that the website never uses (it has its own, web/pdfjs).
           rm -rf build/web/assets/packages/pdfrx
+          echo "BASE_HREF=$BASE_HREF" >> "$GITHUB_ENV"
+      - name: Build the demo (under /demo/)
+        # A second copy of the app that talks to a made-up club inside the
+        # visitor's browser. It gets none of the real settings above.
+        # See demo/README.md.
+        run: |
+          flutter build web --release \
+            --output build/demo-app \
+            --base-href "${BASE_HREF}demo/app/" \
+            --dart-define=DEMO=true \
+            --dart-define=SUPABASE_URL=https://demo.swimhq.invalid \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY=demo \
+            --web-content-hash \
+            --no-web-resources-cdn
+          (cd demo && npm ci --ignore-scripts)
+          node demo/build.mjs "${{ github.sha }}"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: build/web

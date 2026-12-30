@@ -25,6 +25,7 @@ iPhone apps later.
 | `supabase/functions/` | Small server programs: phone notifications and calendar files. |
 | `supabase/email-templates/` | The emails SwimHQ sends, to paste into Supabase. |
 | `test/` | Automatic checks of the app itself. |
+| `demo/` | The try-it-yourself demo at https://swimhq.github.io/demo/, with a made-up club. |
 | `tools/` | Optional copies of attendance and meets to Google Sheets. |
 | `docs/` | Setup guides (notifications, calendar, Android) and privacy notes. |
 | `.github/workflows/` | Instructions for GitHub to check the code and publish the website for you. |

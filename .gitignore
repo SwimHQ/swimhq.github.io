@@ -49,3 +49,6 @@ app.*.map.json
 
 # Your own Supabase settings. Never upload this file.
 env.json
+
+# The demo's downloaded packages
+/demo/node_modules/

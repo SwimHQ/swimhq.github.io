@@ -47,3 +47,16 @@ jobs:
         with:
           persist-credentials: false
       - run: supabase/tests/run_tests.sh
+
+  demo:
+    name: Demo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # If this fails after a new database update, see demo/README.md.
+      - run: npm ci --ignore-scripts
+        working-directory: demo
+      - run: npm test
+        working-directory: demo
