@@ -15,7 +15,7 @@ import 'brand_parts.dart';
 import 'common.dart';
 import 'place_badge.dart';
 
-/// One page of a card: the event, then its top 3 lines.
+/// One page of a card: the event, then its top 5 lines.
 typedef EventPage = (String title, List<Widget> lines);
 
 /// One event at a time, picked in the Event menu (next to the other
@@ -288,7 +288,7 @@ class SideBySide extends StatelessWidget {
                     ],
                   )
                 : sameHeight
-                ? _EqualHeights(gap: gap, children: [left, right!])
+                ? EqualHeights(gap: gap, children: [left, right!])
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -307,8 +307,8 @@ class SideBySide extends StatelessWidget {
 /// Two or more children in a row, equally wide, all as tall as the tallest.
 /// (IntrinsicHeight guesses heights and gets it wrong for the attendance
 /// card's buttons and slider, so this measures by really laying out.)
-class _EqualHeights extends MultiChildRenderObjectWidget {
-  const _EqualHeights({required this.gap, required super.children});
+class EqualHeights extends MultiChildRenderObjectWidget {
+  const EqualHeights({super.key, required this.gap, required super.children});
   final double gap;
 
   @override
@@ -428,7 +428,7 @@ String _relayNames(RelayRecord r) =>
     r.swimmers.isEmpty ? 'Relay team' : r.swimmers.join(', ');
 
 /// Hall of Fame on the dashboard: course, gender and age on top, then
-/// one event at a time with its top 3.
+/// one event at a time with its top 5.
 class TeamRecordsCard extends StatefulWidget {
   const TeamRecordsCard({
     super.key,
@@ -558,7 +558,7 @@ class _BestsData {
 }
 
 /// Team Rankings on the dashboard, in the same style as Hall of Fame: the
-/// fastest 3 swimmers in the club now, per event.
+/// fastest 5 swimmers in the club now, per event.
 class TeamBestsCard extends StatefulWidget {
   const TeamBestsCard({
     super.key,
@@ -711,7 +711,7 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
   }
 }
 
-/// Hall of Fame relays on the dashboard: the club's 3 fastest relays ever
+/// Hall of Fame relays on the dashboard: the club's 5 fastest relays ever
 /// in each relay event, for one course and Female / Male / Mixed.
 class RelayRecordsCard extends StatefulWidget {
   const RelayRecordsCard({
@@ -742,7 +742,7 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
   String _gender = 'female';
   String? _category; // '12U' or '13O'; null = all relays
 
-  /// The top 3 in each age category, or null until that SQL step is run.
+  /// The top 5 in each age category, or null until that SQL step is run.
   List<RelayRecord>? _byCategory;
 
   Future<List<RelayRecord>> _load() async {
@@ -855,7 +855,7 @@ class _RelayData {
 }
 
 /// Team Rankings relays on the dashboard: the fastest relays swum by
-/// swimmers who are all still in the club and in the rankings, top 3 per
+/// swimmers who are all still in the club and in the rankings, top 5 per
 /// relay event.
 class RelayRankingsCard extends StatefulWidget {
   const RelayRankingsCard({
@@ -1012,7 +1012,7 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
   bool _improved = false; // false = attendance board
   final Set<String> _revealed = {}; // names tapped open
 
-  static const _top = 5;
+  static const _top = topPlaces;
 
   Future<_Boards> _load() async {
     final params = {

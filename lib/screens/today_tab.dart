@@ -5,11 +5,12 @@ import '../brand/brand_tokens.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
-import '../widgets/attendance_dashboard.dart' show loadMonthRate;
+import '../widgets/attendance_dashboard.dart'
+    show MonthRates, loadMonthRates, rateChange;
 import '../widgets/brand_parts.dart';
 import '../widgets/dues_summary_card.dart' show DuesSummary, loadDuesSummary;
 import '../widgets/common.dart';
-import '../widgets/dashboard_cards.dart' show sideBySideWidth;
+import '../widgets/dashboard_cards.dart' show EqualHeights, sideBySideWidth;
 import 'attendance_screen.dart';
 import 'dashboard_pages.dart';
 
@@ -331,6 +332,10 @@ List<(String, List<SessionOverview>)> missedSessions(
 /// training with any sessions missed before, and one row each for
 /// Attendance, Payments, and Records and rankings (dashboard_pages.dart).
 /// More tools are in the side menu (coach_menu.dart).
+///
+/// Laptops and tablets have room for more: the two main numbers with their
+/// bars, the next training, and a link to each of the records. Tablets held
+/// upright have it under each other, wider screens in two columns.
 class TodayTab extends StatefulWidget {
   const TodayTab({
     super.key,
@@ -353,7 +358,7 @@ class TodayTab extends StatefulWidget {
 
 class _TodayTabState extends State<TodayTab> {
   late Future<List<SessionOverview>> _sessions = _load();
-  late Future<int?> _rate;
+  late Future<MonthRates> _rate;
   late Future<DuesSummary?> _dues;
 
   @override
@@ -365,7 +370,7 @@ class _TodayTabState extends State<TodayTab> {
   /// The numbers in the rows. They start loading together with today's
   /// training; the row still works when its number can't be read.
   void _loadNumbers() {
-    _rate = loadMonthRate(widget.club.clubId)..ignore();
+    _rate = loadMonthRates(widget.club.clubId)..ignore();
     _dues = loadDuesSummary(widget.club.clubId);
   }
 
@@ -374,7 +379,8 @@ class _TodayTabState extends State<TodayTab> {
     return loadOverview(
       widget.club.clubId,
       today.subtract(const Duration(days: 7)),
-      today,
+      // Two weeks ahead, for the next training sessions.
+      today.add(const Duration(days: 14)),
     );
   }
 
@@ -409,11 +415,11 @@ class _TodayTabState extends State<TodayTab> {
         if (sessions == null) {
           return LoadState(error: snapshot.error, onRetry: _refresh);
         }
-        final wide = MediaQuery.sizeOf(context).width >= sideBySideWidth;
+        final width = MediaQuery.sizeOf(context).width;
         // A little more space around the cards on computers.
-        final side = wide ? BrandSpacing.xl : BrandSpacing.lg;
-        final today = _todayCard(context, sessions);
-        final rows = _rowsCard(context);
+        final side = width >= sideBySideWidth
+            ? BrandSpacing.xl
+            : BrandSpacing.lg;
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
@@ -421,26 +427,90 @@ class _TodayTabState extends State<TodayTab> {
             padding: EdgeInsets.fromLTRB(side, side, side, 24),
             children: [
               ?widget.top,
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(flex: 8, child: today),
-                    const SizedBox(width: 20),
-                    Expanded(flex: 5, child: rows),
-                  ],
-                )
-              else ...[
-                today,
-                const SizedBox(height: 16),
-                rows,
-              ],
+              FutureBuilder<MonthRates>(
+                future: _rate,
+                builder: (context, rate) => FutureBuilder<DuesSummary?>(
+                  future: _dues,
+                  builder: (context, dues) => width < sideBySideWidth
+                      ? _column([
+                          _todayCard(context, sessions),
+                          _rowsCard(context, rate, dues.data),
+                        ])
+                      : width < _twoColumns
+                      ? _upright(context, sessions, rate, dues.data)
+                      : _sideways(context, sessions, rate, dues.data),
+                ),
+              ),
             ],
           ),
         );
       },
     );
   }
+
+  /// Screens at least this wide get two columns: laptops, and tablets held
+  /// sideways.
+  static const _twoColumns = 1000.0;
+
+  static Widget _column(List<Widget> cards) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (i, card) in cards.indexed) ...[
+        if (i > 0) const SizedBox(height: 16),
+        card,
+      ],
+    ],
+  );
+
+  Widget _sideways(
+    BuildContext context,
+    List<SessionOverview> sessions,
+    AsyncSnapshot<MonthRates> rate,
+    DuesSummary? dues,
+  ) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        flex: 4,
+        child: _column([
+          _todayCard(context, sessions),
+          _upcomingCard(sessions),
+        ]),
+      ),
+      const SizedBox(width: 20),
+      Expanded(
+        flex: 3,
+        child: _column([
+          _attendanceCard(context, rate),
+          if (dues != null) _paymentsCard(context, dues),
+          _rows(_recordRows()),
+        ]),
+      ),
+    ],
+  );
+
+  Widget _upright(
+    BuildContext context,
+    List<SessionOverview> sessions,
+    AsyncSnapshot<MonthRates> rate,
+    DuesSummary? dues,
+  ) => _column([
+    _todayCard(context, sessions),
+    EqualHeights(
+      gap: 16,
+      children: [
+        _attendanceCard(context, rate),
+        if (dues != null) _paymentsCard(context, dues),
+      ],
+    ),
+    EqualHeights(
+      gap: 16,
+      children: [
+        for (final row in _recordRows()) _rows([row]),
+      ],
+    ),
+    _upcomingCard(sessions),
+  ]);
 
   Widget _todayCard(BuildContext context, List<SessionOverview> sessions) {
     final c = BrandPalette.of(context);
@@ -530,84 +600,254 @@ class _TodayTabState extends State<TodayTab> {
     );
   }
 
-  /// Attendance, Payments (for coaches who may see them), and Records and
-  /// rankings, each with its main number.
-  Widget _rowsCard(BuildContext context) {
-    final c = BrandPalette.of(context);
-    TextStyle strong(Color colour) =>
-        TextStyle(color: colour, fontWeight: FontWeight.w600);
-    final month = monthLabel(dateOnly()).split(' ').first;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        child: FutureBuilder<DuesSummary?>(
-          future: _dues,
-          builder: (context, dues) => LinedRows(
-            rows: [
-              FutureBuilder<int?>(
-                future: _rate,
-                builder: (context, snapshot) {
-                  final rate = snapshot.data;
-                  return DashboardRow(
-                    title: 'Attendance',
-                    hint: rate == null
-                        ? Text(
-                            snapshot.connectionState == ConnectionState.done &&
-                                    !snapshot.hasError
-                                ? 'Nothing marked in $month yet'
-                                : 'See who is training',
-                          )
-                        : Text.rich(
-                            TextSpan(
-                              text: '$rate%',
-                              style: strong(
-                                rate < lowAttendancePercent
-                                    ? c.dangerText
-                                    : c.success,
-                              ),
-                              children: [
-                                TextSpan(
-                                  text: ' in $month',
-                                  style: quietText(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                    onTap: () => _openPage(AttendancePage(club: widget.club)),
-                  );
-                },
-              ),
-              if (dues.data case final d?)
-                DashboardRow(
-                  title: 'Payments',
-                  hint: Text.rich(
-                    TextSpan(
-                      text: d.started
-                          ? d.unpaid <= 0
-                                ? 'Everyone has paid'
-                                : '${d.paid} of ${d.owing} paid'
-                          : 'Not started yet this month',
-                      children: [
-                        if (d.started && d.unpaid > 0 && d.daysLate > 0)
-                          TextSpan(
-                            text: ', ${d.unpaid} overdue',
-                            style: strong(c.dangerText),
-                          ),
-                      ],
-                    ),
+  /// The next two sessions after today.
+  Widget _upcomingCard(List<SessionOverview> sessions) {
+    final coming = upcomingSessions(sessions);
+    return TitledCard(
+      title: 'Upcoming training',
+      child: coming.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No training in the next two weeks.'),
+            )
+          : LinedRows(
+              rows: [
+                for (final s in coming)
+                  SessionAttendanceTile(
+                    session: s,
+                    showDate: true,
+                    padding: EdgeInsets.zero,
+                    onTap: () => _open(s),
                   ),
-                  onTap: () => _openPage(PaymentsPage(club: widget.club)),
+              ],
+            ),
+    );
+  }
+
+  void _openAttendancePage() => _openPage(AttendancePage(club: widget.club));
+  void _openPayments() => _openPage(PaymentsPage(club: widget.club));
+
+  static String get _month => monthLabel(dateOnly()).split(' ').first;
+
+  /// What to say in place of the attendance rate.
+  static String _noRate(AsyncSnapshot<MonthRates> rate) =>
+      rate.hasData ? 'Nothing marked in $_month yet' : 'See who is training';
+
+  static TextStyle _strong(Color colour) =>
+      TextStyle(color: colour, fontWeight: FontWeight.w600);
+
+  Color _rateColour(BuildContext context, int rate) {
+    final c = BrandPalette.of(context);
+    return rate < lowAttendancePercent ? c.dangerText : c.success;
+  }
+
+  Widget _attendanceCard(BuildContext context, AsyncSnapshot<MonthRates> rate) {
+    final now = rate.data?.now;
+    final before = monthLabel(dashboardMonth(1).$1).split(' ').first;
+    return _NumberCard(
+      title: 'Attendance',
+      onTap: _openAttendancePage,
+      number: now == null ? null : '$now%',
+      colour: now == null ? null : _rateColour(context, now),
+      words: now == null ? _noRate(rate) : 'in $_month, whole club',
+      bar: now == null
+          ? null
+          : GoalBar(
+              percent: now,
+              goal: lowAttendancePercent,
+              belowColour: BrandPalette.of(context).dangerText,
+            ),
+      hint: rateChange(now, rate.data?.before, before),
+    );
+  }
+
+  Widget _paymentsCard(BuildContext context, DuesSummary d) {
+    final c = BrandPalette.of(context);
+    final late = d.daysLate;
+    String days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
+    final started = d.started && d.owing > 0;
+    return _NumberCard(
+      title: 'Payments',
+      onTap: _openPayments,
+      number: started ? '${d.paid}' : null,
+      words: started
+          ? 'of ${d.owing} paid for ${monthLabel(d.month).split(' ').first}'
+          : d.started
+          ? 'Nobody has to pay this month'
+          : 'Not started yet this month',
+      bar: started
+          ? Padding(
+              // As tall as the attendance bar with its goal line.
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: ExcludeSemantics(
+                child: LinearProgressIndicator(
+                  value: (d.paid / d.owing).clamp(0, 1).toDouble(),
+                  minHeight: 10,
+                  borderRadius: BorderRadius.circular(5),
+                  backgroundColor: c.border,
                 ),
-              DashboardRow(
-                title: 'Records and rankings',
-                hint: const Text('Hall of Fame, rankings, leaderboards'),
-                onTap: () => _openPage(RecordsPage(club: widget.club)),
               ),
-            ],
+            )
+          : null,
+      hint: !started
+          ? null
+          : d.unpaid <= 0
+          ? 'Everyone has paid'
+          : late > 0
+          ? '${d.unpaid} not paid, ${days(late)} overdue'
+          : '${d.unpaid} not paid yet, due '
+                '${late == 0 ? 'today' : 'in ${days(-late)}'}',
+      hintColour: started && d.unpaid > 0 && late > 0 ? c.dangerText : null,
+    );
+  }
+
+  /// The records, each opening on its own card.
+  List<Widget> _recordRows() => [
+    for (final (i, (title, hint)) in const [
+      ('Hall of Fame', 'Fastest ever'),
+      ('Team Rankings', 'Fastest now'),
+      ('Leaderboards', 'Attendance, most improved'),
+    ].indexed)
+      DashboardRow(
+        title: title,
+        hint: Text(hint),
+        onTap: () => _openPage(RecordsPage(club: widget.club, start: i)),
+      ),
+  ];
+
+  Widget _rows(List<Widget> rows) => Card(
+    margin: EdgeInsets.zero,
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: LinedRows(rows: rows),
+    ),
+  );
+
+  /// Phones: Attendance, Payments (for coaches who may see them), and
+  /// Records and rankings, each with its main number.
+  Widget _rowsCard(
+    BuildContext context,
+    AsyncSnapshot<MonthRates> rate,
+    DuesSummary? d,
+  ) {
+    final now = rate.data?.now;
+    return _rows([
+      DashboardRow(
+        title: 'Attendance',
+        hint: now == null
+            ? Text(_noRate(rate))
+            : Text.rich(
+                TextSpan(
+                  text: '$now%',
+                  style: _strong(_rateColour(context, now)),
+                  children: [
+                    TextSpan(text: ' in $_month', style: quietText(context)),
+                  ],
+                ),
+              ),
+        onTap: _openAttendancePage,
+      ),
+      if (d != null)
+        DashboardRow(
+          title: 'Payments',
+          hint: Text.rich(
+            TextSpan(
+              text: d.started
+                  ? d.unpaid <= 0
+                        ? 'Everyone has paid'
+                        : '${d.paid} of ${d.owing} paid'
+                  : 'Not started yet this month',
+              children: [
+                if (d.started && d.unpaid > 0 && d.daysLate > 0)
+                  TextSpan(
+                    text: ', ${d.unpaid} overdue',
+                    style: _strong(BrandPalette.of(context).dangerText),
+                  ),
+              ],
+            ),
           ),
+          onTap: _openPayments,
         ),
+      DashboardRow(
+        title: 'Records and rankings',
+        hint: const Text('Hall of Fame, rankings, leaderboards'),
+        onTap: () => _openPage(RecordsPage(club: widget.club)),
+      ),
+    ]);
+  }
+}
+
+/// A card with one big number, a bar and a line about it. The whole card
+/// opens a page.
+class _NumberCard extends StatelessWidget {
+  const _NumberCard({
+    required this.title,
+    required this.onTap,
+    required this.words,
+    this.number,
+    this.colour,
+    this.bar,
+    this.hint,
+    this.hintColour,
+  });
+  final String title;
+  final VoidCallback onTap;
+
+  /// Left out when there is nothing to count yet.
+  final String? number;
+  final Color? colour;
+
+  /// After the number.
+  final String words;
+  final Widget? bar;
+  final String? hint;
+
+  /// For a [hint] that needs attention.
+  final Color? hintColour;
+
+  @override
+  Widget build(BuildContext context) {
+    final quiet = quietText(context);
+    return TitledCard(
+      title: title,
+      onTap: onTap,
+      action: Icon(
+        Icons.chevron_right,
+        size: 22,
+        color: BrandPalette.of(context).secondaryText,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              children: [
+                if (number != null)
+                  TextSpan(
+                    text: '$number  ',
+                    style: Theme.of(context).textTheme.headlineMedium
+                        ?.copyWith(color: colour, fontWeight: FontWeight.w700),
+                  ),
+                TextSpan(text: words, style: quiet),
+              ],
+            ),
+          ),
+          if (bar != null) ...[const SizedBox(height: 6), bar!],
+          if (hint != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              hint!,
+              style: hintColour == null
+                  ? quiet
+                  : quiet.copyWith(
+                      color: hintColour,
+                      fontWeight: FontWeight.w600,
+                    ),
+            ),
+          ],
+        ],
       ),
     );
   }
