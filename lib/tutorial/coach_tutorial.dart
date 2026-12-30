@@ -645,6 +645,13 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           target: TourTarget.card('Leaderboards'),
         ),
         const TourStep(
+          'Improvement points',
+          'How a faster swim turns into points for Most improved. The head '
+              'coach can change it, or keep the SwimHQ formula.',
+          at: _menu,
+          target: TourTarget.label('Improvement points'),
+        ),
+        const TourStep(
           'Saving it for the awards?',
           'Turn this on and swimmers and parents see the places without the '
               'names.',

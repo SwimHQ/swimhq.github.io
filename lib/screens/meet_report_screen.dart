@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../export/report_doc.dart';
+import '../improvement_rule.dart';
 import '../logic.dart';
 import '../last_meet.dart';
 import '../meet_report.dart';
@@ -51,6 +52,9 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   late Future<List<ReportMeet>> _meets = _loadMeets();
   ReportMeet? _meet;
   Future<List<ReportSwim>>? _swims;
+
+  /// How the club counts improvement points, read with the swims.
+  ImprovementRule _rule = ImprovementRule.standard;
 
   /// False while the sharing loads, or when it isn't set up (its SQL
   /// hasn't been run).
@@ -166,6 +170,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
   }
 
   Future<List<ReportSwim>> _loadSwims(ReportMeet meet) async {
+    _rule = await loadImprovementRule(widget.club.clubId);
     final rows = await db
         .from('swim_results')
         .select('*')
@@ -233,6 +238,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
     girlsOverall: _girlsOverall.text,
     logo: _logo,
     schoolLogo: _schoolLogo,
+    rule: _rule,
   );
 
   Future<void> _save(List<ReportSwim> swims, String how) async {

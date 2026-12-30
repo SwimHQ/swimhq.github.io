@@ -768,7 +768,7 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261228000111', 'saved_club_lists.sql', 'table', 'public', 'club_list_changes', null),
   ('20261228000111', 'saved_club_lists.sql', 'table', 'public', 'club_saved_lists', null),
   ('20261228000111', 'saved_club_lists.sql', 'index', 'public', 'club_list_changes_club_idx', null),
-  ('20261228000112', 'most_improved_leaves_out_groups.sql', 'function_body', 'public', 'work_out_season_improvement', '350b7e1f9743be25fc1d05922cd15c0e'),
+  ('20261228000112', 'most_improved_leaves_out_groups.sql', 'function', 'public', 'work_out_season_improvement', null),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_inactive_list', 'aefc8aadf30ae9fae62be243f412cecd'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'merge_swimmer_copy', '999cf69c50aad62eda97923a75b431ae'),
   ('20261228000113', 'dues_inactive.sql', 'function_body', 'public', 'dues_club_counts', '13dbc285caf308773fc364df9c8d5a7a'),
@@ -854,7 +854,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'save_dues', 'c8fad573880e2dfdad945b2ed2974fdb'),
   ('20261230000121', 'dues_reminder_days.sql', 'table', 'public', 'dues_reminders_sent', null),
   ('20261230000121', 'dues_reminder_days.sql', 'column', 'public', 'dues_settings', 'remind_days'),
-  ('20261230000122', 'warm_up_starts_blank.sql', 'function_body', 'public', 'set_club_warm_up', '10d4dc77f545b096454eecb4a0421299')
+  ('20261230000122', 'warm_up_starts_blank.sql', 'function_body', 'public', 'set_club_warm_up', '10d4dc77f545b096454eecb4a0421299'),
+  ('20261230000123', 'improvement_points_rule.sql', 'function_body', 'public', 'work_out_season_improvement', '98c2a2a783a202ab7a9a66bbf5c8f483'),
+  ('20261230000123', 'improvement_points_rule.sql', 'function_body', 'public', 'set_improvement_rule', '13349549baa93a789af4768ef48d40b3'),
+  ('20261230000123', 'improvement_points_rule.sql', 'table', 'public', 'club_improvement_rules', null),
+  ('20261230000123', 'improvement_points_rule.sql', 'policy', 'public', 'club_improvement_rules', 'Club members read the points rule')
 ),
 results as (
   select c.*,

@@ -39,6 +39,7 @@ import 'team_records_screen.dart';
 import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
+import 'improvement_rule_screen.dart';
 import 'warm_up_screen.dart';
 
 /// A coach's view of one club, with Team Dashboard, Training Groups, Team
@@ -364,6 +365,21 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
               canEdit: club.isHeadCoach,
             ),
           ),
+        ),
+        (
+          Icons.trending_up,
+          'Improvement points',
+          () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => ImprovementRuleScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            _refreshDashboard();
+          },
         ),
       ],
     ),

@@ -70,10 +70,10 @@ void main() {
 
   test('PB points: drop in seconds / (distance / 100)', () {
     final r = _report();
-    expect(r.swims[0].points, 2.0); // 1.00 / 0.5
-    expect(r.swims[1].points, 1.0); // 1.00 / 1
-    expect(r.swims[4].points, 0); // slower than seed
-    expect(r.swims[5].points, 1.0); // 2.00 / 2
+    expect(r.swims[0].points(), 2.0); // 1.00 / 0.5
+    expect(r.swims[1].points(), 1.0); // 1.00 / 1
+    expect(r.swims[4].points(), 0); // slower than seed
+    expect(r.swims[5].points(), 1.0); // 2.00 / 2
   });
 
   test('medal tally: same medals share a place (1, 1, 2)', () {
@@ -256,7 +256,7 @@ void main() {
     final out = fillSeedsFromBests(swims, earlier);
     expect(out[0].seedCs, 6700); // fastest same course, not the LCM time
     expect(out[0].seedFromBest, isTrue);
-    expect(out[0].points, 2.0);
+    expect(out[0].points(), 2.0);
     expect(out[1].seedCs, 3600); // had a seed: kept
     expect(out[1].seedFromBest, isFalse);
     expect(out[2].seedCs, isNull); // no earlier time
@@ -295,7 +295,7 @@ void main() {
     expect(dq.dq, isTrue);
     expect(dq.rankLabel, 'DQ');
     expect(dq.dropCs, isNull);
-    expect(dq.points, 0);
+    expect(dq.points(), 0);
     // A best time from before the meet is not used for a DQ.
     final filled = fillSeedsFromBests(
       [
