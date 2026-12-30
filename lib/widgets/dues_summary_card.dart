@@ -8,7 +8,6 @@ import '../models.dart';
 import '../screens/dues_screen.dart';
 import 'brand_parts.dart';
 import 'common.dart';
-import 'dashboard_cards.dart' show SideBySide;
 
 /// This month's dues in numbers, from the database's dues_summary.
 class DuesSummary {
@@ -55,30 +54,38 @@ class DuesSummary {
 
   /// 0 to 100, or null when nobody pays.
   int? get percent => owing == 0 ? null : (paid * 100 / owing).round();
+
+  /// How many days past the due date; below 0 before it. Counted in hours
+  /// and rounded, for days when the clock changes.
+  int get daysLate => (dateOnly().difference(dueDate).inHours / 24).round();
 }
 
-/// "Payment summary" on the Team Dashboard: how many families have paid
-/// this month, shown next to [besides] (the attendance summary) on wide
-/// screens and under it on phones. When the club doesn't track dues (or
-/// the dues SQL update hasn't been run, or this coach isn't the head coach
-/// or a secretary) only [besides] shows, full width.
-class DuesSummaryCard extends StatefulWidget {
-  const DuesSummaryCard({
-    super.key,
-    required this.club,
-    required this.besides,
-    this.over,
-    this.under,
-    this.refreshCount = 0,
-  });
-  final Membership club;
-  final Widget besides;
+/// This month's dues, or null when the club doesn't track them, this coach
+/// may not see them (only the head coach, secretaries and school admins get
+/// the amounts back), or they can't be read.
+Future<DuesSummary?> loadDuesSummary(String clubId) async {
+  try {
+    final rows = await db.rpc(
+      'dues_summary',
+      params: {
+        'p_club_id': clubId,
+        'p_month': dbDate(firstOfMonth(DateTime.now())),
+      },
+    );
+    final list = rows as List;
+    if (list.isEmpty) return null;
+    final d = DuesSummary.fromRow(Map<String, dynamic>.from(list.first));
+    return d.expected == null ? null : d;
+  } catch (_) {
+    return null;
+  }
+}
 
-  /// Shown above or under both cards, full width. The Team Dashboard puts
-  /// today's training in one of them.
-  final Widget? over;
-  final Widget? under;
-  final int refreshCount;
+/// "Payment summary": how many families have paid this month, and how much
+/// came in.
+class DuesSummaryCard extends StatefulWidget {
+  const DuesSummaryCard({super.key, required this.club});
+  final Membership club;
 
   @override
   State<DuesSummaryCard> createState() => _DuesSummaryCardState();
@@ -88,10 +95,9 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
   late Future<(DuesSummary, List<DuesFeeCount>)?> _data = _load();
 
   Future<(DuesSummary, List<DuesFeeCount>)?> _load() async {
-    final summary = await _loadSummary();
+    final summary = await loadDuesSummary(widget.club.clubId);
     if (summary == null) return null;
-    // Other coaches don't see the card, and may not read the Dues list.
-    final fees = summary.started && summary.expected != null
+    final fees = summary.started
         ? await _loadFees(summary.month)
         : const <DuesFeeCount>[];
     return (summary, fees);
@@ -118,58 +124,22 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
     }
   }
 
-  Future<DuesSummary?> _loadSummary() async {
-    try {
-      final rows = await db.rpc(
-        'dues_summary',
-        params: {
-          'p_club_id': widget.club.clubId,
-          'p_month': dbDate(firstOfMonth(DateTime.now())),
-        },
-      );
-      final list = rows as List;
-      return list.isEmpty
-          ? null
-          : DuesSummary.fromRow(Map<String, dynamic>.from(list.first));
-    } catch (_) {
-      return null;
-    }
-  }
-
-  @override
-  void didUpdateWidget(DuesSummaryCard old) {
-    super.didUpdateWidget(old);
-    if (old.refreshCount != widget.refreshCount) _data = _load();
-  }
+  void _reload() => setState(() {
+    _data = _load();
+  });
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<(DuesSummary, List<DuesFeeCount>)?>(
       future: _data,
       builder: (context, snapshot) {
-        final d = snapshot.data?.$1;
-        final fees = snapshot.data?.$2 ?? const <DuesFeeCount>[];
-        // Only the head coach, secretaries and school admins get the
-        // amounts back; other coaches don't see the card at all.
-        final cards = d == null || d.expected == null
-            ? widget.besides
-            : SideBySide(
-                padding: EdgeInsets.zero,
-                gap: 16,
-                sameHeight: true,
-                left: widget.besides,
-                right: _card(context, d, fees),
-              );
-        final over = widget.over;
-        final under = widget.under;
-        if (over == null && under == null) return cards;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (over != null) ...[over, const SizedBox(height: 16)],
-            cards,
-            if (under != null) ...[const SizedBox(height: 16), under],
-          ],
+        final data = snapshot.data;
+        if (data != null) return _card(context, data.$1, data.$2);
+        return LoadState(
+          error: snapshot.connectionState == ConnectionState.done
+              ? 'nothing came back'
+              : null,
+          onRetry: _reload,
         );
       },
     );
@@ -179,8 +149,14 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
     final text = Theme.of(context).textTheme;
     final quiet = quietText(context);
     // Head coach and secretaries can open the Dues list from here.
-    void open() => Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => DuesScreen(club: widget.club)));
+    Future<void> open() async {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(builder: (_) => DuesScreen(club: widget.club)),
+      );
+      // Someone may have been ticked as paid.
+      if (mounted) _reload();
+    }
+
     Widget line(
       String label,
       String value, {
@@ -216,9 +192,6 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            // Beside a taller attendance card, the parts spread out to fill
-            // this one instead of leaving a gap at the bottom.
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -331,8 +304,7 @@ class _DuesSummaryCardState extends State<DuesSummaryCard> {
   Widget _unpaid(BuildContext context, DuesSummary d) {
     final c = BrandPalette.of(context);
     final text = Theme.of(context).textTheme;
-    // Counted in hours and rounded, for days when the clock changes.
-    final late = (dateOnly().difference(d.dueDate).inHours / 24).round();
+    final late = d.daysLate;
     String days(int n) => '$n ${n == 1 ? 'day' : 'days'}';
     final (icon, title, hint, colour, wash) = d.unpaid <= 0
         ? (Icons.check_circle, 'Everyone has paid', null, c.success, c.panel)

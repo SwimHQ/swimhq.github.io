@@ -132,7 +132,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
                             subtitle: widget.club.isCoach
                                 ? const Text(
                                     'Turn this off on the Team Dashboard, '
-                                    'in the Leaderboards card.',
+                                    'in Records and rankings.',
                                   )
                                 : null,
                           ),
