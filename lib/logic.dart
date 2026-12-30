@@ -483,6 +483,10 @@ String absenceText(Absence a) =>
     'Can\'t make it (${excuseLabel(a.reason)})'
     '${a.note == null ? '' : ': ${a.note}'}';
 
+/// Only what was said: "School - Exam until 5 PM".
+String absenceReason(Absence a) =>
+    '${excuseLabel(a.reason)}${a.note == null ? '' : ' - ${a.note}'}';
+
 /// The sessions still waiting for attendance: not cancelled, with
 /// swimmers, nobody marked, and already started (by [now]). Newest first.
 List<SessionOverview> needsAttendance(

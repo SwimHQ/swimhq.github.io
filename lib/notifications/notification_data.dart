@@ -38,7 +38,7 @@ class AppNotification {
     'link_answer' => Icons.link,
     'dues' => Icons.payments_outlined,
     'attendance_reminder' => Icons.fact_check_outlined,
-    'session_cancelled' => Icons.event_busy,
+    'session_cancelled' || 'absence' => Icons.event_busy,
     'session_added' => Icons.add_circle_outline,
     'schedule_changed' => Icons.edit_calendar_outlined,
     'high_five' => Icons.celebration_outlined,

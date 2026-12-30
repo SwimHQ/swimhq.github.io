@@ -22,7 +22,12 @@ enum DayKind {
   free,
 }
 
-typedef WeekDay = ({DateTime date, DayKind kind});
+/// Training on one day that the family said will be missed.
+typedef DayAbsence = ({ScheduleEntry entry, Absence absence});
+
+/// [missing]: what was said with "Can't make it" about that day's training,
+/// morning first.
+typedef WeekDay = ({DateTime date, DayKind kind, List<DayAbsence> missing});
 
 /// Monday to Sunday of the week [today] is in.
 List<WeekDay> swimmerWeek({
@@ -30,6 +35,7 @@ List<WeekDay> swimmerWeek({
   required List<ScheduleEntry> schedule,
   required List<AttendanceRecord> marks,
   required List<ClubEvent> meets,
+  Map<String, Absence> absences = const {},
 }) {
   final monday = weekStart(today);
   DayKind kindOf(DateTime d) {
@@ -54,11 +60,25 @@ List<WeekDay> swimmerWeek({
     return sessions.isEmpty ? DayKind.free : DayKind.cancelled;
   }
 
+  // They came after all, so what was said no longer matters.
+  final came = {
+    for (final m in marks)
+      if (m.status != 'absent' && m.status != 'excused') m.sessionId,
+  };
+  List<DayAbsence> missingOn(DateTime d) => [
+    for (final e in schedule)
+      if (dateOnly(e.date) == d &&
+          !e.isRest &&
+          !e.isCancelled &&
+          !came.contains(e.sessionId))
+        if (absences[e.sessionId] case final said?) (entry: e, absence: said),
+  ]..sort((a, b) => (a.entry.start ?? 0).compareTo(b.entry.start ?? 0));
+
   return [
     for (var i = 0; i < 7; i++)
       () {
         final d = DateTime(monday.year, monday.month, monday.day + i);
-        return (date: d, kind: kindOf(d));
+        return (date: d, kind: kindOf(d), missing: missingOn(d));
       }(),
   ];
 }

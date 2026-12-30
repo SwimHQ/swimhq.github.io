@@ -106,6 +106,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000120_club_warm_up.s
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000122_warm_up_starts_blank.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000123_improvement_points_rule.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000124_tell_parents_cant_make_it.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -127,6 +128,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/notifications_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_from_earlier_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swimmer_schedules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/cant_make_it_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/tell_parents_cant_make_it_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/high_fives_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/swim_goals_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/new_swimmers_past_attendance_test.sql

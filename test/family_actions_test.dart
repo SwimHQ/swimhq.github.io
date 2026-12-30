@@ -192,6 +192,44 @@ void main() {
     }
   });
 
+  testWidgets('Parents read why, under the day it is about', (tester) async {
+    tables['absence_notices'] = [
+      {'session_id': 's1', 'reason': 'school', 'note': 'Exam until 5 PM'},
+      {'session_id': 's2', 'reason': 'medical', 'note': null},
+    ];
+    // On the days of this week, whatever day the test runs.
+    final monday = weekStart(_today);
+    functions['swimmer_schedule'] = [
+      for (var i = 0; i < 3; i++)
+        {
+          ..._session('s$i', 0),
+          'session_date': dbDate(
+            DateTime(monday.year, monday.month, monday.day + i),
+          ),
+        },
+    ];
+    functions['swimmer_attendance'] = <Object>[];
+    final tuesday = DateTime(monday.year, monday.month, monday.day + 1);
+    // Both children on All, then one child's own page.
+    for (final only in [false, true]) {
+      if (only) one();
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, 'parent');
+      final n = only ? 1 : 2;
+      expect(find.text('School'), findsNWidgets(n));
+      expect(find.text('Medical'), findsNWidgets(n));
+      expect(
+        find.text(
+          'Can\'t make it ${formatDayShort(tuesday)}, '
+          '4:00-5:30 PM: School - Exam until 5 PM',
+          findRichText: true,
+        ),
+        findsNWidgets(n),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A swimmer takes it back, on Home and on Schedule', (
     tester,
   ) async {
@@ -236,7 +274,7 @@ void main() {
     // Home ticks the next training itself.
     await _tap(tester, find.text('Can\'t make it'));
     await _tap(tester, find.text('Family'));
-    await _tap(tester, find.text('Tell the coaches'));
+    await _tap(tester, find.text('Tell coaches and parents'));
     expect(told, findsOneWidget);
     await _tab(tester, 'Schedule');
     expect(told, findsOneWidget);
