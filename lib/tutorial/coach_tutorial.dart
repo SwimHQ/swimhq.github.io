@@ -384,6 +384,14 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
                 'new groups.',
             at: _groups,
           ),
+        if (club.canManageGroups)
+          const TourStep(
+            'Order and colours',
+            'Drag your groups from strongest to lowest, and give each one '
+                'any colour you like.',
+            at: _menu,
+            target: TourTarget.label('Group order and colours'),
+          ),
         TourStep(
           'Add a swimmer',
           'Type their name, birthday and gender. They don\'t need a login '

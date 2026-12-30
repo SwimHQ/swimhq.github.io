@@ -86,6 +86,16 @@ class Group {
     leftOutOfAttendance: row['left_out_of_attendance'] == true,
   );
 
+  Group withLevel(int level) => Group(
+    id: id,
+    name: name,
+    level: level,
+    colour: colour,
+    description: description,
+    archived: archived,
+    leftOutOfAttendance: leftOutOfAttendance,
+  );
+
   final String id;
   final String name;
   final int level;

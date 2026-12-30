@@ -90,6 +90,50 @@ List<Group> groupsOneDown(Group from, Iterable<Group> all) {
   return sortGroups(lower.where((g) => g.level == next));
 }
 
+/// [groups] (strongest first) with new levels: 1 for the last one, one more
+/// for each step up. [shares] says which ones have the level of the group
+/// above them.
+List<Group> _numbered(List<Group> groups, List<bool> shares) {
+  final out = <Group>[];
+  var level = 1;
+  for (var i = groups.length - 1; i >= 0; i--) {
+    out.insert(0, groups[i].withLevel(level));
+    if (!shares[i]) level++;
+  }
+  return out;
+}
+
+List<bool> _shares(List<Group> groups) => [
+  for (var i = 0; i < groups.length; i++)
+    i > 0 && groups[i - 1].level == groups[i].level,
+];
+
+/// The groups (strongest first) after the one at [from] was dragged to
+/// place [to]. Dropped between two groups that share a level, it joins them.
+List<Group> moveGroup(List<Group> groups, int from, int to) {
+  if (from == to) return groups;
+  final list = [...groups];
+  final shares = _shares(groups);
+  final wasSharing = shares.removeAt(from);
+  final group = list.removeAt(from);
+  // The next one now leads the groups that shared the moved one's level.
+  if (!wasSharing && from < shares.length) shares[from] = false;
+  shares.insert(to, to < list.length && shares[to]);
+  list.insert(to, group);
+  return _numbered(list, shares);
+}
+
+/// The groups after the one at [index] got the level of the group above it
+/// ([share]), or a level below it.
+List<Group> shareLevel(List<Group> groups, int index, {required bool share}) =>
+    _numbered(groups, _shares(groups)..[index] = share);
+
+/// "#0047AB" or "0047ab" as a full colour number; null when it isn't one.
+int? readHexColour(String text) {
+  final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(text.trim());
+  return match == null ? null : 0xFF000000 | int.parse(match[1]!, radix: 16);
+}
+
 /// Plain words for a move direction from the database.
 String directionLabel(String direction) => switch (direction) {
   'joined' => 'Joined',

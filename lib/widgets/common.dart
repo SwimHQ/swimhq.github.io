@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
+import '../logic.dart' show readHexColour;
 import '../models.dart';
 
 /// The Supabase connection, shared by every screen.
@@ -165,6 +166,14 @@ const groupColours = <String, Color>{
   'bronze': Color(0xFFA0522D),
 };
 
+/// A group's saved colour: a name from [groupColours] or the coach's own
+/// "#1A2B3C". Null when it has none.
+Color? groupColour(String? saved) {
+  if (saved == null) return null;
+  final own = readHexColour(saved);
+  return groupColours[saved] ?? (own == null ? null : Color(own));
+}
+
 /// Keeps a page from stretching across a wide computer screen: the
 /// content stops at [maxWidth] and sits in the middle. On phones it
 /// changes nothing.
@@ -208,7 +217,7 @@ class LevelBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final bg = groupColours[colour] ?? scheme.primaryContainer;
+    final bg = groupColour(colour) ?? scheme.primaryContainer;
     final fg = bg.computeLuminance() > 0.5 ? Colors.black : Colors.white;
     return CircleAvatar(
       radius: radius,
