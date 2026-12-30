@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
+import '../season_rules.dart';
 import '../settings/settings_button.dart';
 import '../improvement_rule.dart';
 import '../logic.dart';
@@ -11,7 +13,7 @@ import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/place_badge.dart';
 
-/// Season leaderboards (Jan 1 to Dec 31): best on-time attendance and
+/// Season leaderboards: best on-time attendance and
 /// most improved. Coaches, swimmers and parents all see them. Coaches can
 /// hide the names from swimmers and parents before the end-of-season
 /// awards, with the switch on the dashboard's Leaderboards card; while hidden, coaches see the names blurred too and tap one to
@@ -47,14 +49,16 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
     with NewSeasonReload {
   @override
   void loadNewSeason() {
-    _thisYear = dateOnly().year;
-    _year = _thisYear;
+    _year = null;
     _showAll = false;
     _boards = _load();
   }
 
-  late int _thisYear = DateTime.now().year;
-  late int _year = _thisYear;
+  /// The season picked with the arrows, by the year it started. Null: the
+  /// season now.
+  int? _year;
+  static SeasonRules get _seasons => SeasonRules.shown;
+  int get _season => _year ?? _seasons.seasonOf();
   bool _improved = false; // false = attendance board
   BoardGender _who = BoardGender.combined;
   bool _showAll = false;
@@ -64,7 +68,8 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
   static const _top = 10;
 
   Future<_Boards> _load() async {
-    final params = {'p_club_id': widget.club.clubId, 'p_year': _year};
+    await OpenClub.ready();
+    final params = {'p_club_id': widget.club.clubId, 'p_year': _season};
     final results = await Future.wait<dynamic>([
       db.rpc('season_attendance_leaderboard', params: params),
       db.rpc('season_improvement_leaderboard', params: params),
@@ -157,10 +162,10 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
                         child: Text(
                           who != BoardGender.combined
                               ? 'No ${who == BoardGender.boys ? 'boys' : 'girls'} '
-                                    'on this leaderboard in $_year yet.'
+                                    'on this leaderboard in ${_seasons.name(_season)} yet.'
                               : _improved
-                              ? 'No faster swims at meets in $_year yet.'
-                              : 'No attendance marked in $_year yet.',
+                              ? 'No faster swims at meets in ${_seasons.name(_season)} yet.'
+                              : 'No attendance marked in ${_seasons.name(_season)} yet.',
                         ),
                       )
                     else
@@ -186,7 +191,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
                                   'finals time for the final). No seed time, '
                                   'NT or a slower swim earns 0. Only '
                                   'official times count.'
-                            : 'Season $_year (Jan 1 to Dec 31). Present and '
+                            : 'Season ${_seasons.name(_season)} (${_seasons.days}). Present and '
                                   'Competition count as on time; Late, '
                                   'Early-Up and Did not finish don\'t. '
                                   'Excused is left out. Extra sessions add '
@@ -256,15 +261,15 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
             children: [
               IconButton(
                 tooltip: 'Season before',
-                onPressed: () => _setYear(_year - 1),
+                onPressed: () => _setYear(_season - 1),
                 icon: const Icon(Icons.chevron_left),
               ),
-              Text('Season $_year'),
+              Text('Season ${_seasons.name(_season)}'),
               IconButton(
                 tooltip: 'Next season',
-                onPressed: _year >= _thisYear
+                onPressed: _season >= _seasons.seasonOf()
                     ? null
-                    : () => _setYear(_year + 1),
+                    : () => _setYear(_season + 1),
                 icon: const Icon(Icons.chevron_right),
               ),
             ],

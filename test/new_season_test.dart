@@ -7,12 +7,13 @@ import 'package:swimbase/widgets/swimmer_attendance.dart';
 
 import 'support/pretend_supabase.dart';
 
-// Improvement points and attendance start again every 1 January.
+// Improvement points and attendance start again with the season, usually
+// every 1 January.
 void main() {
   setUpAll(startPretendSupabase);
   setUp(() {
     clearPretendSupabase();
-    currentSeason.value = dateOnly().year;
+    currentMonth.value = monthNumber();
   });
 
   /// Every time the app asked for swim times.
@@ -25,7 +26,7 @@ void main() {
     home: Scaffold(body: SingleChildScrollView(child: child)),
   );
 
-  test('the season starts again on 1 January', () {
+  test('the usual season starts again on 1 January', () {
     final lastDay = DateTime(2026, 12, 31, 23, 59);
     final firstDay = DateTime(2027, 1, 1, 0, 0);
     expect(dashboardPeriodStart('season', lastDay), DateTime(2026, 1, 1));
@@ -75,15 +76,15 @@ void main() {
       dbDate(DateTime(dateOnly().year, 1, 1)),
     );
 
-    currentSeason.value++;
+    currentMonth.value++;
     await settle(tester);
     expect(timesReads().length, 2);
     expect(called, ['swimmer_attendance', 'swimmer_attendance']);
   });
 
-  testWidgets('coming back to the app notices the new year', (tester) async {
+  testWidgets('coming back to the app notices the new month', (tester) async {
     await tester.pumpWidget(show(const SeasonWatch(child: Text('app'))));
-    currentSeason.value = dateOnly().year - 1; // left open since last year
+    currentMonth.value = monthNumber() - 1; // left open since last month
     for (final s in [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
@@ -94,6 +95,6 @@ void main() {
     ]) {
       tester.binding.handleAppLifecycleStateChanged(s);
     }
-    expect(currentSeason.value, dateOnly().year);
+    expect(currentMonth.value, monthNumber());
   });
 }

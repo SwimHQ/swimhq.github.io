@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
+import '../season_rules.dart';
 import '../brand/brand_colors.dart';
 import '../dues.dart';
 import '../family_week.dart';
@@ -1567,10 +1569,14 @@ class _ImprovementPlaceState extends State<ImprovementPlace> {
 
   Future<(int, int)?> _load() async {
     try {
+      await OpenClub.ready();
       final rows = [
         for (final r in await rpcAllRows(
           'season_improvement_leaderboard',
-          params: {'p_club_id': widget.clubId, 'p_year': dateOnly().year},
+          params: {
+            'p_club_id': widget.clubId,
+            'p_year': SeasonRules.shown.seasonOf(),
+          },
         ))
           LeaderboardRow.fromRow(r),
       ];

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../open_club.dart';
 import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../settings/settings_button.dart';
@@ -46,13 +46,13 @@ class _ClubViewScreenState extends State<ClubViewScreen> {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.clubId);
-    AttendanceRules.enter(widget.clubId);
+    OpenClub.enter(widget.clubId);
   }
 
   @override
   void dispose() {
     ClubLogos.leave(widget.clubId);
-    AttendanceRules.leave(widget.clubId);
+    OpenClub.leave(widget.clubId);
     super.dispose();
   }
 

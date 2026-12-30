@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'attendance_rules.dart';
 import 'improvement_rule.dart';
+import 'season_rules.dart';
 import 'models.dart';
 
 /// Age in whole years on [on] (today if left out).
@@ -567,13 +568,13 @@ String dashboardPeriodLabel(String period) => switch (period) {
 };
 
 /// The first day of [period] on [today]: Monday of this week, the 1st of
-/// this month, or 1 January (the season runs January to December).
+/// this month, or the first day of the club's season.
 DateTime dashboardPeriodStart(String period, [DateTime? today]) {
   final t = dateOnly(today);
   return switch (period) {
     'week' => t.subtract(Duration(days: t.weekday - 1)),
     'month' => DateTime(t.year, t.month, 1),
-    _ => DateTime(t.year, 1, 1),
+    _ => SeasonRules.shown.start(t),
   };
 }
 
@@ -776,8 +777,8 @@ const _monthNames = [
 ];
 
 /// Splits one swimmer's marks into weeks or months ([period] is 'week' or
-/// 'month') from 1 Jan of [today]'s year to [today], oldest first. Weeks
-/// start on Monday; the first week starts on 1 Jan. Periods with no marks
+/// 'month') from the start of the season to [today], oldest first. Weeks
+/// start on Monday; the first starts with the season. Periods with no marks
 /// are kept (their percent is null) so gaps show on the graph.
 List<AttendancePeriod> attendanceByPeriod(
   Iterable<AttendanceRecord> marks,
@@ -785,7 +786,7 @@ List<AttendancePeriod> attendanceByPeriod(
   DateTime? today,
 ]) {
   final t = dateOnly(today);
-  final seasonStart = DateTime(t.year, 1, 1);
+  final seasonStart = SeasonRules.shown.start(t);
   final periods = <AttendancePeriod>[];
   var start = seasonStart;
   while (!start.isAfter(t)) {
@@ -989,15 +990,8 @@ bool isNewPb(SwimResult r, {DateTime? today}) =>
 bool onlyFamily(List<String?> roles) =>
     roles.isNotEmpty && roles.every((r) => r == 'parent' || r == 'swimmer');
 
-/// The age groups the Team Rankings filter offers: label and ages (to is
-/// null for "and over").
-const ageGroups = <(String, int, int?)>[
-  ('10 & under', 0, 10),
-  ('11-12', 11, 12),
-  ('13-14', 13, 14),
-  ('15-17', 15, 17),
-  ('18 & over', 18, null),
-];
+/// The age groups the Team Rankings filter offers.
+List<AgeGroup> get ageGroups => SeasonRules.shown.ageGroups;
 
 /// One line of the Team Rankings.
 class TeamBest {

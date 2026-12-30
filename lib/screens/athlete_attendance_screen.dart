@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../season_rules.dart';
+import '../open_club.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
@@ -39,13 +40,13 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen>
   late Future<List<AttendanceRecord>> _records = _load();
 
   Future<List<AttendanceRecord>> _load() async {
-    await AttendanceRules.ready();
+    await OpenClub.ready();
     final today = dateOnly();
     final rows = await db.rpc(
       'swimmer_attendance',
       params: {
         'p_swimmer_id': widget.swimmerId,
-        'p_from': dbDate(DateTime(today.year, 1, 1)),
+        'p_from': dbDate(SeasonRules.shown.start(today)),
         'p_to': dbDate(today),
       },
     );
@@ -122,7 +123,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen>
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'this season (since 1 Jan)\n'
+                      'this season (${SeasonRules.shown.since})\n'
                       '${records.length} '
                       '${records.length == 1 ? 'session' : 'sessions'} marked',
                       style: text.bodySmall,

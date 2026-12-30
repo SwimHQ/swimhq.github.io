@@ -4,8 +4,7 @@
 /// numbers (club_attendance_rules).
 library;
 
-import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'open_club.dart';
 import 'widgets/common.dart' show db;
 
 /// One reason for Excused. The [key] is what is saved with a mark.
@@ -150,57 +149,14 @@ class AttendanceRules {
       ? parts.single
       : '${parts.take(parts.length - 1).join(', ')} and ${parts.last}';
 
-  // ---------- The rules of the club that is open ----------
+  static final setting = ClubSetting(
+    'club_attendance_rules',
+    standard: standard,
+    fromRow: AttendanceRules.fromRow,
+  );
 
-  static final List<String> _open = [];
-  static final Map<String, AttendanceRules> _known = {};
-
-  /// The rules of the club on screen. The usual ones until they are read:
-  /// screens that count marks wait for [ready] first.
-  static AttendanceRules get shown => _known[_open.lastOrNull] ?? standard;
-
-  /// A club's screens opened: its rules are used until [leave].
-  static void enter(String clubId) {
-    _open.add(clubId);
-    _known.remove(clubId); // read it again, a coach may have changed it
-  }
-
-  static void leave(String clubId) {
-    final i = _open.lastIndexOf(clubId);
-    if (i >= 0) _open.removeAt(i);
-  }
-
-  static final Map<String, Future<AttendanceRules>> _loading = {};
-
-  /// Waits until the rules of the club on screen are read.
-  static Future<void> ready() async {
-    final club = _open.lastOrNull;
-    if (club != null && !_known.containsKey(club)) await load(club);
-  }
-
-  /// Reads a club's rules (once, when several screens ask together).
-  static Future<AttendanceRules> load(String clubId) =>
-      _loading[clubId] ??= _read(clubId).whenComplete(() {
-        _loading.remove(clubId);
-      });
-
-  static Future<AttendanceRules> _read(String clubId) async {
-    try {
-      final rows = await db
-          .from('club_attendance_rules')
-          .select()
-          .eq('club_id', clubId);
-      return _known[clubId] = rows.isEmpty
-          ? standard
-          : AttendanceRules.fromRow(rows.first);
-    } on PostgrestException catch (e) {
-      // The SQL update hasn't been run yet.
-      if (e.code == 'PGRST205' || e.code == '42P01') {
-        return _known[clubId] = standard;
-      }
-      rethrow;
-    }
-  }
+  /// The rules of the club on screen.
+  static AttendanceRules get shown => setting.shown;
 
   /// Saves a club's rules (head coach only).
   static Future<void> save(String clubId, AttendanceRules rules) async {
@@ -213,7 +169,7 @@ class AttendanceRules {
         'p_reminder_hour': rules.reminderHour,
       },
     );
-    _known[clubId] = rules;
+    setting.saved(clubId, rules);
   }
 }
 

@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
 import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
@@ -24,7 +25,7 @@ import 'swimmer_attendance.dart';
 typedef MonthRates = ({int? now, int? before});
 
 Future<MonthRates> loadMonthRates(String clubId) async {
-  await AttendanceRules.ready();
+  await OpenClub.ready();
   final today = dateOnly();
   Future<List<AttendanceCountRow>> rows(int monthsBack) async {
     final (from, to) = dashboardMonth(monthsBack, today);
@@ -102,7 +103,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   String? _slide;
 
   Future<_Counts> _load() async {
-    await AttendanceRules.ready();
+    await OpenClub.ready();
     final lastDay = _period == 'month'
         ? dashboardMonth(_monthsBack).$2
         : dateOnly();

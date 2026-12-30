@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../season_rules.dart';
+import '../open_club.dart';
 import '../attendance_rules.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
@@ -18,15 +20,15 @@ const extraSessionRule =
     'Extra sessions are optional: coming adds half a session, and missing '
     'one is not counted.';
 
-/// One swimmer's marks this season (1 Jan to today).
+/// One swimmer's marks this season so far.
 Future<List<AttendanceRecord>> loadSeasonAttendance(String swimmerId) async {
-  await AttendanceRules.ready();
+  await OpenClub.ready();
   final today = dateOnly();
   final rows = await db.rpc(
     'swimmer_attendance',
     params: {
       'p_swimmer_id': swimmerId,
-      'p_from': dbDate(DateTime(today.year, 1, 1)),
+      'p_from': dbDate(SeasonRules.shown.start(today)),
       'p_to': dbDate(today),
     },
   );
@@ -149,7 +151,7 @@ class _FamilySummary extends StatelessWidget {
   }
 }
 
-/// One swimmer's attendance this season (1 Jan to today): the percentage,
+/// One swimmer's attendance this season so far: the percentage,
 /// the count of each mark, and the most recent sessions. Families see
 /// this for themselves or their children. Coaches also see their notes, and
 /// parents the notes about their child.
@@ -248,7 +250,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'this season (since 1 Jan)\n'
+                        'this season (${SeasonRules.shown.since})\n'
                         '${records.length} sessions marked',
                         style: text.bodySmall,
                       ),

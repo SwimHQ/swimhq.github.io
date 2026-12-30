@@ -43,7 +43,7 @@ class SwimHQApp extends StatelessWidget {
         darkTheme: brandTheme(Brightness.dark),
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
         // On the website, offers a Reload when a new version is published.
-        // Season totals start again at New Year, even if it was left open.
+        // Season totals start again with the season, even if it was left open.
         builder: (context, child) => SeasonWatch(
           child: UpdateBanner(child: child ?? const SizedBox.shrink()),
         ),

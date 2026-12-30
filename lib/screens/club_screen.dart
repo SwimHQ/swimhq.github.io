@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../open_club.dart';
 import '../brand/brand_colors.dart';
 import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
@@ -41,6 +41,7 @@ import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
 import 'attendance_rules_screen.dart';
+import 'season_rules_screen.dart';
 import 'group_order_screen.dart';
 import 'improvement_rule_screen.dart';
 import 'warm_up_screen.dart';
@@ -372,6 +373,21 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
             if (saved == true && mounted) setState(() => _version++);
           },
         ),
+        (
+          Icons.date_range_outlined,
+          'Season and age groups',
+          () async {
+            final saved = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => SeasonRulesScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            if (saved == true && mounted) setState(() => _version++);
+          },
+        ),
         if (club.canManageGroups)
           (
             Icons.format_list_numbered,
@@ -426,7 +442,7 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
-    AttendanceRules.enter(widget.club.clubId);
+    OpenClub.enter(widget.club.clubId);
     _progress.load().then((_) {
       if (mounted && _progress.offer) setState(() {});
     });
@@ -444,7 +460,7 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
   @override
   void dispose() {
     ClubLogos.leave(widget.club.clubId);
-    AttendanceRules.leave(widget.club.clubId);
+    OpenClub.leave(widget.club.clubId);
     super.dispose();
   }
 
