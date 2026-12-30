@@ -905,7 +905,8 @@ class DuesNotice extends StatelessWidget {
 }
 
 /// Monday to Sunday as seven circles: a tick for training done, a trophy
-/// for a meet, blue for today.
+/// for a meet, blue for today. A day the swimmer can't make has the reason
+/// under its circle.
 class WeekRow extends StatelessWidget {
   const WeekRow({super.key, required this.week});
   final List<WeekDay> week;
@@ -950,10 +951,13 @@ class WeekRow extends StatelessWidget {
               DayKind.meet => c.blueTint,
               _ => null,
             };
+      final reasons = {for (final m in d.missing) excuseLabel(m.absence.reason)}
+          .join(', ');
       return Expanded(
         child: Semantics(
           label:
-              '${weekdayNames[d.date.weekday - 1]}${now ? ', today' : ''}: $said',
+              '${weekdayNames[d.date.weekday - 1]}${now ? ', today' : ''}: '
+              '$said${reasons.isEmpty ? '' : ', can\'t make it, $reasons'}',
           excludeSemantics: true,
           child: Column(
             children: [
@@ -996,13 +1000,76 @@ class WeekRow extends StatelessWidget {
                         ),
                       ),
               ),
+              if (reasons.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      reasons,
+                      style: text.labelMedium!.copyWith(
+                        color: c.warning,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       );
     }
 
-    return Row(children: [for (final d in week) day(d)]);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [for (final d in week) day(d)],
+    );
+  }
+}
+
+/// Under the seven circles: which training this week will be missed, and
+/// what the swimmer or parent said about it. Takes no room when there is
+/// nothing.
+class WeekMissing extends StatelessWidget {
+  const WeekMissing({super.key, required this.week});
+  final List<WeekDay> week;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    final strong = Theme.of(context).textTheme.titleSmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final d in week)
+          for (final m in d.missing)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.event_busy, size: 20, color: c.warning),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                'Can\'t make it ${formatDayShort(d.date)}, '
+                                '${timeRange(m.entry.start!, m.entry.end!)}: ',
+                            style: strong,
+                          ),
+                          TextSpan(text: absenceReason(m.absence)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+      ],
+    );
   }
 }
 
@@ -1011,6 +1078,7 @@ List<WeekDay> _week(HomeData data) => swimmerWeek(
   schedule: data.summary.schedule,
   marks: data.summary.marks,
   meets: data.summary.meets,
+  absences: data.absences ?? const {},
 );
 
 /// "1 of 4 sessions" from "1/4".
@@ -1037,6 +1105,7 @@ class WeekCard extends StatelessWidget {
         children: [
           const SizedBox(height: 10),
           WeekRow(week: week),
+          WeekMissing(week: week),
           const SizedBox(height: 10),
           Text(weekNote(week, dateOnly()), style: _soft(context)),
         ],
@@ -1059,6 +1128,7 @@ class _ChildCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final s = data.swimmer;
     final percent = data.summary.seasonPercent;
+    final week = _week(data);
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
@@ -1110,7 +1180,8 @@ class _ChildCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              WeekRow(week: _week(data)),
+              WeekRow(week: week),
+              WeekMissing(week: week),
               const SizedBox(height: 10),
               Text(
                 '${_sessions(data.summary.week)} this week',

@@ -89,6 +89,17 @@ select tests.eq('a parent gives the club''s own reason',
 select tests.fails('...but not a made-up one',
   format('select public.report_absence(%L, array[%L]::uuid[], ''party'', null)', tests.v('arlaty'), tests.v('ar_next')));
 reset role;
+select tests.add_person('rlkid');
+update public.swimmers set user_id = tests.who('rlkid') where id = tests.v('arlaty');
+select set_config('request.jwt.claim.sub', tests.who('rlkid')::text, false);
+select public.report_absence(tests.v('arlaty'), array[tests.v('ar_next')], 'own_1', 'Beach');
+select tests.eq('the alert to the parent has the club''s name for the reason',
+  (select count(*) from public.notifications where user_id = tests.who('rlparent')
+      and kind = 'absence' and body like '%Reason: Holiday - Beach'), 1);
+update public.swimmers set user_id = null where id = tests.v('arlaty');
+select set_config('request.jwt.claim.sub', tests.who('rlparent')::text, false);
+set role authenticated;
+reset role;
 select set_config('request.jwt.claim.sub', tests.who('rloutsider')::text, false);
 set role authenticated;
 select tests.eq('someone outside the club can''t read them', (select count(*) from public.club_attendance_rules), 0);
