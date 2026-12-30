@@ -49,13 +49,15 @@ SessionOverview session(
 void main() {
   final today = DateTime(2026, 11, 29);
 
-  test('Team Rankings cards: top 3 per event, by gender and age group', () {
+  test('Team Rankings cards: top 5 per event, by gender and age group', () {
     final swimmers = [
       swimmer('ana', 'female', DateTime(2014, 1, 1)), // 12
       swimmer('bea', 'female', DateTime(2014, 5, 1)), // 12
       swimmer('cy', 'female', DateTime(2010, 1, 1)), // 16
       swimmer('dee', 'female', DateTime(2014, 2, 1)), // 12
       swimmer('eva', 'female', DateTime(2014, 3, 1)), // 12
+      swimmer('fay', 'female', DateTime(2010, 3, 1)), // 16
+      swimmer('gia', 'female', DateTime(2010, 4, 1)), // 16
       swimmer('eli', 'male', DateTime(2014, 1, 1)),
     ];
     final results = [
@@ -66,6 +68,8 @@ void main() {
       swim('5', 'eva', 'free', 50, 3300),
       swim('6', 'eli', 'free', 50, 2800),
       swim('7', 'eli', 'back', 50, 3500),
+      swim('8', 'fay', 'free', 50, 3400),
+      swim('9', 'gia', 'free', 50, 3500), // 6th
     ];
     final all = teamBestsByEvent(
       results,
@@ -80,6 +84,8 @@ void main() {
       '2 ana',
       '3 bea',
       '3 dee',
+      '4 eva',
+      '5 fay',
     ]);
     final elevenTwelve = teamBestsByEvent(
       results,
@@ -270,7 +276,7 @@ void main() {
 
   test('relay Team Rankings: only today\'s swimmers, each line-up once', () {
     final team = [
-      for (final id in ['a', 'b', 'c', 'd', 'e'])
+      for (final id in ['a', 'b', 'c', 'd', 'e', 'f'])
         swimmer(id, 'female', DateTime(2012, 1, 1)),
     ];
     RelayRecord relay(
@@ -306,7 +312,9 @@ void main() {
         relay('r5', 12000, ['a', 'b', 'c', 'gone']), // left the club
         relay('r6', 11900, ['a', 'b', 'c', null]), // not in the app
         relay('r7', 13100, ['a', 'e', 'c', 'd']),
-        relay('r8', 13200, ['a', 'e', 'b', 'd']), // 4th place
+        relay('r8', 13200, ['a', 'e', 'b', 'd']),
+        relay('r9', 13300, ['a', 'b', 'c', 'f']),
+        relay('r10', 13400, ['a', 'b', 'd', 'f']), // 6th place
         relay('m1', 14000, ['a', 'b', 'c', 'd'], stroke: 'medley'),
       ],
       team,
@@ -323,6 +331,8 @@ void main() {
       '2 r3',
       '2 r4',
       '3 r7',
+      '4 r8',
+      '5 r9',
     ]);
     expect(free.first.swimmers, ['d X', 'c X', 'b X', 'a X']);
   });

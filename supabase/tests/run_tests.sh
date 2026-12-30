@@ -106,6 +106,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000120_club_warm_up.s
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000122_warm_up_starts_blank.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000123_improvement_points_rule.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000124_hall_of_fame_top5.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

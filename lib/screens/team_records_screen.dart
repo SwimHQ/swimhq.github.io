@@ -9,7 +9,7 @@ import '../widgets/common.dart';
 import '../widgets/tied_places.dart';
 
 /// Hall of Fame: the club's fastest times ever. For each event an
-/// all-time top 3 and a top 3 for each single age (age on Dec 31 of the
+/// all-time top 5 and a top 5 for each single age (age on Dec 31 of the
 /// year of the swim), girls and boys apart, plus relay records.
 /// Everyone in the club sees them: coaches, swimmers and parents. When
 /// the club is part of a school, they can also switch to the whole
@@ -44,7 +44,7 @@ class _Records {
   final List<TeamRecord> individual;
   final List<RelayRecord> relays;
 
-  /// Club view: the top 3 relays in each age category (12 & Under,
+  /// Club view: the top 5 relays in each age category (12 & Under,
   /// 13 & Over). Null until the relay categories SQL step has been run.
   final List<RelayRecord>? categoryRelays;
 
@@ -682,7 +682,7 @@ class _TeamRecordsScreenState extends State<TeamRecordsScreen> {
     if (ok && mounted) setState(() => _records = _load());
   }
 
-  /// The records of one course: a heading per event, then its top 3.
+  /// The records of one course: a heading per event, then its top 5.
   List<Widget> _table(_Records data, String course, String gender) {
     final theme = Theme.of(context);
     Widget eventTitle(String label) => Padding(
