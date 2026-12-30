@@ -96,6 +96,7 @@ void main() {
     List<TourStep> steps, {
     Size size = const Size(390, 800),
     double words = 1,
+    bool canStop = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -107,7 +108,12 @@ void main() {
     );
     final stage = tester.state<StageState>(find.byType(Stage));
     final ended = <bool>[];
-    runTour(stage: stage, name: 'Lesson', steps: steps).then(ended.add);
+    runTour(
+      stage: stage,
+      name: 'Lesson',
+      steps: steps,
+      canStop: canStop,
+    ).then(ended.add);
     await settle(tester);
     return (stage, ended);
   }
@@ -246,6 +252,15 @@ void main() {
     await settle(tester);
     expect(ended, [false]);
     expect(find.byType(TourCard), findsNothing);
+  });
+
+  testWidgets('The first tour of a new club has no way out', (tester) async {
+    final (_, ended) = await start(tester, steps, canStop: false);
+    expect(find.byTooltip('Stop the tour'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.text('One'), findsOneWidget);
+    expect(ended, isEmpty);
   });
 
   testWidgets('Something missing: the card still shows', (tester) async {

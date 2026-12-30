@@ -99,21 +99,23 @@ List<String> splitTeamNames(String text) => [
 /// The field where a head coach types the club's short name(s) in meet
 /// programs and results (the full club name counts by itself).
 class TeamNamesField extends StatelessWidget {
-  const TeamNamesField({super.key, required this.controller});
+  const TeamNamesField({super.key, required this.controller, this.errorText});
   final TextEditingController controller;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
+        errorText: errorText,
         hintText: 'e.g. XSSC',
         helperText:
             'If your club uses more than one, separate them with commas '
             '(e.g. XSSJ, XSSC).',
         helperMaxLines: 3,
         // The label is long: let it wrap instead of being cut off.
-        label: Text(
+        label: const Text(
           'Team Abbreviation (Short Name in Meet Programs)',
           maxLines: 2,
         ),

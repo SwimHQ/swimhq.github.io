@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
-import '../widgets/brand_parts.dart' show smallPrint;
+import '../widgets/brand_parts.dart' show smallPrint, tapHeight;
 
 // A guided tour over the real app. It opens the real screens itself, dims
 // them, lights up one thing at a time and explains it in a small card.
@@ -162,12 +162,13 @@ abstract interface class TourStage {
 }
 
 /// Runs [steps] on [stage]. Answers true when the person reached the end,
-/// false when they stopped before.
+/// false when they stopped before. Without [canStop] there is no X.
 Future<bool> runTour({
   required TourStage stage,
   required String name,
   required List<TourStep> steps,
   Object? info,
+  bool canStop = true,
 }) {
   final done = Completer<bool>();
   final overlay = Navigator.of(stage.context).overlay!;
@@ -178,6 +179,7 @@ Future<bool> runTour({
       name: name,
       steps: steps,
       info: info,
+      canStop: canStop,
       onEnd: (finished) {
         if (done.isCompleted) return;
         entry.remove();
@@ -195,12 +197,14 @@ class _Tour extends StatefulWidget {
     required this.name,
     required this.steps,
     required this.info,
+    required this.canStop,
     required this.onEnd,
   });
   final TourStage stage;
   final String name;
   final List<TourStep> steps;
   final Object? info;
+  final bool canStop;
   final ValueChanged<bool> onEnd;
 
   @override
@@ -489,7 +493,9 @@ class _TourState extends State<_Tour> {
     return BlockSemantics(
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () => _end(false),
+          const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (widget.canStop) _end(false);
+          },
           const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
               _go(math.min(_index + 1, widget.steps.length - 1)),
           const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
@@ -525,7 +531,7 @@ class _TourState extends State<_Tour> {
                     nextFocus: _focus,
                     onBack: _index == 0 ? null : () => _go(_index - 1),
                     onNext: () => _go(_index + 1),
-                    onStop: () => _end(false),
+                    onStop: widget.canStop ? () => _end(false) : null,
                     nextLabel: last ? 'Done' : 'Next',
                   ),
                 ),
@@ -560,7 +566,9 @@ class TourCard extends StatelessWidget {
   final int count;
   final VoidCallback? onBack;
   final VoidCallback onNext;
-  final VoidCallback onStop;
+
+  /// Null while the tour has to be finished: no X then.
+  final VoidCallback? onStop;
   final String nextLabel;
   final FocusNode? nextFocus;
 
@@ -592,11 +600,14 @@ class TourCard extends StatelessWidget {
                     style: smallPrint(context).copyWith(color: c.secondaryText),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Stop the tour',
-                  icon: const Icon(Icons.close),
-                  onPressed: onStop,
-                ),
+                if (onStop == null)
+                  const SizedBox(height: tapHeight, width: 12)
+                else
+                  IconButton(
+                    tooltip: 'Stop the tour',
+                    icon: const Icon(Icons.close),
+                    onPressed: onStop,
+                  ),
               ],
             ),
           ),

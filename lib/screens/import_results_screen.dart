@@ -51,6 +51,19 @@ Future<({HytekMeet meet, String fileName})?> pickHytekMeet(
     );
     return null;
   }
+  // Each swimmer's line in a Top Times report is read by its birthday.
+  if (meet.swims.isEmpty &&
+      RegExp(
+        r'Individual\s+Top\s+Times',
+        caseSensitive: false,
+      ).hasMatch(picked.text)) {
+    say(
+      'No best times could be read from ${picked.fileName}. In Team Manager, '
+      'make the Top Times report again with Include Birth Date ticked, in '
+      'the 1 column format.',
+    );
+    return null;
+  }
   // A Relay Top Times report has relays only, no individual swims.
   if (meet.swims.isEmpty && meet.relays.isEmpty) {
     say(

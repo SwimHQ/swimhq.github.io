@@ -163,6 +163,9 @@ final _relays = _page('relays', (i) => RelayTeamsScreen(club: i.club));
 final _playday = _page('playday', (i) => PlaydayScreen(club: i.club));
 final _dues = _page('dues', (i) => DuesScreen(club: i.club));
 
+/// Not a tour: opens the pages a new club starts with (ClubSetupScreen).
+const setupLesson = 'setup';
+
 /// The lessons for this coach. What they are not allowed to do is left out.
 List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
   final head = club.isHeadCoach;
@@ -176,7 +179,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         TourStep(
           'Welcome to SwimHQ',
           'This tour shows you your own club. Nothing you tap here changes '
-              'anything. Use Next and Back, or stop any time with the X.',
+              'anything. Use Next and Back to look around.',
           at: _dashboard,
         ),
         TourStep(
@@ -785,5 +788,15 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         ),
       ],
     ),
+    if (head)
+      const Lesson(
+        id: setupLesson,
+        icon: Icons.checklist,
+        title: 'Set up your club',
+        about:
+            'Short name, swimmers, Hy-Tek best times, coaches and parents. '
+            'What you add here is real',
+        steps: [],
+      ),
   ];
 }

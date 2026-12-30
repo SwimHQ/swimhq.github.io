@@ -319,7 +319,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .from('club_members')
         .select(
           'role, can_create_groups, can_move_swimmers, '
-          'clubs(id, name, status)',
+          'clubs(id, name, status, created_at)',
         )
         .eq('user_id', _db.auth.currentUser!.id);
     // In just one club: show its logo on the home screen too.
@@ -531,13 +531,15 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openClub(Membership club) {
-    Navigator.of(context).push(
+  Future<void> _openClub(Membership club) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
             club.isCoach ? ClubScreen(club: club) : FamilyScreen(club: club),
       ),
     );
+    // A new club's name can still change while it is being set up.
+    if (mounted && club.isHeadCoach && club.isPending) _refresh();
   }
 
   Future<String?> _ask(String title, String label) {
@@ -591,13 +593,27 @@ class _HomeScreenState extends State<HomeScreen> {
         'School registered. It will go live once it is approved.',
       );
     } else {
+      String? id;
       await _run(
-        () => _db.rpc(
+        () async => id = await _db.rpc(
           'register_club',
           params: {'p_name': answer.name, 'p_team_names': answer.teams},
-        ),
+        ) as String?,
         'Club registered. It will go live once it is approved.',
       );
+      if (id != null) await _openNewClub(id!);
+    }
+  }
+
+  /// Straight on to setting up the club they just registered.
+  Future<void> _openNewClub(String id) async {
+    try {
+      final row = (await _clubs)
+          .where((r) => r['clubs']?['id'] == id)
+          .firstOrNull;
+      if (row != null && mounted) _openClub(Membership.fromRow(row));
+    } catch (_) {
+      // It is in the list to open.
     }
   }
 
