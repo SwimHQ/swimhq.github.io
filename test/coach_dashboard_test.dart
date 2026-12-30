@@ -236,7 +236,10 @@ void main() {
     (320.0, 1.0, false),
     (360.0, 1.3, true),
     (390.0, 1.5, false),
-    (800.0, 1.3, false),
+    (760.0, 1.5, false),
+    (820.0, 1.0, false),
+    (1000.0, 1.5, false),
+    (1180.0, 1.0, false),
     (1440.0, 1.0, true),
   ]) {
     testWidgets('Everything fits: $width wide, text x$text', (tester) async {
@@ -244,20 +247,27 @@ void main() {
       expect(tester.takeException(), isNull);
       double top(String words) => tester.getTopLeft(find.text(words)).dy;
       expect(top('Earlier days'), greaterThan(top('Today')));
-      expect(top('Payments'), greaterThan(top('Attendance')));
-      expect(top('Records and rankings'), greaterThan(top('Payments')));
-      // Under today's training on phones, beside it on wide screens.
-      expect(top('Attendance') > top('Earlier days'), width < 760);
+      final phone = width < 760;
+      // Next to each other only on a tablet held upright.
+      expect(top('Payments') > top('Attendance'), phone || width >= 1000);
+      final records = phone ? 'Records and rankings' : 'Hall of Fame';
+      expect(top(records), greaterThan(top('Payments')));
+      // Under today's training, or beside it on wide screens.
+      expect(top('Attendance') > top('Earlier days'), width < 1000);
+      expect(
+        find.text('Upcoming training'),
+        phone ? findsNothing : findsOneWidget,
+      );
 
       for (final (row, words) in [
         ('Earlier days', 'Attendance reminder'),
         ('Attendance', 'Upcoming training'),
         ('Payments', 'Payment summary'),
-        ('Records and rankings', 'Individual'),
+        (records, 'Individual'),
       ]) {
         await _tap(tester, find.text(row));
         expect(find.text(words), findsWidgets, reason: row);
-        if (row == 'Records and rankings') {
+        if (row == records) {
           expect(find.text('Coral Delgado-Villanueva'), findsWidgets);
           if (width < 1100) {
             for (final tab in ['Team Rankings', 'Leaderboards']) {
@@ -313,13 +323,15 @@ void main() {
     // Not counting today's, which is in the same card.
     expect(find.text('2 sessions not taken in the last 7 days'), findsOne);
     expect(
-      find.text('52 of 80 paid, 28 overdue', findRichText: true),
+      find.textContaining('52  of 80 paid for ', findRichText: true),
       findsOne,
     );
+    expect(find.text('28 not paid, 5 days overdue'), findsOneWidget);
+    expect(find.textContaining('Up from '), findsOneWidget);
     final rate = tester
         .widgetList<RichText>(find.byType(RichText))
         .map((t) => t.text.toPlainText())
-        .firstWhere((t) => t.contains('% in '))
+        .firstWhere((t) => t.contains('%  in '))
         .split('%')
         .first;
 
@@ -338,6 +350,86 @@ void main() {
     await tester.tap(find.text('Season'));
     await settle(tester);
     expect(find.textContaining('Up from '), findsNothing);
+  });
+
+  testWidgets('Phone rows: the same numbers, shorter', (tester) async {
+    await _show(tester, const Size(390, 900));
+    expect(
+      find.text('52 of 80 paid, 28 overdue', findRichText: true),
+      findsOne,
+    );
+    expect(find.textContaining('% in ', findRichText: true), findsOne);
+  });
+
+  for (final (name, dues, words) in [
+    ('due today', {'due_date': dbDate(_day(0))}, 'due today'),
+    ('due later', {'due_date': dbDate(_day(3))}, 'due in 3 days'),
+    ('all paid', {'paid': 80}, 'Everyone has paid'),
+    ('nobody pays', {'owing': 0, 'paid': 0}, 'Nobody has to pay'),
+    ('not started', {'started': false}, 'Not started yet'),
+  ]) {
+    testWidgets('Laptop payments card: $name', (tester) async {
+      functions['dues_summary'] = [
+        {...(functions['dues_summary']! as List).first as Map, ...dues},
+      ];
+      await _show(tester, const Size(1366, 768));
+      expect(find.textContaining(words, findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in [
+    const Size(1366, 768),
+    const Size(1180, 820),
+    const Size(820, 1180),
+  ]) {
+    testWidgets('Big screens show everything without scrolling: $size', (
+      tester,
+    ) async {
+      functions['club_attendance_overview'] = [
+        for (var i = 1; i <= 4; i++)
+          _session('Group $i', i, 0, start: '00:00:00', end: '00:00:01'),
+        _session('Group 1', 1, 1),
+        _session('Group 2', 2, 1),
+      ];
+      await _show(tester, size);
+      for (final words in [
+        'Attendance',
+        'Payments',
+        'Leaderboards',
+        'Upcoming training',
+      ]) {
+        expect(find.text(words).hitTestable(), findsOneWidget, reason: words);
+      }
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .maxScrollExtent,
+        0,
+      );
+    });
+  }
+
+  testWidgets('Tablet: each record opens on its own card', (tester) async {
+    for (final (title, card) in [
+      ('Hall of Fame', HallOfFameCard),
+      ('Team Rankings', TeamRankingsCard),
+      ('Leaderboards', LeaderboardsCard),
+    ]) {
+      await _showPage(tester, const Size(820, 1180), title);
+      expect(find.byType(card).hitTestable(), findsOneWidget);
+      await tester.pageBack();
+      await settle(tester);
+    }
+  });
+
+  testWidgets('Laptop: upcoming training opens from the dashboard', (
+    tester,
+  ) async {
+    await _show(tester, const Size(1366, 768));
+    await _tap(tester, find.byType(SessionAttendanceTile).last);
+    expect(find.byType(AttendanceScreen), findsOneWidget);
   });
 
   testWidgets('No comparison when last month can\'t be read', (tester) async {
@@ -365,12 +457,18 @@ void main() {
       expect(find.text('Earlier days'), findsNothing);
       expect(find.text('No training today.'), findsOneWidget);
       expect(find.textContaining('Nothing marked in '), findsOneWidget);
+      if (width > 1000) {
+        expect(find.text('No training in the next two weeks.'), findsOne);
+      }
       await _tap(tester, find.text('Attendance'));
       expect(find.textContaining('No attendance taken'), findsOneWidget);
       expect(find.text('No training in the next two weeks.'), findsOneWidget);
       await tester.pageBack();
       await settle(tester);
-      await _tap(tester, find.text('Records and rankings'));
+      await _tap(
+        tester,
+        find.text(width < 760 ? 'Records and rankings' : 'Hall of Fame'),
+      );
       expect(find.textContaining('No LCM records'), findsOneWidget);
     });
   }
@@ -660,7 +758,7 @@ void main() {
     testWidgets('computer: all three side by side, swiping changes the event', (
       tester,
     ) async {
-      await _showPage(tester, const Size(1366, 768), page);
+      await _showPage(tester, const Size(1366, 768), 'Hall of Fame');
       final tops = {
         for (final card in [HallOfFameCard, TeamRankingsCard, LeaderboardsCard])
           tester.getTopLeft(find.byType(card)).dy,
