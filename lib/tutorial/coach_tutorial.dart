@@ -557,8 +557,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         ),
         TourStep(
           'Pre-swim warm-up',
-          'The warm-up your swimmers and their families see before a race. '
-              'The head coach can change it to your team\'s own.',
+          'The warm-up your swimmers open from their Home page. It is blank '
+              'until the head coach sets it up.',
           at: _menu,
           target: TourTarget.label('Pre-swim warm-up'),
         ),
@@ -666,7 +666,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
       id: 'training-tools',
       icon: Icons.pool,
       title: 'Training tools',
-      about: 'Race pace, relays, Saturday race, warm-up',
+      about: 'Race pace, relay squads, Saturday race',
       steps: [
         const TourStep(
           'Race pace sheet',
@@ -687,16 +687,6 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           'Groups race each other with their attendance from Monday to '
               'Friday. Teams that reach the goal get a fun Saturday.',
           at: _playday,
-        ),
-        TourStep(
-          'Pre-swim warm-up',
-          head
-              ? 'The warm-up swimmers see on their Home page. Change it to '
-                    'your team\'s own.'
-              : 'The warm-up swimmers see on their Home page. The head coach '
-                    'can change it.',
-          at: _menu,
-          target: const TourTarget.label('Pre-swim warm-up'),
         ),
       ],
     ),

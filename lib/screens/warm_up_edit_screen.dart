@@ -11,7 +11,7 @@ class WarmUpEditScreen extends StatefulWidget {
   const WarmUpEditScreen({super.key, required this.clubId, required this.own});
   final String clubId;
 
-  /// The club's own warm-up, or null when it still uses the SwimHQ one.
+  /// The club's warm-up, or null when it has none yet.
   final WarmUp? own;
 
   @override
@@ -19,15 +19,16 @@ class WarmUpEditScreen extends StatefulWidget {
 }
 
 class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
-  late final WarmUp _start = widget.own ?? swimHQWarmUp;
-  late final _title = TextEditingController(text: _start.title);
-  late final _short = TextEditingController(text: '${_start.shortMinutes}');
-  late final _safety = TextEditingController(text: _start.safety);
+  late final _title = TextEditingController(text: widget.own?.title ?? '');
+  late final _short = TextEditingController(
+    text: '${widget.own?.shortMinutes ?? ''}',
+  );
+  late final _safety = TextEditingController(text: widget.own?.safety ?? '');
   late final List<WarmUpPart> _parts = [
-    for (final p in _start.parts)
+    for (final p in widget.own?.parts ?? const <WarmUpPart>[])
       (title: p.title, minutes: p.minutes, moves: [...p.moves]),
   ];
-  late final List<(String, String)> _notes = [..._start.notes];
+  late final List<(String, String)> _notes = [...?widget.own?.notes];
 
   bool _changed = false;
   bool _saving = false;
@@ -167,7 +168,6 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
     if (_hasShort && _minutes(_short.text) == null) {
       return 'The short version\'s minutes must be from 1 to 120.';
     }
-    if (_safety.text.trim().isEmpty) return 'Write a safety line.';
     return null;
   }
 
@@ -181,7 +181,7 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
     await _store(
       WarmUp(
         title: _title.text.trim(),
-        shortMinutes: _minutes(_short.text) ?? _start.shortMinutes,
+        shortMinutes: _minutes(_short.text) ?? 1,
         parts: _parts,
         notes: _notes,
         safety: _safety.text.trim(),
@@ -190,14 +190,14 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
     );
   }
 
-  Future<void> _backToSwimHQ() async {
+  Future<void> _delete() async {
     final yes = await confirm(
       context,
-      title: 'Go back to the SwimHQ warm-up?',
-      message: 'Your team\'s own warm-up is deleted.',
-      yes: 'Go back',
+      title: 'Delete the warm-up?',
+      message: 'Swimmers will see that there is no warm-up yet.',
+      yes: 'Delete',
     );
-    if (yes && mounted) await _store(null, 'Your team has the SwimHQ warm-up.');
+    if (yes && mounted) await _store(null, 'Warm-up deleted.');
   }
 
   Future<void> _store(WarmUp? warmUp, String done) async {
@@ -231,7 +231,7 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
-          title: const Text('Edit warm-up'),
+          title: Text(widget.own == null ? 'Set up warm-up' : 'Edit warm-up'),
           actions: const [TopBarEnd()],
         ),
         bottomNavigationBar: SafeArea(
@@ -261,7 +261,7 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
                 controller: _title,
                 maxLength: 60,
                 decoration: const InputDecoration(
-                  labelText: 'Name of the warm-up',
+                  labelText: 'Name, e.g. Race day warm-up',
                   counterText: '',
                 ),
                 onChanged: (_) => _change(() {}),
@@ -299,7 +299,7 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
                 minLines: 2,
                 maxLines: 6,
                 decoration: const InputDecoration(
-                  labelText: 'Safety line',
+                  labelText: 'Safety line (optional)',
                   counterText: '',
                 ),
                 onChanged: (_) => _change(() {}),
@@ -307,8 +307,8 @@ class _WarmUpEditScreenState extends State<WarmUpEditScreen> {
               if (widget.own != null) ...[
                 const SizedBox(height: 16),
                 TextButton(
-                  onPressed: _saving ? null : _backToSwimHQ,
-                  child: const Text('Go back to the SwimHQ warm-up'),
+                  onPressed: _saving ? null : _delete,
+                  child: const Text('Delete the warm-up'),
                 ),
               ],
             ],

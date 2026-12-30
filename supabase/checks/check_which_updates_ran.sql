@@ -846,14 +846,15 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261229000119', 'last_meet_and_notes.sql', 'trigger', 'public', 'attendance', 'attendance_share_note'),
   ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_short_text', '24ea03886f0102a205d9725a5dac1383'),
   ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'is_warm_up_minutes', '2635a90b985abb0d5990f5ccb12d8bd2'),
-  ('20261230000120', 'club_warm_up.sql', 'function_body', 'public', 'set_club_warm_up', 'a47b460a9f4378d286b82faecc32cdfa'),
+  ('20261230000120', 'club_warm_up.sql', 'function', 'public', 'set_club_warm_up', null),
   ('20261230000120', 'club_warm_up.sql', 'table', 'public', 'club_warm_ups', null),
   ('20261230000120', 'club_warm_up.sql', 'policy', 'public', 'club_warm_ups', 'Club members read the warm-up'),
   ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'send_dues_reminders', '90bab9d646bdb3c82567411fc4522a0c'),
   ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'dues_remind_days', '45eb20105597645d909e17ae29df4e44'),
   ('20261230000121', 'dues_reminder_days.sql', 'function_body', 'public', 'save_dues', 'c8fad573880e2dfdad945b2ed2974fdb'),
   ('20261230000121', 'dues_reminder_days.sql', 'table', 'public', 'dues_reminders_sent', null),
-  ('20261230000121', 'dues_reminder_days.sql', 'column', 'public', 'dues_settings', 'remind_days')
+  ('20261230000121', 'dues_reminder_days.sql', 'column', 'public', 'dues_settings', 'remind_days'),
+  ('20261230000122', 'warm_up_starts_blank.sql', 'function_body', 'public', 'set_club_warm_up', '10d4dc77f545b096454eecb4a0421299')
 ),
 results as (
   select c.*,

@@ -8,6 +8,7 @@ import 'package:swimbase/screens/warm_up_screen.dart';
 import 'package:swimbase/warm_up.dart';
 
 import 'support/pretend_supabase.dart';
+import 'support/sample_warm_up.dart';
 
 // The head coach writes the club's own pre-swim warm-up.
 
@@ -32,10 +33,6 @@ WarmUp _own({bool allShort = false}) => WarmUp(
   notes: const [('Before a race', 'Move 1 only')],
   safety: 'Ask a coach first.',
 );
-
-void _saved(WarmUp w) => tables['club_warm_ups'] = [
-  {'content': jsonDecode(jsonEncode(w.toJson()))},
-];
 
 Future<void> _open(
   WidgetTester tester, {
@@ -83,8 +80,8 @@ void main() {
   setUpAll(startPretendSupabase);
   setUp(clearPretendSupabase);
 
-  test('The SwimHQ warm-up is the same after saving and reading', () {
-    final json = swimHQWarmUp.toJson();
+  test('A warm-up is the same after saving and reading', () {
+    final json = sampleWarmUp.toJson();
     final again = WarmUp.fromJson(
       jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
     );
@@ -94,7 +91,7 @@ void main() {
   testWidgets('Swimmers see their club\'s own warm-up, and no Edit', (
     tester,
   ) async {
-    _saved(_own());
+    saveSampleWarmUp(_own());
     await _open(tester, canEdit: false, coachView: false);
     expect(reads.single.queryParameters['club_id'], 'eq.club');
     expect(find.text('Shark warm-up'), findsOneWidget);
@@ -109,7 +106,7 @@ void main() {
   });
 
   testWidgets('With one version there is no short and full', (tester) async {
-    _saved(_own(allShort: true));
+    saveSampleWarmUp(_own(allShort: true));
     await _open(tester);
     expect(find.text('5 min, 3 moves'), findsOneWidget);
     expect(find.textContaining('filled only'), findsNothing);
@@ -117,13 +114,18 @@ void main() {
 
   testWidgets('An assistant coach sees who can change it', (tester) async {
     await _open(tester, canEdit: false);
-    expect(find.textContaining('The head coach can change it'), findsOneWidget);
+    expect(find.text('The head coach can set it up.'), findsOneWidget);
+    saveSampleWarmUp();
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, canEdit: false);
+    expect(find.text('The head coach can change it.'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
   });
 
   testWidgets('The head coach changes, adds, moves and saves', (tester) async {
+    saveSampleWarmUp();
     await _open(tester);
-    await _tap(tester, find.text('Make it your own'));
+    await _tap(tester, find.text('Edit'));
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
@@ -139,7 +141,7 @@ void main() {
     await _tap(tester, find.text('Done'));
 
     // Remove a move.
-    await _tap(tester, find.textContaining('Standing body wave'));
+    await _tap(tester, find.textContaining('Body wave'));
     await _tap(tester, find.text('Remove'));
 
     // Add a part; it needs a move before saving.
@@ -161,7 +163,7 @@ void main() {
     await _tap(tester, find.text('Done'));
 
     // Put the new part first.
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 2; i++) {
       await _tap(tester, find.byTooltip('Change Breathe'));
       await _tap(tester, find.text('Move up'));
     }
@@ -172,24 +174,16 @@ void main() {
     expect(sent['set_club_warm_up']!['p_club_id'], 'club');
     expect(
       [for (final p in _sent['parts'] as List) p['title']],
-      [
-        'Breathe',
-        'Warm up',
-        'Open up',
-        'Switch on with bands',
-        'Fire up, dry floor only',
-      ],
+      ['Breathe', 'Warm up', 'Open up'],
     );
-    expect(_names(1), ['Skips on the spot, arms swinging']);
+    expect(_names(1), ['Skips on the spot']);
     expect(_names(2).last, 'High knees');
-    expect(_names(2), isNot(contains('Standing body wave')));
+    expect(_names(2), isNot(contains('Body wave')));
     expect(find.byType(WarmUpEditScreen), findsNothing);
-    // The SwimHQ one itself never changes.
-    expect(swimHQWarmUp.moves, hasLength(18));
   });
 
   testWidgets('Dragging a move changes the order', (tester) async {
-    _saved(_own());
+    saveSampleWarmUp(_own());
     await _open(tester);
     await _tap(tester, find.text('Edit'));
     final drag = await tester.startGesture(
@@ -209,7 +203,7 @@ void main() {
   });
 
   testWidgets('A note can be changed and removed', (tester) async {
-    _saved(_own());
+    saveSampleWarmUp(_own());
     await _open(tester);
     await _tap(tester, find.text('Edit'));
     await _tap(tester, find.text('Before a race'));
@@ -223,27 +217,50 @@ void main() {
     expect(_sent['notes'], isEmpty);
   });
 
-  testWidgets('Going back to the SwimHQ warm-up asks first', (tester) async {
-    _saved(_own());
+  testWidgets('Deleting the warm-up asks first', (tester) async {
+    saveSampleWarmUp(_own());
     await _open(tester);
     await _tap(tester, find.text('Edit'));
-    await _tap(tester, find.text('Go back to the SwimHQ warm-up'));
+    await _tap(tester, find.text('Delete the warm-up'));
     expect(called, isEmpty);
-    await _tap(tester, find.text('Go back'));
+    await _tap(tester, find.text('Delete'));
     await settle(tester);
     expect(sent['set_club_warm_up'], {'p_club_id': 'club', 'p_content': null});
   });
 
-  testWidgets('Leaving with changes asks first; a failed save stays', (
+  testWidgets('From blank: a failed save stays, and leaving asks first', (
     tester,
   ) async {
     functions['set_club_warm_up'] = Exception();
     await _open(tester);
-    await _tap(tester, find.text('Make it your own'));
+    await _tap(tester, find.text('Set up the warm-up'));
     await tester.enterText(find.byType(TextField).first, 'Ours');
-    await tester.pump();
+    await _tap(tester, find.text('Add a part'));
+    await tester.enterText(_box(0), 'Start');
+    await tester.enterText(_box(1), '5');
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Add a move'));
+    await tester.enterText(_box(0), 'Skips');
+    await tester.enterText(_box(1), '10');
+    await _tap(tester, find.text('Done'));
     await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
     await settle(tester);
+    // One version only, and no safety line or notes, is fine.
+    expect(_sent, {
+      'title': 'Ours',
+      'short_minutes': 1,
+      'parts': [
+        {
+          'title': 'Start',
+          'minutes': 5,
+          'moves': [
+            {'name': 'Skips', 'amount': '10', 'short': false},
+          ],
+        },
+      ],
+      'notes': <Object>[],
+      'safety': '',
+    });
     expect(find.byType(WarmUpEditScreen), findsOneWidget);
     expect(find.text('Ours'), findsOneWidget);
     await tester.binding.handlePopRoute();
