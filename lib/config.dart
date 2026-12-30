@@ -18,6 +18,9 @@ class AppConfig {
   static bool get isConfigured =>
       supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
+  /// True only in the try-it-yourself demo (see demo/README.md).
+  static const isDemo = bool.fromEnvironment('DEMO');
+
   // Firebase (phone app notifications only). From Firebase > Project
   // settings > General > Your apps > the Android app. These are not
   // passwords: they only say which Firebase project the app belongs to.
