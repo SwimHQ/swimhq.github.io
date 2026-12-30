@@ -17,21 +17,44 @@ import 'place_badge.dart';
 import 'playday_race.dart';
 import 'swimmer_attendance.dart';
 
-/// The whole club's attendance rate this month, the same number as the
-/// first slide of [AttendanceDashboard]. Null when nothing is marked yet.
-Future<int?> loadMonthRate(String clubId) async {
-  final (from, to) = dashboardMonth(0, dateOnly());
-  final (rows, elsewhere) = await (
-    db.rpc(
+/// The whole club's attendance rate this month and the month before, the
+/// same numbers as the first slide of [AttendanceDashboard]. Null when
+/// nothing is marked, or the month before can't be read.
+typedef MonthRates = ({int? now, int? before});
+
+Future<MonthRates> loadMonthRates(String clubId) async {
+  final today = dateOnly();
+  Future<List<AttendanceCountRow>> rows(int monthsBack) async {
+    final (from, to) = dashboardMonth(monthsBack, today);
+    final rows = await db.rpc(
       'club_attendance_summary',
       params: {'p_club_id': clubId, 'p_from': dbDate(from), 'p_to': dbDate(to)},
-    ),
+    );
+    return [for (final r in rows as List) AttendanceCountRow.fromRow(r)];
+  }
+
+  final (now, before, elsewhere) = await (
+    rows(0),
+    // Only to compare with.
+    rows(1).then<List<AttendanceCountRow>?>((r) => r, onError: (_) => null),
     loadTrainingElsewhere(clubId),
   ).wait;
-  return AttendanceDashboardData([
-    for (final r in rows as List) AttendanceCountRow.fromRow(r),
-  ], leftOut: elsewhere ?? const {}).club.percent;
+  int? rate(List<AttendanceCountRow>? rows) => rows == null
+      ? null
+      : AttendanceDashboardData(
+          rows,
+          leftOut: elsewhere ?? const {},
+        ).club.percent;
+  return (now: rate(now), before: rate(before));
 }
+
+/// "Up from 74% in November", or null with nothing to compare.
+String? rateChange(int? now, int? before, String month) =>
+    now == null || before == null
+    ? null
+    : now == before
+    ? 'Same as in $month'
+    : '${now > before ? 'Up' : 'Down'} from $before% in $month';
 
 /// The coach's attendance summary on the Attendance page: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
@@ -555,7 +578,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
     ) => _GroupSlide(
       name: name,
       summary: summary,
-      change: _change(summary.percent, old?.percent, lastMonth),
+      change: rateChange(summary.percent, old?.percent, lastMonth),
       lateFilter: _lateFilter,
     );
     final slides = <({String? id, String label, Widget page})>[
@@ -587,14 +610,6 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       onChanged: (i) => setState(() => _slide = slides[i].id),
     );
   }
-
-  /// "Up from 74% in November", or null with nothing to compare.
-  static String? _change(int? now, int? before, String month) =>
-      now == null || before == null
-      ? null
-      : now == before
-      ? 'Same as in $month'
-      : '${now > before ? 'Up' : 'Down'} from $before% in $month';
 
   /// [rank] is the swimmer's place in the list (1, 2, 3...), shown in the
   /// circle so it isn't mistaken for their group's level.

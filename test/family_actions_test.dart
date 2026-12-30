@@ -274,7 +274,7 @@ void main() {
     // Home ticks the next training itself.
     await _tap(tester, find.text('Can\'t make it'));
     await _tap(tester, find.text('Family'));
-    await _tap(tester, find.text('Tell coaches and parents'));
+    await _tap(tester, find.text('Tell the coaches'));
     expect(told, findsOneWidget);
     await _tab(tester, 'Schedule');
     expect(told, findsOneWidget);

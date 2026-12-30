@@ -20,9 +20,11 @@ insert into public.swimmers (club_id, first_name, last_name, birth_date, gender,
   (tests.v('clubR'), 'Cara', 'Lim', '2013-01-01', 'female', tests.who('rcara')),
   (tests.v('clubR'), 'Fay', 'Go', '2012-02-02', 'female', null),
   (tests.v('clubR'), 'Gia', 'Uy', '2012-03-03', 'female', null),
+  (tests.v('clubR'), 'Ivy', 'Yap', '2012-04-04', 'female', null),
+  (tests.v('clubR'), 'Joy', 'Sy', '2012-05-05', 'female', null),
   (tests.v('clubR'), 'Eli', 'Cruz', '2011-04-04', 'male', null);
 select tests.set_v(n, (select id from public.swimmers where club_id = tests.v('clubR') and first_name = initcap(n)))
-  from unnest(array['ana', 'bea', 'cara', 'fay', 'gia', 'eli']) n;
+  from unnest(array['ana', 'bea', 'cara', 'fay', 'gia', 'ivy', 'joy', 'eli']) n;
 insert into public.parent_links (club_id, swimmer_id, parent_user_id)
 values (tests.v('clubR'), tests.v('ana'), tests.who('rparent'));
 -- Cara left the club on 1 Jan 2025.
@@ -37,6 +39,8 @@ insert into public.swim_results (club_id, swimmer_id, course, stroke, distance, 
   (tests.v('clubR'), tests.v('cara'), 'lcm', 'free', 50, 2900, 'Meet F', '2025-06-01'),  -- after she left
   (tests.v('clubR'), tests.v('fay'),  'lcm', 'free', 50, 3300, 'Meet A', '2024-06-01'),  -- age 12
   (tests.v('clubR'), tests.v('gia'),  'lcm', 'free', 50, 3400, 'Meet A', '2024-06-01'),  -- age 12
+  (tests.v('clubR'), tests.v('ivy'),  'lcm', 'free', 50, 3500, 'Meet A', '2024-06-01'),  -- age 12
+  (tests.v('clubR'), tests.v('joy'),  'lcm', 'free', 50, 3600, 'Meet A', '2024-06-01'),  -- age 12
   (tests.v('clubR'), tests.v('eli'),  'lcm', 'free', 50, 2800, 'Meet A', '2024-06-01'),
   (tests.v('clubR'), tests.v('ana'),  'scm', 'free', 50, 3000, 'Meet G', '2024-09-01');
 
@@ -45,7 +49,9 @@ insert into public.relay_results (club_id, course, stroke, distance, leg_distanc
   (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'B', 12000, 'Relay 2', '2024-07-01'),
   (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 12500, 'Relay 3', '2024-08-01'),
   (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 13000, 'Relay 4', '2024-09-01'),
-  (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 13500, 'Relay 5', '2024-10-01');
+  (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 13500, 'Relay 5', '2024-10-01'),
+  (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 14000, 'Relay 6', '2024-11-01'),
+  (tests.v('clubR'), 'lcm', 'free', 200, 50, 'female', 'A', 14500, 'Relay 7', '2024-12-01');
 insert into public.relay_legs (relay_id, leg, swimmer_id, printed_name)
 select r.id, l.leg, l.sid, l.printed
   from public.relay_results r,
@@ -58,10 +64,11 @@ select set_config('request.jwt.claim.sub', tests.who('rparent')::text, false);
 set role authenticated;
 create temp table rec as select * from public.team_records(tests.v('clubR'));
 create temp table rel as select * from public.team_relay_records(tests.v('clubR'));
+create temp table cat as select * from public.team_relay_category_records(tests.v('clubR'));
 reset role;
 
-select tests.eq('all-time girls 50 Free LCM: ties share a place: 1, 1, 2, 3',
-  (select count(*) from rec where course = 'lcm' and gender = 'female' and age is null), 4);
+select tests.eq('all-time girls 50 Free LCM: ties share a place: 1, 1, 2, 3, 4, 5 (Joy is 6th, left out)',
+  (select count(*) from rec where course = 'lcm' and gender = 'female' and age is null), 6);
 select tests.ok('Ana and Bea share 1st on 31.00',
   (select array_agg(swimmer_name order by swimmer_name) from rec
     where course = 'lcm' and gender = 'female' and age is null and place = 1) = array['Ana Reyes', 'Bea Santos']);
@@ -71,9 +78,9 @@ select tests.eq('a time after leaving the club does not count',
   (select count(*) from rec where time_cs = 2900), 0);
 select tests.eq('each swimmer is listed once with their best',
   (select count(*) from rec where swimmer_name = 'Bea Santos' and age is null), 1);
-select tests.ok('age 12 list: Bea, Ana, Fay (Gia is 4th, left out)',
+select tests.ok('age 12 list: Bea, Ana, Fay, Gia, Ivy (Joy is 6th, left out)',
   (select array_agg(swimmer_name order by place) from rec
-    where course = 'lcm' and gender = 'female' and age = 12) = array['Bea Santos', 'Ana Reyes', 'Fay Go']);
+    where course = 'lcm' and gender = 'female' and age = 12) = array['Bea Santos', 'Ana Reyes', 'Fay Go', 'Gia Uy', 'Ivy Yap']);
 select tests.ok('Ana''s 2025 swim counts at age 13 (age on Dec 31)',
   (select time_cs from rec where gender = 'female' and age = 13 and course = 'lcm') = 3100);
 select tests.ok('Bea born 30 Nov 2012 is 12 for her Dec 2024 swim',
@@ -88,8 +95,10 @@ select tests.ok('the meet and date come with each record',
   exists (select 1 from rec where swimmer_name = 'Ana Reyes' and age is null and course = 'lcm'
            and meet_name = 'Meet B' and swim_date = '2025-03-01'));
 
-select tests.ok('relays: 1, 1, 2, 3 (the 4th fastest time is left out)',
-  (select array_agg(place order by place, swim_date) from rel) = array[1, 1, 2, 3]);
+select tests.ok('relays: 1, 1, 2, 3, 4, 5 (the 6th fastest time is left out)',
+  (select array_agg(place order by place, swim_date) from rel) = array[1, 1, 2, 3, 4, 5]);
+select tests.ok('13 & Over relays show 5 places too',
+  (select array_agg(place order by place, swim_date) from cat where category = '13O') = array[1, 1, 2, 3, 4, 5]);
 select tests.ok('relay swimmers in order, app names first, printed names for guests',
   (select swimmers from rel where meet_name = 'Relay 1') = array['Ana Reyes', 'Guest, Kim', 'Bea Santos', 'Fay Go']);
 select tests.ok('a relay with no swimmers listed has an empty list',
@@ -144,7 +153,7 @@ select tests.ok('the relay moves to Mixed Medley in Team Records',
            where relay_id = tests.v('relay3') and stroke = 'medley' and gender = 'mixed' and place = 1));
 select tests.ok('the other free relays move up',
   (select array_agg(place order by place, swim_date) from public.team_relay_records(tests.v('clubR'))
-    where stroke = 'free' and gender = 'female') = array[1, 1, 2, 3]);
+    where stroke = 'free' and gender = 'female') = array[1, 1, 2, 3, 4, 5]);
 reset role;
 select tests.ok('the change is in the club''s log',
   exists (select 1 from public.audit_log where club_id = tests.v('clubR') and action = 'relay_changed'));

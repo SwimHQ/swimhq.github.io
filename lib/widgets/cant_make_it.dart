@@ -111,67 +111,50 @@ typedef CantMakeIt = ({
 });
 
 /// Asks which of [sessions] will be missed, and why. With [pickFirst] the
-/// soonest one is already ticked. [bySwimmer]: the swimmer fills it in, so
-/// it says their parents hear about it. Null = closed.
+/// soonest one is already ticked. Null = closed.
 Future<CantMakeIt?> showCantMakeIt(
   BuildContext context, {
   required List<MissableSession> sessions,
   bool pickFirst = false,
-  bool bySwimmer = false,
 }) => showModalBottomSheet<CantMakeIt>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => CantMakeItSheet(
-    sessions: sessions,
-    pickFirst: pickFirst,
-    bySwimmer: bySwimmer,
-  ),
+  builder: (_) => CantMakeItSheet(sessions: sessions, pickFirst: pickFirst),
 );
 
-/// Asks what will be missed and tells the coaches. When a swimmer does it,
-/// the server also alerts their parents (Miguel, 2026-12-30).
+/// Asks what will be missed and tells the coaches.
 Future<void> reportCantMakeIt(
   BuildContext context,
   List<SwimmerTraining> trainings, {
   bool pickFirst = false,
 }) async {
-  final me = db.auth.currentUser?.id;
-  final bySwimmer = me != null && trainings.any((t) => t.swimmer.userId == me);
   final picked = await showCantMakeIt(
     context,
     sessions: missableSessions(trainings),
     pickFirst: pickFirst,
-    bySwimmer: bySwimmer,
   );
   if (picked == null || !context.mounted) return;
-  await runAction(
-    context,
-    () async {
-      try {
-        for (final MapEntry(key: swimmerId, value: ids)
-            in picked.sessions.entries) {
-          await db.rpc(
-            'report_absence',
-            params: {
-              'p_swimmer_id': swimmerId,
-              'p_session_ids': ids,
-              'p_reason': picked.reason,
-              'p_note': picked.note,
-            },
-          );
-        }
-      } finally {
-        // Also when only the first child went through.
-        absencesChanged.value++;
+  await runAction(context, () async {
+    try {
+      for (final MapEntry(key: swimmerId, value: ids)
+          in picked.sessions.entries) {
+        await db.rpc(
+          'report_absence',
+          params: {
+            'p_swimmer_id': swimmerId,
+            'p_session_ids': ids,
+            'p_reason': picked.reason,
+            'p_note': picked.note,
+          },
+        );
       }
-    },
-    done: bySwimmer
-        ? 'Sent. Your parents get an alert, and the coaches will see this when '
-              'they take attendance.'
-        : 'The coaches will see this when they take attendance.',
-  );
+    } finally {
+      // Also when only the first child went through.
+      absencesChanged.value++;
+    }
+  }, done: 'The coaches will see this when they take attendance.');
 }
 
 /// Takes back a "Can't make it".
@@ -198,11 +181,9 @@ class CantMakeItSheet extends StatefulWidget {
     super.key,
     required this.sessions,
     this.pickFirst = false,
-    this.bySwimmer = false,
   });
   final List<MissableSession> sessions;
   final bool pickFirst;
-  final bool bySwimmer;
 
   @override
   State<CantMakeItSheet> createState() => _CantMakeItSheetState();
@@ -265,8 +246,6 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      '${widget.bySwimmer ? 'Your parents get an alert with '
-                                'your reason and message. ' : ''}'
                       'Only the coaches and your family see this. The coach '
                       'decides if it counts as excused.',
                       style: muted,
@@ -343,10 +322,8 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                       minLines: 1,
                       maxLines: 3,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        labelText: widget.bySwimmer
-                            ? 'Message (optional)'
-                            : 'Message to the coaches (optional)',
+                      decoration: const InputDecoration(
+                        labelText: 'Message to the coaches (optional)',
                         helperText: 'No need to share medical details.',
                       ),
                     ),
@@ -366,11 +343,7 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                             : _note.text.trim(),
                       ))
                     : null,
-                child: Text(
-                  widget.bySwimmer
-                      ? 'Tell coaches and parents'
-                      : 'Tell the coaches',
-                ),
+                child: const Text('Tell the coaches'),
               ),
             ),
           ],

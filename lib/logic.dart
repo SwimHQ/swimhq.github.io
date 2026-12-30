@@ -90,6 +90,50 @@ List<Group> groupsOneDown(Group from, Iterable<Group> all) {
   return sortGroups(lower.where((g) => g.level == next));
 }
 
+/// [groups] (strongest first) with new levels: 1 for the last one, one more
+/// for each step up. [shares] says which ones have the level of the group
+/// above them.
+List<Group> _numbered(List<Group> groups, List<bool> shares) {
+  final out = <Group>[];
+  var level = 1;
+  for (var i = groups.length - 1; i >= 0; i--) {
+    out.insert(0, groups[i].withLevel(level));
+    if (!shares[i]) level++;
+  }
+  return out;
+}
+
+List<bool> _shares(List<Group> groups) => [
+  for (var i = 0; i < groups.length; i++)
+    i > 0 && groups[i - 1].level == groups[i].level,
+];
+
+/// The groups (strongest first) after the one at [from] was dragged to
+/// place [to]. Dropped between two groups that share a level, it joins them.
+List<Group> moveGroup(List<Group> groups, int from, int to) {
+  if (from == to) return groups;
+  final list = [...groups];
+  final shares = _shares(groups);
+  final wasSharing = shares.removeAt(from);
+  final group = list.removeAt(from);
+  // The next one now leads the groups that shared the moved one's level.
+  if (!wasSharing && from < shares.length) shares[from] = false;
+  shares.insert(to, to < list.length && shares[to]);
+  list.insert(to, group);
+  return _numbered(list, shares);
+}
+
+/// The groups after the one at [index] got the level of the group above it
+/// ([share]), or a level below it.
+List<Group> shareLevel(List<Group> groups, int index, {required bool share}) =>
+    _numbered(groups, _shares(groups)..[index] = share);
+
+/// "#0047AB" or "0047ab" as a full colour number; null when it isn't one.
+int? readHexColour(String text) {
+  final match = RegExp(r'^#?([0-9A-Fa-f]{6})$').firstMatch(text.trim());
+  return match == null ? null : 0xFF000000 | int.parse(match[1]!, radix: 16);
+}
+
 /// Plain words for a move direction from the database.
 String directionLabel(String direction) => switch (direction) {
   'joined' => 'Joined',
@@ -1244,7 +1288,11 @@ List<Swimmer> rankedSwimmers(
   ];
 }
 
-/// The top 3 places of Team Rankings for each event in [course], for the
+/// How many places the Records and rankings cards show. Hall of Fame gets
+/// its places from the database (hall_of_fame_top5.sql).
+const topPlaces = 5;
+
+/// The [topPlaces] of Team Rankings for each event in [course], for the
 /// dashboard's swipe cards: only swimmers of [gender], and of the age
 /// group at [ageGroup] (an index into [ageGroups]; null = all ages) by
 /// their age today. Events nobody has swum are left out.
@@ -1270,12 +1318,18 @@ List<(SwimEvent, List<TeamBest>)> teamBestsByEvent(
   return [
     for (final e in swimEvents(course))
       if (byEvent[e] != null)
-        (e, teamRanking(byEvent[e]!, kept).where((t) => t.place <= 3).toList()),
+        (
+          e,
+          teamRanking(
+            byEvent[e]!,
+            kept,
+          ).where((t) => t.place <= topPlaces).toList(),
+        ),
   ].where((p) => p.$2.isNotEmpty).toList();
 }
 
 /// Team Rankings for relays: the fastest relays that today's team swam,
-/// for one course and gender, top 3 places per relay event. A relay
+/// for one course and gender, [topPlaces] per relay event. A relay
 /// counts only when every leg is a swimmer in [swimmers] (see
 /// [rankedSwimmers]), and each line-up of 4 shows once, at its best time.
 /// Tied times share a place: 1, 2, 2, 3. Grouped like [relaysByEvent].
@@ -1318,7 +1372,7 @@ List<(String, List<RelayRecord>)> teamRelayRankings(
     var place = 0;
     for (var i = 0; i < list.length; i++) {
       if (i == 0 || list[i].timeCs != list[i - 1].timeCs) place++;
-      if (place > 3) break;
+      if (place > topPlaces) break;
       ranked.add(
         list[i].ranked(place, [
           for (final id in list[i].swimmerIds) byId[id]!.fullName,
