@@ -5,12 +5,13 @@ import '../brand/brand_tokens.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
-import '../widgets/attendance_dashboard.dart';
+import '../widgets/attendance_dashboard.dart' show loadMonthRate;
 import '../widgets/brand_parts.dart';
-import '../widgets/dues_summary_card.dart';
+import '../widgets/dues_summary_card.dart' show DuesSummary, loadDuesSummary;
 import '../widgets/common.dart';
-import '../widgets/dashboard_cards.dart';
+import '../widgets/dashboard_cards.dart' show sideBySideWidth;
 import 'attendance_screen.dart';
+import 'dashboard_pages.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
 Future<List<SessionOverview>> loadOverview(
@@ -92,11 +93,16 @@ class SessionAttendanceTile extends StatelessWidget {
     required this.session,
     required this.onTap,
     this.showDate = false,
+    this.showToTake = true,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
   });
   final SessionOverview session;
   final VoidCallback onTap;
   final bool showDate;
+
+  /// Whether to say "Not taken" or when it starts. The Today card says how
+  /// many are not taken once, at the top, when it is the same for all.
+  final bool showToTake;
 
   /// Zero inside a card, which has its own space at the sides.
   final EdgeInsets padding;
@@ -119,6 +125,8 @@ class SessionAttendanceTile extends StatelessWidget {
       colour = c.success;
     } else if (s.swimmers == 0) {
       status = 'No swimmers';
+    } else if (!showToTake) {
+      status = null;
     } else if (_started(s, now)) {
       status = 'Not taken';
       colour = c.danger;
@@ -308,12 +316,21 @@ class ReminderGroupTile extends StatelessWidget {
   }
 }
 
-/// The coach's home tab (Team Dashboard), in this order: the attendance
-/// and payment summaries, today's training (first of all until today's
-/// attendance is taken), Hall of Fame and Team Rankings (swipe through the
-/// events), the next training sessions and sessions still needing
-/// attendance (by group). "Attendance for another day", "Upload attendance PDF" and
-/// Reports are in the side menu (coach_menu.dart).
+/// Sessions of the last 7 days that nobody took attendance for, by group.
+/// Today's are left out: they are in the Today card.
+List<(String, List<SessionOverview>)> missedSessions(
+  Iterable<SessionOverview> sessions,
+) {
+  final today = dateOnly();
+  return needsAttendanceByGroup(
+    sessions.where((s) => dateOnly(s.date).isBefore(today)),
+  );
+}
+
+/// The coach's home tab (Team Dashboard), kept short on purpose: today's
+/// training with any sessions missed before, and one row each for
+/// Attendance, Payments, and Records and rankings (dashboard_pages.dart).
+/// More tools are in the side menu (coach_menu.dart).
 class TodayTab extends StatefulWidget {
   const TodayTab({
     super.key,
@@ -323,7 +340,7 @@ class TodayTab extends StatefulWidget {
   });
   final Membership club;
 
-  /// Shown above everything else (the tutorial's "New to SwimHQ?").
+  /// Shown above everything else (the tutorial's "New here?").
   final Widget? top;
 
   /// Goes up by one when the side menu changed attendance, so the
@@ -336,22 +353,34 @@ class TodayTab extends StatefulWidget {
 
 class _TodayTabState extends State<TodayTab> {
   late Future<List<SessionOverview>> _sessions = _load();
-  int _refreshCount = 0;
-  final _attendanceKey = GlobalKey();
+  late Future<int?> _rate;
+  late Future<DuesSummary?> _dues;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNumbers();
+  }
+
+  /// The numbers in the rows. They start loading together with today's
+  /// training; the row still works when its number can't be read.
+  void _loadNumbers() {
+    _rate = loadMonthRate(widget.club.clubId)..ignore();
+    _dues = loadDuesSummary(widget.club.clubId);
+  }
 
   Future<List<SessionOverview>> _load() {
     final today = dateOnly();
     return loadOverview(
       widget.club.clubId,
       today.subtract(const Duration(days: 7)),
-      // Two weeks ahead, for the next training sessions.
-      today.add(const Duration(days: 14)),
+      today,
     );
   }
 
   void _refresh() => setState(() {
     _sessions = _load();
-    _refreshCount++;
+    _loadNumbers();
   });
 
   @override
@@ -364,6 +393,13 @@ class _TodayTabState extends State<TodayTab> {
     if (await openAttendance(context, widget.club, s) && mounted) _refresh();
   }
 
+  /// Opens one of the pages. The numbers here may have changed there.
+  Future<void> _openPage(Widget page) async {
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => page));
+    if (mounted) _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<SessionOverview>>(
@@ -373,154 +409,242 @@ class _TodayTabState extends State<TodayTab> {
         if (sessions == null) {
           return LoadState(error: snapshot.error, onRetry: _refresh);
         }
-        final c = BrandPalette.of(context);
-        final now = DateTime.now();
-        final today = dateOnly(now);
-        final needs = needsAttendanceByGroup(sessions);
-        final needCount = needs.fold(0, (n, g) => n + g.$2.length);
-        final todays = sessions.where((s) => dateOnly(s.date) == today);
-        final onNow = [
-          for (final s in todays)
-            if (trainingNow(s, now)) s,
-        ];
-        final upcoming = upcomingSessions(sessions);
-        Widget note(String message, {IconData? icon}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 20, color: c.success),
-                const SizedBox(width: 8),
-              ],
-              Expanded(child: Text(message)),
-            ],
-          ),
-        );
-        final todayFirst = todays.any((s) => toTakeToday(s, now));
-        final todayCard = TitledCard(
-          title: 'Today',
-          action: Text(
-            '${weekdayNames[today.weekday - 1]} '
-            '${formatDayShort(today).substring(4)}',
-            style: quietText(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (todays.isEmpty) note('No training today.'),
-              for (final s in onNow)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: _TrainingNow(session: s, onOpen: () => _open(s)),
-                ),
-              LinedRows(
-                rows: [
-                  for (final s in todays)
-                    if (!onNow.contains(s))
-                      SessionAttendanceTile(
-                        session: s,
-                        padding: EdgeInsets.zero,
-                        onTap: () => _open(s),
-                      ),
-                ],
-              ),
-            ],
-          ),
-        );
+        final wide = MediaQuery.sizeOf(context).width >= sideBySideWidth;
         // A little more space around the cards on computers.
-        final side = MediaQuery.sizeOf(context).width >= sideBySideWidth
-            ? BrandSpacing.xl
-            : BrandSpacing.lg;
+        final side = wide ? BrandSpacing.xl : BrandSpacing.lg;
+        final today = _todayCard(context, sessions);
+        final rows = _rowsCard(context);
         return RefreshIndicator(
           onRefresh: () async => _refresh(),
           child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(side, side, side, 24),
             children: [
               ?widget.top,
-              // 1. Attendance and payment summaries, side by side on wide
-              // screens (one under the other on phones), with today's
-              // training under them, or above them until its attendance is
-              // taken.
-              DuesSummaryCard(
-                club: widget.club,
-                refreshCount: _refreshCount,
-                besides: AttendanceDashboard(
-                  // Keeps its place (week / month picked) when the payment
-                  // summary appears next to it.
-                  key: _attendanceKey,
-                  club: widget.club,
-                  refreshCount: _refreshCount,
-                ),
-                over: todayFirst ? todayCard : null,
-                under: todayFirst ? null : todayCard,
-              ),
-              const SizedBox(height: 24),
-              // 2. Hall of Fame and Team Rankings (individual, then
-              // relays), side by side on wide screens. 3. Leaderboards
-              ClubBoards(club: widget.club, refreshCount: _refreshCount),
-              const SizedBox(height: 16),
-              // 4. Upcoming training
-              TitledCard(
-                title: 'Upcoming training',
-                child: upcoming.isEmpty
-                    ? note('No training in the next two weeks.')
-                    : LinedRows(
-                        rows: [
-                          for (final s in upcoming)
-                            SessionAttendanceTile(
-                              session: s,
-                              showDate: true,
-                              padding: EdgeInsets.zero,
-                              onTap: () => _open(s),
-                            ),
-                        ],
-                      ),
-              ),
-              const SizedBox(height: 16),
-              // 5. Attendance reminder, by group
-              TitledCard(
-                title: 'Attendance reminder',
-                icon: needs.isEmpty
-                    ? null
-                    : Icon(Icons.error_outline, size: 20, color: c.danger),
-                child: needs.isEmpty
-                    ? note(
-                        'All caught up for the last 7 days.',
-                        icon: Icons.check_circle,
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            '$needCount '
-                            '${needCount == 1 ? 'session' : 'sessions'} not '
-                            'taken in the last 7 days',
-                            style: quietText(context),
-                          ),
-                          LinedRows(
-                            rows: [
-                              for (final (group, list) in needs)
-                                ReminderGroupTile(
-                                  // A new key after each refresh so groups
-                                  // start closed.
-                                  key: ValueKey(
-                                    '${list.first.groupId}-$_refreshCount',
-                                  ),
-                                  group: group,
-                                  sessions: list,
-                                  onOpen: _open,
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-              ),
+              if (wide)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 8, child: today),
+                    const SizedBox(width: 20),
+                    Expanded(flex: 5, child: rows),
+                  ],
+                )
+              else ...[
+                today,
+                const SizedBox(height: 16),
+                rows,
+              ],
             ],
           ),
         );
       },
     );
   }
+
+  Widget _todayCard(BuildContext context, List<SessionOverview> sessions) {
+    final c = BrandPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final now = DateTime.now();
+    final today = dateOnly(now);
+    final todays = [
+      for (final s in sessions)
+        if (dateOnly(s.date) == today) s,
+    ];
+    final onNow = [
+      for (final s in todays)
+        if (trainingNow(s, now)) s,
+    ];
+    final others = [
+      for (final s in todays)
+        if (!onNow.contains(s)) s,
+    ];
+    final late = todays
+        .where((s) => toTakeToday(s, now) && _started(s, now))
+        .length;
+    // When all of them are not taken, saying it once is enough.
+    final mixed = late > 0 && late < todays.length;
+    final missed = missedSessions(sessions)
+        .fold(0, (n, group) => n + group.$2.length);
+    return TitledCard(
+      title: 'Today',
+      action: Text.rich(
+        TextSpan(
+          text:
+              '${weekdayNames[today.weekday - 1].substring(0, 3)} '
+              '${formatDayShort(today).substring(4)}',
+          style: quietText(context),
+          children: [
+            if (late > 0)
+              TextSpan(
+                text: '   $late not taken',
+                style: text.bodyMedium?.copyWith(
+                  color: c.dangerText,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (todays.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No training today.'),
+            ),
+          for (final s in onNow)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _TrainingNow(session: s, onOpen: () => _open(s)),
+            ),
+          LinedRows(
+            rows: [
+              for (final s in others)
+                SessionAttendanceTile(
+                  session: s,
+                  showToTake: mixed && _started(s, now),
+                  padding: EdgeInsets.zero,
+                  onTap: () => _open(s),
+                ),
+              if (missed > 0)
+                DashboardRow(
+                  icon: Icon(Icons.error_outline, size: 32, color: c.danger),
+                  title: 'Earlier days',
+                  hint: Text(
+                    '$missed ${missed == 1 ? 'session' : 'sessions'} not '
+                    'taken in the last 7 days',
+                    style: TextStyle(
+                      color: c.dangerText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: () =>
+                      _openPage(MissedAttendancePage(club: widget.club)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Attendance, Payments (for coaches who may see them), and Records and
+  /// rankings, each with its main number.
+  Widget _rowsCard(BuildContext context) {
+    final c = BrandPalette.of(context);
+    TextStyle strong(Color colour) =>
+        TextStyle(color: colour, fontWeight: FontWeight.w600);
+    final month = monthLabel(dateOnly()).split(' ').first;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: FutureBuilder<DuesSummary?>(
+          future: _dues,
+          builder: (context, dues) => LinedRows(
+            rows: [
+              FutureBuilder<int?>(
+                future: _rate,
+                builder: (context, snapshot) {
+                  final rate = snapshot.data;
+                  return DashboardRow(
+                    title: 'Attendance',
+                    hint: rate == null
+                        ? Text(
+                            snapshot.connectionState == ConnectionState.done &&
+                                    !snapshot.hasError
+                                ? 'Nothing marked in $month yet'
+                                : 'See who is training',
+                          )
+                        : Text.rich(
+                            TextSpan(
+                              text: '$rate%',
+                              style: strong(
+                                rate < lowAttendancePercent
+                                    ? c.dangerText
+                                    : c.success,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: ' in $month',
+                                  style: quietText(context),
+                                ),
+                              ],
+                            ),
+                          ),
+                    onTap: () => _openPage(AttendancePage(club: widget.club)),
+                  );
+                },
+              ),
+              if (dues.data case final d?)
+                DashboardRow(
+                  title: 'Payments',
+                  hint: Text.rich(
+                    TextSpan(
+                      text: d.started
+                          ? d.unpaid <= 0
+                                ? 'Everyone has paid'
+                                : '${d.paid} of ${d.owing} paid'
+                          : 'Not started yet this month',
+                      children: [
+                        if (d.started && d.unpaid > 0 && d.daysLate > 0)
+                          TextSpan(
+                            text: ', ${d.unpaid} overdue',
+                            style: strong(c.dangerText),
+                          ),
+                      ],
+                    ),
+                  ),
+                  onTap: () => _openPage(PaymentsPage(club: widget.club)),
+                ),
+              DashboardRow(
+                title: 'Records and rankings',
+                hint: const Text('Hall of Fame, rankings, leaderboards'),
+                onTap: () => _openPage(RecordsPage(club: widget.club)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row that opens a page: a title, a [hint] under it and an arrow.
+class DashboardRow extends StatelessWidget {
+  const DashboardRow({
+    super.key,
+    this.icon,
+    required this.title,
+    required this.hint,
+    required this.onTap,
+  });
+  final Widget? icon;
+  final String title;
+  final Widget hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    minTileHeight: 60,
+    horizontalTitleGap: 12,
+    leading: icon,
+    title: Text(
+      title,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(height: 1.3),
+    ),
+    subtitle: DefaultTextStyle.merge(style: quietText(context), child: hint),
+    trailing: Icon(
+      Icons.chevron_right,
+      size: 22,
+      color: BrandPalette.of(context).secondaryText,
+    ),
+    onTap: onTap,
+  );
 }
 
 /// Every group's sessions on one chosen day, to take or check attendance.
