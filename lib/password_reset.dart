@@ -2,6 +2,18 @@
 /// be tested on their own.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
+/// Where the SwimHQ website lives. Links made inside the phone app point
+/// here.
+final swimHqSite = Uri.parse('https://swimhq.github.io/');
+
+/// The address to build links from (invites, join links, emails). On the
+/// website it is the page that is open. A phone app has no web address of
+/// its own (`Uri.base` is a folder on the phone), so it uses [swimHqSite].
+Uri linkBase({bool web = kIsWeb, Uri? current}) =>
+    web ? (current ?? Uri.base) : swimHqSite;
+
 /// The address of the app itself (for example
 /// `https://swimhq.github.io/`), without anything
 /// after a `?` or `#`. Reset emails link back here.

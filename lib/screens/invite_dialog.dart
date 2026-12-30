@@ -58,7 +58,7 @@ Future<void> showInviteCode(
   required String forWhom,
 }) {
   final message = inviteMessage(
-    appUri: Uri.base,
+    appUri: linkBase(),
     code: code,
     role: role,
     forWhom: forWhom,

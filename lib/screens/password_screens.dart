@@ -11,7 +11,7 @@ Future<String?> sendPasswordEmail(String email) async {
     await Supabase.instance.client.auth.resetPasswordForEmail(
       email,
       // The link in the email opens the app again, here.
-      redirectTo: appAddress(Uri.base),
+      redirectTo: appAddress(linkBase()),
     );
     return null;
   } on AuthException catch (e) {

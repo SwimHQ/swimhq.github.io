@@ -8,6 +8,7 @@ import '../invite/browser.dart';
 import '../invite/invite_link.dart';
 import '../invite/join_poster.dart';
 import '../logic.dart';
+import '../password_reset.dart';
 import '../widgets/common.dart';
 
 /// The message sent with Share or Copy.
@@ -48,7 +49,7 @@ class _JoinLinksScreenState extends State<JoinLinksScreen> {
   void _refresh() => setState(() => _links = _load());
 
   String _url(Map<String, dynamic> link) => joinUrl(
-    Uri.base,
+    linkBase(),
     link['token'] as String,
     parents: link['for_parents'] == true,
     swimmers: link['for_swimmers'] == true,
