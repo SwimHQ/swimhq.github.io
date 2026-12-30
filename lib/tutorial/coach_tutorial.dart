@@ -358,9 +358,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         const TourStep(
           'Attendance rules',
           'What Late counts for, the reasons for Excused, the attendance '
-              'goal, when coaches are reminded, and how long '
-              'assistant coaches can change attendance. The head coach sets '
-              'them.',
+              'goal and when coaches are reminded. The head coach sets them.',
           at: _menu,
           target: TourTarget.label('Attendance rules'),
         ),
