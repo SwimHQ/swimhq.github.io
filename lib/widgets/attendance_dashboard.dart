@@ -2,6 +2,7 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
@@ -77,6 +78,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
   String? _slide;
 
   Future<_Counts> _load() async {
+    await AttendanceRules.ready();
     final lastDay = _period == 'month'
         ? dashboardMonth(_monthsBack).$2
         : dateOnly();
@@ -477,9 +479,8 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
       '${_onTimeOnly ? 'On time only: only Present and Competition '
                 'count. Late, Early-Up and Did not finish count as '
                 'missed (use this for end-of-year awards).' : 'All who '
-                'trained: Competition counts as present. Late, '
-                'Early-Up and Did not finish count as present but '
-                'only as half.'} Excused '
+                'trained: Competition counts as present. '
+                '${AttendanceRules.shown.partSentence}'} Excused '
       'sessions are not counted. $extraSessionRule Below $lowAttendancePercent% is '
       'shown in red. Late / Early-Up also counts Did not finish '
       '(pick Late only or Early-Up only to count just that). '
@@ -670,7 +671,7 @@ class _MarkCounts extends StatelessWidget {
           _ => c('late') + c('early_up') + c('dnf'),
         },
         p.text,
-        summary.onTimeOnly ? 'count as missed' : 'count as half',
+        summary.onTimeOnly ? 'count as missed' : summary.rules.partCounts,
       ),
       (
         'Absent',
@@ -1234,8 +1235,8 @@ class _LateEarlyUpPageState extends State<_LateEarlyUpPage> {
                   ? 'Nobody.'
                   : '${list.length} '
                         '${list.length == 1 ? 'swimmer' : 'swimmers'}, '
-                        'most times first. They still count as present, '
-                        'but only as half.',
+                        'most times first. '
+                        '${AttendanceRules.shown.partSentence}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),

@@ -355,6 +355,14 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _menu,
           target: TourTarget.label('Inactive swimmers'),
         ),
+        const TourStep(
+          'Attendance rules',
+          'What Late counts for, the reasons for Excused, and how long '
+              'assistant coaches can change attendance. The head coach sets '
+              'them.',
+          at: _menu,
+          target: TourTarget.label('Attendance rules'),
+        ),
         TourStep(
           'Attendance report',
           'Pick the months and groups, then save it as a PDF or for Excel.',

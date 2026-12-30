@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -45,9 +46,10 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
   Future<List<SwimmerTraining>> _load() => Future.wait([
     for (final s in widget.swimmers)
       () async {
-        final (entries, absences) = await (
+        final (entries, absences, _) = await (
           loadTraining(s.id, 14),
           loadSwimmerAbsences(s.id),
+          AttendanceRules.ready(),
         ).wait;
         return (swimmer: s, entries: entries, absences: absences);
       }(),

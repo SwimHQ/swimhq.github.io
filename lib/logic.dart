@@ -3,6 +3,7 @@
 
 import 'dart:math';
 
+import 'attendance_rules.dart';
 import 'improvement_rule.dart';
 import 'models.dart';
 
@@ -305,72 +306,67 @@ String attendanceLabel(String status) => switch (status) {
   _ => status,
 };
 
-/// The reasons for an Excused mark.
-const excuseReasons = ['medical', 'school', 'family'];
+/// The club's reasons for an Excused mark.
+List<String> get excuseReasons => AttendanceRules.shown.reasonKeys;
 
-/// "Medical", "School", "Family".
-String excuseLabel(String reason) => switch (reason) {
-  'medical' => 'Medical',
-  'school' => 'School',
-  'family' => 'Family',
-  _ => reason,
-};
-
-/// Points for one mark: Present and Competition 1, Late / Early-Up / DNF
-/// half, Absent 0. Null for Excused, which is left out of the percentage.
-double? attendancePoints(String status) => switch (status) {
-  'present' || 'competition' => 1,
-  'late' || 'early_up' || 'dnf' => 0.5,
-  'absent' => 0,
-  _ => null,
-};
+/// "Medical", "School", "Family" or the club's own name for it.
+String excuseLabel(String reason) => AttendanceRules.shown.reasonLabel(reason);
 
 /// What an extra session ("Some swimmers" on the schedule, e.g. varsity AM)
 /// is worth when the swimmer comes: half a session attended, out of half a
 /// session. They are optional, so missing one isn't counted at all.
 const extraSessionWorth = 0.5;
 
-/// "9", or "8.5" when there is a half.
-String halfCount(num n) =>
-    n == n.roundToDouble() ? '${n.round()}' : n.toStringAsFixed(1);
+/// "9", "8.5" or "8.25".
+String halfCount(num n) => n == n.roundToDouble()
+    ? '${n.round()}'
+    : n.toStringAsFixed(2).replaceFirst(RegExp(r'0$'), '');
 
 /// Totals for a list of marks.
 class AttendanceSummary {
   AttendanceSummary([
     Iterable<String> statuses = const [],
     this.onTimeOnly = false,
-  ]) {
+    AttendanceRules? rules,
+  ]) : rules = rules ?? AttendanceRules.shown {
     for (final s in statuses) {
       add(s);
     }
   }
 
   /// Totals for one swimmer's marks, with extra sessions counted as half.
-  factory AttendanceSummary.of(Iterable<AttendanceRecord> records) {
-    final s = AttendanceSummary();
+  factory AttendanceSummary.of(
+    Iterable<AttendanceRecord> records, [
+    AttendanceRules? rules,
+  ]) {
+    final s = AttendanceSummary(const [], false, rules);
     for (final r in records) {
       s.add(r.status, extra: r.isExtra);
     }
     return s;
   }
 
+  /// What the club's marks count for.
+  final AttendanceRules rules;
+
   /// Adds [times] marks of [status]. [extra]: at extra (optional) sessions.
   void add(String status, {int times = 1, bool extra = false}) {
     if (times <= 0) return;
     if (extra && status == 'absent') return; // optional, so not missed
     counts[status] = (counts[status] ?? 0) + times;
-    var p = attendancePoints(status);
+    var p = rules.points(status);
+    final onTime = status == 'present' || status == 'competition';
     if (p != null) marks += times;
     if (extra && p != null) {
       extras += times;
       // On time only: late to an optional session is left out, not missed.
-      if (onTimeOnly && p < 1) return;
+      if (onTimeOnly && !onTime) return;
       points += extraSessionWorth * times;
       counted += extraSessionWorth * times;
       return;
     }
-    // On time only: Late, Early-Up and Did not finish count as 0, not half.
-    if (onTimeOnly && p != null && p < 1) p = 0;
+    // On time only: Late, Early-Up and Did not finish count as 0.
+    if (onTimeOnly && p != null && !onTime) p = 0;
     if (p != null) {
       points += p * times;
       counted += times;
@@ -412,12 +408,16 @@ DateTime weekStart(DateTime d) =>
     dateOnly(d).subtract(Duration(days: d.weekday - 1));
 
 /// This week's attendance for a parent's child summary card, like "3/6":
-/// points from this week's marks (Late, Early-Up and Did not finish count
-/// as half, so "2.5/6") out of this week's training sessions. Cancelled
+/// points from this week's marks (Late, Early-Up and Did not finish usually
+/// count as half, so "2.5/6") out of this week's training sessions. Cancelled
 /// sessions, rest days and Excused sessions are left out. Extra sessions
 /// add half to both sides, once the swimmer has come. [week] is the
 /// swimmer's schedule and [marks] their attendance, both for this week.
-String weekAttendance(List<ScheduleEntry> week, List<AttendanceRecord> marks) {
+String weekAttendance(
+  List<ScheduleEntry> week,
+  List<AttendanceRecord> marks, [
+  AttendanceRules? rules,
+]) {
   final excused = {
     for (final m in marks)
       if (m.status == 'excused') m.sessionId,
@@ -431,8 +431,8 @@ String weekAttendance(List<ScheduleEntry> week, List<AttendanceRecord> marks) {
             !excused.contains(e.sessionId),
       )
       .length;
-  final usual = AttendanceSummary.of(marks.where((m) => !m.isExtra));
-  final extra = AttendanceSummary.of(marks.where((m) => m.isExtra));
+  final usual = AttendanceSummary.of(marks.where((m) => !m.isExtra), rules);
+  final extra = AttendanceSummary.of(marks.where((m) => m.isExtra), rules);
   // A mark for a session not on the schedule still counts, so the total is
   // never less than the marks.
   final total = max(sessions.toDouble(), usual.counted) + extra.counted;
@@ -470,7 +470,7 @@ String trainedLine(AttendanceSummary s, {bool sayHalf = true}) {
     return 'On time $onTime of ${s.marks} · Trained ${trainedCount(s)}$extra';
   }
   return 'Trained ${trainedCount(s)} of ${s.marks}'
-      '${sayHalf && half > 0 ? ' · Late / Early-Up count as half' : ''}$extra';
+      '${sayHalf && half > 0 ? ' · Late / Early-Up ${s.rules.partCounts}' : ''}$extra';
 }
 
 /// The first session in [entries] that is going ahead and hasn't finished
@@ -489,7 +489,8 @@ ScheduleEntry? nextSession(List<ScheduleEntry> entries, [DateTime? now]) {
 }
 
 /// Can a coach mark (or change) a session on [sessionDate] today?
-/// Only on or after the day, and for 7 days after it unless head coach.
+/// Only on or after the day, and for the club's number of days after it
+/// (usually 7) unless head coach.
 bool canMarkAttendance(
   DateTime sessionDate, {
   required bool isHeadCoach,
@@ -498,7 +499,8 @@ bool canMarkAttendance(
   final t = dateOnly(today);
   final d = dateOnly(sessionDate);
   if (d.isAfter(t)) return false;
-  return isHeadCoach || !d.isBefore(t.subtract(const Duration(days: 7)));
+  final days = AttendanceRules.shown.editDays;
+  return isHeadCoach || !d.isBefore(DateTime(t.year, t.month, t.day - days));
 }
 
 /// Whether a swimmer or parent can still say "Can't make it" for this
@@ -519,7 +521,7 @@ bool canReportAbsence(ScheduleEntry e, {DateTime? now}) {
 }
 
 /// What a family told the coaches about a session the swimmer can't make:
-/// the reason (medical, school or family) and their message, if any.
+/// the reason (one of [excuseReasons]) and their message, if any.
 typedef Absence = ({String reason, String? note});
 
 /// "Can't make it (School): exam until 5 PM".

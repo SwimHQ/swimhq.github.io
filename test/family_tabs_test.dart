@@ -133,7 +133,7 @@ void main() {
   testWidgets('A help link opens its explanation', (tester) async {
     await tester.pumpWidget(
       app(
-        const HelpLink(
+        HelpLink(
           label: 'How it counts',
           title: 'Attendance',
           message: 'Late counts as half.',

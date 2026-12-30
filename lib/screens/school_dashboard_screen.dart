@@ -377,7 +377,8 @@ class _SchoolDashboardScreenState extends State<SchoolDashboardScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Attendance: Present and Competition count as 1, Late, '
-                  'Early-Up and DNF as half; Excused is left out. A PB swim '
+                  'Early-Up and DNF as each club sets it (usually half); '
+                  'Excused is left out. A PB swim '
                   'is a swim faster than that swimmer\'s best before it.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

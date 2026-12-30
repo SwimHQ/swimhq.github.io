@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
@@ -38,6 +39,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen>
   late Future<List<AttendanceRecord>> _records = _load();
 
   Future<List<AttendanceRecord>> _load() async {
+    await AttendanceRules.ready();
     final today = dateOnly();
     final rows = await db.rpc(
       'swimmer_attendance',
@@ -151,7 +153,7 @@ class _AthleteAttendanceScreenState extends State<AthleteAttendanceScreen>
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  '$attendanceRule '
+                  '${attendanceRule()} '
                   'Below $lowAttendancePercent% is shown in red. Gaps are '
                   '${_period == 'week' ? 'weeks' : 'months'} with no marks.',
                   style: text.bodySmall,

@@ -31,7 +31,7 @@ class ChildAttendanceScreen extends StatelessWidget {
             ),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
-              child: HelpLink(
+              child: HelpLink.later(
                 label: 'How it counts',
                 title: 'Attendance',
                 message: attendanceRule,

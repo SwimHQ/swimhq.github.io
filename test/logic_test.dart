@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swimbase/attendance_rules.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 
@@ -121,7 +122,7 @@ void main() {
       expect(AttendanceSummary(['excused']).percent, isNull);
       expect(AttendanceSummary(['present', 'late']).percent, 75);
       expect(AttendanceSummary(['competition', 'absent']).percent, 50);
-      expect(attendancePoints('competition'), 1);
+      expect(AttendanceRules.standard.points('competition'), 1);
     },
   );
 

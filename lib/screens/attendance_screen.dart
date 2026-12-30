@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../inactive.dart';
@@ -129,6 +130,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static const notMarked = 'none';
 
   Future<void> _loadAll() async {
+    await AttendanceRules.ready();
     final nicknames = loadNicknames(widget.club.clubId);
     final breaks = loadBreaks(widget.club.clubId);
     final lists = await Future.wait(_sessions.map(_fetch));
@@ -235,11 +237,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     ];
     if (missing.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Pick Medical, School or Family for ${missing.join(', ')}.',
-          ),
-        ),
+        SnackBar(content: Text('Pick a reason for ${missing.join(', ')}.')),
       );
       return;
     }
@@ -551,8 +549,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         : s.date.isAfter(dateOnly())
         ? 'This session hasn\'t happened yet. Take attendance on the day.'
         : !_canEdit
-        ? 'This session was more than 7 days ago. Only the head coach can '
-              'change it now.'
+        ? 'This session was more than ${AttendanceRules.shown.editDays} days '
+              'ago. Only the head coach can change it now.'
         : null;
 
     return ListView(
@@ -695,12 +693,18 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   /// The dropdown choices: each mark, with Excused split by reason so one
-  /// tap sets both. Values look like "late" or "excused:medical".
-  static final _choices = [
+  /// tap sets both. Values look like "late" or "excused:medical". Marks and
+  /// reasons the club turned off are left out, but for the one that is
+  /// [picked] already.
+  static List<String> _choices(String? picked) => [
     for (final st in attendanceStatuses)
-      if (st == 'excused')
-        for (final r in excuseReasons) 'excused:$r'
-      else
+      if (st == 'excused') ...[
+        for (final r in excuseReasons) 'excused:$r',
+        if (picked != null &&
+            picked.startsWith('excused:') &&
+            !excuseReasons.contains(picked.substring(8)))
+          picked,
+      ] else if (!AttendanceRules.shown.marksOff.contains(st) || st == picked)
         st,
   ];
 
@@ -805,7 +809,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                         style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),
-                  for (final c in _choices)
+                  for (final c in _choices(value))
                     DropdownMenuItem(
                       value: c,
                       child: Text(

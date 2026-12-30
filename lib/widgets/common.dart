@@ -264,7 +264,15 @@ class LoadState extends StatelessWidget {
 /// A small link that opens a longer explanation, so the page itself stays
 /// short: "How it counts".
 class HelpLink extends StatelessWidget {
-  const HelpLink({
+  HelpLink({
+    Key? key,
+    required String label,
+    required String title,
+    required String message,
+  }) : this.later(key: key, label: label, title: title, message: () => message);
+
+  /// The words are made when the button is tapped.
+  const HelpLink.later({
     super.key,
     required this.label,
     required this.title,
@@ -272,7 +280,7 @@ class HelpLink extends StatelessWidget {
   });
   final String label;
   final String title;
-  final String message;
+  final String Function() message;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -280,7 +288,7 @@ class HelpLink extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: SingleChildScrollView(child: Text(message)),
+        content: SingleChildScrollView(child: Text(message())),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

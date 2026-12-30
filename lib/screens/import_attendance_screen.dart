@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../attendance_sheet.dart';
 import '../hytek.dart' show NamedSwimmer, likelySwimmers, nameKeyOf;
@@ -394,7 +395,8 @@ class _ImportAttendanceScreenState extends State<ImportAttendanceScreen> {
             if (!widget.club.isHeadCoach) ...[
               const SizedBox(height: 8),
               Text(
-                'For days more than 7 days ago, only days with no mark yet '
+                'For days more than ${AttendanceRules.shown.editDays} days '
+                'ago, only days with no mark yet '
                 'are filled. Changing an older mark is for the head coach.',
                 style: text.bodySmall,
               ),
@@ -517,7 +519,8 @@ String uploadSummary(Map<String, dynamic> r) {
       '${n('sessions_added')} training sessions were added for days the app '
           'had no session ("From attendance sheet").',
     if (n('too_old') > 0)
-      '${n('too_old')} marks not changed: already marked more than 7 days '
+      '${n('too_old')} marks not changed: already marked more than '
+          '${AttendanceRules.shown.editDays} days '
           'ago (only the head coach can change those).',
     if (n('no_group') > 0)
       '${n('no_group')} marks skipped: the swimmer had no group that day.',
