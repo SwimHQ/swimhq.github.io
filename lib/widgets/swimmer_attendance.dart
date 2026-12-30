@@ -146,13 +146,15 @@ class _FamilySummary extends StatelessWidget {
 
 /// One swimmer's attendance this season (1 Jan to today): the percentage,
 /// the count of each mark, and the most recent sessions. Families see
-/// this for themselves or their children; coaches also see their notes.
+/// this for themselves or their children. Coaches also see their notes, and
+/// parents the notes about their child.
 class SwimmerAttendance extends StatefulWidget {
   const SwimmerAttendance({
     super.key,
     required this.swimmerId,
     this.showGroup = false,
     this.recentDays,
+    this.showAll = false,
   });
   final String swimmerId;
 
@@ -160,6 +162,9 @@ class SwimmerAttendance extends StatefulWidget {
   /// (today counts as one) before "Show all", with the summary drawn for
   /// families. Null: the latest 10, as coaches see it.
   final int? recentDays;
+
+  /// Starts with the whole season listed.
+  final bool showAll;
 
   /// Coaches see which group each session was in. Families don't, so
   /// they can't read a swimmer's past group moves from the list.
@@ -174,11 +179,11 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
   @override
   void loadNewSeason() {
     _records = _load();
-    _showAll = false;
+    _showAll = widget.showAll;
   }
 
   late Future<List<AttendanceRecord>> _records = _load();
-  bool _showAll = false;
+  late bool _showAll = widget.showAll;
 
   Future<List<AttendanceRecord>> _load() =>
       loadSeasonAttendance(widget.swimmerId);
@@ -188,7 +193,7 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
     super.didUpdateWidget(old);
     if (old.swimmerId != widget.swimmerId) {
       _records = _load();
-      _showAll = false;
+      _showAll = widget.showAll;
     }
   }
 

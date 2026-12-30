@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../brand/brand_colors.dart';
 import '../dues.dart';
 import '../family_week.dart';
+import '../last_meet.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../screens/child_attendance_screen.dart';
+import '../screens/last_meet_report_screen.dart';
 import '../season_watch.dart';
 import '../streak.dart';
 import 'add_to_calendar.dart';
@@ -33,6 +36,7 @@ class HomeData {
     this.meetSwims = const [],
     this.group,
     this.dues,
+    this.lastMeet,
   });
   final Swimmer swimmer;
   final ChildSummary summary;
@@ -55,6 +59,9 @@ class HomeData {
   /// This month's dues, for parents. Null when the club doesn't track them.
   final ChildDues? dues;
 
+  /// The club's last meet with a shared report, on a parent's page of one child.
+  final LastMeet? lastMeet;
+
   /// The coming 2 weeks of training, for "Can't make it".
   SwimmerTraining get training {
     final today = dateOnly();
@@ -70,6 +77,15 @@ class HomeData {
       ],
       absences: absences,
     );
+  }
+
+  /// Today's marks that a coach wrote a note with, in the order of the day.
+  List<AttendanceRecord> get todaysNotes {
+    final today = dateOnly();
+    return [
+      for (final m in summary.marks)
+        if (dateOnly(m.date) == today && (m.note ?? '').trim().isNotEmpty) m,
+    ]..sort((a, b) => a.start.compareTo(b.start));
   }
 
   /// What was said about the next training, if they can't make it.
@@ -115,9 +131,19 @@ Future<HomeData> loadHome(
   required String clubId,
   bool withPoints = false,
   bool withDues = false,
+  bool withLastMeet = false,
 }) async {
   final id = swimmer.id;
-  final (summary, absences, rows, points, swims, group, dues) = await (
+  final (
+    summary,
+    absences,
+    rows,
+    points,
+    swims,
+    group,
+    dues,
+    lastMeet,
+  ) = await (
     loadChildSummary(id),
     loadSwimmerAbsences(id),
     db.from('swim_results').select(swimResultColumns).eq('swimmer_id', id),
@@ -127,6 +153,7 @@ Future<HomeData> loadHome(
     loadMeetSwims(id),
     loadGroup(swimmer.currentGroupId),
     withDues ? loadChildDues(id) : Future<ChildDues?>.value(),
+    withLastMeet ? loadLastMeet(clubId) : Future<LastMeet?>.value(),
   ).wait;
   final results = [for (final r in rows) SwimResult.fromRow(r)];
   final best = latestBest(results);
@@ -140,6 +167,7 @@ Future<HomeData> loadHome(
     meetSwims: swims,
     group: group,
     dues: dues,
+    lastMeet: lastMeet,
   );
 }
 
@@ -152,6 +180,7 @@ class HomeOverview extends StatefulWidget {
     super.key,
     required this.swimmer,
     required this.clubId,
+    required this.clubName,
     required this.ownPage,
     this.showDues = false,
     this.shortcuts,
@@ -161,6 +190,7 @@ class HomeOverview extends StatefulWidget {
   });
   final Swimmer swimmer;
   final String clubId;
+  final String clubName;
   final bool ownPage;
   final bool showDues;
 
@@ -194,6 +224,7 @@ class _HomeOverviewState extends State<HomeOverview>
     clubId: widget.clubId,
     withPoints: widget.ownPage,
     withDues: widget.showDues,
+    withLastMeet: !widget.ownPage,
   );
 
   @override
@@ -244,6 +275,11 @@ class _HomeOverviewState extends State<HomeOverview>
           : null,
       onSchedule: widget.onSchedule,
       onTimes: widget.onTimes,
+      onLastMeet: () =>
+          openLastMeetReport(context, widget.clubId, widget.clubName),
+      onAttendance: widget.ownPage
+          ? null
+          : () => _openAttendance(context, widget.swimmer),
     );
   }
 }
@@ -257,6 +293,8 @@ class HomeOverviewView extends StatelessWidget {
     this.place,
     required this.onSchedule,
     required this.onTimes,
+    this.onLastMeet,
+    this.onAttendance,
   });
   final HomeData data;
   final Widget? shortcuts;
@@ -266,6 +304,13 @@ class HomeOverviewView extends StatelessWidget {
   final VoidCallback onSchedule;
   final VoidCallback onTimes;
 
+  /// Opens the last meet's report.
+  final VoidCallback? onLastMeet;
+
+  /// Opens the whole season's attendance; without it, the attendance
+  /// opens the Schedule tab.
+  final VoidCallback? onAttendance;
+
   @override
   Widget build(BuildContext context) {
     final dues = data.dues;
@@ -273,7 +318,8 @@ class HomeOverviewView extends StatelessWidget {
     final points = data.points;
     final attendance = AttendanceCard(
       percent: data.summary.seasonPercent,
-      onTap: onSchedule,
+      notes: data.todaysNotes,
+      onTap: onAttendance ?? onSchedule,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -291,6 +337,8 @@ class HomeOverviewView extends StatelessWidget {
             left: [
               WeekCard(data: data, onTap: onSchedule),
               NextMeetCard(all: [data]),
+              if (data.lastMeet case final meet?)
+                LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
             right: [
               if (points == null)
@@ -355,6 +403,8 @@ class _TwoColumns extends StatelessWidget {
   }
 }
 
+typedef _AllHome = ({List<(Swimmer, HomeData?)> children, LastMeet? lastMeet});
+
 /// The Home tab for a parent of more than one child ("All"): every child's
 /// next training with one "Can't make it" button, dues that are late, then
 /// a card for each child and the next meet.
@@ -363,12 +413,14 @@ class AllChildrenHome extends StatefulWidget {
     super.key,
     required this.swimmers,
     required this.clubId,
+    required this.clubName,
     required this.showDues,
     required this.onOpen,
     required this.onSchedule,
   });
   final List<Swimmer> swimmers;
   final String clubId;
+  final String clubName;
   final bool showDues;
 
   /// Opens one child's page.
@@ -386,10 +438,11 @@ class _AllChildrenHomeState extends State<AllChildrenHome>
   @override
   void loadAbsences() => _data = _load();
 
-  late Future<List<(Swimmer, HomeData?)>> _data = _load();
+  late Future<_AllHome> _data = _load();
 
   /// One child that can't be read doesn't hide the others.
-  Future<List<(Swimmer, HomeData?)>> _load() async {
+  Future<_AllHome> _load() async {
+    final lastMeet = loadLastMeet(widget.clubId);
     Object? problem;
     final all = await Future.wait([
       for (final s in widget.swimmers)
@@ -407,12 +460,12 @@ class _AllChildrenHomeState extends State<AllChildrenHome>
           ),
     ]);
     if (problem case final e? when all.every((c) => c.$2 == null)) throw e;
-    return all;
+    return (children: all, lastMeet: await lastMeet);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<(Swimmer, HomeData?)>>(
+    return FutureBuilder<_AllHome>(
       future: _data,
       builder: (context, snapshot) {
         final data = snapshot.data;
@@ -425,9 +478,9 @@ class _AllChildrenHomeState extends State<AllChildrenHome>
           );
         }
         return AllChildrenView(
-          children: [for (final (_, d) in data) ?d],
+          children: [for (final (_, d) in data.children) ?d],
           failed: [
-            for (final (s, d) in data)
+            for (final (s, d) in data.children)
               if (d == null) s,
           ],
           onRetry: () => setState(() {
@@ -439,6 +492,9 @@ class _AllChildrenHomeState extends State<AllChildrenHome>
           ],
           onOpen: widget.onOpen,
           onSchedule: widget.onSchedule,
+          lastMeet: data.lastMeet,
+          onLastMeet: () =>
+              openLastMeetReport(context, widget.clubId, widget.clubName),
         );
       },
     );
@@ -455,8 +511,14 @@ class AllChildrenView extends StatelessWidget {
     this.onRetry,
     required this.onOpen,
     required this.onSchedule,
+    this.lastMeet,
+    this.onLastMeet,
   });
   final List<HomeData> children;
+
+  /// The club's last meet with a shared report, and how to open its report.
+  final LastMeet? lastMeet;
+  final VoidCallback? onLastMeet;
 
   /// Children who have left the club.
   final List<Swimmer> left;
@@ -538,6 +600,8 @@ class AllChildrenView extends StatelessWidget {
                   named: children.length > 1,
                   only: group.length < children.length,
                 ),
+              if (lastMeet case final meet?)
+                LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
           ),
         ],
@@ -981,8 +1045,9 @@ class WeekCard extends StatelessWidget {
   }
 }
 
-/// One child on the "All" page: attendance, this week, and the way to
-/// their own page.
+/// One child on the "All" page: attendance with today's note, this week,
+/// and the way to their own page. The rest of the card opens the whole
+/// season's attendance (Miguel, 2026-12-29).
 class _ChildCard extends StatelessWidget {
   const _ChildCard({required this.data, required this.onOpen});
   final HomeData data;
@@ -998,7 +1063,7 @@ class _ChildCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onOpen,
+        onTap: () => _openAttendance(context, s),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
           child: Column(
@@ -1051,26 +1116,87 @@ class _ChildCard extends StatelessWidget {
                 '${_sessions(data.summary.week)} this week',
                 style: _soft(context),
               ),
+              TodaysNotes(notes: data.todaysNotes),
               const SizedBox(height: 12),
               Divider(height: 1, color: c.border),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: tapHeight),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Open ${s.firstName}\'s page',
-                        style: text.labelLarge!.copyWith(color: c.accent),
+              InkWell(
+                onTap: onOpen,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: tapHeight),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Open ${s.firstName}\'s page',
+                          style: text.labelLarge!.copyWith(color: c.accent),
+                        ),
                       ),
-                    ),
-                    Icon(Icons.chevron_right, size: 20, color: c.accent),
-                  ],
+                      Icon(Icons.chevron_right, size: 20, color: c.accent),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+void _openAttendance(BuildContext context, Swimmer swimmer) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ChildAttendanceScreen(swimmer: swimmer),
+      ),
+    );
+
+/// What the coaches wrote with today's attendance: "Late today: 5pm
+/// arrive". Takes no room when there is nothing.
+class TodaysNotes extends StatelessWidget {
+  const TodaysNotes({super.key, required this.notes});
+  final List<AttendanceRecord> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    final strong = Theme.of(context).textTheme.titleSmall;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final m in notes)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: c.blueTint,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.sticky_note_2_outlined, size: 20, color: c.accent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: notes.length > 1
+                              ? '${attendanceLabel(m.status)} today, '
+                                    '${timeRange(m.start, m.end)}: '
+                              : '${attendanceLabel(m.status)} today: ',
+                          style: strong,
+                        ),
+                        TextSpan(text: m.note!.trim()),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1105,8 +1231,6 @@ class NextMeetCard extends StatelessWidget {
         ? 'Next meet for '
               '${[for (final d in all) d.swimmer.firstName].join(' and ')}'
         : 'Next meet';
-    final text = Theme.of(context).textTheme;
-    final c = BrandPalette.of(context);
     if (meet == null && all.every((d) => d.meetSwims.isEmpty)) {
       return TitledCard(
         title: title,
@@ -1135,35 +1259,15 @@ class NextMeetCard extends StatelessWidget {
             const SizedBox(height: 8),
             InkWell(
               onTap: () => showEventDetails(context, meet),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: c.blueTint,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.emoji_events, color: c.accent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(meet.title, style: text.titleMedium),
-                        Text(
-                          [
-                            eventWhen(meet),
-                            if (meet.course != null) meet.course!.toUpperCase(),
-                          ].join(', '),
-                          style: _soft(context),
-                        ),
-                        if (meet.venue != null)
-                          Text(meet.venue!, style: _soft(context)),
-                      ],
-                    ),
-                  ),
+              child: _MeetLine(
+                icon: Icons.emoji_events,
+                name: meet.title,
+                about: [
+                  [
+                    eventWhen(meet),
+                    if (meet.course != null) meet.course!.toUpperCase(),
+                  ].join(', '),
+                  ?meet.venue,
                 ],
               ),
             ),
@@ -1210,10 +1314,99 @@ class NextMeetCard extends StatelessWidget {
   }
 }
 
+/// A meet's name with [about] under it, beside an icon.
+class _MeetLine extends StatelessWidget {
+  const _MeetLine({
+    required this.icon,
+    required this.name,
+    required this.about,
+  });
+  final IconData icon;
+  final String name;
+  final List<String> about;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: c.blueTint,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: c.accent),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: Theme.of(context).textTheme.titleMedium),
+              for (final line in about) Text(line, style: _soft(context)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Opens the team's report of the club's last meet.
+void openLastMeetReport(BuildContext context, String clubId, String clubName) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            LastMeetReportScreen(clubId: clubId, clubName: clubName),
+      ),
+    );
+
+/// The last meet whose team report a coach shared. For parents (Miguel,
+/// 2026-12-29).
+class LastMeetCard extends StatelessWidget {
+  const LastMeetCard({super.key, required this.meet, required this.onOpen});
+  final LastMeet meet;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) => TitledCard(
+    title: 'Last meet',
+    onTap: onOpen,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        _MeetLine(
+          icon: Icons.assignment_turned_in,
+          name: meet.name,
+          about: [meet.when, 'The team\'s meet report is ready.'],
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: CardLink(
+            label: 'View meet report',
+            onPressed: () => onOpen?.call(),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// The season's attendance with the 70% goal marked.
 class AttendanceCard extends StatelessWidget {
-  const AttendanceCard({super.key, required this.percent, this.onTap});
+  const AttendanceCard({
+    super.key,
+    required this.percent,
+    this.notes = const [],
+    this.onTap,
+  });
   final int? percent;
+
+  /// Today's marks with a coach's note.
+  final List<AttendanceRecord> notes;
   final VoidCallback? onTap;
 
   @override
@@ -1239,6 +1432,7 @@ class AttendanceCard extends StatelessWidget {
               GoalBar(percent: percent ?? 0, goal: lowAttendancePercent),
               const SizedBox(height: 4),
               Text('Goal $lowAttendancePercent%', style: _soft(context)),
+              TodaysNotes(notes: notes),
             ],
           ),
         ),
