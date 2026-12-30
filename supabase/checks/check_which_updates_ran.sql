@@ -656,8 +656,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261222000098', 'change_day_schedule.sql', 'column', 'public', 'sessions', 'added_by_day_change'),
   ('20261222000098', 'change_day_schedule.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
   ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'require_open_absence', '3d342eb3e572a0427d8d70a8561a71ad'),
-  ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'cancel_absence', 'ad0fab41d71624101b3ed4a84e1c8457'),
-  ('20261222000099', 'cant_make_it.sql', 'function_body', 'public', 'report_absence', '04117fe8536d73e5002bc1e58ec4be01'),
+  ('20261222000099', 'cant_make_it.sql', 'function', 'public', 'cancel_absence', null),
+  ('20261222000099', 'cant_make_it.sql', 'function', 'public', 'report_absence', null),
   ('20261222000099', 'cant_make_it.sql', 'table', 'public', 'absence_notices', null),
   ('20261222000099', 'cant_make_it.sql', 'index', 'public', 'absence_notices_swimmer_idx', null),
   ('20261222000099', 'cant_make_it.sql', 'column', 'public', 'absence_notices', 'note'),
@@ -861,7 +861,11 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261230000123', 'improvement_points_rule.sql', 'policy', 'public', 'club_improvement_rules', 'Club members read the points rule'),
   ('20261230000124', 'hall_of_fame_top5.sql', 'function_body', 'public', 'work_out_team_records', '2770974f7dc5aa08b81ef8d008e44c4b'),
   ('20261230000124', 'hall_of_fame_top5.sql', 'function_body', 'public', 'team_relay_records', '83b4c8a43999ac367a6ceb824e11036b'),
-  ('20261230000124', 'hall_of_fame_top5.sql', 'function_body', 'public', 'team_relay_category_records', 'a063c08f5079bc5525fa5d6860396480')
+  ('20261230000124', 'hall_of_fame_top5.sql', 'function_body', 'public', 'team_relay_category_records', 'a063c08f5079bc5525fa5d6860396480'),
+  ('20261230000125', 'tell_parents_cant_make_it.sql', 'function_body', 'public', 'cancel_absence', 'e7a04ea5a98185552c4dd642478c436d'),
+  ('20261230000125', 'tell_parents_cant_make_it.sql', 'function_body', 'public', 'tell_parents_absence', 'ee3bb239943d8532d07a715ca453b7bf'),
+  ('20261230000125', 'tell_parents_cant_make_it.sql', 'function_body', 'public', 'report_absence', 'c76797124aef82388ac88c5e96f125b9'),
+  ('20261230000125', 'tell_parents_cant_make_it.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check')
 ),
 results as (
   select c.*,

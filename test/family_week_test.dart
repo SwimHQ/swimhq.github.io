@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimbase/family_week.dart';
+import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/widgets/swimmer_events.dart';
 
@@ -78,6 +79,38 @@ void main() {
         DayKind.meet,
       ],
     );
+  });
+
+  test('what was said about a day, unless they came after all', () {
+    AttendanceRecord mark(int day, String status) => AttendanceRecord.fromRow({
+      'session_id': 's$day',
+      'session_date': '2026-12-$day',
+      'start_time': '16:30:00',
+      'end_time': '19:00:00',
+      'status': status,
+    });
+    const said = (reason: 'school', note: 'Exam');
+    final days = swimmerWeek(
+      today: DateTime(2026, 12, 16),
+      schedule: [
+        for (var d = 14; d < 18; d++) _session(d),
+        _session(18, status: 'cancelled'),
+      ],
+      marks: [mark(14, 'present'), mark(15, 'excused')],
+      meets: const [],
+      absences: {
+        for (final d in [14, 15, 17, 18]) 's$d': said,
+      },
+    );
+    expect(
+      [
+        for (final d in days)
+          if (d.missing.isNotEmpty) d.date.day,
+      ],
+      [15, 17],
+    );
+    expect(absenceReason(days[1].missing.single.absence), 'School - Exam');
+    expect(absenceReason((reason: 'medical', note: null)), 'Medical');
   });
 
   test('the rest of the week in words', () {
