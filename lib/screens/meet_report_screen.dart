@@ -12,8 +12,10 @@ import '../logic.dart';
 import '../last_meet.dart';
 import '../meet_report.dart';
 import '../models.dart';
+import '../report_templates.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
+import '../widgets/own_template_button.dart';
 import '../widgets/place_badge.dart';
 
 /// A meet the report can be made for (one Hy-Tek or Drive upload).
@@ -384,6 +386,7 @@ class _MeetReportScreenState extends State<MeetReportScreen> {
                               const SizedBox(height: 16),
                             ],
                             _Preview(
+                              clubId: widget.club.clubId,
                               report: _report(swims),
                               onSave: (how) => _save(swims, how),
                             ),
@@ -451,7 +454,12 @@ class _ShareCard extends StatelessWidget {
 
 /// A short look at the report before it is downloaded.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.report, required this.onSave});
+  const _Preview({
+    required this.clubId,
+    required this.report,
+    required this.onSave,
+  });
+  final String clubId;
   final MeetReport report;
   final void Function(String how) onSave;
 
@@ -483,6 +491,13 @@ class _Preview extends StatelessWidget {
               onPressed: () => onSave('pdf'),
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: const Text('Save as PDF'),
+            ),
+            OwnTemplateButton(
+              clubId: clubId,
+              kind: TemplateKind.meet,
+              fileName: reportFileName(report.meetName, 'docx'),
+              fill: (template) =>
+                  fillMeetTemplate(template, report, DateTime.now()),
             ),
           ],
         ),

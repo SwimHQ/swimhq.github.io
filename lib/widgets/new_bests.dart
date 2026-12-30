@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
+import '../club_extras.dart';
 import '../logic.dart';
 import '../models.dart';
 import 'common.dart';
@@ -26,6 +28,7 @@ class _NewBestsCardState extends State<NewBestsCard> {
 
   Future<void> _load() async {
     try {
+      await OpenClub.ready();
       final rows = await db.rpc(
         'club_new_bests',
         params: {'p_club_id': widget.clubId},
@@ -83,15 +86,21 @@ class _NewBestsCardState extends State<NewBestsCard> {
               ),
             ),
             if (bests.isEmpty)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Text(
-                  'When a teammate beats their best time, you can give '
-                  'them a high five here.',
+                  ClubExtras.shown.highFives
+                      ? 'When a teammate beats their best time, you can give '
+                            'them a high five here.'
+                      : 'When a teammate beats their best time, it shows '
+                            'here.',
                 ),
               )
             else
-              NewBestsList(bests: bests, onGive: _give),
+              NewBestsList(
+                bests: bests,
+                onGive: ClubExtras.shown.highFives ? _give : null,
+              ),
           ],
         ),
       ),
@@ -113,8 +122,9 @@ class NewBestsList extends StatefulWidget {
   const NewBestsList({super.key, required this.bests, required this.onGive});
   final List<NewBest> bests;
 
-  /// Called with what to give, or null to take it back.
-  final void Function(NewBest best, String? kind) onGive;
+  /// Called with what to give, or null to take it back. Null when the club
+  /// turned high fives off: no buttons.
+  final void Function(NewBest best, String? kind)? onGive;
 
   /// About four and a half rows, so it is clear there is more below.
   static const maxHeight = 325.0;
@@ -153,20 +163,22 @@ class _NewBestsListState extends State<NewBestsList> {
     child: Row(
       children: [
         Expanded(child: _text(context, b)),
-        const SizedBox(width: 8),
-        for (final (kind, emoji, count, name) in [
-          ('clap', '👏', b.claps, 'Clap'),
-          ('fire', '🔥', b.fires, 'Fire'),
-        ])
-          _HighFive(
-            emoji: emoji,
-            count: count,
-            label: '$name for ${b.swimmerName}, ${b.event.label}',
-            given: b.mine == kind,
-            onTap: b.isMe
-                ? null
-                : () => widget.onGive(b, b.mine == kind ? null : kind),
-          ),
+        if (widget.onGive case final onGive?) ...[
+          const SizedBox(width: 8),
+          for (final (kind, emoji, count, name) in [
+            ('clap', '👏', b.claps, 'Clap'),
+            ('fire', '🔥', b.fires, 'Fire'),
+          ])
+            _HighFive(
+              emoji: emoji,
+              count: count,
+              label: '$name for ${b.swimmerName}, ${b.event.label}',
+              given: b.mine == kind,
+              onTap: b.isMe
+                  ? null
+                  : () => onGive(b, b.mine == kind ? null : kind),
+            ),
+        ],
       ],
     ),
   );

@@ -1,6 +1,7 @@
 // Monthly dues: the small bits of wording and date maths the dues
 // screens share. Kept apart from the screens so they can be tested.
 
+import 'club_basics.dart';
 import 'logic.dart';
 
 /// The months a fee charges in, in words: [4, 5, 6] -> "April to June",
@@ -100,8 +101,10 @@ String remindersText(List<int> days) {
       '${parts.isEmpty ? '' : '${parts.join(', ')}, and '}$last.';
 }
 
-/// Pesos the way people write them: "₱3,000" or "₱3,000.50".
-String formatPeso(num amount) {
+/// Money the way people write it: "₱3,000" or "₱3,000.50". In the open
+/// club's currency, unless [currency] says another.
+String formatMoney(num amount, [String? currency]) {
+  final symbol = currencySymbol(currency ?? ClubBasics.shown.currency);
   final cents = (amount * 100).round();
   final whole = cents ~/ 100;
   final rest = cents % 100;
@@ -111,7 +114,7 @@ String formatPeso(num amount) {
     if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
     out.write(digits[i]);
   }
-  return '₱$out${rest == 0 ? '' : '.${rest.toString().padLeft(2, '0')}'}';
+  return '$symbol$out${rest == 0 ? '' : '.${rest.toString().padLeft(2, '0')}'}';
 }
 
 /// "1st", "2nd", "3rd", "5th", "21st"...
@@ -187,8 +190,8 @@ class ChildDues {
     if (paid) return 'Paid for ${monthName(month.month)}';
     final due = formatDayShort(dueDate);
     return overdue(today)
-        ? '${formatPeso(fee)} overdue (was due $due)'
-        : '${formatPeso(fee)} due $due';
+        ? '${formatMoney(fee)} overdue (was due $due)'
+        : '${formatMoney(fee)} due $due';
   }
 }
 
@@ -359,10 +362,10 @@ int _naturalCompare(String a, String b) {
   return pa.length.compareTo(pb.length);
 }
 
-/// Reads an amount typed in pesos ("3,000", "₱ 2000.50"). Null when it
+/// Reads a typed amount ("3,000", "₱ 2000.50", "RM45"). Null when it
 /// isn't a number, or is below zero.
-num? parsePesos(String text) {
-  final n = num.tryParse(text.replaceAll(RegExp(r'[,\s₱]'), ''));
+num? parseMoney(String text) {
+  final n = num.tryParse(text.replaceAll(RegExp(r'^\s*[^\d.\-]*|[,\s]'), ''));
   return n == null || n < 0 ? null : n;
 }
 

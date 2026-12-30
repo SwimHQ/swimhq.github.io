@@ -111,6 +111,8 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000125_tell_parents_c
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000126_attendance_rules.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000127_attendance_goal_and_reminder.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000128_season_and_age_groups.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000129_fun_extras.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -185,6 +187,13 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_in_many_schools_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/admin_page_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/season_rules_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/club_extras_test.sql
+# (the dues updates above were run again, so this one goes after them again)
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/club_basics_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/report_templates_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/improvement_points_rule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saturday_playday_test.sql
@@ -199,6 +208,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261208000078_fix_old_update
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261210000084_coaches_delete_merge_swimmers.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261228000113_dues_inactive.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000121_dues_reminder_days.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
 # The "which updates ran" check must say true for every file here
 # (daily_moves needs pg_cron, which local Postgres doesn't have).
 not_ran=$(psql -X -At -F '|' -d "$DB" -f supabase/checks/check_which_updates_ran.sql | awk -F'|' '$3=="f" && $2!="daily_moves.sql"')

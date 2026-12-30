@@ -34,6 +34,7 @@ import 'meet_program_screen.dart';
 import 'meet_splits_screen.dart';
 import 'playday_screen.dart';
 import 'relay_teams_screen.dart';
+import 'report_templates_screen.dart';
 import 'roster_screen.dart';
 import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
@@ -41,6 +42,8 @@ import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
 import 'attendance_rules_screen.dart';
+import 'club_basics_screen.dart';
+import 'club_extras_screen.dart';
 import 'season_rules_screen.dart';
 import 'group_order_screen.dart';
 import 'improvement_rule_screen.dart';
@@ -387,6 +390,48 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
             );
             if (saved == true && mounted) setState(() => _version++);
           },
+        ),
+        (
+          Icons.celebration_outlined,
+          'Fun extras',
+          () async {
+            final saved = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => ClubExtrasScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            if (saved == true && mounted) setState(() => _version++);
+          },
+        ),
+        (
+          Icons.public,
+          'Time zone and currency',
+          () async {
+            final saved = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => ClubBasicsScreen(
+                  clubId: club.clubId,
+                  canEdit: club.isHeadCoach,
+                ),
+              ),
+            );
+            if (saved == true && mounted) setState(() => _version++);
+          },
+        ),
+        (
+          Icons.description_outlined,
+          'Report templates',
+          () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => ReportTemplatesScreen(
+                clubId: club.clubId,
+                canEdit: club.isHeadCoach,
+              ),
+            ),
+          ),
         ),
         if (club.canManageGroups)
           (

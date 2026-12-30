@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_extras.dart';
 import '../open_club.dart';
 import '../season_rules.dart';
 import '../brand/brand_colors.dart';
@@ -891,7 +892,7 @@ class DuesNotice extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${formatPeso(dues.fee)} dues not paid for $name',
+                          '${formatMoney(dues.fee)} dues not paid for $name',
                           style: text.titleSmall!.copyWith(color: lateText),
                         ),
                         Text('Was due ${formatDayShort(dues.dueDate)}'),
@@ -1161,7 +1162,8 @@ class _ChildCard extends StatelessWidget {
                           'born ${formatDate(s.birthDate)}',
                           style: _soft(context),
                         ),
-                        StreakBadge(streak: data.summary.streak),
+                        if (data.summary.streak case final streak?)
+                          StreakBadge(streak: streak),
                       ],
                     ),
                   ),
@@ -1570,6 +1572,7 @@ class _ImprovementPlaceState extends State<ImprovementPlace> {
   Future<(int, int)?> _load() async {
     try {
       await OpenClub.ready();
+      if (!ClubExtras.shown.leaderboards) return null;
       final rows = [
         for (final r in await rpcAllRows(
           'season_improvement_leaderboard',

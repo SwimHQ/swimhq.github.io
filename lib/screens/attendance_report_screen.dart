@@ -11,7 +11,9 @@ import '../export/export.dart';
 import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../report_templates.dart';
 import '../widgets/common.dart';
+import '../widgets/own_template_button.dart';
 import '../widgets/place_badge.dart';
 import '../widgets/playday_race.dart' show loadTrainingElsewhere;
 
@@ -380,6 +382,13 @@ class _AttendanceReportScreenState extends State<AttendanceReportScreen> {
               onPressed: canExport ? () => _save(report, 'excel') : null,
               icon: const Icon(Icons.table_view_outlined),
               label: const Text('Download for Excel'),
+            ),
+            OwnTemplateButton(
+              clubId: widget.club.clubId,
+              kind: TemplateKind.attendance,
+              fileName: '${report.fileName}.docx',
+              fill: (template) =>
+                  fillAttendanceTemplate(template, report, DateTime.now()),
             ),
           ],
         ),

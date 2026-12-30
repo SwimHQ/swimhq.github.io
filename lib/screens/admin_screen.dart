@@ -182,8 +182,9 @@ String formatDateTime(DateTime d) {
       '${d.hour < 12 ? 'AM' : 'PM'}';
 }
 
-String _money(num cents, String currency) =>
-    currency == 'PHP' ? formatPeso(cents / 100) : '$currency ${cents / 100}';
+String _money(num cents, String currency) => currency == 'PHP'
+    ? formatMoney(cents / 100, currency)
+    : '$currency ${cents / 100}';
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
@@ -821,7 +822,7 @@ class _RefundDialogState extends State<_RefundDialog> {
   }
 
   Future<void> _send() async {
-    final amount = parsePesos(_amount.text);
+    final amount = parseMoney(_amount.text);
     if (amount == null || amount <= 0) {
       setState(() => _error = 'Type how much to give back.');
       return;

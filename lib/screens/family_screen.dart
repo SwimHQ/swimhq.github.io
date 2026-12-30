@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../club_extras.dart';
 import '../open_club.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
@@ -645,8 +646,12 @@ class _TeamTab extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
     children: [
       if (ownPage) NewBestsCard(clubId: club.clubId),
-      LeaderboardsCard(club: club),
-      const SizedBox(height: 12),
+      FamilyLeaderboards(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: LeaderboardsCard(club: club),
+        ),
+      ),
       ClubBoardLinks(club: club, gender: gender, showRankings: ownPage),
       if (ownPage) ...[
         const SizedBox(height: 12),
