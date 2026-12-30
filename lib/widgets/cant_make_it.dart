@@ -246,8 +246,7 @@ class _CantMakeItSheetState extends State<CantMakeItSheet> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     child: Text(
-                      'Only the coaches and your family see this. The coach '
-                      'decides if it counts as excused.',
+                      'The coach decides if it counts as excused.',
                       style: muted,
                     ),
                   ),
