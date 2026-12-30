@@ -15,6 +15,12 @@ void main() {
     currentSeason.value = dateOnly().year;
   });
 
+  /// Every time the app asked for swim times.
+  List<Uri> timesReads() => [
+    for (final r in reads)
+      if (r.path.endsWith('/swim_results')) r,
+  ];
+
   Widget show(Widget child) => MaterialApp(
     home: Scaffold(body: SingleChildScrollView(child: child)),
   );
@@ -41,7 +47,7 @@ void main() {
     );
     await settle(tester);
     final year = dateOnly().year;
-    expect(reads.single.queryParametersAll['swim_date'], [
+    expect(timesReads().single.queryParametersAll['swim_date'], [
       'gte.$year-01-01',
       'lte.$year-12-31',
     ]);
@@ -62,7 +68,7 @@ void main() {
       ),
     );
     await settle(tester);
-    expect(reads.length, 1);
+    expect(timesReads().length, 1);
     expect(called, ['swimmer_attendance']);
     expect(
       sent['swimmer_attendance']!['p_from'],
@@ -71,7 +77,7 @@ void main() {
 
     currentSeason.value++;
     await settle(tester);
-    expect(reads.length, 2);
+    expect(timesReads().length, 2);
     expect(called, ['swimmer_attendance', 'swimmer_attendance']);
   });
 

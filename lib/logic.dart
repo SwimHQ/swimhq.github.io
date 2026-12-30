@@ -3,6 +3,7 @@
 
 import 'dart:math';
 
+import 'improvement_rule.dart';
 import 'models.dart';
 
 /// Age in whole years on [on] (today if left out).
@@ -1483,25 +1484,20 @@ class ImprovedSwim {
   double get points => pointsX100 / 100;
 }
 
-/// Improvement points for one swim, in hundredths of a point, using the
-/// same rule as the Most improved leaderboard: (seed - time) seconds
-/// divided by (distance / 100), rounded to 2 decimals. No seed, or not
-/// faster than the seed, earns 0.
-int improvementPointsX100(int? seedCs, int timeCs, int distance) {
-  if (seedCs == null || distance <= 0 || seedCs <= timeCs) return 0;
-  // (seed - time) hundredths / distance, rounded half up to 2 decimals.
-  return ((seedCs - timeCs) * 200 + distance) ~/ (2 * distance);
-}
-
 /// A swimmer's improvement this season: the total and the swims that
 /// earned points, best first (most points, then most recent).
 class SeasonImprovement {
-  SeasonImprovement(List<ImprovedSwim> swims)
-    : swims = [...swims.where((s) => s.pointsX100 > 0)]
-        ..sort((a, b) {
-          final byPoints = b.pointsX100.compareTo(a.pointsX100);
-          return byPoints != 0 ? byPoints : b.date.compareTo(a.date);
-        });
+  SeasonImprovement(
+    List<ImprovedSwim> swims, {
+    this.rule = ImprovementRule.standard,
+  }) : swims = [...swims.where((s) => s.pointsX100 > 0)]
+         ..sort((a, b) {
+           final byPoints = b.pointsX100.compareTo(a.pointsX100);
+           return byPoints != 0 ? byPoints : b.date.compareTo(a.date);
+         });
+
+  /// How the club counts the points.
+  final ImprovementRule rule;
 
   /// Only the swims that earned points, best first.
   final List<ImprovedSwim> swims;

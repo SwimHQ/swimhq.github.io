@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../club_logo/club_logo.dart';
 import '../export/export.dart';
 import '../export/report_doc.dart';
+import '../improvement_rule.dart';
 import '../last_meet.dart';
 import '../meet_report.dart';
 import '../settings/settings_button.dart';
@@ -31,9 +32,10 @@ class _LastMeetReportScreenState extends State<LastMeetReportScreen> {
   late Future<({LastMeet meet, ReportDoc doc})?> _report = _load();
 
   Future<({LastMeet meet, ReportDoc doc})?> _load() async {
-    final (found, logos) = await (
+    final (found, logos, rule) = await (
       loadLastMeetReport(widget.clubId),
       ClubLogos.forReports(widget.clubId),
+      loadImprovementRule(widget.clubId),
     ).wait;
     if (found == null || found.swims.isEmpty) return null;
     final meet = found.meet;
@@ -47,6 +49,7 @@ class _LastMeetReportScreenState extends State<LastMeetReportScreen> {
         swims: found.swims,
         logo: logos.club,
         schoolLogo: logos.school,
+        rule: rule,
       ).toDoc(),
     );
   }

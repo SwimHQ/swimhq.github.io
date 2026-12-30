@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:swimbase/improvement_rule.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 
@@ -10,23 +11,23 @@ ImprovedSwim swim(int seed, int time, int distance, DateTime date) =>
       date: date,
       seedCs: seed,
       timeCs: time,
-      pointsX100: improvementPointsX100(seed, time, distance),
+      pointsX100: ImprovementRule.standard.pointsX100(seed, time, distance),
     );
 
 void main() {
   test('points match the leaderboard rule', () {
     // 0.60 s dropped in a 50 = 0.60 / 0.5 = 1.20 pts.
-    expect(improvementPointsX100(3050, 2990, 50), 120);
+    expect(ImprovementRule.standard.pointsX100(3050, 2990, 50), 120);
     // 2.00 s in a 200 = 1.00 pt.
-    expect(improvementPointsX100(15000, 14800, 200), 100);
+    expect(ImprovementRule.standard.pointsX100(15000, 14800, 200), 100);
     // 1.00 s in a 1500 = 0.0666 -> 0.07.
-    expect(improvementPointsX100(100000, 99900, 1500), 7);
+    expect(ImprovementRule.standard.pointsX100(100000, 99900, 1500), 7);
     // 0.05 s in a 400 = 0.0125 -> 0.01.
-    expect(improvementPointsX100(30005, 30000, 400), 1);
+    expect(ImprovementRule.standard.pointsX100(30005, 30000, 400), 1);
     // No seed, same or slower = 0.
-    expect(improvementPointsX100(null, 2990, 50), 0);
-    expect(improvementPointsX100(2990, 2990, 50), 0);
-    expect(improvementPointsX100(2900, 2990, 50), 0);
+    expect(ImprovementRule.standard.pointsX100(null, 2990, 50), 0);
+    expect(ImprovementRule.standard.pointsX100(2990, 2990, 50), 0);
+    expect(ImprovementRule.standard.pointsX100(2900, 2990, 50), 0);
   });
 
   test('total and top 3, best first, newest first on ties', () {

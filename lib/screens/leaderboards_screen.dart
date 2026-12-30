@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/settings_button.dart';
+import '../improvement_rule.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
@@ -24,13 +25,22 @@ class LeaderboardsScreen extends StatefulWidget {
 }
 
 class _Boards {
-  _Boards(this.attendance, this.improvement, this.namesHidden, this.hasGenders);
+  _Boards(
+    this.attendance,
+    this.improvement,
+    this.namesHidden,
+    this.hasGenders,
+    this.rule,
+  );
   final List<LeaderboardRow> attendance;
   final List<LeaderboardRow> improvement;
   final bool namesHidden;
 
   /// The database sends genders (Boys / Girls switch can show).
   final bool hasGenders;
+
+  /// How the club counts improvement points.
+  final ImprovementRule rule;
 }
 
 class _LeaderboardsScreenState extends State<LeaderboardsScreen>
@@ -63,6 +73,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
           .select('leaderboard_names_hidden')
           .eq('id', widget.club.clubId)
           .maybeSingle(),
+      loadImprovementRule(widget.club.clubId),
     ]);
     final hidden = (results[2] as Map?)?['leaderboard_names_hidden'] == true;
     final coach = widget.club.isCoach;
@@ -72,6 +83,7 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
       hidden,
       leaderboardHasGenders(results[0] as List) ||
           leaderboardHasGenders(results[1] as List),
+      results[3] as ImprovementRule,
     );
   }
 
@@ -168,12 +180,9 @@ class _LeaderboardsScreenState extends State<LeaderboardsScreen>
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                       child: Text(
                         _improved
-                            ? 'Points for every meet this season: in each event, '
-                                  '(seed time - finals time) divided by the '
-                                  'event length (50m = 0.5, 100m = 1, '
-                                  '200m = 2, 400m = 4, 800m = 8, 1500m = 15). '
-                                  'E.g. 32.00 to 31.00 in a 50 = 2 pts. Heats '
-                                  'and finals both count (heats time - '
+                            ? 'Points for every swim this season that beat '
+                                  'its seed time: ${data.rule.inWords} '
+                                  '${data.rule.example} Heats and finals both count (heats time - '
                                   'finals time for the final). No seed time, '
                                   'NT or a slower swim earns 0. Only '
                                   'official times count.'

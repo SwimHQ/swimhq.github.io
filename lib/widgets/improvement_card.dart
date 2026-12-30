@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../improvement_rule.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
@@ -18,20 +19,23 @@ Future<SeasonImprovement> loadSeasonImprovement(
   final year = dateOnly().year;
   // Same swims as the leaderboard: official times (coach-entered or
   // uploaded) in this club, this season.
-  final rows = await selectAllRows(
-    () => db
-        .from('swim_results')
-        .select(
-          'id, course, stroke, distance, time_cs, seed_cs, meet_name, '
-          'swim_date',
-        )
-        .eq('swimmer_id', swimmerId)
-        .eq('club_id', clubId)
-        .inFilter('source', const ['manual', 'import'])
-        .gte('swim_date', '$year-01-01')
-        .lte('swim_date', '$year-12-31')
-        .order('id'),
-  );
+  final (rule, rows) = await (
+    loadImprovementRule(clubId),
+    selectAllRows(
+      () => db
+          .from('swim_results')
+          .select(
+            'id, course, stroke, distance, time_cs, seed_cs, meet_name, '
+            'swim_date',
+          )
+          .eq('swimmer_id', swimmerId)
+          .eq('club_id', clubId)
+          .inFilter('source', const ['manual', 'import'])
+          .gte('swim_date', '$year-01-01')
+          .lte('swim_date', '$year-12-31')
+          .order('id'),
+    ),
+  ).wait;
   return SeasonImprovement([
     for (final r in rows)
       ImprovedSwim(
@@ -41,13 +45,13 @@ Future<SeasonImprovement> loadSeasonImprovement(
         date: DateTime.parse(r['swim_date'] as String),
         seedCs: (r['seed_cs'] as num?)?.toInt() ?? 0,
         timeCs: (r['time_cs'] as num).toInt(),
-        pointsX100: improvementPointsX100(
+        pointsX100: rule.pointsX100(
           (r['seed_cs'] as num?)?.toInt(),
           (r['time_cs'] as num).toInt(),
           (r['distance'] as num).toInt(),
         ),
       ),
-  ]);
+  ], rule: rule);
 }
 
 /// A swimmer's own improvement points this season (1 Jan to 31 Dec) and
@@ -109,13 +113,15 @@ class _ImprovementCardState extends State<ImprovementCard>
                       Expanded(
                         child: Text(widget.heading, style: text.titleMedium),
                       ),
-                      const HelpLink(
-                        label: 'How it counts',
-                        title: 'Improvement points',
-                        message:
-                            'Every swim faster than its seed time earns '
-                            'points: seconds dropped ÷ (distance ÷ 100).',
-                      ),
+                      if (data != null)
+                        HelpLink(
+                          label: 'How it counts',
+                          title: 'Improvement points',
+                          message:
+                              'Every swim faster than its seed time earns '
+                              'points: ${data.rule.inWords} '
+                              '${data.rule.example}',
+                        ),
                     ],
                   ),
                 ),

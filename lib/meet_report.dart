@@ -5,6 +5,7 @@
 import 'dart:typed_data';
 
 import 'export/report_doc.dart';
+import 'improvement_rule.dart';
 import 'logic.dart';
 import 'models.dart';
 
@@ -116,13 +117,10 @@ class ReportSwim {
   int? get dropCs =>
       !dq && seedCs != null && timeCs < seedCs! ? seedCs! - timeCs : null;
 
-  /// Personal best points (the Most improved rule): the drop in seconds
-  /// divided by distance / 100, to 2 decimals. 0 without a drop.
-  double get points {
-    final d = dropCs;
-    if (d == null) return 0;
-    return ((d / 100) / (distance / 100) * 100).round() / 100;
-  }
+  /// Personal best points, counted with the club's Most improved [rule].
+  /// 0 without a drop.
+  double points([ImprovementRule rule = ImprovementRule.standard]) =>
+      dq ? 0 : rule.pointsX100(seedCs, timeCs, distance) / 100;
 
   /// "1st", "2nd"... When the results split the event into classes
   /// (A, B, C), the place with the class instead: 1st in Class B is "1B".
@@ -174,11 +172,12 @@ class ImprovedLine {
 
 /// One swimmer's swims in the Performance summary.
 class SwimmerBlock {
-  SwimmerBlock(this.first, this.swims);
+  SwimmerBlock(this.first, this.swims, this.points);
   final ReportSwim first;
   final List<ReportSwim> swims;
-  double get points =>
-      (swims.fold<double>(0, (a, s) => a + s.points) * 100).round() / 100;
+
+  /// All their personal best points together.
+  final double points;
 }
 
 /// Everything in one meet's report.
@@ -193,7 +192,14 @@ class MeetReport {
     this.girlsOverall = '',
     this.logo,
     this.schoolLogo,
+    this.rule = ImprovementRule.standard,
   });
+
+  /// How the club counts improvement (personal best) points.
+  final ImprovementRule rule;
+
+  double _total(List<ReportSwim> swims) =>
+      (swims.fold<double>(0, (a, s) => a + s.points(rule)) * 100).round() / 100;
 
   /// The club's logo (PNG) for the right of the page header, or null.
   final Uint8List? logo;
@@ -302,8 +308,7 @@ class MeetReport {
     }
     final lines = <ImprovedLine>[];
     for (final list in bySwimmer.values) {
-      final total =
-          (list.fold<double>(0, (a, s) => a + s.points) * 100).round() / 100;
+      final total = _total(list);
       if (total > 0) {
         lines.add(ImprovedLine(list.first.name, list.first.listName, total));
       }
@@ -346,6 +351,7 @@ class MeetReport {
             if (d != 0) return d;
             return a.course.compareTo(b.course);
           }),
+          _total(list),
         ),
     ];
     blocks.sort((a, b) {
@@ -571,7 +577,7 @@ class MeetReport {
                 : formatSwimTime(s.timeCs),
           ),
           ReportCell(drop == null ? '' : '-${formatSwimTime(drop)}'),
-          ReportCell(drop == null ? '' : pointsText(s!.points)),
+          ReportCell(drop == null ? '' : pointsText(s!.points(rule))),
           ReportCell(s == null ? '' : s.rankLabel),
         ]);
       }
