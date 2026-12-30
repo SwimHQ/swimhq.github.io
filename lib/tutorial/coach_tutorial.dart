@@ -556,6 +556,13 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           target: TourTarget.label('Swimmer events from meet program'),
         ),
         TourStep(
+          'Pre-swim warm-up',
+          'The warm-up your swimmers and their families see before a race. '
+              'The head coach can change it to your team\'s own.',
+          at: _menu,
+          target: TourTarget.label('Pre-swim warm-up'),
+        ),
+        TourStep(
           'During the meet',
           'Ongoing meet lists your swimmers\' races, so you can type in '
               'splits and final times at the pool.',
