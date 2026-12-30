@@ -5,8 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../brand/brand_colors.dart';
 import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
+import '../config.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../tutorial/club_setup.dart';
+import '../tutorial/club_setup_screen.dart';
+import '../tutorial/coach_tutorial.dart';
+import '../tutorial/tour.dart';
+import '../tutorial/tutorial_progress.dart';
+import '../tutorial/tutorial_screen.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart' show sideBySideWidth;
@@ -43,8 +50,137 @@ class ClubScreen extends StatefulWidget {
   State<ClubScreen> createState() => _ClubScreenState();
 }
 
-class _ClubScreenState extends State<ClubScreen> {
+class _ClubScreenState extends State<ClubScreen> implements TourStage {
   int _tab = 0;
+
+  /// The club, with its new name if they changed that in the setup.
+  late Membership _club = widget.club;
+
+  /// A new club's head coach goes through the setup first.
+  late bool _settingUp =
+      !AppConfig.isDemo &&
+      !PreviewMode.active &&
+      ClubSetup.needed(widget.club, _account);
+
+  Map<String, dynamic>? get _account => db.auth.currentUser?.userMetadata;
+
+  // ----- The tutorial (lib/tutorial/) -----
+
+  final _scaffold = GlobalKey<ScaffoldState>();
+  final _menuKey = GlobalKey();
+  final _progress = TutorialProgress(db.auth.currentUser?.id ?? '');
+  bool _touring = false;
+
+  @override
+  void showTab(int index) {
+    if (mounted && _tab != index) setState(() => _tab = index);
+  }
+
+  @override
+  void openMenu() => _scaffold.currentState?.openEndDrawer();
+
+  @override
+  void closeMenu() {
+    final page = _scaffold.currentState;
+    if (page?.isEndDrawerOpen ?? false) page!.closeEndDrawer();
+  }
+
+  @override
+  Element? get menu => _menuKey.currentContext as Element?;
+
+  /// After the setup pages: the first tour, which has to be finished too,
+  /// then the list with the other lessons.
+  Future<void> _finishSetup() async {
+    final info = CoachTourInfo(club: _club);
+    final lesson = coachLessons(_club, canManageDues: false).first;
+    _touring = true;
+    try {
+      var finished = false;
+      while (!finished) {
+        if (!mounted) return;
+        finished = await runTour(
+          stage: this,
+          name: lesson.title,
+          steps: lesson.steps,
+          info: info,
+          canStop: false,
+        );
+      }
+      if (mounted) setState(() => _tab = 0);
+      await ClubSetup.finish(_club.clubId);
+      await _progress.finish(setupLesson);
+      await _progress.finish(lesson.id);
+    } finally {
+      _touring = false;
+    }
+    if (!mounted) return;
+    setState(() {});
+    await _openTutorial();
+  }
+
+  /// The setup pages again, from the list of lessons.
+  Future<bool> _setUpAgain() async {
+    final name = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (context) => ClubSetupScreen(
+          club: _club,
+          onDone: (name) => Navigator.of(context).pop(name),
+        ),
+      ),
+    );
+    if (!mounted) return false;
+    // Shows the new swimmers and times.
+    setState(() {
+      if (name != null) _club = _club.renamed(name);
+      _version++;
+    });
+    return name != null;
+  }
+
+  /// Goes up when anything in the club may have changed, so every tab
+  /// loads again.
+  int _version = 0;
+
+  /// The list of lessons, then the one they picked, then the list again.
+  /// [first] skips the list and starts with the first lesson.
+  Future<void> _openTutorial({bool first = false}) async {
+    if (_touring) return;
+    _touring = true;
+    try {
+      final info = await CoachTourInfo.load(_club);
+      final lessons = coachLessons(_club, canManageDues: info.canManageDues);
+      var lesson = first ? lessons.first : null;
+      while (true) {
+        if (!mounted) return;
+        lesson ??= await Navigator.of(context).push<Lesson>(
+          MaterialPageRoute(
+            builder: (_) =>
+                TutorialScreen(lessons: lessons, done: _progress.done),
+          ),
+        );
+        if (lesson == null || !mounted) return;
+        if (lesson.id == setupLesson) {
+          if (await _setUpAgain()) await _progress.finish(setupLesson);
+          lesson = null;
+          continue;
+        }
+        final finished = await runTour(
+          stage: this,
+          name: lesson.title,
+          steps: lesson.steps,
+          info: info,
+        );
+        if (!mounted) return;
+        setState(() => _tab = 0);
+        if (!finished) return;
+        await _progress.finish(lesson.id);
+        if (mounted) setState(() {});
+        lesson = null;
+      }
+    } finally {
+      _touring = false;
+    }
+  }
 
   /// Goes up when the side menu changed attendance (another day, PDF), so
   /// the Team Dashboard loads again.
@@ -63,6 +199,7 @@ class _ClubScreenState extends State<ClubScreen> {
 
   /// Everything in the side menu, by section.
   List<CoachMenuSection> _menu(Membership club) => [
+    ('Help', [(Icons.school_outlined, 'Tutorial', () => _openTutorial())]),
     (
       'Swimmers',
       [
@@ -207,7 +344,19 @@ class _ClubScreenState extends State<ClubScreen> {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
+    _progress.load().then((_) {
+      if (mounted && _progress.offer) setState(() {});
+    });
+    // Stopped halfway through the tour last time: the pages are done.
+    if (_settingUp &&
+        ClubSetup.step(_club.clubId, _account) == ClubSetup.tourStep) {
+      _settingUp = false;
+      _tourWhenDrawn();
+    }
   }
+
+  void _tourWhenDrawn() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _finishSetup());
 
   @override
   void dispose() {
@@ -217,8 +366,25 @@ class _ClubScreenState extends State<ClubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final club = widget.club;
+    final club = _club;
+    if (_settingUp) {
+      return ClubSetupScreen(
+        club: club,
+        startStep: ClubSetup.step(club.clubId, _account),
+        lastButton: 'Show me around',
+        onStep: (step) => ClubSetup.saveStep(club.clubId, step),
+        onDone: (name) {
+          ClubSetup.saveStep(club.clubId, ClubSetup.tourStep);
+          setState(() {
+            _club = club.renamed(name);
+            _settingUp = false;
+          });
+          _tourWhenDrawn();
+        },
+      );
+    }
     return Scaffold(
+      key: _scaffold,
       appBar: AppBar(
         titleSpacing: 0,
         toolbarHeight: clubBarHeight,
@@ -234,13 +400,26 @@ class _ClubScreenState extends State<ClubScreen> {
         ],
       ),
       endDrawer: CoachMenuDrawer(
+        key: _menuKey,
         clubName: club.clubName,
         sections: _menu(club),
       ),
       body: IndexedStack(
+        key: ValueKey(_version),
         index: _tab,
         children: [
-          TodayTab(club: club, refreshCount: _dashboardRefresh),
+          TodayTab(
+            club: club,
+            refreshCount: _dashboardRefresh,
+            top: _progress.offer
+                ? TutorialOffer(
+                    onStart: () => _openTutorial(first: true),
+                    onHide: () => setState(() {
+                      _progress.hideOffer();
+                    }),
+                  )
+                : null,
+          ),
           PageWidth(child: GroupsScreen(club: club)),
           EventsTab(key: ValueKey(_calendarRefresh), club: club),
           TimesTab(club: club),

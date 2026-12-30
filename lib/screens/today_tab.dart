@@ -315,8 +315,16 @@ class ReminderGroupTile extends StatelessWidget {
 /// attendance (by group). "Attendance for another day", "Upload attendance PDF" and
 /// Reports are in the side menu (coach_menu.dart).
 class TodayTab extends StatefulWidget {
-  const TodayTab({super.key, required this.club, this.refreshCount = 0});
+  const TodayTab({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.top,
+  });
   final Membership club;
+
+  /// Shown above everything else (the tutorial's "New to SwimHQ?").
+  final Widget? top;
 
   /// Goes up by one when the side menu changed attendance, so the
   /// dashboard loads again.
@@ -428,6 +436,7 @@ class _TodayTabState extends State<TodayTab> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(side, side, side, 24),
             children: [
+              ?widget.top,
               // 1. Attendance and payment summaries, side by side on wide
               // screens (one under the other on phones), with today's
               // training under them, or above them until its attendance is

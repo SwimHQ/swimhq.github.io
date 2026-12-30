@@ -11,6 +11,7 @@ class Membership {
     required this.role,
     required this.canCreateGroups,
     required this.canMoveSwimmers,
+    this.createdAt,
   });
 
   factory Membership.fromRow(Map<String, dynamic> row) {
@@ -22,8 +23,20 @@ class Membership {
       role: row['role'] as String? ?? '',
       canCreateGroups: row['can_create_groups'] == true,
       canMoveSwimmers: row['can_move_swimmers'] == true,
+      createdAt: DateTime.tryParse(club['created_at'] as String? ?? ''),
     );
   }
+
+  /// The same club after its name changed.
+  Membership renamed(String name) => Membership(
+    clubId: clubId,
+    clubName: name,
+    clubStatus: clubStatus,
+    role: role,
+    canCreateGroups: canCreateGroups,
+    canMoveSwimmers: canMoveSwimmers,
+    createdAt: createdAt,
+  );
 
   final String clubId;
   final String clubName;
@@ -31,6 +44,9 @@ class Membership {
   final String role;
   final bool canCreateGroups;
   final bool canMoveSwimmers;
+
+  /// When the club was registered, where that was asked for.
+  final DateTime? createdAt;
 
   bool get isHeadCoach => role == 'head_coach';
   bool get isCoach => role == 'head_coach' || role == 'assistant_coach';
