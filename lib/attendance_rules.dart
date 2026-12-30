@@ -1,4 +1,4 @@
-/// A club's attendance rules: what Late, Early-Up and Did not finish count
+/// A club's attendance rules: its goal, when coaches are reminded, what Late, Early-Up and Did not finish count
 /// for, which marks and Excused reasons its coaches use, and for how long
 /// assistant coaches can change attendance. The database uses the same
 /// numbers (club_attendance_rules).
@@ -30,6 +30,8 @@ class AttendanceRules {
       (key: 'family', label: 'Family', on: true),
     ],
     this.editDays = 7,
+    this.goal = 70,
+    this.reminderHour = 19,
   });
 
   factory AttendanceRules.fromRow(Map<String, dynamic> row) => AttendanceRules(
@@ -46,6 +48,11 @@ class AttendanceRules {
         ),
     ],
     editDays: (row['edit_days'] as num).toInt(),
+    // Not there until attendance_goal_and_reminder.sql is run.
+    goal: (row['goal'] as num? ?? 70).toInt(),
+    reminderHour: row.containsKey('reminder_hour')
+        ? (row['reminder_hour'] as num?)?.toInt()
+        : 19,
   );
 
   Map<String, dynamic> toJson() => {
@@ -69,6 +76,13 @@ class AttendanceRules {
 
   /// Assistant coaches can change attendance for this many days.
   final int editDays;
+
+  /// Attendance below this percentage is shown in red.
+  final int goal;
+
+  /// The hour (0 to 23) coaches are reminded of sessions without
+  /// attendance. Null: no reminder.
+  final int? reminderHour;
 
   /// Points for one mark. Null for Excused, which is left out.
   double? points(String status) => switch (status) {
@@ -192,7 +206,12 @@ class AttendanceRules {
   static Future<void> save(String clubId, AttendanceRules rules) async {
     await db.rpc(
       'set_attendance_rules',
-      params: {'p_club_id': clubId, 'p_rules': rules.toJson()},
+      params: {
+        'p_club_id': clubId,
+        'p_rules': rules.toJson(),
+        'p_goal': rules.goal,
+        'p_reminder_hour': rules.reminderHour,
+      },
     );
     _known[clubId] = rules;
   }

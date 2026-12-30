@@ -546,7 +546,7 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261206000076', 'children_logins.sql', 'function', 'public', 'own_login_age', null),
   ('20261206000076', 'children_logins.sql', 'function', 'public', 'answer_link_request', null),
   ('20261208000077', 'attendance_reminders.sql', 'function_body', 'public', 'untaken_sessions_on', '87bc87bf5b55206043b7794a596ba2b0'),
-  ('20261208000077', 'attendance_reminders.sql', 'function_body', 'public', 'send_attendance_reminders', 'bcce2fe86e735c4969a1ba66b5514e91'),
+  ('20261208000077', 'attendance_reminders.sql', 'function', 'public', 'send_attendance_reminders', null),
   ('20261208000077', 'attendance_reminders.sql', 'table', 'public', 'attendance_reminder_runs', null),
   ('20261208000077', 'attendance_reminders.sql', 'constraint', 'public', 'notifications', 'notifications_kind_check'),
   ('20261208000078', 'fix_old_updates.sql', 'function', 'public', 'delete_swimmer', null),
@@ -873,10 +873,14 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261230000126', 'attendance_rules.sql', 'function_body', 'public', 'tell_parents_absence', '3ee9ef8dc6d57a81a7696fecb6a46ee1'),
   ('20261230000126', 'attendance_rules.sql', 'function_body', 'public', 'attendance_edit_days', '4b26855291bbe877f5302f422283a48f'),
   ('20261230000126', 'attendance_rules.sql', 'function_body', 'public', 'report_absence', '24a09b3d89365b919bb50ee4b15596de'),
-  ('20261230000126', 'attendance_rules.sql', 'function_body', 'public', 'set_attendance_rules', 'e37dfbe57c0c837fe48759638bbb2e94'),
   ('20261230000126', 'attendance_rules.sql', 'function_body', 'public', 'save_meet_swimmers', 'ee02237113141543118b8c869e9bcf37'),
+  ('20261230000126', 'attendance_rules.sql', 'function', 'public', 'set_attendance_rules', null),
   ('20261230000126', 'attendance_rules.sql', 'table', 'public', 'club_attendance_rules', null),
-  ('20261230000126', 'attendance_rules.sql', 'policy', 'public', 'club_attendance_rules', 'Club members read the attendance rules')
+  ('20261230000126', 'attendance_rules.sql', 'policy', 'public', 'club_attendance_rules', 'Club members read the attendance rules'),
+  ('20261230000127', 'attendance_goal_and_reminder.sql', 'function_body', 'public', 'send_attendance_reminders', '3251344a51ffb0d9129a44ac31284d17'),
+  ('20261230000127', 'attendance_goal_and_reminder.sql', 'function_body', 'public', 'set_attendance_rules', 'e9ed837ba56c2aaa44abd88b62bf4db5'),
+  ('20261230000127', 'attendance_goal_and_reminder.sql', 'column', 'public', 'club_attendance_rules', 'goal'),
+  ('20261230000127', 'attendance_goal_and_reminder.sql', 'column', 'public', 'club_attendance_rules', 'reminder_hour')
 ),
 results as (
   select c.*,

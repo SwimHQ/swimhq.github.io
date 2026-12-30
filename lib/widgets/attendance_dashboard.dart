@@ -24,6 +24,7 @@ import 'swimmer_attendance.dart';
 typedef MonthRates = ({int? now, int? before});
 
 Future<MonthRates> loadMonthRates(String clubId) async {
+  await AttendanceRules.ready();
   final today = dateOnly();
   Future<List<AttendanceCountRow>> rows(int monthsBack) async {
     final (from, to) = dashboardMonth(monthsBack, today);
@@ -852,7 +853,7 @@ class _GroupSlide extends StatelessWidget {
           children: [
             Align(
               // About under the goal's line on the bar.
-              alignment: const Alignment(lowAttendancePercent / 50 - 1, 0),
+              alignment: Alignment(lowAttendancePercent / 50 - 1, 0),
               child: Text(
                 '$lowAttendancePercent% goal',
                 style: smallPrint(context),

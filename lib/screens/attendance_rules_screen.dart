@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../attendance_rules.dart';
+import '../logic.dart' show formatTime;
 import '../settings/settings_button.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
@@ -61,6 +62,17 @@ class _AttendanceRulesScreenState extends State<AttendanceRulesScreen> {
                       'Assistant coaches can change attendance for '
                       '${_days(rules.editDays)}.',
                     ),
+                    const SizedBox(height: 12),
+                    Text('Attendance goal: ${rules.goal}%.'),
+                    const SizedBox(height: 12),
+                    Text(
+                      rules.reminderHour == null
+                          ? 'Coaches get no reminder when attendance is '
+                                'not taken.'
+                          : 'Coaches are reminded at '
+                                '${_hour(rules.reminderHour)} when '
+                                'attendance is not taken.',
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       'The head coach can change these.',
@@ -79,6 +91,8 @@ String _days(int days) => switch (days) {
   366 => 'a year',
   _ => '$days days',
 };
+
+String _hour(int? hour) => hour == null ? 'No reminder' : formatTime(hour * 60);
 
 class _Editor extends StatefulWidget {
   const _Editor({required this.clubId, required this.saved});
@@ -99,12 +113,16 @@ class _EditorState extends State<_Editor> {
     Set<String>? marksOff,
     List<ExcuseReason>? reasons,
     int? editDays,
+    int? goal,
+    int? Function()? reminderHour,
   }) => setState(() {
     _rules = AttendanceRules(
       worth: worth ?? _rules.worth,
       marksOff: marksOff ?? _rules.marksOff,
       reasons: reasons ?? _rules.reasons,
       editDays: editDays ?? _rules.editDays,
+      goal: goal ?? _rules.goal,
+      reminderHour: reminderHour == null ? _rules.reminderHour : reminderHour(),
     );
     _changed = true;
   });
@@ -258,6 +276,58 @@ class _EditorState extends State<_Editor> {
               ),
               Text(
                 'After that, only the head coach can.',
+                style: quietText(context),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        TitledCard(
+          title: 'Goal and reminder',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Row(
+                'Attendance goal',
+                DropdownButton<int>(
+                  key: const ValueKey('goal'),
+                  value: _rules.goal,
+                  underline: const SizedBox.shrink(),
+                  onChanged: (g) => _change(goal: g),
+                  items: [
+                    for (final g in {
+                      for (var g = 50; g <= 100; g += 5) g,
+                      _rules.goal,
+                    }.toList()..sort())
+                      DropdownMenuItem(value: g, child: Text('$g%')),
+                  ],
+                ),
+              ),
+              Text(
+                'Below the goal is shown in red. Families see the goal too.',
+                style: quietText(context),
+              ),
+              const SizedBox(height: 8),
+              _Row(
+                'Remind coaches at',
+                DropdownButton<int?>(
+                  key: const ValueKey('reminder'),
+                  value: _rules.reminderHour,
+                  underline: const SizedBox.shrink(),
+                  onChanged: (h) => _change(reminderHour: () => h),
+                  items: [
+                    for (final h in [
+                      for (var h = 8; h <= 23; h++) h,
+                      if ((_rules.reminderHour ?? 8) < 8) _rules.reminderHour,
+                      null,
+                    ])
+                      DropdownMenuItem(value: h, child: Text(_hour(h))),
+                  ],
+                ),
+              ),
+              Text(
+                'Once a day, for that day\'s sessions that have started and '
+                'have no attendance yet.',
                 style: quietText(context),
               ),
             ],

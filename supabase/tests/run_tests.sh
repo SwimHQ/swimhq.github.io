@@ -109,6 +109,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000123_improvement_po
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000124_hall_of_fame_top5.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000125_tell_parents_cant_make_it.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000126_attendance_rules.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000127_attendance_goal_and_reminder.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql

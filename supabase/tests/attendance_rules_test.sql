@@ -35,7 +35,7 @@ create function tests.rules(p_change jsonb default '{}') returns jsonb language 
                 {"key": "own_1", "label": "Holiday", "on": true}]}'::jsonb || p_change
 $$;
 create function tests.save_rules(p_change jsonb default '{}') returns text language sql as $$
-  select format('select public.set_attendance_rules(%L, %L)', tests.v('arclub'), tests.rules(p_change))
+  select format('select public.set_attendance_rules(%L, %L, 80, 21)', tests.v('arclub'), tests.rules(p_change))
 $$;
 create function tests.ar_mark(p_session text, p_status text, p_reason text default null) returns text language sql as $$
   select format('select public.save_attendance(%L, %L)', tests.v(p_session), tests.marks(array['arlaty', p_status, p_reason, null]))
@@ -68,7 +68,7 @@ select tests.fails('no made-up reasons', tests.save_rules('{"reasons": [{"key": 
 select tests.fails('no reason twice', tests.save_rules(
   '{"reasons": [{"key": "own_1", "label": "A", "on": true}, {"key": "own_1", "label": "B", "on": true}]}'));
 select tests.eq('nothing was saved by those', (select count(*) from public.club_attendance_rules), 0);
-select public.set_attendance_rules(tests.v('arclub'), tests.rules());
+select public.set_attendance_rules(tests.v('arclub'), tests.rules(), 80, 21);
 reset role;
 
 -- The edit days and the club's own reasons.
@@ -121,7 +121,7 @@ update public.club_attendance_rules set late_worth = 1, early_up_worth = 0.75 wh
 select tests.ok('...and the new ones after a change', tests.ar_percent() = 87.5);
 select set_config('request.jwt.claim.sub', tests.who('rlhead')::text, false);
 set role authenticated;
-select public.set_attendance_rules(tests.v('arclub'), null);
+select public.set_attendance_rules(tests.v('arclub'), null, null, null);
 reset role;
 select set_config('request.jwt.claim.sub', tests.who('rlschool')::text, false);
 select tests.ok('back to half', tests.ar_percent() = 50);
