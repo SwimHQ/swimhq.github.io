@@ -7,6 +7,10 @@ import '../settings/settings_button.dart';
 import '../club_logo/club_logo.dart';
 import '../models.dart';
 import '../notifications/notification_bell.dart';
+import '../tutorial/coach_tutorial.dart';
+import '../tutorial/tour.dart';
+import '../tutorial/tutorial_progress.dart';
+import '../tutorial/tutorial_screen.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart' show sideBySideWidth;
@@ -43,8 +47,71 @@ class ClubScreen extends StatefulWidget {
   State<ClubScreen> createState() => _ClubScreenState();
 }
 
-class _ClubScreenState extends State<ClubScreen> {
+class _ClubScreenState extends State<ClubScreen> implements TourStage {
   int _tab = 0;
+
+  // ----- The tutorial (lib/tutorial/) -----
+
+  final _scaffold = GlobalKey<ScaffoldState>();
+  final _menuKey = GlobalKey();
+  final _progress = TutorialProgress(db.auth.currentUser?.id ?? '');
+  bool _touring = false;
+
+  @override
+  void showTab(int index) {
+    if (mounted && _tab != index) setState(() => _tab = index);
+  }
+
+  @override
+  void openMenu() => _scaffold.currentState?.openEndDrawer();
+
+  @override
+  void closeMenu() {
+    final page = _scaffold.currentState;
+    if (page?.isEndDrawerOpen ?? false) page!.closeEndDrawer();
+  }
+
+  @override
+  Element? get menu => _menuKey.currentContext as Element?;
+
+  /// The list of lessons, then the one they picked, then the list again.
+  /// [first] skips the list and starts with the first lesson.
+  Future<void> _openTutorial({bool first = false}) async {
+    if (_touring) return;
+    _touring = true;
+    try {
+      final info = await CoachTourInfo.load(widget.club);
+      final lessons = coachLessons(
+        widget.club,
+        canManageDues: info.canManageDues,
+      );
+      var lesson = first ? lessons.first : null;
+      while (true) {
+        if (!mounted) return;
+        lesson ??= await Navigator.of(context).push<Lesson>(
+          MaterialPageRoute(
+            builder: (_) =>
+                TutorialScreen(lessons: lessons, done: _progress.done),
+          ),
+        );
+        if (lesson == null || !mounted) return;
+        final finished = await runTour(
+          stage: this,
+          name: lesson.title,
+          steps: lesson.steps,
+          info: info,
+        );
+        if (!mounted) return;
+        setState(() => _tab = 0);
+        if (!finished) return;
+        await _progress.finish(lesson.id);
+        if (mounted) setState(() {});
+        lesson = null;
+      }
+    } finally {
+      _touring = false;
+    }
+  }
 
   /// Goes up when the side menu changed attendance (another day, PDF), so
   /// the Team Dashboard loads again.
@@ -63,6 +130,7 @@ class _ClubScreenState extends State<ClubScreen> {
 
   /// Everything in the side menu, by section.
   List<CoachMenuSection> _menu(Membership club) => [
+    ('Help', [(Icons.school_outlined, 'Tutorial', () => _openTutorial())]),
     (
       'Swimmers',
       [
@@ -207,6 +275,9 @@ class _ClubScreenState extends State<ClubScreen> {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
+    _progress.load().then((_) {
+      if (mounted && _progress.offer) setState(() {});
+    });
   }
 
   @override
@@ -219,6 +290,7 @@ class _ClubScreenState extends State<ClubScreen> {
   Widget build(BuildContext context) {
     final club = widget.club;
     return Scaffold(
+      key: _scaffold,
       appBar: AppBar(
         titleSpacing: 0,
         toolbarHeight: clubBarHeight,
@@ -234,13 +306,25 @@ class _ClubScreenState extends State<ClubScreen> {
         ],
       ),
       endDrawer: CoachMenuDrawer(
+        key: _menuKey,
         clubName: club.clubName,
         sections: _menu(club),
       ),
       body: IndexedStack(
         index: _tab,
         children: [
-          TodayTab(club: club, refreshCount: _dashboardRefresh),
+          TodayTab(
+            club: club,
+            refreshCount: _dashboardRefresh,
+            top: _progress.offer
+                ? TutorialOffer(
+                    onStart: () => _openTutorial(first: true),
+                    onHide: () => setState(() {
+                      _progress.hideOffer();
+                    }),
+                  )
+                : null,
+          ),
           PageWidth(child: GroupsScreen(club: club)),
           EventsTab(key: ValueKey(_calendarRefresh), club: club),
           TimesTab(club: club),
