@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
-import '../widgets/common.dart';
+import '../widgets/group_colour_picker.dart';
 
 /// What the coach typed into the group form.
 class GroupFormResult {
@@ -121,39 +121,9 @@ class _GroupFormState extends State<_GroupForm> {
             const SizedBox(height: 16),
             const Text('Colour (optional)'),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final entry in groupColours.entries)
-                  Semantics(
-                    button: true,
-                    selected: _colour == entry.key,
-                    child: Tooltip(
-                      message: entry.key,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => setState(
-                          () =>
-                              _colour = _colour == entry.key ? null : entry.key,
-                        ),
-                        child: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: entry.value,
-                          child: _colour == entry.key
-                              ? Icon(
-                                  Icons.check,
-                                  size: 18,
-                                  color: entry.value.computeLuminance() > 0.35
-                                      ? Colors.black
-                                      : Colors.white,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            GroupColourPicker(
+              colour: _colour,
+              onChanged: (c) => setState(() => _colour = c),
             ),
             const SizedBox(height: 12),
             TextField(

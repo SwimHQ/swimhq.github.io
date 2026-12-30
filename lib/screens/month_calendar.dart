@@ -167,7 +167,7 @@ class _MonthCalendarViewState extends State<MonthCalendarView> {
   }
 
   Color _groupColour(String groupId, ColorScheme scheme) =>
-      groupColours[_group(groupId)?.colour] ?? scheme.primary;
+      groupColour(_group(groupId)?.colour) ?? scheme.primary;
 
   Future<void> _rpc(String fn, Map<String, dynamic> params, String done) async {
     final ok = await runAction(

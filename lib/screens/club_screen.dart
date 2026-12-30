@@ -39,6 +39,7 @@ import 'team_records_screen.dart';
 import 'time_standards_screen.dart';
 import 'times_tab.dart';
 import 'today_tab.dart';
+import 'group_order_screen.dart';
 import 'improvement_rule_screen.dart';
 import 'warm_up_screen.dart';
 
@@ -352,6 +353,24 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
                 MaterialPageRoute(builder: (_) => DuesScreen(club: club)),
               );
               _refreshDashboard();
+            },
+          ),
+        if (club.canManageGroups)
+          (
+            Icons.format_list_numbered,
+            'Group order and colours',
+            () async {
+              var changed = false;
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => GroupOrderScreen(
+                    club: club,
+                    onChanged: () => changed = true,
+                  ),
+                ),
+              );
+              // Every tab shows groups.
+              if (changed && mounted) setState(() => _version++);
             },
           ),
         (
