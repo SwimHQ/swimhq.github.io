@@ -17,7 +17,23 @@ import 'place_badge.dart';
 import 'playday_race.dart';
 import 'swimmer_attendance.dart';
 
-/// The coach's attendance summary at the top of the Today tab: the club's
+/// The whole club's attendance rate this month, the same number as the
+/// first slide of [AttendanceDashboard]. Null when nothing is marked yet.
+Future<int?> loadMonthRate(String clubId) async {
+  final (from, to) = dashboardMonth(0, dateOnly());
+  final (rows, elsewhere) = await (
+    db.rpc(
+      'club_attendance_summary',
+      params: {'p_club_id': clubId, 'p_from': dbDate(from), 'p_to': dbDate(to)},
+    ),
+    loadTrainingElsewhere(clubId),
+  ).wait;
+  return AttendanceDashboardData([
+    for (final r in rows as List) AttendanceCountRow.fromRow(r),
+  ], leftOut: elsewhere ?? const {}).club.percent;
+}
+
+/// The coach's attendance summary on the Attendance page: the club's
 /// attendance rate for this week, any month (arrows to go back) or this
 /// season, one slide for the whole club and one for each group. "See all"
 /// lists every swimmer; "Options" holds the other ways to count. A button
@@ -180,8 +196,6 @@ class _AttendanceDashboardState extends State<AttendanceDashboard>
             final data = loading ? null : count(rows);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              // Beside a taller payment card, the links stay at the bottom.
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

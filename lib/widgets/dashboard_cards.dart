@@ -27,6 +27,7 @@ class EventPages extends StatefulWidget {
     required this.pages,
     required this.empty,
     this.menus = const [],
+    this.swipe = true,
   });
   final List<EventPage> pages;
 
@@ -35,6 +36,10 @@ class EventPages extends StatefulWidget {
 
   /// The other things to pick: course, gender, age.
   final List<Widget> menus;
+
+  /// False where swiping already does something else: then only the menu
+  /// and the arrows change the event.
+  final bool swipe;
 
   @override
   State<EventPages> createState() => _EventPagesState();
@@ -127,6 +132,9 @@ class _EventPagesState extends State<EventPages> {
                       .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
                   child: PageView.builder(
                     controller: _controller,
+                    physics: widget.swipe
+                        ? null
+                        : const NeverScrollableScrollPhysics(),
                     itemCount: pages.length,
                     onPageChanged: (i) => setState(() {
                       _index = i;
@@ -369,6 +377,14 @@ class _RenderEqualHeights extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
+/// [child] with the Individual / Relays buttons above it, if there are any.
+Widget _under(Widget? switcher, Widget child) => switcher == null
+    ? child
+    : Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [switcher, const SizedBox(height: 12), child],
+      );
+
 const _courses = [('lcm', 'LCM'), ('scm', 'SCM')];
 const _bothGenders = [('female', 'Female'), ('male', 'Male')];
 const _relayGenders = [..._bothGenders, ('mixed', 'Mixed')];
@@ -414,11 +430,23 @@ String _relayNames(RelayRecord r) =>
 /// Hall of Fame on the dashboard: course, gender and age on top, then
 /// one event at a time with its top 3.
 class TeamRecordsCard extends StatefulWidget {
-  const TeamRecordsCard({super.key, required this.club, this.refreshCount = 0});
+  const TeamRecordsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.switcher,
+    this.swipe = true,
+  });
   final Membership club;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
+
+  /// Shown under the title: the Individual / Relays buttons.
+  final Widget? switcher;
+
+  /// Whether swiping changes the event, see [EventPages.swipe].
+  final bool swipe;
 
   @override
   State<TeamRecordsCard> createState() => _TeamRecordsCardState();
@@ -456,64 +484,68 @@ class _TeamRecordsCardState extends State<TeamRecordsCard> {
           ),
         ),
       ),
-      child: FutureBuilder<List<TeamRecord>>(
-        future: _records,
-        builder: (context, snapshot) {
-          final records = snapshot.data;
-          if (records == null) {
-            return LoadState(
-              error: snapshot.error,
-              onRetry: () => setState(() {
-                _records = _load();
-              }),
-            );
-          }
-          final ages = recordAges(records, _gender);
-          if (_age != null && !ages.contains(_age)) _age = null;
-          final pages = [
-            for (final (event, list) in recordsByEvent(
-              records,
-              course: _course,
-              gender: _gender,
-              age: _age,
-            ))
-              (
-                event.label,
-                [
-                  for (final r in list)
-                    placeLine(
-                      place: r.place,
-                      timeCs: r.timeCs,
-                      name: r.swimmerName,
-                      meet: r.meetName,
-                      date: r.date,
-                      endDate: r.endDate,
-                    ),
-                ],
-              ),
-          ];
-          return EventPages(
-            menus: [
-              ..._courseAndGender(
+      child: _under(
+        widget.switcher,
+        FutureBuilder<List<TeamRecord>>(
+          future: _records,
+          builder: (context, snapshot) {
+            final records = snapshot.data;
+            if (records == null) {
+              return LoadState(
+                error: snapshot.error,
+                onRetry: () => setState(() {
+                  _records = _load();
+                }),
+              );
+            }
+            final ages = recordAges(records, _gender);
+            if (_age != null && !ages.contains(_age)) _age = null;
+            final pages = [
+              for (final (event, list) in recordsByEvent(
+                records,
                 course: _course,
-                onCourse: (c) => setState(() => _course = c),
                 gender: _gender,
-                onGender: (g) => setState(() => _gender = g),
-              ),
-              PickMenu<int?>(
-                label: 'Age',
-                options: [
-                  (null, 'All-time'),
-                  for (final a in ages) (a, 'Age $a'),
-                ],
-                selected: _age,
-                onSelected: (v) => setState(() => _age = v),
-              ),
-            ],
-            pages: pages,
-            empty: 'No ${_course.toUpperCase()} records here yet.',
-          );
-        },
+                age: _age,
+              ))
+                (
+                  event.label,
+                  [
+                    for (final r in list)
+                      placeLine(
+                        place: r.place,
+                        timeCs: r.timeCs,
+                        name: r.swimmerName,
+                        meet: r.meetName,
+                        date: r.date,
+                        endDate: r.endDate,
+                      ),
+                  ],
+                ),
+            ];
+            return EventPages(
+              swipe: widget.swipe,
+              menus: [
+                ..._courseAndGender(
+                  course: _course,
+                  onCourse: (c) => setState(() => _course = c),
+                  gender: _gender,
+                  onGender: (g) => setState(() => _gender = g),
+                ),
+                PickMenu<int?>(
+                  label: 'Age',
+                  options: [
+                    (null, 'All-time'),
+                    for (final a in ages) (a, 'Age $a'),
+                  ],
+                  selected: _age,
+                  onSelected: (v) => setState(() => _age = v),
+                ),
+              ],
+              pages: pages,
+              empty: 'No ${_course.toUpperCase()} records here yet.',
+            );
+          },
+        ),
       ),
     );
   }
@@ -528,11 +560,23 @@ class _BestsData {
 /// Team Rankings on the dashboard, in the same style as Hall of Fame: the
 /// fastest 3 swimmers in the club now, per event.
 class TeamBestsCard extends StatefulWidget {
-  const TeamBestsCard({super.key, required this.club, this.refreshCount = 0});
+  const TeamBestsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.switcher,
+    this.swipe = true,
+  });
   final Membership club;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
+
+  /// Shown under the title: the Individual / Relays buttons.
+  final Widget? switcher;
+
+  /// Whether swiping changes the event, see [EventPages.swipe].
+  final bool swipe;
 
   @override
   State<TeamBestsCard> createState() => _TeamBestsCardState();
@@ -599,65 +643,69 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
           MaterialPageRoute(builder: (_) => TeamBestsScreen(club: widget.club)),
         ),
       ),
-      child: FutureBuilder<_BestsData>(
-        future: _data,
-        builder: (context, snapshot) {
-          final data = snapshot.data;
-          if (data == null) {
-            return LoadState(
-              error: snapshot.error,
-              onRetry: () => setState(() {
-                _data = _load();
-              }),
-            );
-          }
-          final pages = [
-            for (final (event, list) in teamBestsByEvent(
-              data.results,
-              data.swimmers,
-              course: _course,
-              gender: _gender,
-              ageGroup: _ageGroup,
-            ))
-              (
-                event.label,
-                [
-                  for (final t in list)
-                    placeLine(
-                      place: t.place,
-                      timeCs: t.best.timeCs,
-                      name: t.swimmer.listName,
-                      meet: t.best.meetName,
-                      date: t.best.date,
-                      endDate: t.best.endDate,
-                    ),
-                ],
-              ),
-          ];
-          return EventPages(
-            menus: [
-              ..._courseAndGender(
+      child: _under(
+        widget.switcher,
+        FutureBuilder<_BestsData>(
+          future: _data,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null) {
+              return LoadState(
+                error: snapshot.error,
+                onRetry: () => setState(() {
+                  _data = _load();
+                }),
+              );
+            }
+            final pages = [
+              for (final (event, list) in teamBestsByEvent(
+                data.results,
+                data.swimmers,
                 course: _course,
-                onCourse: (c) => setState(() => _course = c),
                 gender: _gender,
-                onGender: (g) => setState(() => _gender = g),
-              ),
-              PickMenu<int?>(
-                label: 'Age',
-                options: [
-                  (null, 'All ages'),
-                  for (final (i, a) in ageGroups.indexed) (i, a.$1),
-                ],
-                selected: _ageGroup,
-                onSelected: (v) => setState(() => _ageGroup = v),
-              ),
-            ],
-            pages: pages,
-            empty:
-                'No ${_course.toUpperCase()} times for these swimmers '
-                'yet.',
-          );
-        },
+                ageGroup: _ageGroup,
+              ))
+                (
+                  event.label,
+                  [
+                    for (final t in list)
+                      placeLine(
+                        place: t.place,
+                        timeCs: t.best.timeCs,
+                        name: t.swimmer.listName,
+                        meet: t.best.meetName,
+                        date: t.best.date,
+                        endDate: t.best.endDate,
+                      ),
+                  ],
+                ),
+            ];
+            return EventPages(
+              swipe: widget.swipe,
+              menus: [
+                ..._courseAndGender(
+                  course: _course,
+                  onCourse: (c) => setState(() => _course = c),
+                  gender: _gender,
+                  onGender: (g) => setState(() => _gender = g),
+                ),
+                PickMenu<int?>(
+                  label: 'Age',
+                  options: [
+                    (null, 'All ages'),
+                    for (final (i, a) in ageGroups.indexed) (i, a.$1),
+                  ],
+                  selected: _ageGroup,
+                  onSelected: (v) => setState(() => _ageGroup = v),
+                ),
+              ],
+              pages: pages,
+              empty:
+                  'No ${_course.toUpperCase()} times for these swimmers '
+                  'yet.',
+            );
+          },
+        ),
       ),
     );
   }
@@ -670,11 +718,19 @@ class RelayRecordsCard extends StatefulWidget {
     super.key,
     required this.club,
     this.refreshCount = 0,
+    this.switcher,
+    this.swipe = true,
   });
   final Membership club;
 
   /// Goes up when the dashboard is pulled down to refresh.
   final int refreshCount;
+
+  /// Shown under the title: the Individual / Relays buttons.
+  final Widget? switcher;
+
+  /// Whether swiping changes the event, see [EventPages.swipe].
+  final bool swipe;
 
   @override
   State<RelayRecordsCard> createState() => _RelayRecordsCardState();
@@ -725,45 +781,49 @@ class _RelayRecordsCardState extends State<RelayRecordsCard> {
           ),
         ),
       ),
-      child: FutureBuilder<List<RelayRecord>>(
-        future: _relays,
-        builder: (context, snapshot) {
-          final relays = snapshot.data;
-          if (relays == null) {
-            return LoadState(
-              error: snapshot.error,
-              onRetry: () => setState(() {
-                _relays = _load();
-              }),
-            );
-          }
-          return EventPages(
-            menus: [
-              ..._courseAndGender(
-                course: _course,
-                onCourse: (c) => setState(() => _course = c),
-                gender: _gender,
-                onGender: (g) => setState(() => _gender = g),
-                genders: _relayGenders,
-              ),
-              if (_byCategory != null)
-                _relayCategoryPicker(
-                  _category,
-                  (v) => setState(() => _category = v),
+      child: _under(
+        widget.switcher,
+        FutureBuilder<List<RelayRecord>>(
+          future: _relays,
+          builder: (context, snapshot) {
+            final relays = snapshot.data;
+            if (relays == null) {
+              return LoadState(
+                error: snapshot.error,
+                onRetry: () => setState(() {
+                  _relays = _load();
+                }),
+              );
+            }
+            return EventPages(
+              swipe: widget.swipe,
+              menus: [
+                ..._courseAndGender(
+                  course: _course,
+                  onCourse: (c) => setState(() => _course = c),
+                  gender: _gender,
+                  onGender: (g) => setState(() => _gender = g),
+                  genders: _relayGenders,
                 ),
-            ],
-            pages: _relayPages(
-              relaysByEvent(
-                _category == null || _byCategory == null
-                    ? relays
-                    : _byCategory!.where((r) => r.category == _category),
-                course: _course,
-                gender: _gender,
+                if (_byCategory != null)
+                  _relayCategoryPicker(
+                    _category,
+                    (v) => setState(() => _category = v),
+                  ),
+              ],
+              pages: _relayPages(
+                relaysByEvent(
+                  _category == null || _byCategory == null
+                      ? relays
+                      : _byCategory!.where((r) => r.category == _category),
+                  course: _course,
+                  gender: _gender,
+                ),
               ),
-            ),
-            empty: 'No ${_course.toUpperCase()} relays here yet.',
-          );
-        },
+              empty: 'No ${_course.toUpperCase()} relays here yet.',
+            );
+          },
+        ),
       ),
     );
   }
@@ -803,6 +863,8 @@ class RelayRankingsCard extends StatefulWidget {
     required this.club,
     this.refreshCount = 0,
     this.gender = 'female',
+    this.switcher,
+    this.swipe = true,
   });
   final Membership club;
 
@@ -811,6 +873,12 @@ class RelayRankingsCard extends StatefulWidget {
 
   /// The gender it opens on.
   final String gender;
+
+  /// Shown under the title: the Individual / Relays buttons.
+  final Widget? switcher;
+
+  /// Whether swiping changes the event, see [EventPages.swipe].
+  final bool swipe;
 
   @override
   State<RelayRankingsCard> createState() => _RelayRankingsCardState();
@@ -860,46 +928,50 @@ class _RelayRankingsCardState extends State<RelayRankingsCard> {
       title: 'Team Rankings',
       // As tall as the "See all" beside it, so the two cards line up.
       action: const SizedBox(height: tapHeight),
-      child: FutureBuilder<_RelayData>(
-        future: _data,
-        builder: (context, snapshot) {
-          final data = snapshot.data;
-          if (data == null) {
-            return LoadState(
-              error: snapshot.error,
-              onRetry: () => setState(() {
-                _data = _load();
-              }),
+      child: _under(
+        widget.switcher,
+        FutureBuilder<_RelayData>(
+          future: _data,
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data == null) {
+              return LoadState(
+                error: snapshot.error,
+                onRetry: () => setState(() {
+                  _data = _load();
+                }),
+              );
+            }
+            return EventPages(
+              swipe: widget.swipe,
+              menus: [
+                ..._courseAndGender(
+                  course: _course,
+                  onCourse: (c) => setState(() => _course = c),
+                  gender: _gender,
+                  onGender: (g) => setState(() => _gender = g),
+                  genders: _relayGenders,
+                ),
+                _relayCategoryPicker(
+                  _category,
+                  (v) => setState(() => _category = v),
+                ),
+              ],
+              pages: _relayPages(
+                teamRelayRankings(
+                  data.relays,
+                  data.swimmers,
+                  course: _course,
+                  gender: _gender,
+                  category: _category,
+                ),
+              ),
+              empty:
+                  'No ${_course.toUpperCase()} relays by today\'s '
+                  'swimmers yet.',
             );
-          }
-          return EventPages(
-            menus: [
-              ..._courseAndGender(
-                course: _course,
-                onCourse: (c) => setState(() => _course = c),
-                gender: _gender,
-                onGender: (g) => setState(() => _gender = g),
-                genders: _relayGenders,
-              ),
-              _relayCategoryPicker(
-                _category,
-                (v) => setState(() => _category = v),
-              ),
-            ],
-            pages: _relayPages(
-              teamRelayRankings(
-                data.relays,
-                data.swimmers,
-                course: _course,
-                gender: _gender,
-                category: _category,
-              ),
-            ),
-            empty:
-                'No ${_course.toUpperCase()} relays by today\'s '
-                'swimmers yet.',
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -1099,41 +1171,98 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
   }
 }
 
-/// Hall of Fame, Team Rankings and the season leaderboards as dashboard
-/// cards, for the coaches' dashboard. Two rows (individual events, relay
-/// events), each with Hall of Fame next to Team Rankings, then
-/// Leaderboards. Swimmers and parents get [ClubBoardLinks] instead.
-class ClubBoards extends StatelessWidget {
-  const ClubBoards({super.key, required this.club, this.refreshCount = 0});
+/// Hall of Fame for the coaches: individual events and relays in one card,
+/// with a button for each.
+class HallOfFameCard extends StatelessWidget {
+  const HallOfFameCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.swipe = true,
+  });
   final Membership club;
-
-  /// Goes up when the screen is pulled down to refresh.
   final int refreshCount;
+  final bool swipe;
+
+  @override
+  Widget build(BuildContext context) => _IndividualOrRelays(
+    individual: (switcher) => TeamRecordsCard(
+      club: club,
+      refreshCount: refreshCount,
+      switcher: switcher,
+      swipe: swipe,
+    ),
+    relays: (switcher) => RelayRecordsCard(
+      club: club,
+      refreshCount: refreshCount,
+      switcher: switcher,
+      swipe: swipe,
+    ),
+  );
+}
+
+/// Team Rankings for the coaches, relays included, like [HallOfFameCard].
+class TeamRankingsCard extends StatelessWidget {
+  const TeamRankingsCard({
+    super.key,
+    required this.club,
+    this.refreshCount = 0,
+    this.swipe = true,
+  });
+  final Membership club;
+  final int refreshCount;
+  final bool swipe;
+
+  @override
+  Widget build(BuildContext context) => _IndividualOrRelays(
+    individual: (switcher) => TeamBestsCard(
+      club: club,
+      refreshCount: refreshCount,
+      switcher: switcher,
+      swipe: swipe,
+    ),
+    relays: (switcher) => RelayRankingsCard(
+      club: club,
+      refreshCount: refreshCount,
+      switcher: switcher,
+      swipe: swipe,
+    ),
+  );
+}
+
+/// One of two cards, picked with the Individual / Relays buttons they both
+/// get. The relays load the first time they are opened; after that both
+/// remember what was picked in them.
+class _IndividualOrRelays extends StatefulWidget {
+  const _IndividualOrRelays({required this.individual, required this.relays});
+  final Widget Function(Widget switcher) individual;
+  final Widget Function(Widget switcher) relays;
+
+  @override
+  State<_IndividualOrRelays> createState() => _IndividualOrRelaysState();
+}
+
+class _IndividualOrRelaysState extends State<_IndividualOrRelays> {
+  bool _relays = false;
+  bool _opened = false;
 
   @override
   Widget build(BuildContext context) {
+    final switcher = ButtonRow<bool>(
+      options: const [(false, 'Individual'), (true, 'Relays')],
+      selected: _relays,
+      onSelected: (v) => setState(() {
+        _relays = v;
+        _opened = _opened || v;
+      }),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SideBySide(
-          title: 'Individual events',
-          padding: EdgeInsets.zero,
-          gap: 16,
-          sameHeight: true,
-          left: TeamRecordsCard(club: club, refreshCount: refreshCount),
-          right: TeamBestsCard(club: club, refreshCount: refreshCount),
-        ),
-        const SizedBox(height: 24),
-        SideBySide(
-          title: 'Relay events',
-          padding: EdgeInsets.zero,
-          gap: 16,
-          sameHeight: true,
-          left: RelayRecordsCard(club: club, refreshCount: refreshCount),
-          right: RelayRankingsCard(club: club, refreshCount: refreshCount),
-        ),
-        const SizedBox(height: 16),
-        LeaderboardsCard(club: club, refreshCount: refreshCount),
+        Offstage(offstage: _relays, child: widget.individual(switcher)),
+        if (_opened)
+          Offstage(offstage: !_relays, child: widget.relays(switcher)),
       ],
     );
   }

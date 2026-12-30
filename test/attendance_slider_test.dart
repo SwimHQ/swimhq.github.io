@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/widgets/attendance_dashboard.dart';
-import 'package:swimbase/widgets/dues_summary_card.dart';
 
 import 'support/pretend_supabase.dart';
 
@@ -50,15 +49,7 @@ Future<void> show(
           textScaler: TextScaler.linear(textScale),
         ),
         child: Scaffold(
-          body: ListView(
-            children: [
-              DuesSummaryCard(
-                club: club,
-                besides: AttendanceDashboard(club: club),
-                under: const Text('today'),
-              ),
-            ],
-          ),
+          body: ListView(children: [AttendanceDashboard(club: club)]),
         ),
       ),
     ),
@@ -81,10 +72,6 @@ int picked(WidgetTester tester) => tester
     .isSelected
     .indexOf(true);
 
-Rect card(WidgetTester tester, String title) => tester.getRect(
-  find.ancestor(of: find.text(title), matching: find.byType(Card)).first,
-);
-
 void main() {
   setUpAll(() async {
     await startPretendSupabase();
@@ -102,18 +89,6 @@ void main() {
       marks('Seniors', 3, {'present': 8, 'late': 2, 'absent': 1}),
       marks('Juniors', 2, {'present': 1, 'absent': 3}),
       marks('Devs', 1, {'present': 4}),
-    ];
-    functions['dues_summary'] = [
-      {
-        'month': '2026-12-01',
-        'due_date': '2026-12-10',
-        'started': true,
-        'owing': 10,
-        'paid': 5,
-        'free': 1,
-        'expected': 1000,
-        'collected': 500,
-      },
     ];
   });
 
@@ -248,15 +223,6 @@ void main() {
     await show(tester, const Size(390, 1200));
     expect(slide('Seniors'), findsOneWidget);
     expect(find.byType(ToggleButtons), findsNothing);
-  });
-
-  testWidgets('Wide screens: as tall as the payment summary', (tester) async {
-    await show(tester, const Size(1200, 900));
-    final attendance = card(tester, 'Attendance summary');
-    final payment = card(tester, 'Payment summary');
-    expect(attendance.top, payment.top);
-    expect(attendance.height, payment.height);
-    expect(tester.getRect(find.text('today')).top, greaterThan(payment.bottom));
   });
 
   for (final width in [320.0, 800.0]) {

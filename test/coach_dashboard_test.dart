@@ -10,11 +10,14 @@ import 'package:swimbase/brand/brand_colors.dart';
 import 'package:swimbase/screens/attendance_screen.dart';
 import 'package:swimbase/screens/club_screen.dart';
 import 'package:swimbase/screens/club_view_screen.dart';
+import 'package:swimbase/screens/dashboard_pages.dart';
 import 'package:swimbase/screens/dues_screen.dart';
 import 'package:swimbase/screens/leaderboards_screen.dart';
 import 'package:swimbase/screens/team_bests_screen.dart';
 import 'package:swimbase/screens/team_records_screen.dart';
 import 'package:swimbase/screens/today_tab.dart';
+import 'package:swimbase/tutorial/coach_tutorial.dart';
+import 'package:swimbase/tutorial/tour.dart';
 
 import 'package:swimbase/widgets/dashboard_cards.dart';
 
@@ -186,6 +189,34 @@ Future<void> _show(
   await settle(tester);
 }
 
+Future<void> _tap(WidgetTester tester, Finder what) async {
+  await tester.tap(what);
+  await settle(tester);
+  expect(tester.takeException(), isNull);
+}
+
+/// The dashboard, then the page behind one of its rows.
+Future<void> _showPage(
+  WidgetTester tester,
+  Size size,
+  String row, {
+  double text = 1,
+  bool dark = false,
+}) async {
+  await _show(tester, size, text: text, dark: dark);
+  await _tap(tester, find.text(row));
+}
+
+/// The Leaderboards card, on a phone behind the last name at the top.
+Future<void> _showLeaderboards(
+  WidgetTester tester, {
+  Size size = const Size(390, 6000),
+  double text = 1,
+}) async {
+  await _showPage(tester, size, 'Records and rankings', text: text);
+  await _tap(tester, find.widgetWithText(Tab, 'Leaderboards'));
+}
+
 void main() {
   setUpAll(() async {
     await startPretendSupabase();
@@ -209,47 +240,99 @@ void main() {
     (1440.0, 1.0, true),
   ]) {
     testWidgets('Everything fits: $width wide, text x$text', (tester) async {
-      // Tall enough that every card is drawn.
-      await _show(tester, Size(width, 9000), text: text, dark: dark);
+      await _show(tester, Size(width, 3000), text: text, dark: dark);
       expect(tester.takeException(), isNull);
-      // The cards stay in this order.
-      final order = [
-        for (final title in [
-          'Today', // first, because Juniors 1 isn't marked yet
-          'Attendance summary',
-          'Payment summary',
-          'Individual events',
-          'Relay events',
-          'Leaderboards',
-          'Upcoming training',
-          'Attendance reminder',
-        ])
-          tester.getTopLeft(find.text(title)).dy,
-      ];
-      for (var i = 1; i < order.length; i++) {
-        if (i == 2 && width >= 800) continue; // side by side
-        expect(order[i], greaterThan(order[i - 1]), reason: '$i');
+      double top(String words) => tester.getTopLeft(find.text(words)).dy;
+      expect(top('Earlier days'), greaterThan(top('Today')));
+      expect(top('Payments'), greaterThan(top('Attendance')));
+      expect(top('Records and rankings'), greaterThan(top('Payments')));
+      // Under today's training on phones, beside it on wide screens.
+      expect(top('Attendance') > top('Earlier days'), width < 760);
+
+      for (final (row, words) in [
+        ('Earlier days', 'Attendance reminder'),
+        ('Attendance', 'Upcoming training'),
+        ('Payments', 'Payment summary'),
+        ('Records and rankings', 'Individual'),
+      ]) {
+        await _tap(tester, find.text(row));
+        expect(find.text(words), findsWidgets, reason: row);
+        if (row == 'Records and rankings') {
+          expect(find.text('Coral Delgado-Villanueva'), findsWidgets);
+          if (width < 1100) {
+            for (final tab in ['Team Rankings', 'Leaderboards']) {
+              await _tap(tester, find.widgetWithText(Tab, tab));
+            }
+          }
+        }
+        await tester.pageBack();
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: row);
       }
-      expect(find.text('Coral Delgado-Villanueva'), findsWidgets);
     });
   }
 
+  testWidgets('The whole dashboard fits on one phone screen', (tester) async {
+    functions['club_attendance_overview'] = [
+      for (var i = 1; i <= 4; i++)
+        _session('Group $i', i, 0, start: '00:00:00', end: '00:00:01'),
+      _session('Group 1', 1, -1),
+    ];
+    await _show(tester, const Size(390, 844));
+    expect(find.text('Records and rankings').hitTestable(), findsOneWidget);
+    expect(find.textContaining('4 not taken', findRichText: true), findsOne);
+    expect(find.text('Not taken'), findsNothing);
+  });
+
   testWidgets('Buttons are big enough to tap', (tester) async {
-    await _show(tester, const Size(390, 9000));
-    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await _show(tester, const Size(390, 3000));
+    for (final row in [
+      null,
+      'Earlier days',
+      'Attendance',
+      'Payments',
+      'Records and rankings',
+    ]) {
+      if (row != null) await _tap(tester, find.text(row));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      if (row != null) {
+        await tester.pageBack();
+        await settle(tester);
+      }
+    }
   });
 
   testWidgets('Numbers: last month, dues and today', (tester) async {
     await _show(tester, const Size(1440, 3000));
-    expect(find.textContaining('Up from '), findsWidgets);
-    expect(find.text('28 not paid'), findsOneWidget);
-    expect(find.text('5 days overdue'), findsOneWidget);
     expect(find.text('Take attendance'), findsOneWidget);
     expect(find.text('Taken, 18 marked'), findsOneWidget);
     expect(find.text('Cancelled: Pool closed for cleaning'), findsOneWidget);
-    expect(find.text('3 sessions not taken in the last 7 days'), findsOne);
+    expect(find.textContaining('1 not taken', findRichText: true), findsOne);
+    // Not counting today's, which is in the same card.
+    expect(find.text('2 sessions not taken in the last 7 days'), findsOne);
+    expect(
+      find.text('52 of 80 paid, 28 overdue', findRichText: true),
+      findsOne,
+    );
+    final rate = tester
+        .widgetList<RichText>(find.byType(RichText))
+        .map((t) => t.text.toPlainText())
+        .firstWhere((t) => t.contains('% in '))
+        .split('%')
+        .first;
+
+    await _tap(tester, find.text('Payments'));
+    expect(find.text('28 not paid'), findsOneWidget);
+    expect(find.text('5 days overdue'), findsOneWidget);
+    await tester.pageBack();
+    await settle(tester);
+
+    await _tap(tester, find.text('Attendance'));
+    // The same number as on the dashboard.
+    expect(find.text('$rate%'), findsWidgets);
+    expect(find.textContaining('Up from '), findsWidgets);
 
     // Only months are compared.
     await tester.tap(find.text('Season'));
@@ -266,7 +349,7 @@ void main() {
             .isBefore(DateTime(_today.year, _today.month))
         ? Exception()
         : answer(sent);
-    await _show(tester, const Size(1440, 3000));
+    await _showPage(tester, const Size(1440, 3000), 'Attendance');
     expect(find.text('70% goal'), findsWidgets);
     expect(find.textContaining(' from '), findsNothing);
   });
@@ -278,11 +361,17 @@ void main() {
       functions.updateAll((name, _) => <Object>[]);
       await _show(tester, Size(width, 4000), text: 1.3);
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('No attendance taken'), findsOneWidget);
-      expect(find.text('Payment summary'), findsNothing);
+      expect(find.text('Payments'), findsNothing);
+      expect(find.text('Earlier days'), findsNothing);
       expect(find.text('No training today.'), findsOneWidget);
+      expect(find.textContaining('Nothing marked in '), findsOneWidget);
+      await _tap(tester, find.text('Attendance'));
+      expect(find.textContaining('No attendance taken'), findsOneWidget);
       expect(find.text('No training in the next two weeks.'), findsOneWidget);
-      expect(find.text('All caught up for the last 7 days.'), findsOneWidget);
+      await tester.pageBack();
+      await settle(tester);
+      await _tap(tester, find.text('Records and rankings'));
+      expect(find.textContaining('No LCM records'), findsOneWidget);
     });
   }
 
@@ -302,7 +391,7 @@ void main() {
       functions['dues_summary'] = [
         {...(functions['dues_summary']! as List).first as Map, ...dues},
       ];
-      await _show(tester, const Size(360, 5000), text: 1.3);
+      await _showPage(tester, const Size(360, 5000), 'Payments', text: 1.3);
       expect(tester.takeException(), isNull);
       expect(find.text(words), findsOneWidget);
       expect(find.text('Open the dues list'), findsOneWidget);
@@ -310,7 +399,7 @@ void main() {
   }
 
   testWidgets('Payment card: paid count for each fee', (tester) async {
-    await _show(tester, const Size(360, 5000), text: 1.3);
+    await _showPage(tester, const Size(360, 5000), 'Payments', text: 1.3);
     expect(tester.takeException(), isNull);
     expect(find.text('Paid by fee'), findsOneWidget);
     for (final words in [
@@ -336,13 +425,13 @@ void main() {
   ) async {
     functions['dues_list'] = (Map<String, dynamic> _) =>
         throw const FormatException('no signal');
-    await _show(tester, const Size(390, 5000));
+    await _showPage(tester, const Size(390, 5000), 'Payments');
     expect(tester.takeException(), isNull);
     expect(find.text('Payment summary'), findsOneWidget);
     expect(find.text('Paid by fee'), findsNothing);
   });
 
-  testWidgets('Coaches who can\'t see payments don\'t get the card', (
+  testWidgets('Coaches who can\'t see payments don\'t get the row', (
     tester,
   ) async {
     functions['dues_summary'] = [
@@ -353,65 +442,78 @@ void main() {
       },
     ];
     await _show(tester, const Size(390, 5000));
-    expect(find.text('Payment summary'), findsNothing);
+    expect(find.text('Payments'), findsNothing);
     expect(called, isNot(contains('dues_list')));
     expect(find.text('Take attendance'), findsOneWidget);
   });
 
   group('Every button still goes where it did', () {
-    Future<void> tapAndSettle(WidgetTester tester, Finder what) async {
-      await tester.tap(what);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-    }
-
-    for (final (button, index, page) in [
-      ('Open the dues list', 0, DuesScreen),
-      ('See all', 0, TeamRecordsScreen),
-      ('See all', 1, TeamBestsScreen),
-      ('See all', 2, TeamRecordsScreen),
-      ('See all', 3, LeaderboardsScreen),
-      ('Take attendance', 0, AttendanceScreen),
-      ('Taken, 18 marked', 0, AttendanceScreen),
+    for (final (path, page) in [
+      (['Take attendance'], AttendanceScreen),
+      (['Taken, 18 marked'], AttendanceScreen),
+      (['Payments', 'Open the dues list'], DuesScreen),
+      (['Records and rankings', 'See all'], TeamRecordsScreen),
+      (['Records and rankings', 'Relays', 'See all'], TeamRecordsScreen),
+      (['Records and rankings', 'Team Rankings', 'See all'], TeamBestsScreen),
+      (['Records and rankings', 'Leaderboards', 'See all'], LeaderboardsScreen),
     ]) {
-      testWidgets('$button ($index)', (tester) async {
-        await _show(tester, const Size(390, 5000));
-        await tapAndSettle(tester, find.text(button).at(index));
+      testWidgets(path.join(' > '), (tester) async {
+        await _show(tester, const Size(390, 3000));
+        for (final words in path) {
+          await _tap(tester, find.text(words));
+        }
         expect(find.byType(page), findsOneWidget);
+        if (path.contains('Relays')) {
+          expect(
+            tester
+                .widget<TeamRecordsScreen>(find.byType(TeamRecordsScreen))
+                .relays,
+            isTrue,
+          );
+        }
       });
     }
 
+    testWidgets('Upcoming training can be opened early', (tester) async {
+      await _showPage(tester, const Size(390, 5000), 'Attendance');
+      await _tap(tester, find.byType(SessionAttendanceTile));
+      expect(find.byType(AttendanceScreen), findsOneWidget);
+    });
+
     testWidgets('Reminder: open a group, then a session', (tester) async {
-      await _show(tester, const Size(390, 5000));
-      await tapAndSettle(tester, find.text('Juniors 2'));
+      await _showPage(tester, const Size(390, 5000), 'Earlier days');
+      await _tap(tester, find.text('Juniors 2'));
       final sessions = find.descendant(
         of: find.byType(ReminderGroupTile),
         matching: find.byType(SessionAttendanceTile),
       );
       expect(sessions, findsNWidgets(2));
-      await tapAndSettle(tester, sessions.last);
+      await _tap(tester, sessions.last);
       expect(find.byType(AttendanceScreen), findsOneWidget);
+
+      // Saved: both pages count again.
+      functions['club_attendance_overview'] = <Object>[];
+      Navigator.of(tester.element(find.byType(AttendanceScreen))).pop(true);
+      await settle(tester);
+      expect(find.text('All caught up for the last 7 days.'), findsOneWidget);
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.text('Earlier days'), findsNothing);
     });
 
     testWidgets('A cancelled session doesn\'t open', (tester) async {
       await _show(tester, const Size(390, 5000));
-      await tapAndSettle(
-        tester,
-        find.text('Cancelled: Pool closed for cleaning'),
-      );
+      await _tap(tester, find.text('Cancelled: Pool closed for cleaning'));
       expect(find.byType(AttendanceScreen), findsNothing);
     });
 
     testWidgets('See all swimmers and Late / Early-Up', (tester) async {
-      await _show(tester, const Size(390, 5000));
-      await tapAndSettle(tester, find.text('See all (2)'));
+      await _showPage(tester, const Size(390, 5000), 'Attendance');
+      await _tap(tester, find.text('See all (2)'));
       expect(find.textContaining('Attendance, this month'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tapAndSettle(
-        tester,
-        find.widgetWithText(TextButton, 'Late / Early-Up'),
-      );
+      await _tap(tester, find.widgetWithText(TextButton, 'Late / Early-Up'));
       expect(
         find.textContaining('Late / Early-Up, this month'),
         findsOneWidget,
@@ -421,16 +523,16 @@ void main() {
     testWidgets('Months: earlier, later, but never past this one', (
       tester,
     ) async {
-      await _show(tester, const Size(390, 5000));
+      await _showPage(tester, const Size(390, 5000), 'Attendance');
       String asked() => calls
           .where((c) => c.name == 'club_attendance_summary')
           .map((c) => c.sent['p_from'] as String)
           .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
       expect(asked(), dbDate(DateTime(_today.year, _today.month)));
       calls.clear();
-      await tapAndSettle(tester, find.byTooltip('Earlier month'));
+      await _tap(tester, find.byTooltip('Earlier month'));
       expect(asked(), dbDate(DateTime(_today.year, _today.month - 1)));
-      await tapAndSettle(tester, find.byTooltip('Later month'));
+      await _tap(tester, find.byTooltip('Later month'));
       final later = tester.widget<IconButton>(
         find.ancestor(
           of: find.byTooltip('Later month'),
@@ -452,7 +554,7 @@ void main() {
     });
   });
 
-  testWidgets('Nothing loads, then Try again brings every card back', (
+  testWidgets('Nothing loads, then Try again brings everything back', (
     tester,
   ) async {
     final good = Map.of(functions);
@@ -473,77 +575,145 @@ void main() {
     }
     expect(find.text('Try again'), findsNothing);
     expect(find.text('Take attendance'), findsOneWidget);
-    expect(find.text('See all (2)'), findsOneWidget);
+    for (final (row, words) in [
+      ('Attendance', 'See all (2)'),
+      ('Payments', 'Open the dues list'),
+      ('Records and rankings', 'See all'),
+    ]) {
+      await _tap(tester, find.text(row));
+      expect(find.text(words), findsOneWidget, reason: row);
+      await tester.pageBack();
+      await settle(tester);
+    }
   });
 
-  group('Today is first until attendance is taken', () {
-    bool todayFirst(WidgetTester tester) =>
-        tester.getTopLeft(find.text('Today')).dy <
-        tester.getTopLeft(find.text('Attendance summary')).dy;
+  testWidgets('A row still opens when its number can\'t be read', (
+    tester,
+  ) async {
+    functions['club_attendance_summary'] = Exception();
+    await _show(tester, const Size(390, 900));
+    expect(find.text('See who is training'), findsOneWidget);
+    await _tap(tester, find.text('Attendance'));
+    expect(find.text('Try again'), findsOneWidget);
+  });
 
-    for (final (name, sessions, first) in [
-      (
-        'one group is left',
-        [_session('Seniors', 5, 0, marked: 18), _session('Juniors 1', 3, 0)],
-        true,
-      ),
-      (
-        'it has not started',
-        [_session('Seniors', 5, 0, start: '23:59:00')],
-        true,
-      ),
-      ('all are taken', [_session('Seniors', 5, 0, marked: 18)], false),
-      (
-        'the only one left is cancelled',
-        [
-          _session('Seniors', 5, 0, marked: 18),
-          _session('Devs 1', 2, 0, status: 'cancelled'),
-        ],
-        false,
-      ),
-      (
-        'the only one left has no swimmers',
-        [
-          {..._session('Seniors', 5, 0), 'swimmers': 0},
-        ],
-        false,
-      ),
-      ('only another day is left', [_session('Seniors', 5, -1)], false),
-      ('there is no training', <Map<String, dynamic>>[], false),
-    ]) {
-      testWidgets('$name: ${first ? 'first' : 'usual place'}', (tester) async {
-        functions['club_attendance_overview'] = sessions;
-        await _show(tester, const Size(390, 5000));
-        expect(todayFirst(tester), first);
-        expect(find.text('Today'), findsOneWidget);
-      });
-    }
+  group('Records and rankings', () {
+    const page = 'Records and rankings';
+    int asked(String name) => called.where((c) => c == name).length;
 
-    testWidgets('it moves back when the last one is marked, and the picked '
-        'week stays', (tester) async {
-      functions['club_attendance_overview'] = [_session('Juniors 1', 3, 0)];
+    testWidgets('phone: swipe between cards, each loads when opened', (
+      tester,
+    ) async {
       await _show(tester, const Size(390, 900));
-      // The first thing on the screen, without scrolling.
-      expect(find.text('Take attendance').hitTestable(), findsOneWidget);
-      expect(todayFirst(tester), isTrue);
-      tester.view.physicalSize = const Size(390, 5000);
-      await settle(tester);
-      await tester.tap(find.text('Week'));
-      await settle(tester);
-      expect(find.byTooltip('Earlier month'), findsNothing);
+      calls.clear();
+      await _tap(tester, find.text(page));
+      expect(called, contains('team_records'));
+      expect(called, isNot(contains('team_relay_records')));
+      expect(called, isNot(contains('club_best_times')));
+      expect(called, isNot(contains('season_attendance_leaderboard')));
 
-      functions['club_attendance_overview'] = [
-        _session('Juniors 1', 3, 0, marked: 20),
-      ];
-      await tester.tap(find.text('Take attendance'));
-      await settle(tester);
-      Navigator.of(tester.element(find.byType(AttendanceScreen))).pop(true);
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-      expect(todayFirst(tester), isFalse);
-      expect(find.text('Taken, 20 marked'), findsOneWidget);
-      expect(find.byTooltip('Earlier month'), findsNothing);
+      // Starting on the times: the swipe changes the card, not the event.
+      Future<void> swipe(double by) async {
+        await tester.flingFrom(const Offset(200, 450), Offset(by, 0), 1500);
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+
+      await swipe(-300);
+      expect(find.byType(TeamRankingsCard).hitTestable(), findsOneWidget);
+      expect(asked('club_best_times'), 1);
+      expect(called, isNot(contains('season_attendance_leaderboard')));
+      await swipe(-300);
+      expect(find.byType(LeaderboardsCard).hitTestable(), findsOneWidget);
+      expect(asked('season_attendance_leaderboard'), 1);
+
+      // And back, without loading again.
+      await swipe(300);
+      await swipe(300);
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(asked('team_records'), 1);
+      expect(asked('club_best_times'), 1);
     });
+
+    testWidgets('phone: the arrows change the event', (tester) async {
+      await _showPage(tester, const Size(390, 900), page);
+      await _tap(tester, find.byTooltip('Next event'));
+      expect(find.text('2 / 2'), findsOneWidget);
+      expect(find.text('100 Free'), findsOneWidget);
+    });
+
+    testWidgets('relays: same card, loaded once, picks are kept', (
+      tester,
+    ) async {
+      await _showPage(tester, const Size(390, 900), page);
+      await _tap(tester, find.byTooltip('Next event'));
+      await _tap(tester, find.text('Relays'));
+      expect(find.text('No LCM relays here yet.'), findsOneWidget);
+      expect(find.text('Hall of Fame'), findsNWidgets(2)); // and its tab
+      await _tap(tester, find.text('Individual'));
+      expect(find.text('2 / 2'), findsOneWidget);
+      await _tap(tester, find.text('Relays'));
+      expect(asked('team_relay_records'), 1);
+      expect(asked('team_records'), 1);
+    });
+
+    testWidgets('computer: all three side by side, swiping changes the event', (
+      tester,
+    ) async {
+      await _showPage(tester, const Size(1366, 768), page);
+      final tops = {
+        for (final card in [HallOfFameCard, TeamRankingsCard, LeaderboardsCard])
+          tester.getTopLeft(find.byType(card)).dy,
+      };
+      expect(tops, hasLength(1));
+      expect(find.byType(Tab), findsNothing);
+      await tester.fling(
+        find.byType(PageView).first,
+        const Offset(-300, 0),
+        1500,
+      );
+      await settle(tester);
+      expect(find.text('2 / 2'), findsOneWidget);
+    });
+
+    testWidgets('pulling down loads the card again', (tester) async {
+      await _showPage(tester, const Size(390, 1000), page);
+      await tester.flingFrom(
+        const Offset(200, 200),
+        const Offset(0, 400),
+        1500,
+      );
+      await settle(tester);
+      await settle(tester);
+      expect(asked('team_records'), 2);
+    });
+  });
+
+  testWidgets('Taking attendance updates the Today card', (tester) async {
+    functions['club_attendance_overview'] = [_session('Juniors 1', 3, 0)];
+    await _show(tester, const Size(390, 900));
+    // Without scrolling.
+    expect(find.text('Take attendance').hitTestable(), findsOneWidget);
+    functions['club_attendance_overview'] = [
+      _session('Juniors 1', 3, 0, marked: 20),
+    ];
+    await _tap(tester, find.text('Take attendance'));
+    Navigator.of(tester.element(find.byType(AttendanceScreen))).pop(true);
+    await settle(tester);
+    expect(find.text('Taken, 20 marked'), findsOneWidget);
+    expect(find.textContaining('not taken', findRichText: true), findsNothing);
+  });
+
+  testWidgets('Some taken, some not: the row says which one is left', (
+    tester,
+  ) async {
+    functions['club_attendance_overview'] = [
+      _session('Seniors', 5, 0, marked: 18),
+      _session('Juniors 1', 3, 0, end: '00:00:00'),
+    ];
+    await _show(tester, const Size(390, 900));
+    expect(find.text('Not taken'), findsOneWidget);
+    expect(find.textContaining('1 not taken', findRichText: true), findsOne);
   });
 
   for (final width in [320.0, 402.0, 1440.0]) {
@@ -568,7 +738,6 @@ void main() {
       for (final (group, status) in [
         ('Seniors', find.text('Taken, 9 marked')),
         ('Developmental Group 2', find.text('Taken, 27 marked')),
-        ('Juniors 1', find.text('Starts 11:59 PM')),
         ('Devs 1', find.textContaining('Cancelled')),
       ]) {
         final tile = find.widgetWithText(SessionAttendanceTile, group);
@@ -609,7 +778,7 @@ void main() {
 
     testWidgets('the switch on the card hides and shows them', (tester) async {
       saveable();
-      await _show(tester, const Size(360, 6000), text: 1.3);
+      await _showLeaderboards(tester, size: const Size(360, 6000), text: 1.3);
       expect(isOn(tester), isFalse);
       expect(blurred(tester), everyElement(isFalse));
 
@@ -638,7 +807,7 @@ void main() {
     testWidgets('it stays as it was when saving fails', (tester) async {
       saveable();
       functions['set_leaderboard_names_hidden'] = Exception();
-      await _show(tester, const Size(390, 6000));
+      await _showLeaderboards(tester);
       await tester.tap(onOff);
       await settle(tester);
       expect(isOn(tester), isFalse);
@@ -650,7 +819,7 @@ void main() {
     ) async {
       saveable();
       functions['season_attendance_leaderboard'] = <Object>[];
-      await _show(tester, const Size(390, 6000));
+      await _showLeaderboards(tester);
       expect(onOff, findsOneWidget);
     });
 
@@ -658,8 +827,8 @@ void main() {
       tester,
     ) async {
       saveable(hidden: true);
-      await _show(tester, const Size(360, 6000), text: 1.3);
-      await tester.tap(find.text('See all').at(3));
+      await _showLeaderboards(tester, size: const Size(360, 6000), text: 1.3);
+      await tester.tap(find.text('See all'));
       await settle(tester);
       expect(find.byType(LeaderboardsScreen), findsOneWidget);
       expect(find.byType(Switch), findsNothing);
@@ -695,6 +864,36 @@ void main() {
       expect(find.text('Hidden name'), findsWidgets);
       expect(find.textContaining('Turn this off'), findsNothing);
     });
+  });
+
+  testWidgets('The tutorial finds its cards on the new pages', (tester) async {
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final info = CoachTourInfo(club: _club);
+    var checked = 0;
+    for (final step in [
+      for (final lesson in coachLessons(_club, canManageDues: true))
+        ...lesson.steps,
+    ]) {
+      final at = step.at;
+      if (at is! TourPage) continue;
+      final page = at.make(info);
+      if (page is! AttendancePage &&
+          page is! MissedAttendancePage &&
+          page is! PaymentsPage &&
+          page is! RecordsPage) {
+        continue;
+      }
+      await tester.pumpWidget(
+        MaterialApp(key: UniqueKey(), theme: brandTheme(), home: page),
+      );
+      await settle(tester);
+      final root = tester.element(find.byType(MaterialApp));
+      expect(step.target!.find(root), isNotNull, reason: step.title);
+      checked++;
+    }
+    expect(checked, 7);
   });
 
   testWidgets('The view-only club page keeps the attendance card', (

@@ -107,38 +107,44 @@ class TutorialOffer extends StatelessWidget {
   final VoidCallback onHide;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: TitledCard(
-      title: 'New to SwimHQ?',
-      icon: Icon(
-        Icons.school_outlined,
-        size: 22,
-        color: BrandPalette.of(context).accent,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 4),
-          const Text(
-            'Take a short tour of your club\'s pages. You can find it later '
-            'in the menu at the top right, under Tutorial.',
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+  Widget build(BuildContext context) {
+    final c = BrandPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
+          child: Row(
             children: [
-              FilledButton.icon(
-                onPressed: onStart,
-                icon: const Icon(Icons.play_arrow),
-                label: const Text('Show me around'),
+              Icon(Icons.school_outlined, size: 22, color: c.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  children: [
+                    Text('New here?', style: quietText(context)),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(tapHeight, tapHeight),
+                      ),
+                      onPressed: onStart,
+                      child: const Text('Show me around'),
+                    ),
+                  ],
+                ),
               ),
-              TextButton(onPressed: onHide, child: const Text('Not now')),
+              IconButton(
+                tooltip: 'Not now',
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: onHide,
+              ),
             ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

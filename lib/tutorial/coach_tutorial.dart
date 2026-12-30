@@ -5,6 +5,7 @@ import '../models.dart';
 import '../screens/attendance_report_screen.dart';
 import '../screens/attendance_screen.dart';
 import '../screens/change_day_screen.dart';
+import '../screens/dashboard_pages.dart';
 import '../screens/dues_screen.dart';
 import '../screens/group_screen.dart';
 import '../screens/groups_screen.dart';
@@ -135,6 +136,13 @@ final _attendance = _page(
       ? null
       : AttendanceScreen(club: i.club, session: i.session!),
 );
+final _summary = _page('summary', (i) => AttendancePage(club: i.club));
+final _missed = _page('missed', (i) => MissedAttendancePage(club: i.club));
+final _payments = _page('payments', (i) => PaymentsPage(club: i.club));
+final _leaderboards = _page(
+  'leaderboards',
+  (i) => RecordsPage(club: i.club, start: 2),
+);
 final _group = _page(
   'group',
   (i) =>
@@ -184,8 +192,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         ),
         TourStep(
           'Team Dashboard',
-          'Your home page. It shows today\'s training, how attendance is '
-              'going, and the top swimmers.',
+          'Your home page. Today\'s training comes first, then attendance, '
+              'payments, and records and rankings. Tap a row to open it.',
           at: _dashboard,
           target: TourTarget.label('Team\nDashboard'),
         ),
@@ -246,8 +254,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
       steps: [
         const TourStep(
           'Start from Today',
-          'Today\'s sessions are here. Tap one to take its attendance. The '
-              'card stays at the top until all of them are taken.',
+          'Today\'s sessions are here. Tap one to take its attendance.',
           at: _dashboard,
           target: TourTarget.card('Today'),
         ),
@@ -284,12 +291,13 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _attendance,
           target: const TourTarget.label('Save'),
         ),
-        const TourStep(
+        TourStep(
           'Missed one?',
-          'Sessions nobody took wait here, by group. Coaches also get an '
-              'evening reminder.',
-          at: _dashboard,
-          target: TourTarget.card('Attendance reminder'),
+          'Sessions nobody took wait here, by group. Open them from Earlier '
+              'days, under today\'s training. Coaches also get an evening '
+              'reminder.',
+          at: _missed,
+          target: const TourTarget.card('Attendance reminder'),
         ),
         const TourStep(
           'Another day',
@@ -320,25 +328,25 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
       title: 'See who is training',
       about: 'Summary, who trained, inactive swimmers, reports',
       steps: [
-        const TourStep(
+        TourStep(
           'Attendance summary',
-          'How the club is doing this week, month or season. Tap a swimmer\'s '
-              'name to see their own graph.',
-          at: _dashboard,
-          target: TourTarget.card('Attendance summary'),
+          'Tap Attendance on the Team Dashboard to see how the club is doing '
+              'this week, month or season. See all lists every swimmer.',
+          at: _summary,
+          target: const TourTarget.card('Attendance summary'),
         ),
-        const TourStep(
+        TourStep(
           'Look closer',
           'Options lets you pick certain groups, or count only swimmers who '
               'were on time.',
-          at: _dashboard,
-          target: TourTarget.label('Options'),
+          at: _summary,
+          target: const TourTarget.label('Options'),
         ),
-        const TourStep(
+        TourStep(
           'Who trained on a day',
           'One page with everyone who came that day, in every group.',
-          at: _dashboard,
-          target: TourTarget.label('See who trained on a day'),
+          at: _summary,
+          target: const TourTarget.label('See who trained on a day'),
         ),
         const TourStep(
           'Inactive swimmers',
@@ -638,18 +646,18 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _menu,
           target: TourTarget.label('Team Rankings'),
         ),
-        const TourStep(
+        TourStep(
           'Leaderboards',
           'The season\'s best attendance and most improved swimmers.',
-          at: _dashboard,
-          target: TourTarget.card('Leaderboards'),
+          at: _leaderboards,
+          target: const TourTarget.card('Most improved'),
         ),
-        const TourStep(
+        TourStep(
           'Saving it for the awards?',
           'Turn this on and swimmers and parents see the places without the '
               'names.',
-          at: _dashboard,
-          target: TourTarget.label('Hide names for the awards'),
+          at: _leaderboards,
+          target: const TourTarget.label('Hide names for the awards'),
         ),
         TourStep(
           'Time standards',
@@ -697,12 +705,12 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
         title: 'Monthly dues',
         about: 'Fees, reminders and who has paid',
         steps: [
-          const TourStep(
+          TourStep(
             'Payment summary',
             'How much came in this month, and who still has to pay. Only the '
                 'head coach and secretaries see it.',
-            at: _dashboard,
-            target: TourTarget.card('Payment summary'),
+            at: _payments,
+            target: const TourTarget.card('Payment summary'),
           ),
           TourStep(
             'Fee and reminders',
