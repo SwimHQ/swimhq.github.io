@@ -374,14 +374,35 @@ class _TodayTabState extends State<TodayTab> {
     _dues = loadDuesSummary(widget.club.clubId);
   }
 
-  Future<List<SessionOverview>> _load() {
+  /// Today's sessions that are off because of a break or rest day. They are
+  /// left out of the Today card; one cancelled by itself still shows there.
+  Set<String> _onBreak = const {};
+
+  Future<List<SessionOverview>> _load() async {
     final today = dateOnly();
-    return loadOverview(
+    final onBreak = _loadOnBreak(today);
+    final sessions = await loadOverview(
       widget.club.clubId,
       today.subtract(const Duration(days: 7)),
       // Two weeks ahead, for the next training sessions.
       today.add(const Duration(days: 14)),
     );
+    _onBreak = await onBreak;
+    return sessions;
+  }
+
+  Future<Set<String>> _loadOnBreak(DateTime day) async {
+    try {
+      final rows = await db
+          .from('sessions')
+          .select('id')
+          .eq('club_id', widget.club.clubId)
+          .eq('session_date', dbDate(day))
+          .not('rest_day_id', 'is', null);
+      return {for (final r in rows) r['id'] as String};
+    } on Exception {
+      return const {}; // they show as cancelled
+    }
   }
 
   void _refresh() => setState(() {
@@ -519,7 +540,9 @@ class _TodayTabState extends State<TodayTab> {
     final today = dateOnly(now);
     final todays = [
       for (final s in sessions)
-        if (dateOnly(s.date) == today) s,
+        if (dateOnly(s.date) == today &&
+            !(s.cancelled && _onBreak.contains(s.sessionId)))
+          s,
     ];
     final onNow = [
       for (final s in todays)
@@ -562,7 +585,10 @@ class _TodayTabState extends State<TodayTab> {
           if (todays.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('No training today.'),
+              child: Text(
+                'No scheduled training today. Even the stopwatch gets a day '
+                'off, Coach.',
+              ),
             ),
           for (final s in onNow)
             Padding(
