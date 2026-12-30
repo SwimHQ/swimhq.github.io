@@ -4,6 +4,7 @@ import '../improvement_rule.dart';
 import '../settings/settings_button.dart';
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
+import '../widgets/save_page.dart';
 
 /// "Improvement points" (from the coach's side menu): how a faster swim
 /// turns into points. The head coach changes it; other coaches can look.
@@ -135,94 +136,57 @@ class _EditorState extends State<_Editor> {
   @override
   Widget build(BuildContext context) {
     final rule = _rule;
-    return PopScope(
-      canPop: !_changed,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        final navigator = Navigator.of(context);
-        final leave = await confirm(
-          context,
-          title: 'Leave without saving?',
-          message: 'Your changes to the points will be lost.',
-          yes: 'Leave',
-        );
-        if (leave) navigator.pop();
-      },
-      child: Scaffold(
-        appBar: _bar,
-        bottomNavigationBar: SafeArea(
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(tapHeight),
-                  ),
-                  onPressed: _changed && !_saving && rule != null
-                      ? () => _save(rule)
-                      : null,
-                  child: Text(_saving ? 'Saving...' : 'Save'),
-                ),
-              ),
-            ),
-          ),
+    return SavePage(
+      title: 'Improvement points',
+      changed: _changed,
+      saving: _saving,
+      onSave: rule == null ? null : () => _save(rule),
+      children: [
+        const Text(
+          'Swimmers earn points each time they beat their seed time. '
+          'Choose how those points are counted.',
         ),
-        body: PageWidth(
-          maxWidth: 560,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        const SizedBox(height: 8),
+        RadioGroup<bool>(
+          groupValue: _percent,
+          onChanged: (v) => setState(() {
+            _percent = v ?? _percent;
+            _changed = true;
+          }),
+          child: const Column(
             children: [
-              const Text(
-                'Swimmers earn points each time they beat their seed time. '
-                'Choose how those points are counted.',
+              RadioListTile<bool>(
+                contentPadding: EdgeInsets.zero,
+                value: false,
+                title: Text('Seconds dropped'),
+                subtitle: Text('You set the seconds for each distance.'),
               ),
-              const SizedBox(height: 8),
-              RadioGroup<bool>(
-                groupValue: _percent,
-                onChanged: (v) => setState(() {
-                  _percent = v ?? _percent;
-                  _changed = true;
-                }),
-                child: const Column(
-                  children: [
-                    RadioListTile<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: false,
-                      title: Text('Seconds dropped'),
-                      subtitle: Text('You set the seconds for each distance.'),
-                    ),
-                    RadioListTile<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: true,
-                      title: Text('Percent faster'),
-                      subtitle: Text('1% faster is 1 point, in every event.'),
-                    ),
-                  ],
-                ),
+              RadioListTile<bool>(
+                contentPadding: EdgeInsets.zero,
+                value: true,
+                title: Text('Percent faster'),
+                subtitle: Text('1% faster is 1 point, in every event.'),
               ),
-              if (!_percent) ...[const SizedBox(height: 8), _secondsCard()],
-              const SizedBox(height: 16),
-              _Examples(rule),
-              const SizedBox(height: 16),
-              Text(
-                'Saving recounts the Most improved leaderboard, swimmers\' own '
-                'points and the meet reports. No swim times change.',
-                style: quietText(context),
-              ),
-              if (!(rule?.isStandard ?? false)) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _saving ? null : _useStandard,
-                  child: const Text('Use the SwimHQ formula'),
-                ),
-              ],
             ],
           ),
         ),
-      ),
+        if (!_percent) ...[const SizedBox(height: 8), _secondsCard()],
+        const SizedBox(height: 16),
+        _Examples(rule),
+        const SizedBox(height: 16),
+        Text(
+          'Saving recounts the Most improved leaderboard, swimmers\' own '
+          'points and the meet reports. No swim times change.',
+          style: quietText(context),
+        ),
+        if (!(rule?.isStandard ?? false)) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _saving ? null : _useStandard,
+            child: const Text('Use the SwimHQ formula'),
+          ),
+        ],
+      ],
     );
   }
 

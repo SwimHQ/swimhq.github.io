@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
@@ -37,39 +38,50 @@ class ChildSummary {
 
 /// Loads one child's next training, next meet, season attendance % and
 /// this week's attendance, using the same reads as the child's full page.
-Future<ChildSummary> loadChildSummary(String swimmerId) async {
+///
+/// [clubId] is for pages outside a club; inside one its rules are known.
+Future<ChildSummary> loadChildSummary(
+  String swimmerId, {
+  String? clubId,
+}) async {
+  final rulesRead = clubId == null
+      ? AttendanceRules.ready().then((_) => AttendanceRules.shown)
+      : AttendanceRules.load(clubId);
   final today = dateOnly();
   final monday = weekStart(today);
   final seasonStart = DateTime(today.year, 1, 1);
   // In early January the week can start last year.
   final marksFrom = monday.isBefore(seasonStart) ? monday : seasonStart;
-  final results = await Future.wait([
-    db.rpc(
-      'swimmer_schedule',
-      params: {
-        'p_swimmer_id': swimmerId,
-        'p_from': dbDate(monday),
-        'p_to': dbDate(today.add(const Duration(days: 14))),
-      },
-    ),
-    db.rpc(
-      'swimmer_attendance',
-      params: {
-        'p_swimmer_id': swimmerId,
-        // Further back than the season: a streak carries on over New Year.
-        'p_from': dbDate(streakFrom(today)),
-        'p_to': dbDate(today),
-      },
-    ),
-    db.rpc(
-      'swimmer_events',
-      params: {
-        'p_swimmer_id': swimmerId,
-        'p_from': dbDate(today),
-        'p_to': dbDate(today.add(const Duration(days: 183))),
-      },
-    ),
-  ]);
+  final (rules, results) = await (
+    rulesRead,
+    Future.wait([
+      db.rpc(
+        'swimmer_schedule',
+        params: {
+          'p_swimmer_id': swimmerId,
+          'p_from': dbDate(monday),
+          'p_to': dbDate(today.add(const Duration(days: 14))),
+        },
+      ),
+      db.rpc(
+        'swimmer_attendance',
+        params: {
+          'p_swimmer_id': swimmerId,
+          // Further back than the season: a streak carries on over New Year.
+          'p_from': dbDate(streakFrom(today)),
+          'p_to': dbDate(today),
+        },
+      ),
+      db.rpc(
+        'swimmer_events',
+        params: {
+          'p_swimmer_id': swimmerId,
+          'p_from': dbDate(today),
+          'p_to': dbDate(today.add(const Duration(days: 183))),
+        },
+      ),
+    ]),
+  ).wait;
   final schedule = [
     for (final r in results[0] as List) ScheduleEntry.fromRow(r),
   ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));
@@ -97,10 +109,12 @@ Future<ChildSummary> loadChildSummary(String swimmerId) async {
     nextMeet: meets.isEmpty ? null : meets.first,
     seasonPercent: AttendanceSummary.of(
       marks.where((m) => !m.date.isBefore(seasonStart)),
+      rules,
     ).percent,
     week: weekAttendance(
       schedule.where((e) => inWeek(e.date)).toList(),
       marks.where((m) => inWeek(m.date)).toList(),
+      rules,
     ),
     schedule: schedule,
     marks: marks,
@@ -129,10 +143,14 @@ class ChildSummaryCard extends StatefulWidget {
   const ChildSummaryCard({
     super.key,
     required this.swimmer,
+    this.clubId,
     this.onTap,
     this.margin = const EdgeInsets.fromLTRB(16, 12, 16, 0),
   });
   final Swimmer swimmer;
+
+  /// Their club, on a page outside it.
+  final String? clubId;
 
   /// Null: the card can't be tapped (a parent who hasn't confirmed their
   /// email yet).
@@ -146,9 +164,12 @@ class ChildSummaryCard extends StatefulWidget {
 class _ChildSummaryCardState extends State<ChildSummaryCard>
     with NewSeasonReload {
   @override
-  void loadNewSeason() => _summary = loadChildSummary(widget.swimmer.id);
+  void loadNewSeason() => _summary = _load();
 
-  late Future<ChildSummary> _summary = loadChildSummary(widget.swimmer.id);
+  late Future<ChildSummary> _summary = _load();
+
+  Future<ChildSummary> _load() =>
+      loadChildSummary(widget.swimmer.id, clubId: widget.clubId);
 
   @override
   Widget build(BuildContext context) {
@@ -195,8 +216,7 @@ class _ChildSummaryCardState extends State<ChildSummaryCard>
                     if (d == null) {
                       return LoadState(
                         error: snapshot.error,
-                        onRetry: () =>
-                            setState(() => _summary = loadChildSummary(s.id)),
+                        onRetry: () => setState(() => _summary = _load()),
                       );
                     }
                     final t = d.nextTraining;

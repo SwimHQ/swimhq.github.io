@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../club_logo/club_logo.dart';
@@ -89,12 +90,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
+    AttendanceRules.enter(widget.club.clubId);
     if (_preview) PreviewMode.enter();
   }
 
   @override
   void dispose() {
     ClubLogos.leave(widget.club.clubId);
+    AttendanceRules.leave(widget.club.clubId);
     if (_preview) PreviewMode.leave();
     super.dispose();
   }
@@ -553,7 +556,7 @@ class _ScheduleTab extends StatelessWidget {
     }
     final one = swimmers.length == 1;
     final whose = ownPage ? 'Your' : '${swimmer.firstName}\'s';
-    const howItCounts = HelpLink(
+    const howItCounts = HelpLink.later(
       label: 'How it counts',
       title: 'Attendance',
       message: attendanceRule,

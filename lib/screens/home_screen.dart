@@ -1138,6 +1138,7 @@ class _LockedClubState extends State<_LockedClub> {
                 for (final s in children)
                   ChildSummaryCard(
                     swimmer: s,
+                    clubId: widget.club.clubId,
                     margin: const EdgeInsets.only(top: 8),
                   ),
               ],

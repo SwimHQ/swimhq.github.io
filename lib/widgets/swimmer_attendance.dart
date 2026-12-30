@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../attendance_rules.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -8,9 +9,9 @@ import 'brand_parts.dart';
 import 'common.dart';
 
 /// How the attendance percentage is worked out, in words.
-const attendanceRule =
-    'Competition counts as present. Late, Early-Up and Did not finish count '
-    'as half. Excused sessions are not counted. $extraSessionRule';
+String attendanceRule() =>
+    'Competition counts as present. '
+    '${AttendanceRules.shown.partSentence} Excused sessions are not counted. $extraSessionRule';
 
 /// How extra (optional) sessions count, in words.
 const extraSessionRule =
@@ -19,6 +20,7 @@ const extraSessionRule =
 
 /// One swimmer's marks this season (1 Jan to today).
 Future<List<AttendanceRecord>> loadSeasonAttendance(String swimmerId) async {
+  await AttendanceRules.ready();
   final today = dateOnly();
   final rows = await db.rpc(
     'swimmer_attendance',
@@ -126,7 +128,10 @@ class _FamilySummary extends StatelessWidget {
               c.success,
             ),
             tile(
-              'Count as half',
+              switch (summary.rules.partCounts) {
+                'count in part' => 'Late, Early-Up',
+                final counts => 'C${counts.substring(1)}',
+              },
               which.isEmpty ? 'late, early-up' : which,
               half,
               c.warning,
@@ -270,9 +275,9 @@ class _SwimmerAttendanceState extends State<SwimmerAttendance>
             ],
             // Families get this behind a "How it counts" link instead.
             if (widget.showGroup)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 6, 16, 0),
-                child: Text(attendanceRule),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(attendanceRule()),
               ),
             if (shown.isEmpty)
               Padding(

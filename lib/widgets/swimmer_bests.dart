@@ -497,7 +497,7 @@ class _SwimmerBestsState extends State<SwimmerBests> {
               ),
             ),
             if (!_isCoach)
-              const HelpLink(
+              HelpLink(
                 label: 'What is this?',
                 title: 'Unofficial times',
                 message:
