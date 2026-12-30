@@ -425,8 +425,6 @@ class _HomeTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: 24),
       children: [
-        // For swimmers only: Miguel doesn't want the race on parents' pages.
-        if (ownPage && swimmer.active) PlaydayRace(swimmers: [swimmer]),
         if (!swimmer.active) ...[
           FirePlate(streak: null, ownPage: ownPage, child: name),
           _LeftNote(swimmer: swimmer, ownPage: ownPage),
@@ -438,8 +436,19 @@ class _HomeTab extends StatelessWidget {
             clubId: club.clubId,
             clubName: club.clubName,
             ownPage: ownPage,
-            header: (streak) =>
-                FirePlate(streak: streak, ownPage: ownPage, child: name),
+            header: (streak) {
+              Widget plate(bool beside) => FirePlate(
+                streak: streak,
+                ownPage: ownPage,
+                beside: beside,
+                child: name,
+              );
+              // For swimmers only: Miguel doesn't want the race on parents'
+              // pages.
+              return ownPage
+                  ? PlaydayRace(swimmers: [swimmer], name: plate)
+                  : plate(false);
+            },
             showDues: canEdit,
             shortcuts: ownPage
                 ? SwimmerShortcuts(swimmer: swimmer, clubName: club.clubName)

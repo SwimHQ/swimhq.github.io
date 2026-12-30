@@ -7,6 +7,7 @@ import 'package:swimbase/playday.dart';
 import 'package:swimbase/screens/family_screen.dart';
 import 'package:swimbase/screens/playday_screen.dart';
 import 'package:swimbase/widgets/family_schedule.dart';
+import 'package:swimbase/widgets/fire_plate.dart';
 import 'package:swimbase/widgets/playday_race.dart';
 import 'package:swimbase/widgets/race_horse.dart';
 
@@ -265,11 +266,17 @@ void main() {
           [HorseMood.strong, HorseMood.determined],
         );
         expect(find.textContaining('Your team'), findsOneWidget);
-        // Above everything else on the page.
-        expect(
-          tester.getTopLeft(find.byType(PlaydayRaceCard)).dy,
-          lessThan(tester.getTopLeft(find.textContaining('Finn')).dy),
-        );
+        final race = tester.getRect(find.byType(PlaydayRaceCard));
+        final name = tester.getRect(find.byType(FirePlate));
+        if (width > 800) {
+          // Side by side and equally tall on a computer.
+          expect(name.left, greaterThan(race.right));
+          expect(name.top, race.top);
+          expect(name.height, race.height);
+        } else {
+          // Above everything else on the page.
+          expect(race.bottom, lessThan(name.top + 17));
+        }
       });
     }
 

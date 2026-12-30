@@ -60,6 +60,7 @@ class FirePlate extends StatefulWidget {
     super.key,
     required this.streak,
     required this.ownPage,
+    this.beside = false,
     required this.child,
   });
 
@@ -68,6 +69,10 @@ class FirePlate extends StatefulWidget {
 
   /// The swimmer's own page, not a parent's.
   final bool ownPage;
+
+  /// Next to another card: always a card itself, without space around it,
+  /// and the words stay in the middle when it is made taller.
+  final bool beside;
 
   /// The name and details.
   final Widget child;
@@ -86,10 +91,14 @@ class _FirePlateState extends State<FirePlate> {
     final days = streak.days;
     final name = KeyedSubtree(key: _name, child: widget.child);
     final level = streak.level;
+    final around = widget.beside
+        ? EdgeInsets.zero
+        : const EdgeInsets.fromLTRB(16, 16, 16, 0);
     if (level == FireLevel.none) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      final plain = Padding(
+        padding: widget.beside ? const EdgeInsets.all(14) : around,
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             name,
@@ -105,11 +114,14 @@ class _FirePlateState extends State<FirePlate> {
           ],
         ),
       );
+      return widget.beside
+          ? Card(margin: EdgeInsets.zero, child: plain)
+          : plain;
     }
     final fire = _Fire.of(level);
     final embers = level == FireLevel.embers;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: around,
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
@@ -131,6 +143,7 @@ class _FirePlateState extends State<FirePlate> {
               ),
             ),
             child: Stack(
+              alignment: Alignment.center,
               children: [
                 Positioned.fill(
                   child: _Flames(fire: fire, embers: embers),
