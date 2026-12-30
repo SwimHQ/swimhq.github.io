@@ -85,11 +85,11 @@ reset role;
 select tests.eq('one March reminder for the parent', public.send_dues_reminders('2027-03-03'), 2);
 select tests.eq('it shows each child''s amount and the total',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2027-03-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2027-03-01-before%'
       and body like '₱6,000 for Ana (₱2,000) and Ben (₱4,000), due Fri 5 Mar.%'), 1);
 select tests.eq('the swimmer''s March reminder still has no amount',
   (select count(*) from public.notifications
-    where user_id = tests.who('dukid') and group_key = 'dues-2027-03-01-before' and body not like '%₱%'), 1);
+    where user_id = tests.who('dukid') and group_key like 'dues-2027-03-01-before%' and body not like '%₱%'), 1);
 
 -- A special amount of 0: no dues at all.
 select set_config('request.jwt.claim.sub', tests.who('duhead')::text, false);
@@ -108,7 +108,7 @@ select tests.eq('April: only Ben''s parent is reminded (Ana pays 0, so no swimme
   public.send_dues_reminders('2027-04-03'), 1);
 select tests.eq('April reminder is Ben''s amount only',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2027-04-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2027-04-01-before%'
       and body like '₱4,000 for Ben, due Mon 5 Apr.%'), 1);
 
 -- Deleting a named fee puts its swimmers back on the club fee.

@@ -52,6 +52,54 @@ DateTime dueDateIn(DateTime month, int dueDay) {
   return DateTime(month.year, month.month, dueDay.clamp(1, lastDay));
 }
 
+/// The days a club can be reminded on, counted from the due day: before
+/// (negative), on it (0) and after.
+const remindDayChoices = [
+  -14, -10, -7, -5, -3, -2, -1, //
+  0, 1, 2, 3, 5, 7, 10, 14, 21, 28,
+];
+
+/// The most reminders a club can have.
+const maxReminders = 10;
+
+/// "3 days before the due day", "On the due day", "1 day after the due day".
+String remindDayLabel(int day) {
+  if (day == 0) return 'On the due day';
+  final n = day.abs();
+  return '$n day${n == 1 ? '' : 's'} ${day < 0 ? 'before' : 'after'} the due '
+      'day';
+}
+
+/// When families are reminded, in one sentence.
+String remindersText(List<int> days) {
+  if (days.isEmpty) return 'No reminders are sent.';
+  String times(List<int> ds, String word) {
+    final n = [for (final d in ds) '${d.abs()}'];
+    final list = n.length == 1
+        ? n.single
+        : '${n.sublist(0, n.length - 1).join(', ')} and ${n.last}';
+    return '$list day${list == '1' ? '' : 's'} $word';
+  }
+
+  final sorted = [...days]..sort();
+  final before = [
+    for (final d in sorted)
+      if (d < 0) d,
+  ];
+  final after = [
+    for (final d in sorted)
+      if (d > 0) d,
+  ];
+  final parts = [
+    if (before.isNotEmpty) times(before, 'before the due day'),
+    if (days.contains(0)) 'on the due day',
+    if (after.isNotEmpty) times(after, 'after the due day'),
+  ];
+  final last = parts.removeLast();
+  return 'Parents who haven\'t paid get a reminder '
+      '${parts.isEmpty ? '' : '${parts.join(', ')}, and '}$last.';
+}
+
 /// Pesos the way people write them: "₱3,000" or "₱3,000.50".
 String formatPeso(num amount) {
   final cents = (amount * 100).round();

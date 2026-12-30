@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../settings/settings_button.dart';
 import '../dues.dart';
@@ -29,9 +30,13 @@ class DuesSettings {
     required this.enabled,
     required this.startMonth,
     required this.canEdit,
+    this.remindDays,
   });
 
-  factory DuesSettings.fromRow(Map<String, dynamic> r) => DuesSettings(
+  factory DuesSettings.fromRow(
+    Map<String, dynamic> r, [
+    List<int>? remindDays,
+  ]) => DuesSettings(
     fee: (r['monthly_fee'] as num?) ?? 0,
     dueDay: (r['due_day'] as num?)?.toInt() ?? 5,
     daysBefore: (r['remind_days_before'] as num?)?.toInt() ?? 3,
@@ -40,6 +45,7 @@ class DuesSettings {
     enabled: r['enabled'] != false,
     startMonth: DateTime.parse(r['start_month'] as String),
     canEdit: r['can_edit'] == true,
+    remindDays: remindDays,
   );
 
   final num fee;
@@ -50,6 +56,11 @@ class DuesSettings {
   final bool enabled;
   final DateTime startMonth;
   final bool canEdit;
+
+  /// The days of all reminders, counted from the due day (see
+  /// [remindDayChoices]). Null when their SQL update hasn't been run: then
+  /// there are two, [daysBefore] and [daysAfter].
+  final List<int>? remindDays;
 }
 
 class _Row {
@@ -150,6 +161,10 @@ class _DuesScreenState extends State<DuesScreen> {
   late Future<_DuesData> _data = _load();
   final Set<String> _saving = {};
 
+  /// The club's reminder days, also before it has a fee. Null when their
+  /// SQL update hasn't been run.
+  List<int>? _remindDays;
+
   /// The group showing (its name), or [allGroups]. Null until the list
   /// first loads, then the first group.
   String? _group;
@@ -197,6 +212,20 @@ class _DuesScreenState extends State<DuesScreen> {
     }
   }
 
+  Future<List<int>?> _loadRemindDays() async {
+    try {
+      final days = await db.rpc(
+        'dues_remind_days',
+        params: {'p_club_id': _clubId},
+      );
+      return days == null ? null : List<int>.from(days as List);
+    } on PostgrestException catch (e) {
+      // The SQL update for choosing reminders hasn't been run yet.
+      if (e.code != 'PGRST202') rethrow;
+      return null;
+    }
+  }
+
   Future<Map<String, DuesBreak>?> _loadBreaks() async {
     try {
       final rows = await rpcAllRows(
@@ -229,8 +258,10 @@ class _DuesScreenState extends State<DuesScreen> {
       ),
       _loadTypes(),
       _loadBreaks(),
+      _loadRemindDays(),
     ]);
     final s = results[0] as List;
+    _remindDays = results[4] as List<int>?;
     final rows = [
       for (final r in results[1] as List)
         _Row(
@@ -246,7 +277,10 @@ class _DuesScreenState extends State<DuesScreen> {
     return _DuesData(
       s.isEmpty
           ? null
-          : DuesSettings.fromRow(Map<String, dynamic>.from(s.first)),
+          : DuesSettings.fromRow(
+              Map<String, dynamic>.from(s.first),
+              _remindDays,
+            ),
       rows,
       results[2] as List<FeeType>?,
       results[3] as Map<String, DuesBreak>?,
@@ -285,7 +319,11 @@ class _DuesScreenState extends State<DuesScreen> {
   Future<void> _editSettings(DuesSettings? current) async {
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _SettingsDialog(clubId: _clubId, current: current),
+      builder: (_) => _SettingsDialog(
+        clubId: _clubId,
+        current: current,
+        remindDays: _remindDays,
+      ),
     );
     if (saved == true && mounted) _refresh();
   }
@@ -334,15 +372,16 @@ class _DuesScreenState extends State<DuesScreen> {
     final lines = s == null
         ? [
             'Set the monthly fee and the day it is due. Parents get '
-                'a reminder before the due day, and another if it is '
-                'still unpaid after.',
+                'reminders until they have paid.',
           ]
         : [
             'Club fee ${formatPeso(s.fee)} a month, due on the '
                 '${ordinal(s.dueDay)}${s.dueDay > 28 ? ' (or the last day of shorter months)' : ''}.',
             s.enabled
-                ? 'Parents get a reminder ${s.daysBefore == 0 ? 'on the due day' : '${s.daysBefore} day${s.daysBefore == 1 ? '' : 's'} before'}'
-                      ', and another ${s.daysAfter} day${s.daysAfter == 1 ? '' : 's'} after if unpaid.'
+                ? s.remindDays != null
+                      ? remindersText(s.remindDays!)
+                      : 'Parents get a reminder ${s.daysBefore == 0 ? 'on the due day' : '${s.daysBefore} day${s.daysBefore == 1 ? '' : 's'} before'}'
+                            ', and another ${s.daysAfter} day${s.daysAfter == 1 ? '' : 's'} after if unpaid.'
                 : 'Reminders are turned off.',
             s.remindSwimmers
                 ? 'Swimmers with a login also get the reminder (without the amount).'
@@ -1322,9 +1361,16 @@ class _FeeDialogState extends State<_FeeDialog> {
 
 /// The club fee and reminder settings.
 class _SettingsDialog extends StatefulWidget {
-  const _SettingsDialog({required this.clubId, required this.current});
+  const _SettingsDialog({
+    required this.clubId,
+    required this.current,
+    required this.remindDays,
+  });
   final String clubId;
   final DuesSettings? current;
+
+  /// Null when the SQL update for choosing them hasn't been run.
+  final List<int>? remindDays;
 
   @override
   State<_SettingsDialog> createState() => _SettingsDialogState();
@@ -1337,6 +1383,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
   late int _dueDay = widget.current?.dueDay ?? 5;
   late int _before = widget.current?.daysBefore ?? 3;
   late int _after = widget.current?.daysAfter ?? 3;
+  late final Set<int>? _days = widget.remindDays?.toSet();
   late bool _swimmers = widget.current?.remindSwimmers ?? false;
   late bool _enabled = widget.current?.enabled ?? true;
   String? _error;
@@ -1364,13 +1411,17 @@ class _SettingsDialogState extends State<_SettingsDialog> {
     final ok = await runAction(
       context,
       () => db.rpc(
-        'save_dues_settings',
+        _days == null ? 'save_dues_settings' : 'save_dues',
         params: {
           'p_club_id': widget.clubId,
           'p_monthly_fee': fee,
           'p_due_day': _dueDay,
-          'p_remind_days_before': _before,
-          'p_remind_days_after': _after,
+          if (_days != null)
+            'p_remind_days': _days.toList()..sort()
+          else ...{
+            'p_remind_days_before': _before,
+            'p_remind_days_after': _after,
+          },
           'p_remind_swimmers': _swimmers,
           'p_enabled': _enabled,
         },
@@ -1396,6 +1447,7 @@ class _SettingsDialogState extends State<_SettingsDialog> {
       padding: const EdgeInsets.only(top: 12),
       child: DropdownButtonFormField<int>(
         initialValue: value,
+        isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: [
           for (final o in options)
@@ -1404,6 +1456,73 @@ class _SettingsDialogState extends State<_SettingsDialog> {
         onChanged: (v) {
           if (v != null) setState(() => onChanged(v));
         },
+      ),
+    );
+  }
+
+  /// The reminders, each with a cross to remove it, and a button for more.
+  Widget _reminders(Set<int> days) {
+    final left = [
+      for (final d in remindDayChoices)
+        if (!days.contains(d)) d,
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Reminders', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            days.isEmpty
+                ? 'None. Parents still see the dues on their child\'s card.'
+                : 'Only families who haven\'t paid get them.',
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final d in days.toList()..sort())
+                InputChip(
+                  label: Text(remindDayLabel(d)),
+                  deleteButtonTooltipMessage: 'Remove',
+                  onDeleted: () => setState(() => days.remove(d)),
+                ),
+            ],
+          ),
+          if (days.length < maxReminders)
+            PopupMenuButton<int>(
+              tooltip: 'Add a reminder',
+              onSelected: (d) => setState(() => days.add(d)),
+              itemBuilder: (_) => [
+                for (final d in left)
+                  PopupMenuItem(value: d, child: Text(remindDayLabel(d))),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Add a reminder',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1437,22 +1556,26 @@ class _SettingsDialogState extends State<_SettingsDialog> {
               (d) => 'The ${ordinal(d)} of each month',
               (v) => _dueDay = v,
             ),
-            _dropdown(
-              'First reminder',
-              _before,
-              const [0, 1, 2, 3, 5, 7],
-              (d) => d == 0
-                  ? 'On the due day'
-                  : '$d day${d == 1 ? '' : 's'} before',
-              (v) => _before = v,
-            ),
-            _dropdown(
-              'If still unpaid, remind again',
-              _after,
-              const [1, 2, 3, 5, 7, 10, 14],
-              (d) => '$d day${d == 1 ? '' : 's'} after the due day',
-              (v) => _after = v,
-            ),
+            if (_days case final days?)
+              _reminders(days)
+            else ...[
+              _dropdown(
+                'First reminder',
+                _before,
+                const [0, 1, 2, 3, 5, 7],
+                (d) => d == 0
+                    ? 'On the due day'
+                    : '$d day${d == 1 ? '' : 's'} before',
+                (v) => _before = v,
+              ),
+              _dropdown(
+                'If still unpaid, remind again',
+                _after,
+                const [1, 2, 3, 5, 7, 10, 14],
+                (d) => '$d day${d == 1 ? '' : 's'} after the due day',
+                (v) => _after = v,
+              ),
+            ],
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

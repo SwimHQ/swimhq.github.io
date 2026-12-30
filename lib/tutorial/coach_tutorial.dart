@@ -659,7 +659,7 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
       id: 'training-tools',
       icon: Icons.pool,
       title: 'Training tools',
-      about: 'Race pace, relay squads, Saturday race',
+      about: 'Race pace, relays, Saturday race, warm-up',
       steps: [
         const TourStep(
           'Race pace sheet',
@@ -681,6 +681,16 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
               'Friday. Teams that reach the goal get a fun Saturday.',
           at: _playday,
         ),
+        TourStep(
+          'Pre-swim warm-up',
+          head
+              ? 'The warm-up swimmers see on their Home page. Change it to '
+                    'your team\'s own.'
+              : 'The warm-up swimmers see on their Home page. The head coach '
+                    'can change it.',
+          at: _menu,
+          target: const TourTarget.label('Pre-swim warm-up'),
+        ),
       ],
     ),
     if (canManageDues)
@@ -700,8 +710,8 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           TourStep(
             'Fee and reminders',
             head
-                ? 'Set the monthly fee, the day it is due and when parents '
-                      'are reminded.'
+                ? 'Set the monthly fee, the day it is due, and how many '
+                      'reminders parents get and when.'
                 : 'The fee, the day it is due and when parents are '
                       'reminded. The head coach sets these.',
             at: _dues,

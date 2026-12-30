@@ -58,7 +58,7 @@ reset role;
 select tests.eq('February: only Ana is reminded', public.send_dues_reminders('2029-02-03'), 2);
 select tests.eq('the February parent reminder is only about Ana',
   (select count(*) from public.notifications
-    where user_id = tests.who('dupar') and group_key = 'dues-2029-02-01-before'
+    where user_id = tests.who('dupar') and group_key like 'dues-2029-02-01-before%'
       and body like '₱4,500 for Ana, due%'), 1);
 
 -- ===== Active again on 10 March =====
