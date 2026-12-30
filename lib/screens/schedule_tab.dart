@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../season_rules.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../month_copy.dart';
@@ -526,7 +527,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
   Future<void> _startEarlier() async {
     final today = dateOnly();
     final firstAllowed = DateTime(today.year - 1, 1, 1);
-    final seasonStart = DateTime(today.year, 1, 1);
+    final seasonStart = SeasonRules.shown.start(today);
     final picked = await showDatePicker(
       context: context,
       initialDate: seasonStart.isBefore(today)

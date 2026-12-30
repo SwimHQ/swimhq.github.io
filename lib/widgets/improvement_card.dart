@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../season_rules.dart';
 import '../improvement_rule.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -16,7 +17,8 @@ Future<SeasonImprovement> loadSeasonImprovement(
   String swimmerId,
   String clubId,
 ) async {
-  final year = dateOnly().year;
+  final seasons = await SeasonRules.setting.load(clubId);
+  final season = seasons.seasonOf();
   // Same swims as the leaderboard: official times (coach-entered or
   // uploaded) in this club, this season.
   final (rule, rows) = await (
@@ -31,8 +33,8 @@ Future<SeasonImprovement> loadSeasonImprovement(
           .eq('swimmer_id', swimmerId)
           .eq('club_id', clubId)
           .inFilter('source', const ['manual', 'import'])
-          .gte('swim_date', '$year-01-01')
-          .lte('swim_date', '$year-12-31')
+          .gte('swim_date', dbDate(seasons.firstDay(season)))
+          .lte('swim_date', dbDate(seasons.lastDay(season)))
           .order('id'),
     ),
   ).wait;
@@ -54,7 +56,7 @@ Future<SeasonImprovement> loadSeasonImprovement(
   ], rule: rule);
 }
 
-/// A swimmer's own improvement points this season (1 Jan to 31 Dec) and
+/// A swimmer's own improvement points this season and
 /// the 3 swims that earned the most, using the Most improved
 /// leaderboard's rule. It reads the swimmer's own times, so it works
 /// even when the club hides names on the leaderboards.
@@ -146,7 +148,7 @@ class _ImprovementCardState extends State<ImprovementCard>
                         Expanded(
                           child: Text(
                             '${data.total == 1 ? 'point' : 'points'} '
-                            'this season (since 1 Jan)\n'
+                            'this season (${SeasonRules.shown.since})\n'
                             '${data.swims.length} faster '
                             '${data.swims.length == 1 ? 'swim' : 'swims'} '
                             'than seed',

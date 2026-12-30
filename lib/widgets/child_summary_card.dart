@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../season_rules.dart';
+import '../open_club.dart';
 import '../attendance_rules.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -44,44 +46,50 @@ Future<ChildSummary> loadChildSummary(
   String swimmerId, {
   String? clubId,
 }) async {
-  final rulesRead = clubId == null
-      ? AttendanceRules.ready().then((_) => AttendanceRules.shown)
-      : AttendanceRules.load(clubId);
+  // Read first: when the season starts decides which marks count.
+  final AttendanceRules rules;
+  final SeasonRules seasons;
+  if (clubId == null) {
+    await OpenClub.ready();
+    (rules, seasons) = (AttendanceRules.shown, SeasonRules.shown);
+  } else {
+    (rules, seasons) = await (
+      AttendanceRules.setting.load(clubId),
+      SeasonRules.setting.load(clubId),
+    ).wait;
+  }
   final today = dateOnly();
   final monday = weekStart(today);
-  final seasonStart = DateTime(today.year, 1, 1);
-  // In early January the week can start last year.
+  final seasonStart = seasons.start(today);
+  // The week can start before the season does.
   final marksFrom = monday.isBefore(seasonStart) ? monday : seasonStart;
-  final (rules, results) = await (
-    rulesRead,
-    Future.wait([
-      db.rpc(
-        'swimmer_schedule',
-        params: {
-          'p_swimmer_id': swimmerId,
-          'p_from': dbDate(monday),
-          'p_to': dbDate(today.add(const Duration(days: 14))),
-        },
-      ),
-      db.rpc(
-        'swimmer_attendance',
-        params: {
-          'p_swimmer_id': swimmerId,
-          // Further back than the season: a streak carries on over New Year.
-          'p_from': dbDate(streakFrom(today)),
-          'p_to': dbDate(today),
-        },
-      ),
-      db.rpc(
-        'swimmer_events',
-        params: {
-          'p_swimmer_id': swimmerId,
-          'p_from': dbDate(today),
-          'p_to': dbDate(today.add(const Duration(days: 183))),
-        },
-      ),
-    ]),
-  ).wait;
+  final results = await Future.wait([
+    db.rpc(
+      'swimmer_schedule',
+      params: {
+        'p_swimmer_id': swimmerId,
+        'p_from': dbDate(monday),
+        'p_to': dbDate(today.add(const Duration(days: 14))),
+      },
+    ),
+    db.rpc(
+      'swimmer_attendance',
+      params: {
+        'p_swimmer_id': swimmerId,
+        // Further back than the season: a streak carries on into a new one.
+        'p_from': dbDate(streakFrom(today)),
+        'p_to': dbDate(today),
+      },
+    ),
+    db.rpc(
+      'swimmer_events',
+      params: {
+        'p_swimmer_id': swimmerId,
+        'p_from': dbDate(today),
+        'p_to': dbDate(today.add(const Duration(days: 183))),
+      },
+    ),
+  ]);
   final schedule = [
     for (final r in results[0] as List) ScheduleEntry.fromRow(r),
   ]..sort(byDayThenStart((e) => e.date.millisecondsSinceEpoch, (e) => e.start));

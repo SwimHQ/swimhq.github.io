@@ -362,6 +362,13 @@ List<Lesson> coachLessons(Membership club, {required bool canManageDues}) {
           at: _menu,
           target: TourTarget.label('Attendance rules'),
         ),
+        const TourStep(
+          'Season and age groups',
+          'When your season starts, and the age groups of your Team '
+              'Rankings. The head coach sets them.',
+          at: _menu,
+          target: TourTarget.label('Season and age groups'),
+        ),
         TourStep(
           'Attendance report',
           'Pick the months and groups, then save it as a PDF or for Excel.',

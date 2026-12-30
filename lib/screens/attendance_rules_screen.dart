@@ -25,7 +25,9 @@ class AttendanceRulesScreen extends StatefulWidget {
 const _title = 'Attendance rules';
 
 class _AttendanceRulesScreenState extends State<AttendanceRulesScreen> {
-  late Future<AttendanceRules> _rules = AttendanceRules.load(widget.clubId);
+  late Future<AttendanceRules> _rules = AttendanceRules.setting.load(
+    widget.clubId,
+  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<AttendanceRules>(
@@ -43,7 +45,7 @@ class _AttendanceRulesScreenState extends State<AttendanceRulesScreen> {
                     ? snapshot.error
                     : null,
                 onRetry: () => setState(() {
-                  _rules = AttendanceRules.load(widget.clubId);
+                  _rules = AttendanceRules.setting.load(widget.clubId);
                 }),
               )
             : PageWidth(

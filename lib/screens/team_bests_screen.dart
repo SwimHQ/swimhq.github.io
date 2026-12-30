@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -36,6 +37,7 @@ class _TeamBestsScreenState extends State<TeamBestsScreen> {
   int? _ageGroup; // index into ageGroups; null = all ages
 
   Future<_TeamData> _loadTeam() async {
+    await OpenClub.ready();
     final results = await Future.wait([
       db
           .from('swimmers')

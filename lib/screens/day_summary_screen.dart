@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../open_club.dart';
 import '../brand/brand_colors.dart';
 import '../day_summary.dart';
 import '../inactive.dart';
@@ -29,7 +29,7 @@ class _DaySummaryScreenState extends State<DaySummaryScreen> {
   late Future<DaySummary> _data = _load();
 
   Future<DaySummary> _load() async {
-    await AttendanceRules.ready();
+    await OpenClub.ready();
     final clubId = widget.club.clubId;
     final sessions = await loadOverview(clubId, _day, _day);
     final ids = [for (final s in sessions) s.sessionId];

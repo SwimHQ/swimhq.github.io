@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/attendance_rules.dart';
 import 'package:swimbase/logic.dart';
+import 'package:swimbase/open_club.dart';
 import 'package:swimbase/screens/attendance_rules_screen.dart';
 
 import 'support/pretend_supabase.dart';
@@ -92,23 +93,23 @@ void main() {
     );
     expect(can(7), isTrue);
     expect(can(8), isFalse);
-    AttendanceRules.enter('club');
-    await AttendanceRules.ready();
+    OpenClub.enter('club');
+    await OpenClub.ready();
     expect(excuseLabel('own_1'), 'Holiday');
     expect(can(3), isTrue);
     expect(can(4), isFalse);
     expect(can(4, head: true), isTrue);
     expect(lowAttendancePercent, 70); // before the goal's SQL is run
     expect(AttendanceRules.shown.reminderHour, 19);
-    AttendanceRules.leave('club');
+    OpenClub.leave('club');
     tables['club_attendance_rules'] = [
       {..._row, 'goal': 85, 'reminder_hour': null},
     ];
-    AttendanceRules.enter('club');
-    await AttendanceRules.ready();
+    OpenClub.enter('club');
+    await OpenClub.ready();
     expect(lowAttendancePercent, 85);
     expect(AttendanceRules.shown.reminderHour, isNull);
-    AttendanceRules.leave('club');
+    OpenClub.leave('club');
     expect(lowAttendancePercent, 70);
     expect(AttendanceRules.shown.editDays, 7);
   });

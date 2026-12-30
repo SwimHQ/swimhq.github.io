@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../open_club.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
 import '../club_logo/club_logo.dart';
@@ -90,14 +90,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
   void initState() {
     super.initState();
     ClubLogos.enter(widget.club.clubId);
-    AttendanceRules.enter(widget.club.clubId);
+    OpenClub.enter(widget.club.clubId);
     if (_preview) PreviewMode.enter();
   }
 
   @override
   void dispose() {
     ClubLogos.leave(widget.club.clubId);
-    AttendanceRules.leave(widget.club.clubId);
+    OpenClub.leave(widget.club.clubId);
     if (_preview) PreviewMode.leave();
     super.dispose();
   }

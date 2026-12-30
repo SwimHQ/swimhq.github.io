@@ -4,6 +4,8 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../open_club.dart';
+import '../season_rules.dart';
 import '../logic.dart';
 import '../models.dart';
 import '../season_watch.dart';
@@ -589,6 +591,9 @@ class _TeamBestsCardState extends State<TeamBestsCard> {
   int? _ageGroup; // index into ageGroups; null = all ages
 
   Future<_BestsData> _load() async {
+    await OpenClub.ready();
+    // The club may have fewer age groups now.
+    if ((_ageGroup ?? 0) >= ageGroups.length) _ageGroup = null;
     final rows = await Future.wait([
       _bestTimes(),
       db
@@ -1015,9 +1020,10 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
   static const _top = topPlaces;
 
   Future<_Boards> _load() async {
+    await OpenClub.ready();
     final params = {
       'p_club_id': widget.club.clubId,
-      'p_year': DateTime.now().year,
+      'p_year': SeasonRules.shown.seasonOf(),
     };
     final results = await Future.wait<dynamic>([
       db.rpc('season_attendance_leaderboard', params: params),
@@ -1083,7 +1089,8 @@ class _LeaderboardsCardState extends State<LeaderboardsCard>
           ),
           const SizedBox(height: 8),
           Text(
-            'Season ${DateTime.now().year}, whole club',
+            'Season ${SeasonRules.shown.name(SeasonRules.shown.seasonOf())}, '
+            'whole club',
             style: quietText(context),
           ),
           FutureBuilder<_Boards>(

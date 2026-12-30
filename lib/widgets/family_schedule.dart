@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../attendance_rules.dart';
+import '../open_club.dart';
 import '../brand/brand_colors.dart';
 import '../logic.dart';
 import '../models.dart';
@@ -49,7 +49,7 @@ class _FamilyTrainingState extends State<FamilyTraining> with AbsenceReload {
         final (entries, absences, _) = await (
           loadTraining(s.id, 14),
           loadSwimmerAbsences(s.id),
-          AttendanceRules.ready(),
+          OpenClub.ready(),
         ).wait;
         return (swimmer: s, entries: entries, absences: absences);
       }(),

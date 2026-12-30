@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../open_club.dart';
 import '../attendance_rules.dart';
 import '../settings/settings_button.dart';
 import '../brand/brand_colors.dart';
@@ -130,7 +131,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   static const notMarked = 'none';
 
   Future<void> _loadAll() async {
-    await AttendanceRules.ready();
+    await OpenClub.ready();
     final nicknames = loadNicknames(widget.club.clubId);
     final breaks = loadBreaks(widget.club.clubId);
     final lists = await Future.wait(_sessions.map(_fetch));
