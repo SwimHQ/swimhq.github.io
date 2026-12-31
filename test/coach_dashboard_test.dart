@@ -314,6 +314,48 @@ void main() {
     }
   });
 
+  group('Breaks and rest days', () {
+    Map<String, dynamic> off(String group, int level) => {
+      ..._session(group, level, 0, status: 'cancelled'),
+      'cancel_reason': 'New year break',
+    };
+    void onBreak(List<Map<String, dynamic>> rows) => tables['sessions'] = [
+      for (final r in rows) {'id': r['session_id']},
+    ];
+
+    for (final width in [360.0, 1366.0]) {
+      testWidgets('Everyone on a break: one line, $width wide', (tester) async {
+        final rows = [off('Seniors', 5), off('Devs 1', 2)];
+        functions['club_attendance_overview'] = rows;
+        onBreak(rows);
+        await _show(tester, Size(width, 900));
+        expect(
+          find.textContaining('No scheduled training today.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Cancelled'), findsNothing);
+        expect(find.textContaining('New year break'), findsNothing);
+        expect(find.text('Seniors'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('Only the groups on a break leave the card', (tester) async {
+      final seniors = off('Seniors', 5);
+      functions['club_attendance_overview'] = [
+        seniors,
+        _session('Juniors 1', 3, 0),
+        _session('Devs 1', 2, 0, status: 'cancelled'),
+      ];
+      onBreak([seniors]);
+      await _show(tester, const Size(390, 900));
+      expect(find.text('Seniors'), findsNothing);
+      expect(find.text('Juniors 1'), findsOneWidget);
+      expect(find.text('Cancelled: Pool closed for cleaning'), findsOneWidget);
+      expect(find.textContaining('No scheduled training'), findsNothing);
+    });
+  });
+
   testWidgets('Numbers: last month, dues and today', (tester) async {
     await _show(tester, const Size(1440, 3000));
     expect(find.text('Take attendance'), findsOneWidget);
@@ -455,7 +497,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Payments'), findsNothing);
       expect(find.text('Earlier days'), findsNothing);
-      expect(find.text('No training today.'), findsOneWidget);
+      expect(
+        find.textContaining('No scheduled training today.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Nothing marked in '), findsOneWidget);
       if (width > 1000) {
         expect(find.text('No training in the next two weeks.'), findsOne);
