@@ -137,8 +137,8 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
                 child: Text(
                   'Each best time shows the level it reaches (for example '
                   'AA) and the time needed for the next level. The '
-                  'swimmer\'s age is their age on Dec 31 of the year of '
-                  'the swim.${_forSchool ? ' Standards here apply to every '
+                  'swimmer\'s age is their age on Dec 31 of this year, '
+                  'whenever the time was swum.${_forSchool ? ' Standards here apply to every '
                             'club in the school.' : ''}'
                   '${head ? '' : ' Only the head coach can upload '
                             'or delete standards.'}',
@@ -264,6 +264,7 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
     final theme = Theme.of(context);
     final short = p.shortTables;
     final missing = p.missingAges;
+    final misprints = p.misprints;
     return Scaffold(
       appBar: AppBar(
         actions: const [TopBarEnd()],
@@ -323,6 +324,15 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
               'Some levels are missing in: '
               '${short.map((t) => '${t.label} (${t.levels.length} of ${p.levels.length})').join(', ')}. '
               'Those are saved as they are in the PDF.',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ],
+          if (misprints.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'The PDF seems to have wrong times in: ${misprints.join(', ')}. '
+              'A level is out of order there in at least one event, so '
+              'the app skips that level for that event.',
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ],

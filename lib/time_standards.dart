@@ -100,6 +100,36 @@ class ParsedStandard {
       if (t.levels.length < levels.length) t,
   ];
 
+  /// Levels the PDF itself misprints, per table: "Boys 8 (AA)" when a
+  /// level's time is slower than an easier level's, or far too fast.
+  /// Those times are never used (see [soundLevels]).
+  List<String> get misprints {
+    final out = <String>[];
+    for (final t in tables) {
+      final bad = <String>{};
+      for (final e in t.events.nonNulls.toSet()) {
+        final times = {
+          for (final c in cuts)
+            if (c.gender == t.gender &&
+                c.ageMin == t.ageMin &&
+                c.stroke == e.stroke &&
+                c.distance == e.distance)
+              c.level: c.timeCs,
+        };
+        final order = [
+          for (final l in levels)
+            if (times.containsKey(l)) l,
+        ];
+        final sound = soundLevels(order, times);
+        bad.addAll(order.where((l) => !sound.contains(l)));
+      }
+      if (bad.isNotEmpty) {
+        out.add('${t.label} (${levels.where(bad.contains).join(', ')})');
+      }
+    }
+    return out;
+  }
+
   /// Single ages between the youngest and oldest table that no table
   /// covers (for boys or girls).
   List<String> get missingAges {
@@ -407,9 +437,40 @@ class StandardMark {
   final int? dropCs;
 }
 
-/// The swimmer's age for a swim: their age on Dec 31 of that year.
-int seasonAge(DateTime birthDate, DateTime swimDate) =>
-    swimDate.year - birthDate.year;
+/// The age used for standards: the swimmer's age on Dec 31 of the
+/// current calendar year, whenever the time was swum (Miguel, Jan 2027).
+/// The year is taken in UTC because the database, which sends the cuts,
+/// works out this year's age that way too.
+int standardAge(DateTime birthDate, {DateTime? today}) =>
+    (today ?? DateTime.now()).toUtc().year - birthDate.year;
+
+/// The levels of [order] (fastest first) whose times make sense: each
+/// level must be as slow as, or slower than, the one before it. The
+/// national PDF prints age 8 AA as "39:43.29" for a 50 Free, between AAA
+/// 46.68 and A 49.63; without this every 8-year-old would reach AA.
+/// Keeps as many levels as possible, and the faster ones in a draw.
+List<String> soundLevels(List<String> order, Map<String, int> times) {
+  // best[i]: the longest run of levels that starts at i.
+  final best = List.filled(order.length, 1);
+  final next = List.filled(order.length, -1);
+  for (var i = order.length - 1; i >= 0; i--) {
+    for (var j = i + 1; j < order.length; j++) {
+      if (times[order[j]]! >= times[order[i]]! && best[j] + 1 > best[i]) {
+        best[i] = best[j] + 1;
+        next[i] = j;
+      }
+    }
+  }
+  var at = -1;
+  for (var i = 0; i < order.length; i++) {
+    if (at < 0 || best[i] > best[at]) at = i;
+  }
+  final out = <String>[];
+  for (; at >= 0; at = next[at]) {
+    out.add(order[at]);
+  }
+  return out;
+}
 
 /// The level [timeCs] reaches in [standard] for this event and age, and
 /// what the next level needs. Null when the standard has no times for
@@ -428,10 +489,10 @@ StandardMark? markFor(
         c.level: c.timeCs,
   };
   if (times.isEmpty) return null;
-  final order = [
+  final order = soundLevels([
     for (final l in standard.levels)
       if (times.containsKey(l)) l,
-  ];
+  ], times);
   String? reached;
   var index = order.length;
   for (var i = 0; i < order.length; i++) {
@@ -451,30 +512,20 @@ StandardMark? markFor(
   );
 }
 
-/// Marks for one best time from every standard for its course.
+/// Marks for one best time from every standard for its course. [age]: see
+/// [standardAge].
 List<StandardMark> marksForTime(
   List<SwimmerStandard> standards,
   String course,
   SwimEvent event,
-  DateTime birthDate,
-  DateTime swimDate,
+  int age,
   int timeCs,
 ) => [
   for (final s in standards)
-    if (s.course == course)
-      ?markFor(s, event, seasonAge(birthDate, swimDate), timeCs),
+    if (s.course == course) ?markFor(s, event, age, timeCs),
 ];
 
-/// Ages (of the given swims) that [standard] has no times for, smallest
-/// first, e.g. [12] when the PDF skips the age 12 table.
-List<int> agesWithoutCuts(
-  SwimmerStandard standard,
-  DateTime birthDate,
-  Iterable<DateTime> swimDates,
-) {
-  final ages = {for (final d in swimDates) seasonAge(birthDate, d)};
-  return [
-    for (final a in ages)
-      if (!standard.cuts.any((c) => c.coversAge(a))) a,
-  ]..sort();
-}
+/// True when [standard] has times for [age]. False for 12, say, when the
+/// PDF skips the age 12 table.
+bool hasCutsFor(SwimmerStandard standard, int age) =>
+    standard.cuts.any((c) => c.coversAge(age));

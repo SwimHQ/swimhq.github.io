@@ -97,17 +97,29 @@ void main() {
     expect(p.course, isNull);
   });
 
-  test('ages with no table', () {
+  test('the age is the one on Dec 31 of the current year', () {
+    final birth = DateTime(2013, 12, 31);
+    expect(standardAge(birth, today: DateTime.utc(2026, 12, 31)), 13);
+    expect(standardAge(birth, today: DateTime.utc(2027, 1, 1)), 14);
+
+    // A time swum at 15 is held to the age 16 table the year after.
     final p = parseTimeStandards(_sample);
     final s = SwimmerStandard('id', 'National', 'scm', p.levels)
       ..cuts.addAll(p.cuts.where((c) => c.gender == 'male'));
-    expect(
-      agesWithoutCuts(s, DateTime(2014, 5, 1), [
-        DateTime(2026, 3, 1),
-        DateTime(2030, 3, 1),
-      ]),
-      [12],
+    final age = standardAge(
+      DateTime(2011, 5, 1),
+      today: DateTime.utc(2027, 1, 2),
     );
+    final marks = marksForTime(
+      [s],
+      'scm',
+      const SwimEvent('free', 50),
+      age,
+      3020,
+    );
+    expect(marks.single.level, 'A');
+    expect(hasCutsFor(s, 16), isTrue);
+    expect(hasCutsFor(s, 12), isFalse);
   });
 
   test('times run together and a heading on the title line', () {
@@ -167,6 +179,49 @@ void main() {
           )
           .timeCs,
       2752,
+    );
+  });
+
+  test('a misprinted level is skipped, not given to everyone', () {
+    // As printed for age 8 in the national PDF: AA is 39:43.29.
+    const text =
+        'GIRLS 8  50FR  100FR  800FR\n'
+        'AAAA  00:45.21  01:36.50  15:50.29\n'
+        'AAA  00:46.68  01:39.64  16:21.27\n'
+        'AA  39:43.29  24:46.68  05:46.85\n'
+        'A  00:49.63  01:45.93  17:23.25\n'
+        'BBBB  00:51.11  01:49.08  17:54.24\n';
+    final p = parseTimeStandards(text);
+    expect(p.misprints, ['Girls 8 (AA)']);
+    final s = SwimmerStandard('id', 'National', 'scm', p.levels)
+      ..cuts.addAll(p.cuts);
+    const free50 = SwimEvent('free', 50);
+    final m = markFor(s, free50, 8, 5110)!;
+    expect(m.level, 'BBBB');
+    expect(m.nextLevel, 'A');
+    expect(markFor(s, free50, 8, 5300)!.level, isNull);
+    final a = markFor(s, free50, 8, 4800)!;
+    expect(a.level, 'A');
+    expect(a.nextLevel, 'AAA');
+    // Too fast instead of too slow.
+    expect(
+      markFor(s, const SwimEvent('free', 800), 8, 100000)!.nextLevel,
+      'AAA',
+    );
+  });
+
+  test('levels with the same time both count, and a draw keeps the faster', () {
+    expect(soundLevels(['A', 'B', 'C'], {'A': 10, 'B': 20, 'C': 20}), [
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(
+      soundLevels(
+        ['AAAA', 'AAA', 'AA', 'A', 'B'],
+        {'AAAA': 4030, 'AAA': 4060, 'AA': 3520, 'A': 3630, 'B': 4550},
+      ),
+      ['AAAA', 'AAA', 'B'],
     );
   });
 }
