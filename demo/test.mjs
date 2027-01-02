@@ -93,6 +93,19 @@ for (const day of ['2027-01-01T09:00:00+08:00', '2027-03-15T09:00:00+08:00', '20
   });
 }
 
+test('the training plan is for coaches only', async () => {
+  for (const table of ['training_plan_days', 'training_plan_weeks', 'training_swum']) {
+    const path = `/rest/v1/${table}?select=*&limit=5`;
+    assert.ok((await demo.ok('coach', 'GET', path)).length > 0, table);
+    for (const role of ['parent', 'swimmer']) {
+      const r = await demo.call(role, 'GET', path);
+      assert.ok(r.status >= 400 || r.body.length === 0, `${role} sees ${table}`);
+    }
+  }
+  const [span] = await demo.ok('coach', 'POST', '/rest/v1/rpc/training_plan_span', { p_club_id: club });
+  assert.ok(span.first_day < span.last_day);
+});
+
 test('reading: linked tables, filters, order and pages', async () => {
   const mine = await demo.ok('coach', 'GET', `/rest/v1/club_members?select=role,clubs(id,name,status)&user_id=eq.${demo.ids.coach}`);
   assert.deepEqual(mine, [{ role: 'head_coach', clubs: { id: club, name: 'Bluefin Swim Club', status: 'approved' } }]);

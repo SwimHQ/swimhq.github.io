@@ -40,6 +40,7 @@ import 'team_bests_screen.dart';
 import 'team_records_screen.dart';
 import 'time_standards_screen.dart';
 import 'times_tab.dart';
+import 'training_plan_screen.dart';
 import 'today_tab.dart';
 import 'attendance_rules_screen.dart';
 import 'club_basics_screen.dart';
@@ -228,6 +229,16 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
     (
       'Schedule',
       [
+        (
+          Icons.assignment_outlined,
+          'Training plan',
+          () async {
+            await Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => TrainingPlanScreen(club: club)),
+            );
+            _refreshDashboard();
+          },
+        ),
         (
           Icons.edit_calendar,
           'Change a training day (all groups)',

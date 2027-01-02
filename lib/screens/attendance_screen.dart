@@ -7,8 +7,10 @@ import '../brand/brand_colors.dart';
 import '../inactive.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../training_plan.dart';
 import '../widgets/cant_make_it.dart';
 import '../widgets/common.dart';
+import '../widgets/training_plan_parts.dart';
 import 'today_tab.dart' show SessionAttendanceTile, loadOverview;
 
 /// One swimmer's mark while the coach is editing it.
@@ -130,13 +132,61 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   /// saved.
   static const notMarked = 'none';
 
+  /// That day's training plan by group id, for coaches.
+  Map<String, PlanDay> _plan = const {};
+
+  /// That day's sessions of every group, only read when there is a plan.
+  List<SessionOverview> _sameDay = const [];
+
+  Future<void> _loadPlan() async {
+    final day = dateOnly(_first.date);
+    _plan = await loadPlanOfDay(widget.club.clubId, day);
+    _sameDay = const [];
+    if (_plan.isEmpty) return;
+    try {
+      _sameDay = await loadOverview(widget.club.clubId, day, day);
+    } on Exception {
+      // The plan shows without it; nothing is asked after saving.
+    }
+  }
+
+  /// The groups on this page to ask about after saving: taken for the first
+  /// time, at the group's last training of the day, with metres planned and
+  /// none written down yet.
+  Future<List<({String groupId, String groupName, PlanDay plan})>>
+  _toAsk() async {
+    final last = lastSessionsOfDay(_sameDay);
+    final groups = [
+      for (final s in _sessions)
+        if (!s.isMarked && last.contains(s.sessionId))
+          if (_plan[s.groupId] case final plan?
+              when plan.from != null && !plan.optional)
+            (groupId: s.groupId, groupName: s.groupName, plan: plan),
+    ];
+    if (groups.isEmpty) return groups;
+    try {
+      final day = dateOnly(_first.date);
+      final done = {
+        for (final s in await loadSwum(widget.club.clubId, day, day)) s.groupId,
+      };
+      return [
+        for (final g in groups)
+          if (!done.contains(g.groupId)) g,
+      ];
+    } on Exception {
+      return const []; // it can still be written on the Training plan page
+    }
+  }
+
   Future<void> _loadAll() async {
     await OpenClub.ready();
+    final plan = _loadPlan();
     final nicknames = loadNicknames(widget.club.clubId);
     final breaks = loadBreaks(widget.club.clubId);
     final lists = await Future.wait(_sessions.map(_fetch));
     _nicknames = await nicknames;
     _inactive = (await breaks)?.inactiveIds ?? {};
+    await plan;
     _rosters.clear();
     _later.clear();
     _absences.clear();
@@ -272,10 +322,41 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           ? 'Attendance saved for ${_sessions.length} groups.'
           : 'Attendance saved.',
     );
+    final ask = ok ? await _toAsk() : const [];
+    if (!mounted) return;
+    if (ask.isNotEmpty) await askWhatTheySwam(context, [...ask]);
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) navigator.pop(true);
   }
+
+  /// What the plan says for each group on the page.
+  List<Widget> _planBoxes() => [
+    for (final (i, s) in _sessions.indexed)
+      if (_plan[s.groupId] case final plan?
+          when !s.cancelled &&
+              _sessions.indexWhere((o) => o.groupId == s.groupId) == i)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: _combined
+              ? Text(
+                  '${s.groupName}: ${plan.title}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                )
+              : PlanBox(
+                  plan: plan,
+                  note:
+                      _sameDay
+                              .where(
+                                (o) => o.groupId == s.groupId && !o.cancelled,
+                              )
+                              .length >
+                          1
+                      ? 'All of the day\'s training together'
+                      : null,
+                ),
+        ),
+  ];
 
   Future<void> _clear() async {
     final yes = await confirm(
@@ -569,6 +650,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               style: text.titleMedium,
             ),
           ),
+        ..._planBoxes(),
         _groupChips(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
