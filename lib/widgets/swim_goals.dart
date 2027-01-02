@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
@@ -281,6 +282,47 @@ class SwimGoalsView extends StatelessWidget {
   }
 }
 
+/// Shows a time as MM:SS.hh while it is typed, see [typedSwimTime]. The box
+/// shows more than was typed ("32." shows 00:32.00), so the typed keys are
+/// kept here. Use one per text box.
+class SwimTimeFormatter extends TextInputFormatter {
+  String _typed = '';
+  String _shown = '';
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final old = oldValue.text;
+    final now = newValue.text;
+    if (now == old) return newValue;
+    // The box was filled in by the app, such as a goal being changed.
+    if (old != _shown) _typed = old;
+    var typed = now;
+    if (old.isNotEmpty && now == old.substring(0, old.length - 1)) {
+      // Backspace takes off keys until the time in the box changes.
+      typed = _typed;
+      do {
+        typed = typed.substring(0, typed.length - 1);
+      } while (typed.isNotEmpty && typedSwimTime(typed) == old);
+    } else if (now.startsWith(old)) {
+      typed = _typed + now.substring(old.length);
+    }
+    final shown = typedSwimTime(typed);
+    if (shown == null) {
+      _shown = old;
+      return oldValue;
+    }
+    _typed = typed;
+    _shown = shown;
+    return TextEditingValue(
+      text: shown,
+      selection: TextSelection.collapsed(offset: shown.length),
+    );
+  }
+}
+
 /// What was picked in [SwimGoalSheet]. No target = remove the goal.
 typedef GoalAnswer = ({String course, SwimEvent event, int? targetCs});
 
@@ -301,8 +343,18 @@ class _SwimGoalSheetState extends State<SwimGoalSheet> {
       widget.goal?.course ?? widget.results.firstOrNull?.course ?? 'lcm';
   late SwimEvent? _event = widget.goal?.event;
   late final _time = TextEditingController(
-    text: widget.goal == null ? '' : formatSwimTime(widget.goal!.targetCs),
+    text: widget.goal == null ? '' : padSwimTime(widget.goal!.targetCs),
   );
+
+  final _format = SwimTimeFormatter();
+
+  /// Number pads have no colon, so the box has its own.
+  void _typeColon() => setState(() {
+    _time.value = _format.formatEditUpdate(
+      _time.value,
+      TextEditingValue(text: '${_time.text}:'),
+    );
+  });
 
   @override
   void dispose() {
@@ -367,18 +419,30 @@ class _SwimGoalSheetState extends State<SwimGoalSheet> {
             ],
             TextField(
               controller: _time,
-              keyboardType: TextInputType.text,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              inputFormatters: [_format],
               decoration: InputDecoration(
                 labelText: 'Target time',
-                hintText: 'e.g. 1:05.42 or 29.84',
+                hintText: 'e.g. 32.20 or 1:32.20',
+                suffixIcon: IconButton(
+                  tooltip: 'Colon',
+                  onPressed: _typeColon,
+                  icon: Text(
+                    ':',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
                 helperText: best == null
                     ? (event == null ? null : 'No time in this event yet')
                     : target == null || tooSlow
                     ? 'Best time: ${formatSwimTime(best)}'
                     : 'Best time: ${formatSwimTime(best)}. '
                           'That\'s ${formatSwimTime(best - target)} faster.',
-                errorText: _time.text.trim().isNotEmpty && target == null
-                    ? 'Type minutes:seconds.hundredths, like 1:05.42'
+                errorText:
+                    RegExp('[1-9]').hasMatch(_time.text) && target == null
+                    ? 'Seconds only go up to 59, like 01:05.42'
                     : tooSlow
                     ? 'Pick a time faster than ${formatSwimTime(best)}'
                     : null,
