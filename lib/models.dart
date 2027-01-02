@@ -683,6 +683,9 @@ class ClubEvent {
     this.groupIds = const [],
     this.cancelsTraining = false,
     this.meetFor = 'everyone',
+    this.signUpBy,
+    this.signUpRemindDays = const [3, 1],
+    this.signUpAlertAt,
   });
 
   factory ClubEvent.fromRow(Map<String, dynamic> row) => ClubEvent(
@@ -712,6 +715,14 @@ class ClubEvent {
         ? row['meet_for'] as String? ?? 'everyone'
         // Before the meets_for_boys_or_girls.sql update: go by the name.
         : meetForFromName(row['title'] as String? ?? ''),
+    signUpBy: _date(row['sign_up_by']),
+    signUpRemindDays: [
+      for (final d in (row['sign_up_remind_days'] as List?) ?? const [3, 1])
+        (d as num).toInt(),
+    ],
+    signUpAlertAt: row['sign_up_alert_at'] == null
+        ? null
+        : DateTime.parse(row['sign_up_alert_at'] as String).toLocal(),
   );
 
   final String id;
@@ -730,6 +741,9 @@ class ClubEvent {
   final List<String> groupIds; // when not for the whole club
   final bool cancelsTraining;
   final String meetFor; // everyone, male or female
+  final DateTime? signUpBy; // the last day to sign up, meets only
+  final List<int> signUpRemindDays; // days before signUpBy
+  final DateTime? signUpAlertAt; // when families were last asked to sign up
 
   bool get allDay => start == null;
 

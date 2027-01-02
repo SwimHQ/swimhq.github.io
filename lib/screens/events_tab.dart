@@ -21,6 +21,7 @@ class _EventsData {
     this.coaches,
     this.going,
     this.canPickMeetFor,
+    this.canSetDeadline,
   );
   final List<ClubEvent> events;
   final List<Group> groups;
@@ -33,6 +34,7 @@ class _EventsData {
 
   /// Whether a meet can be set to boys only or girls only.
   final bool canPickMeetFor;
+  final bool canSetDeadline;
 }
 
 /// The coach's Events tab: upcoming events (and recent past ones), with a
@@ -76,7 +78,8 @@ class _EventsTabState extends State<EventsTab> {
     final going = await _meetSwimmers([
       for (final r in results[0]) r['id'] as String,
     ]);
-    final canPickMeetFor = await _hasMeetFor();
+    final canPickMeetFor = await _hasColumn('meet_for');
+    final canSetDeadline = await _hasColumn('sign_up_by');
     return _EventsData(
       [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
         byDayThenStart(
@@ -89,14 +92,16 @@ class _EventsTabState extends State<EventsTab> {
       coaches,
       going,
       canPickMeetFor,
+      canSetDeadline,
     );
   }
 
-  /// Whether the database knows boys only and girls only meets (the
-  /// meets_for_boys_or_girls.sql update).
-  Future<bool> _hasMeetFor() async {
+  /// Whether events have this column yet: meet_for comes with the
+  /// meets_for_boys_or_girls.sql update, sign_up_by with
+  /// meet_sign_up_alert.sql.
+  Future<bool> _hasColumn(String name) async {
     try {
-      await db.from('events').select('meet_for').limit(1);
+      await db.from('events').select(name).limit(1);
       return true;
     } catch (_) {
       return false;
@@ -177,6 +182,7 @@ class _EventsTabState extends State<EventsTab> {
           initialDate: day,
           swimmers: data.swimmers,
           canPickMeetFor: data.canPickMeetFor,
+          canSetDeadline: data.canSetDeadline,
           goingIds: data.going == null
               ? null
               : (event == null ? const [] : data.going![event.id] ?? const []),
@@ -334,6 +340,7 @@ class EventFormScreen extends StatefulWidget {
     this.goingIds,
     this.initialDate,
     this.canPickMeetFor = false,
+    this.canSetDeadline = false,
   });
   final Membership club;
   final List<Group> groups;
@@ -352,6 +359,10 @@ class EventFormScreen extends StatefulWidget {
   /// Shows Everyone / Boys only / Girls only on a meet. False before the
   /// database update for it.
   final bool canPickMeetFor;
+
+  /// Shows the sign-up deadline and "Send sign-up alert again" on a meet.
+  /// False before the database update for them.
+  final bool canSetDeadline;
 
   @override
   State<EventFormScreen> createState() => _EventFormScreenState();
@@ -380,6 +391,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final Set<String> _groupIds = {...?_old?.groupIds};
   late bool _cancelTraining = _old?.cancelsTraining ?? false;
   late final Set<String> _going = {...?widget.goingIds};
+  late DateTime? _signUpBy = _old?.signUpBy;
+  late final Set<int> _remindDays = {
+    ...(_old?.signUpRemindDays ?? const [3, 1]),
+  };
+  late DateTime? _alertAt = _old?.signUpAlertAt;
   bool _notify = true;
   bool _saving = false;
 
@@ -448,6 +464,8 @@ class _EventFormScreenState extends State<EventFormScreen> {
       problem = 'Pick at least one group, or Whole club.';
     } else if (!_allDay && _startDate == _endDate && _end <= _start) {
       problem = 'The end time must be after the start time.';
+    } else if (_kind == 'meet' && (_signUpBy?.isAfter(_startDate) ?? false)) {
+      problem = 'The sign-up deadline must be on or before the first day.';
     }
     if (problem != null) {
       messenger
@@ -490,6 +508,19 @@ class _EventFormScreenState extends State<EventFormScreen> {
           params: {
             'p_event_id': id,
             'p_swimmer_ids': isMeet ? _goingNow.toList() : <String>[],
+          },
+        );
+      }
+      if (widget.canSetDeadline &&
+          (_old?.signUpBy != null || (isMeet && _signUpBy != null))) {
+        await db.rpc(
+          'save_meet_deadline',
+          params: {
+            'p_event_id': id,
+            'p_sign_up_by': isMeet && _signUpBy != null
+                ? dbDate(_signUpBy!)
+                : null,
+            'p_remind_days': _remindDays.toList(),
           },
         );
       }
@@ -590,6 +621,151 @@ class _EventFormScreenState extends State<EventFormScreen> {
       ],
     );
   }
+
+  /// The sign-up deadline of a meet, and when families are reminded of it.
+  Widget _deadlineSection(TextTheme text, ColorScheme scheme) {
+    const compact = VisualDensity(horizontal: -2, vertical: -3);
+    final day = _signUpBy;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(visualDensity: compact),
+              icon: const Icon(Icons.event_available),
+              label: Text(
+                day == null
+                    ? 'Add sign-up deadline'
+                    : 'Sign up by ${formatDayShort(day)}',
+              ),
+              onPressed: () async {
+                final today = dateOnly();
+                final first = day != null && day.isBefore(today) ? day : today;
+                final last = _startDate.isBefore(first) ? first : _startDate;
+                final start = day ?? last;
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: start.isAfter(last) ? last : start,
+                  firstDate: first,
+                  lastDate: last,
+                  helpText: 'Last day to sign up',
+                );
+                if (d != null) setState(() => _signUpBy = dateOnly(d));
+              },
+            ),
+            if (day != null)
+              TextButton(
+                style: TextButton.styleFrom(visualDensity: compact),
+                onPressed: () => setState(() => _signUpBy = null),
+                child: const Text('Remove'),
+              ),
+          ],
+        ),
+        if (day != null) ...[
+          const SizedBox(height: 6),
+          Text('Remind families', style: text.bodyMedium),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (n, label) in const [
+                (7, '1 week before'),
+                (3, '3 days before'),
+                (1, '1 day before'),
+                (0, 'On the last day'),
+              ])
+                FilterChip(
+                  visualDensity: compact,
+                  label: Text(label),
+                  selected: _remindDays.contains(n),
+                  onSelected: (on) => setState(
+                    () => on ? _remindDays.add(n) : _remindDays.remove(n),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Sent at 9 AM if the meet has a web link. Not sent to swimmers '
+            'ticked as going.',
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Whether "Send sign-up alert again" makes sense: a saved meet with a
+  /// link that hasn't started.
+  bool get _canSendAgain =>
+      widget.canSetDeadline &&
+      _old != null &&
+      _old.kind == 'meet' &&
+      _old.webLink != null &&
+      !_old.startDate.isBefore(dateOnly());
+
+  Future<void> _sendAgain() async {
+    final e = _old!;
+    final messenger = ScaffoldMessenger.of(context);
+    final yes = await confirm(
+      context,
+      title: 'Send the sign-up alert again?',
+      message:
+          'Families get the alert for ${e.title} on their phones again. '
+          'Swimmers ticked as going, and their parents, are left out. Changes you haven\'t saved '
+          'are not in it.',
+      yes: 'Send',
+    );
+    if (!yes || !mounted) return;
+    setState(() => _saving = true);
+    int? sent;
+    final ok = await runAction(context, () async {
+      sent = (await db.rpc(
+        'send_meet_sign_up_again',
+        params: {'p_event_id': e.id},
+      ) as num).toInt();
+    });
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (ok && sent != 0) _alertAt = DateTime.now();
+    });
+    if (!ok) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(switch (sent) {
+          0 => 'Nobody to send it to: everyone with a login is going.',
+          1 => 'Sent to 1 person.',
+          _ => 'Sent to $sent people.',
+        }),
+      ),
+    );
+  }
+
+  Widget _sendAgainSection(TextTheme text, ColorScheme scheme) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      OutlinedButton.icon(
+        onPressed: _saving ? null : _sendAgain,
+        icon: const Icon(Icons.campaign_outlined),
+        label: const Text('Send sign-up alert again'),
+      ),
+      if (_alertAt case final at?)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'Last sent ${formatDayShort(at)}, '
+            '${formatTime(at.hour * 60 + at.minute)}.',
+            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ),
+    ],
+  );
 
   Future<void> _delete() async {
     final e = _old!;
@@ -871,6 +1047,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   : null,
             ),
           ),
+          if (_kind == 'meet' && widget.canSetDeadline) ...[
+            gap,
+            _deadlineSection(text, scheme),
+            if (_canSendAgain) ...[gap, _sendAgainSection(text, scheme)],
+          ],
           const SizedBox(height: 4),
           CheckboxListTile(
             dense: true,
@@ -894,7 +1075,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   ? 'Notify families'
                   : 'Notify families of the change',
             ),
-            subtitle: const Text('Notifications start in a later update.'),
+            subtitle: Text(
+              _kind == 'meet'
+                  ? 'The first alert with a web link asks them to sign up.'
+                  : 'They get an alert on their phone.',
+            ),
             value: _notify,
             onChanged: (v) => setState(() => _notify = v ?? true),
           ),

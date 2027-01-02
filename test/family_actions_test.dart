@@ -546,7 +546,11 @@ void main() {
     tester,
   ) async {
     functions['swimmer_events'] = [
-      {..._event('cup', 'Cup', 9), 'link': 'https://example.com/cup'},
+      {
+        ..._event('cup', 'Cup', 9),
+        'link': 'https://example.com/cup',
+        'sign_up_by': '2000-01-07',
+      },
     ];
     final join = find.textContaining('Join this meet');
     Future<void> show(
@@ -568,6 +572,8 @@ void main() {
 
     await show([]);
     expect(find.text('Join this meet'), findsOneWidget);
+    final deadline = find.text('Sign-up closed Fri 7 Jan');
+    expect(deadline, findsOneWidget);
     // One is ticked: the button says who it is still for.
     await show(['a']);
     expect(join, findsOneWidget);
@@ -577,6 +583,7 @@ void main() {
     expect(join, findsNothing);
     await show(['a', 'b']);
     expect(join, findsNothing);
+    expect(deadline, findsNothing);
 
     // The SQL update hasn't been run: parents can still join.
     functions['swimmer_going_to'] = Exception();
