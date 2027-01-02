@@ -256,18 +256,6 @@ Future<void> askWhatTheySwam(
   }
 }
 
-/// Reads "3,200", "3200 m" or "1,000-1,300". Null when it isn't metres, or
-/// more than anyone swims in a day.
-({int from, int to})? parseMetres(String text, {bool range = true}) {
-  final m = RegExp(r'^(\d+)(?:-(\d+))?m?$')
-      .firstMatch(text.replaceAll(RegExp(r'[,\s]'), '').toLowerCase());
-  if (m == null || m[2] != null && !range) return null;
-  final from = int.tryParse(m[1]!);
-  final to = m[2] == null ? from : int.tryParse(m[2]!);
-  if (from == null || to == null || to < from || to > 50000) return null;
-  return (from: from, to: to);
-}
-
 /// The boxes of a short form, with Save under them.
 class PlanFormPage extends StatelessWidget {
   const PlanFormPage({

@@ -12,6 +12,10 @@ Future<Uint8List?> pickImageBytes() async =>
 Future<({String name, Uint8List bytes})?> pickWordFile() =>
     _pick(const ['docx']);
 
+/// The same for an Excel file (.xlsx).
+Future<({String name, Uint8List bytes})?> pickExcelFile() =>
+    _pick(const ['xlsx']);
+
 Future<({String name, Uint8List bytes})?> _pick(List<String> endings) async {
   final file = await FilePicker.pickFile(
     type: FileType.custom,
