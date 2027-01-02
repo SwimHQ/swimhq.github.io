@@ -644,6 +644,25 @@ class AttendanceRecord {
   final bool isExtra; // an extra (optional) session, worth half
 }
 
+/// Who a meet is for, going by its name: 'male' when it clearly says boys
+/// only ("ALL BOYS", "Boys only"), 'female' for girls only, else
+/// 'everyone'. The database has the same rule (meet_for_from_name in
+/// meets_for_boys_or_girls.sql).
+String meetForFromName(String name) {
+  bool has(String pattern) =>
+      RegExp(pattern, caseSensitive: false).hasMatch(name);
+  if (has(r'\b(mixed|co-?ed)\b')) return 'everyone';
+  if (has(r'\b(all|only)[\s-]*boys\b|\bboys[\s-]*only\b')) {
+    return has(r'\b(girls?|womens?|womans?|females?|ladies)\b')
+        ? 'everyone'
+        : 'male';
+  }
+  if (has(r'\b(all|only)[\s-]*girls\b|\bgirls[\s-]*only\b')) {
+    return has(r'\b(boys?|mens?|mans?|males?)\b') ? 'everyone' : 'female';
+  }
+  return 'everyone';
+}
+
 /// An event like a swim meet, for the whole club or some groups. Read from
 /// the events table (coaches) or from swimmer_events (families).
 class ClubEvent {
@@ -663,6 +682,7 @@ class ClubEvent {
     this.wholeClub = true,
     this.groupIds = const [],
     this.cancelsTraining = false,
+    this.meetFor = 'everyone',
   });
 
   factory ClubEvent.fromRow(Map<String, dynamic> row) => ClubEvent(
@@ -686,6 +706,12 @@ class ClubEvent {
         (g as Map)['group_id'] as String,
     ],
     cancelsTraining: ((row['rest_days'] as List?) ?? const []).isNotEmpty,
+    meetFor: row['kind'] != 'meet'
+        ? 'everyone'
+        : row.containsKey('meet_for')
+        ? row['meet_for'] as String? ?? 'everyone'
+        // Before the meets_for_boys_or_girls.sql update: go by the name.
+        : meetForFromName(row['title'] as String? ?? ''),
   );
 
   final String id;
@@ -703,8 +729,19 @@ class ClubEvent {
   final bool wholeClub;
   final List<String> groupIds; // when not for the whole club
   final bool cancelsTraining;
+  final String meetFor; // everyone, male or female
 
   bool get allDay => start == null;
+
+  /// "Boys only" or "Girls only"; null when it is for everyone.
+  String? get onlyLabel => switch (meetFor) {
+    'male' => 'Boys only',
+    'female' => 'Girls only',
+    _ => null,
+  };
+
+  /// Whether a swimmer of this [gender] can be in it.
+  bool isFor(String gender) => meetFor == 'everyone' || meetFor == gender;
 }
 
 /// The columns the coach screens read for events.

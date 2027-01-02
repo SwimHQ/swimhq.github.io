@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
 import 'package:swimbase/club_extras.dart';
 import 'package:swimbase/open_club.dart';
+import 'package:swimbase/models.dart';
 import 'package:swimbase/screens/club_extras_screen.dart';
 import 'package:swimbase/widgets/child_summary_card.dart';
 import 'package:swimbase/widgets/new_bests.dart';
@@ -91,7 +92,15 @@ void main() {
       functions['swimmer_schedule'] = <Object>[];
       functions['swimmer_events'] = <Object>[];
       functions['swimmer_attendance'] = <Object>[];
-      final summary = await loadChildSummary('s');
+      final summary = await loadChildSummary(
+        Swimmer(
+          id: 's',
+          firstName: 'Coral',
+          lastName: 'Reef',
+          birthDate: DateTime(2014),
+          gender: 'female',
+        ),
+      );
       expect(summary.streak, off ? isNull : isNotNull);
     });
   }

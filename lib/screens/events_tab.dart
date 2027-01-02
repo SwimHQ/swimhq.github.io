@@ -20,6 +20,7 @@ class _EventsData {
     this.swimmers,
     this.coaches,
     this.going,
+    this.canPickMeetFor,
   );
   final List<ClubEvent> events;
   final List<Group> groups;
@@ -29,6 +30,9 @@ class _EventsData {
   /// The swimmers going to each meet, by event id. Null if the "swimmers
   /// going" update hasn't been run on the database yet.
   final Map<String, List<String>>? going;
+
+  /// Whether a meet can be set to boys only or girls only.
+  final bool canPickMeetFor;
 }
 
 /// The coach's Events tab: upcoming events (and recent past ones), with a
@@ -72,6 +76,7 @@ class _EventsTabState extends State<EventsTab> {
     final going = await _meetSwimmers([
       for (final r in results[0]) r['id'] as String,
     ]);
+    final canPickMeetFor = await _hasMeetFor();
     return _EventsData(
       [for (final r in results[0]) ClubEvent.fromRow(r)]..sort(
         byDayThenStart(
@@ -83,7 +88,19 @@ class _EventsTabState extends State<EventsTab> {
       [for (final r in results[2]) Swimmer.fromRow(r)],
       coaches,
       going,
+      canPickMeetFor,
     );
+  }
+
+  /// Whether the database knows boys only and girls only meets (the
+  /// meets_for_boys_or_girls.sql update).
+  Future<bool> _hasMeetFor() async {
+    try {
+      await db.from('events').select('meet_for').limit(1);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Who is going to each of the [eventIds] shown (not every meet ever,
@@ -159,6 +176,7 @@ class _EventsTabState extends State<EventsTab> {
           event: event,
           initialDate: day,
           swimmers: data.swimmers,
+          canPickMeetFor: data.canPickMeetFor,
           goingIds: data.going == null
               ? null
               : (event == null ? const [] : data.going![event.id] ?? const []),
@@ -194,6 +212,7 @@ class _EventsTabState extends State<EventsTab> {
           event: e,
           extra: [
             'For: ${_forWhom(e, data.groups)}',
+            ?e.onlyLabel,
             if (e.kind == 'meet' && (data.going?[e.id]?.isNotEmpty ?? false))
               '${data.going![e.id]!.length} going',
             if (e.cancelsTraining) 'Training cancelled',
@@ -314,6 +333,7 @@ class EventFormScreen extends StatefulWidget {
     this.swimmers = const [],
     this.goingIds,
     this.initialDate,
+    this.canPickMeetFor = false,
   });
   final Membership club;
   final List<Group> groups;
@@ -329,6 +349,10 @@ class EventFormScreen extends StatefulWidget {
   /// when the database update for it hasn't been run yet.
   final List<String>? goingIds;
 
+  /// Shows Everyone / Boys only / Girls only on a meet. False before the
+  /// database update for it.
+  final bool canPickMeetFor;
+
   @override
   State<EventFormScreen> createState() => _EventFormScreenState();
 }
@@ -341,6 +365,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final _link = TextEditingController(text: _old?.link);
   late String _kind = _old?.kind ?? 'meet';
   late String? _course = _old?.course;
+
+  /// Everyone, male or female. A new meet follows its title ("ALL BOYS")
+  /// until the coach picks.
+  late String _meetFor = _old?.meetFor ?? 'everyone';
+  bool _pickedMeetFor = false;
   late DateTime _startDate =
       _old?.startDate ?? widget.initialDate ?? dateOnly();
   late DateTime _endDate = _old?.endDate ?? widget.initialDate ?? dateOnly();
@@ -353,6 +382,21 @@ class _EventFormScreenState extends State<EventFormScreen> {
   late final Set<String> _going = {...?widget.goingIds};
   bool _notify = true;
   bool _saving = false;
+
+  /// The swimmers ticked as going who the meet is for. The others stay in
+  /// [_going] until saving, so changing who it is for and back loses nobody.
+  Set<String> get _goingNow => _meetFor == 'everyone' || !widget.canPickMeetFor
+      ? _going
+      : {..._going}.difference({
+          for (final s in widget.swimmers)
+            if (s.gender != _meetFor) s.id,
+        });
+
+  void _titleChanged(String title) {
+    if (_old != null || _pickedMeetFor) return;
+    final now = meetForFromName(title);
+    if (now != _meetFor) setState(() => _meetFor = now);
+  }
 
   @override
   void dispose() {
@@ -437,6 +481,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
           'p_group_ids': _wholeClub ? <String>[] : _groupIds.toList(),
           'p_cancel_training': _cancelTraining,
           'p_notify': _notify,
+          if (widget.canPickMeetFor) 'p_meet_for': _meetFor,
         },
       );
       if (sendGoing) {
@@ -444,7 +489,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
           'save_meet_swimmers',
           params: {
             'p_event_id': id,
-            'p_swimmer_ids': isMeet ? _going.toList() : <String>[],
+            'p_swimmer_ids': isMeet ? _goingNow.toList() : <String>[],
           },
         );
       }
@@ -466,15 +511,18 @@ class _EventFormScreenState extends State<EventFormScreen> {
           swimmers: widget.swimmers,
           groups: widget.groups,
           groupIds: _forGroupIds,
-          picked: _going,
+          picked: _goingNow,
+          meetFor: widget.canPickMeetFor ? _meetFor : 'everyone',
         ),
       ),
     );
     if (picked != null && mounted) {
+      final others = _going.difference(_goingNow);
       setState(
         () => _going
           ..clear()
-          ..addAll(picked),
+          ..addAll(picked)
+          ..addAll(others),
       );
     }
   }
@@ -484,8 +532,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
   Widget _goingSection(TextTheme text, ColorScheme scheme) {
     final going = [
       for (final s in widget.swimmers)
-        if (_going.contains(s.id)) s,
+        if (_goingNow.contains(s.id)) s,
     ]..sort(compareSwimmers);
+    final comingOff = _going.length - _goingNow.length;
+    final others = _meetFor == 'male' ? 'girl' : 'boy';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -518,6 +568,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
             child: Text(
               going.map((s) => s.listName).join('; '),
               style: text.bodySmall,
+            ),
+          ),
+        if (comingOff > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              '$comingOff $others${comingOff == 1 ? '' : 's'} ticked before '
+              'will come off when you save.',
+              style: text.bodySmall?.copyWith(fontWeight: FontWeight.w600),
             ),
           ),
         Padding(
@@ -587,6 +646,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
         children: [
           TextField(
             controller: _title,
+            onChanged: _titleChanged,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
               isDense: true,
@@ -703,6 +763,24 @@ class _EventFormScreenState extends State<EventFormScreen> {
                 ),
               ],
             ),
+            if (widget.canPickMeetFor) ...[
+              gap,
+              SegmentedButton<String>(
+                key: const ValueKey('meet-for'),
+                style: const ButtonStyle(visualDensity: compact),
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 'everyone', label: Text('Everyone')),
+                  ButtonSegment(value: 'male', label: Text('Boys only')),
+                  ButtonSegment(value: 'female', label: Text('Girls only')),
+                ],
+                selected: {_meetFor},
+                onSelectionChanged: (s) => setState(() {
+                  _meetFor = s.first;
+                  _pickedMeetFor = true;
+                }),
+              ),
+            ],
           ],
           gap,
           Text('For', style: text.bodyMedium),
@@ -822,7 +900,10 @@ class _EventFormScreenState extends State<EventFormScreen> {
 }
 
 /// Picks the swimmers going to a meet: the swimmers in [groupIds] (the
-/// groups in "For"), "Last, First" from A to Z, with a search box.
+/// groups in "For"), "Last, First" from A to Z, with a search box and an
+/// All / Boys / Girls switch (left out when the meet is only for one of
+/// them, and then only those swimmers are listed). "Tick all shown" only touches the swimmers
+/// on screen; a line tells how many ticked swimmers the switch hides.
 /// Swimmers already picked from other groups stay on the list so they
 /// can be unticked. Pops with the new set, or null to cancel.
 class PickSwimmersGoingScreen extends StatefulWidget {
@@ -832,11 +913,15 @@ class PickSwimmersGoingScreen extends StatefulWidget {
     required this.groups,
     required this.groupIds,
     required this.picked,
+    this.meetFor = 'everyone',
   });
   final List<Swimmer> swimmers;
   final List<Group> groups;
   final Set<String> groupIds;
   final Set<String> picked;
+
+  /// Everyone, male or female: who the meet is for.
+  final String meetFor;
 
   @override
   State<PickSwimmersGoingScreen> createState() =>
@@ -847,6 +932,9 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
   late final Set<String> _picked = {...widget.picked};
   String _search = '';
 
+  /// 'male', 'female', or null for everyone.
+  late String? _gender = widget.meetFor == 'everyone' ? null : widget.meetFor;
+
   @override
   Widget build(BuildContext context) {
     final groupNames = {for (final g in widget.groups) g.id: g.name};
@@ -855,11 +943,20 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
       for (final s in widget.swimmers)
         if ((widget.groupIds.contains(s.currentGroupId) ||
                 widget.picked.contains(s.id)) &&
+            (_gender == null || s.gender == _gender) &&
             words.every((w) => s.searchName.toLowerCase().contains(w)))
           s,
     ]..sort(compareSwimmers);
     final allShownPicked =
         shown.isNotEmpty && shown.every((s) => _picked.contains(s.id));
+    final hiddenPicked = _gender == null
+        ? 0
+        : widget.swimmers
+              .where((s) => s.gender != _gender && _picked.contains(s.id))
+              .length;
+    final hiddenWord = _gender == 'male'
+        ? (hiddenPicked == 1 ? 'girl is' : 'girls are')
+        : (hiddenPicked == 1 ? 'boy is' : 'boys are');
     return Scaffold(
       appBar: AppBar(
         title: Text('Swimmers going (${_picked.length})'),
@@ -887,6 +984,50 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
               onChanged: (v) => setState(() => _search = v.trim()),
             ),
           ),
+          if (widget.meetFor != 'everyone')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text(
+                widget.meetFor == 'male'
+                    ? 'This meet is for boys only, so only boys are listed.'
+                    : 'This meet is for girls only, so only girls are listed.',
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String?>(
+                  key: const ValueKey('going-gender'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: null, label: Text('All')),
+                    ButtonSegment(value: 'male', label: Text('Boys')),
+                    ButtonSegment(value: 'female', label: Text('Girls')),
+                  ],
+                  selected: {_gender},
+                  onSelectionChanged: (s) => setState(() => _gender = s.first),
+                ),
+              ),
+            ),
+          if (hiddenPicked > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('$hiddenPicked $hiddenWord also ticked.'),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _gender = _gender == 'male' ? 'female' : 'male',
+                    ),
+                    child: const Text('Show'),
+                  ),
+                ],
+              ),
+            ),
           CheckboxListTile(
             dense: true,
             title: Text(allShownPicked ? 'Untick all shown' : 'Tick all shown'),
@@ -902,9 +1043,13 @@ class _PickSwimmersGoingScreenState extends State<PickSwimmersGoingScreen> {
           const Divider(height: 1),
           Expanded(
             child: shown.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No swimmers in the groups picked in "For".'),
+                ? Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      _gender == null && _search.isEmpty
+                          ? 'No swimmers in the groups picked in "For".'
+                          : 'No swimmers match.',
+                    ),
                   )
                 : ListView(
                     children: [

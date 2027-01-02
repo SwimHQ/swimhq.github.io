@@ -44,10 +44,8 @@ class ChildSummary {
 /// this week's attendance, using the same reads as the child's full page.
 ///
 /// [clubId] is for pages outside a club; inside one its rules are known.
-Future<ChildSummary> loadChildSummary(
-  String swimmerId, {
-  String? clubId,
-}) async {
+Future<ChildSummary> loadChildSummary(Swimmer swimmer, {String? clubId}) async {
+  final swimmerId = swimmer.id;
   // Read first: when the season starts decides which marks count.
   final AttendanceRules rules;
   final SeasonRules seasons;
@@ -104,7 +102,7 @@ Future<ChildSummary> loadChildSummary(
   ];
   final meets =
       [for (final r in results[2] as List) ClubEvent.fromRow(r)]
-          .where((e) => e.kind == 'meet')
+          .where((e) => e.kind == 'meet' && e.isFor(swimmer.gender))
           .toList()
         ..sort(
           byDayThenStart(
@@ -181,7 +179,7 @@ class _ChildSummaryCardState extends State<ChildSummaryCard>
   late Future<ChildSummary> _summary = _load();
 
   Future<ChildSummary> _load() =>
-      loadChildSummary(widget.swimmer.id, clubId: widget.clubId);
+      loadChildSummary(widget.swimmer, clubId: widget.clubId);
 
   @override
   Widget build(BuildContext context) {
