@@ -290,7 +290,6 @@ class _HomeOverviewState extends State<HomeOverview>
     }
     return HomeOverviewView(
       data: data,
-      forParent: !widget.ownPage,
       shortcuts: widget.shortcuts,
       place: widget.ownPage
           ? ImprovementPlace(
@@ -314,7 +313,6 @@ class HomeOverviewView extends StatelessWidget {
   const HomeOverviewView({
     super.key,
     required this.data,
-    this.forParent = false,
     this.shortcuts,
     this.place,
     required this.onSchedule,
@@ -323,9 +321,6 @@ class HomeOverviewView extends StatelessWidget {
     this.onAttendance,
   });
   final HomeData data;
-
-  /// A parent looking at their child's page.
-  final bool forParent;
   final Widget? shortcuts;
 
   /// Shown under the improvement points.
@@ -366,7 +361,6 @@ class HomeOverviewView extends StatelessWidget {
             left: [
               WeekCard(data: data, onTap: onSchedule),
               NextMeetCard(
-                canJoin: forParent,
                 groups: [
                   [data],
                 ],
@@ -629,11 +623,7 @@ class AllChildrenView extends StatelessWidget {
             ],
             right: [
               if (children.isNotEmpty)
-                NextMeetCard(
-                  groups: _byMeet(children),
-                  named: true,
-                  canJoin: true,
-                ),
+                NextMeetCard(groups: _byMeet(children), named: true),
               if (lastMeet case final meet?)
                 LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
@@ -1315,21 +1305,11 @@ Color _rateColour(BrandPalette c, int? percent) =>
 /// parent's children together ([named]), every child's name stands above
 /// their next meet, also when it is the same meet for all of them.
 class NextMeetCard extends StatelessWidget {
-  const NextMeetCard({
-    super.key,
-    required this.groups,
-    this.named = false,
-    this.canJoin = false,
-  });
+  const NextMeetCard({super.key, required this.groups, this.named = false});
 
   /// The swimmers who share their next meet together.
   final List<List<HomeData>> groups;
   final bool named;
-
-  /// Shows "Join this meet", which opens the web link the coach put on the
-  /// meet. For parents (Miguel, 2027-01-02); hidden when there is no link,
-  /// and for swimmers who are already going.
-  final bool canJoin;
 
   @override
   Widget build(BuildContext context) => TitledCard(
@@ -1350,7 +1330,7 @@ class NextMeetCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-          _NextMeet(all: group, canJoin: canJoin),
+          _NextMeet(all: group),
         ],
       ],
     ),
@@ -1359,9 +1339,8 @@ class NextMeetCard extends StatelessWidget {
 
 /// One meet on the [NextMeetCard], for the swimmers going to it.
 class _NextMeet extends StatelessWidget {
-  const _NextMeet({required this.all, required this.canJoin});
+  const _NextMeet({required this.all});
   final List<HomeData> all;
-  final bool canJoin;
 
   @override
   Widget build(BuildContext context) {
@@ -1379,7 +1358,8 @@ class _NextMeet extends StatelessWidget {
       for (final d in all)
         if (d.meetSwims.isNotEmpty && !here.contains(d)) d,
     ];
-    // Ticked by a coach, or already in the heats: nothing left to join.
+    // "Join this meet" opens the web link the coach put on the meet. Ticked
+    // by a coach, or already in the heats: nothing left to join.
     final toJoin = [
       for (final d in all)
         if (!d.goingTo.contains(meet?.id) && !here.contains(d)) d,
@@ -1423,8 +1403,7 @@ class _NextMeet extends StatelessWidget {
             ].join(', '),
           ),
         ],
-        if (meet?.webLink case final link?
-            when canJoin && toJoin.isNotEmpty) ...[
+        if (meet?.webLink case final link? when toJoin.isNotEmpty) ...[
           const SizedBox(height: 12),
           FilledButton(
             onPressed: () => openWebPage(context, link),
