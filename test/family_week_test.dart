@@ -142,7 +142,14 @@ void main() {
       ('Leo', [one, both]),
     ]);
     expect([for (final e in merged) e.event.title], ['Cup', 'Party']);
-    expect(merged.first.only, ['Leo']);
-    expect(merged.last.only, isEmpty);
+    expect(merged.first.names, ['Leo']);
+    expect(merged.last.names, ['Mia', 'Leo']);
+    // No names on one child's own page.
+    expect(
+      mergeEvents([
+        ('Mia', [both]),
+      ]).single.names,
+      isEmpty,
+    );
   });
 }

@@ -142,9 +142,9 @@ class SwimmerEvents extends StatefulWidget {
   State<SwimmerEvents> createState() => _SwimmerEventsState();
 }
 
-/// An event, and the first names of the children it is for when it isn't
-/// for all of them.
-typedef FamilyEvent = ({ClubEvent event, List<String> only});
+/// An event, and the first names of the children it is for. No names when
+/// the list is about one child only.
+typedef FamilyEvent = ({ClubEvent event, List<String> names});
 
 /// Puts each child's events in one list, soonest first, each event once.
 List<FamilyEvent> mergeEvents(List<(String, List<ClubEvent>)> byChild) {
@@ -162,10 +162,7 @@ List<FamilyEvent> mergeEvents(List<(String, List<ClubEvent>)> byChild) {
     );
   return [
     for (final e in sorted)
-      (
-        event: e,
-        only: names[e.id]!.length == byChild.length ? const [] : names[e.id]!,
-      ),
+      (event: e, names: byChild.length > 1 ? names[e.id]! : const []),
   ];
 }
 
@@ -225,7 +222,7 @@ class _SwimmerEventsState extends State<SwimmerEvents> {
             for (final (i, e)
                 in events.take(limit ?? events.length).indexed) ...[
               if (i > 0) Divider(height: 1, color: line),
-              FamilyEventRow(event: e.event, only: e.only),
+              FamilyEventRow(event: e.event, names: e.names),
             ],
           ],
         );
@@ -269,11 +266,11 @@ class _SwimmerEventsState extends State<SwimmerEvents> {
 /// One event for families: its first day, the title, when and where, and
 /// "Add" to put it in their own calendar. Tapping it opens the details.
 class FamilyEventRow extends StatelessWidget {
-  const FamilyEventRow({super.key, required this.event, this.only = const []});
+  const FamilyEventRow({super.key, required this.event, this.names = const []});
   final ClubEvent event;
 
-  /// The children it is for, when it isn't for all of them.
-  final List<String> only;
+  /// The children it is for, on a page about more than one child.
+  final List<String> names;
 
   @override
   Widget build(BuildContext context) {
@@ -287,7 +284,7 @@ class FamilyEventRow extends StatelessWidget {
       ?e.venue,
       if (e.course != null) e.course!.toUpperCase(),
       if (recentlyUpdated(e)) 'Updated',
-      if (only.isNotEmpty) 'For ${only.join(' and ')}',
+      if (names.isNotEmpty) 'For ${andList(names)}',
     ].join('  ·  ');
     return InkWell(
       onTap: () => showEventDetails(context, e),

@@ -7,6 +7,7 @@ import 'package:swimbase/screens/family_screen.dart';
 import 'package:swimbase/screens/race_pace_screen.dart';
 import 'package:swimbase/screens/warm_up_screen.dart';
 import 'package:swimbase/widgets/cant_make_it.dart';
+import 'package:swimbase/widgets/home_overview.dart';
 
 import 'support/pretend_supabase.dart';
 import 'support/sample_warm_up.dart';
@@ -423,8 +424,7 @@ void main() {
         },
     ];
     await _show(tester, 'parent');
-    expect(find.text('Next meet for Coral'), findsOneWidget);
-    expect(find.text('Next meet for Finn'), findsOneWidget);
+    expect(find.text('Next meet'), findsOneWidget);
     expect(find.text('Sample Open'), findsOneWidget);
     expect(find.text('#12 50 Free', findRichText: true), findsOneWidget);
     // Soonest first.
@@ -432,6 +432,62 @@ void main() {
       tester.getTopLeft(find.text('Sample Open')).dy,
       lessThan(tester.getTopLeft(find.text('Sample Cup')).dy),
     );
+  });
+
+  void three() {
+    tables['swimmers'] = [
+      _row('a', 'Finn'),
+      _row('b', 'Coral'),
+      _row('c', 'Reef'),
+    ];
+    tables['parent_links'] = [
+      for (final id in ['a', 'b', 'c']) {'swimmer_id': id},
+    ];
+  }
+
+  Finder inMeetCard(String words) => find.descendant(
+    of: find.byType(NextMeetCard),
+    matching: find.text(words),
+  );
+
+  testWidgets('Three children: every name is on the Next meet card', (
+    tester,
+  ) async {
+    three();
+    functions['swimmer_events'] = (Map<String, dynamic> body) => [
+      if (body['p_swimmer_id'] == 'a') _event('cup', 'Sample Cup', 9),
+    ];
+    await _show(tester, 'parent');
+    expect(find.byType(NextMeetCard), findsOneWidget);
+    expect(inMeetCard('Finn'), findsOneWidget);
+    expect(inMeetCard('Coral and Reef'), findsOneWidget);
+    expect(inMeetCard('No meet coming up'), findsOneWidget);
+    // Each child's meet is right under their name.
+    double top(String words) => tester.getTopLeft(inMeetCard(words)).dy;
+    expect(top('Finn'), lessThan(top('Sample Cup')));
+    expect(top('Sample Cup'), lessThan(top('Coral and Reef')));
+    expect(top('Coral and Reef'), lessThan(top('No meet coming up')));
+
+    await _tab(tester, 'Schedule');
+    expect(find.textContaining('For Finn'), findsOneWidget);
+  });
+
+  testWidgets('Three children at the same meet, or at none, are all named', (
+    tester,
+  ) async {
+    three();
+    functions['swimmer_events'] = [_event('cup', 'Sample Cup', 9)];
+    await _show(tester, 'parent');
+    expect(inMeetCard('Coral, Finn and Reef'), findsOneWidget);
+    expect(inMeetCard('Sample Cup'), findsOneWidget);
+    await _tab(tester, 'Schedule');
+    expect(find.textContaining('For Coral, Finn and Reef'), findsOneWidget);
+
+    functions['swimmer_events'] = <Object>[];
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, 'parent');
+    expect(inMeetCard('Coral, Finn and Reef'), findsOneWidget);
+    expect(inMeetCard('No meet coming up'), findsOneWidget);
   });
 
   testWidgets('Heats at a meet that already started keep its name', (
