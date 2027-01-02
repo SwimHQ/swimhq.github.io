@@ -331,6 +331,99 @@ void main() {
       expect(plan.problems, ['Week 2: "Tuesday 13" should be January 12.']);
     });
 
+    test('two groups with the same goals, and a row for each one\'s metres', () {
+      // A goals row with its metres rows close under it.
+      List<List<Object>> row(
+        double y,
+        String name,
+        List<List<String>> cells,
+      ) => [
+        [name, 35, y, 80],
+        for (final (i, lines) in cells.indexed)
+          for (final (n, line) in lines.indexed)
+            [line, 160 + 110 * i, y + (lines.length - 1) * 5.4 - 10.8 * n, 90],
+      ];
+      final p = parseTrainingPlan(
+        jsonEncode([
+          [
+            ['Team plan 2027', 30, 570, 90],
+            ['Week 4: January 25 to 30', 30, 540, 150],
+            ...row(517, 'Group', [
+              for (final d in [
+                'Monday 25',
+                'Tuesday 26',
+                'Wednesday 27',
+                'Saturday 30',
+              ])
+                [d],
+            ]),
+            ...row(490, 'Marlins + Rays', [
+              ['Aerobic', 'Steady swim.'],
+              ['Threshold', 'Hold one pace for', '15 m'],
+              ['Speed', 'Full rest.'],
+              ['Power', 'Short and hard.'],
+            ]),
+            ...row(465, 'Marlins, easy week', [
+              ['4,500 m'],
+              ['5,950 m'],
+              ['4,500 m'],
+              ['5,900 m optional'],
+            ]),
+            ...row(452, 'Rays', [
+              ['3,900 m'],
+              ['5,200 m'],
+              ['3,900 m'],
+              ['5,150 m optional'],
+            ]),
+            ...row(425, 'Guppies', [
+              ['Technique', 'Long glides.'],
+              ['Easy', 'Kick.'],
+              ['Aerobic', 'Even pace.'],
+              ['Meet', 'Race.'],
+            ]),
+            ...row(405, 'New to racers', [
+              ['1,000 to 1,300 m'],
+              ['900 m'],
+              ['900 m'],
+              [],
+            ]),
+            // Nothing but names where the day is a meet.
+            ...row(380, 'Seals + Otters', [
+              for (var i = 0; i < 4; i++) ['Meet', 'Race, then swim down.'],
+            ]),
+            ...row(365, 'Seals', []),
+            ...row(352, 'Otters', []),
+            ['Technique', 43, 335, 40],
+            ['Easy', 95, 335, 20],
+            ['Aerobic', 130, 335, 30],
+            ['Threshold', 175, 335, 40],
+          ],
+        ]),
+      );
+      expect(p.problems, isEmpty);
+      String week(String group) => [
+        for (final d in p.groups.firstWhere((g) => g.name == group).days)
+          '${d.title}${d.optional ? '?' : ''}${d.easyWeek ? '!' : ''}',
+      ].join('; ');
+      expect(
+        week('Marlins'),
+        'Aerobic, 4,500 m!; Threshold, 5,950 m!; Speed, 4,500 m!; Power, 5,900 m?!',
+      );
+      expect(
+        week('Rays'),
+        'Aerobic, 3,900 m; Threshold, 5,200 m; Speed, 3,900 m; Power, 5,150 m?',
+      );
+      expect(
+        week('Guppies'),
+        'Technique, 1,000-1,300 m; Easy, 900 m; Aerobic, 900 m; Meet',
+      );
+      expect(week('Seals'), 'Meet; Meet; Meet; Meet');
+      expect(week('Otters'), week('Seals'));
+      expect(p.groups, hasLength(5));
+      expect(p.groups[1].days[1].goal, 'Hold one pace for 15 m');
+      expect(p.groups[2].otherName, 'New to racers');
+    });
+
     test('a PDF without a plan', () {
       final none = parseTrainingPlan(
         jsonEncode([

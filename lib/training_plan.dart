@@ -283,9 +283,39 @@ final _heading = RegExp(
 );
 final _dayName = RegExp('^($_dayNames)\\b', caseSensitive: false);
 final _first = RegExp(
-  r'^(.+?)(?: ([\d,]+)(?:\s*[-\u2013]\s*([\d,]+))? ?m)?( optional)?$',
+  r'^(.+?)(?: ([\d,]+)(?:\s*(?:[-\u2013]|to)\s*([\d,]+))? ?m)?( optional)?$',
   caseSensitive: false,
 );
+
+/// Only metres: "3,700 m", "1,000 to 1,300 m optional".
+final _onlyMetres = RegExp(
+  r'^([\d,]+)(?:\s*(?:[-\u2013]|to)\s*([\d,]+))? ?m( optional)?$',
+  caseSensitive: false,
+);
+final _easyWeek = RegExp('easy week', caseSensitive: false);
+
+/// "Marlins, easy week" is about the Marlins.
+String _base(String label) => label.split(',').first.trim();
+
+/// The groups a row is for: "Marlins + Rays" is for both.
+List<String> _members(String label) => [
+  for (final part in _base(label).split('+'))
+    if (part.trim().isNotEmpty) part.trim(),
+];
+
+/// A row of a week's table. Its goals, or only metres for a group in the row
+/// with goals above it.
+class _Row {
+  _Row(this.lines, {this.metresOnly = false});
+  final List<_Line> lines;
+  final bool metresOnly;
+
+  /// Under a row with goals: the rows that give its groups' metres.
+  final List<_Row> metres = [];
+
+  String get label => lines.first.text;
+  double get middle => (lines.first.y + lines.last.y) / 2;
+}
 
 /// The month a word such as "Jan" or "January" is.
 int? monthNumber(String name) {
@@ -408,15 +438,17 @@ ParsedPlan parseTrainingPlan(
         columns.add((x: w.x - 4, day: day, weekday: weekday));
       }
 
-      // The table stops at the list of colours or the page number.
+      // The table stops at the list of colours or the page number. The list
+      // starts at the left, where a row of the table has its group.
       bool ends(_Line l) =>
           RegExp(r'\d+ ?/ ?\d+$').hasMatch(l.text) ||
-          l.words.length >= 4 &&
+          l.words.first.x < columns.first.x &&
+              RegExp(r'^(Technique|Easy|Aerobic|Threshold|Speed|Power)\b')
+                  .hasMatch(l.text) &&
               RegExp(r'\b(Technique|Easy|Aerobic|Threshold|Speed|Power)\b')
                       .allMatches(l.text)
                       .length >=
-                  4 &&
-              !RegExp(r'\d{3}').hasMatch(l.text);
+                  4;
       var stop = heads.first + 1;
       while (stop < end && !ends(lines[stop])) {
         stop++;
@@ -425,41 +457,86 @@ ParsedPlan parseTrainingPlan(
         for (var i = heads.first + 1; i < stop; i++) ...lines[i].words,
       ];
 
-      // The groups: a name, and often a smaller line close under it.
-      final names = _lines(words.where((w) => w.x < columns.first.x));
-      final rows = <List<_Line>>[];
-      for (final l in names) {
-        if (rows.isNotEmpty && rows.last.last.y - l.y < 16) {
-          rows.last.add(l);
+      // What is in each column, and which lines there are only metres.
+      final inColumns = [
+        for (final (c, column) in columns.indexed)
+          _lines(
+            words.where(
+              (w) =>
+                  w.x >= column.x &&
+                  (c + 1 == columns.length || w.x < columns[c + 1].x),
+            ),
+          ),
+      ];
+      _Line? metresAt(List<_Line> column, double y) => column
+          .where((l) => (l.y - y).abs() <= 3 && _onlyMetres.hasMatch(l.text))
+          .firstOrNull;
+
+      // Only metres all along the row: "15 m" can also end a goal.
+      bool onlyMetresAt(double y) {
+        final there = [
+          for (final c in inColumns)
+            for (final l in c)
+              if ((l.y - y).abs() <= 3) l.text,
+        ];
+        return there.isNotEmpty && there.every(_onlyMetres.hasMatch);
+      }
+
+      // The groups: a name, and often a smaller line close under it. Some
+      // plans give the goals once for two groups ("Marlins + Rays") and
+      // then each group's metres in a row of its own.
+      final rows = <_Row>[];
+      for (final l in _lines(words.where((w) => w.x < columns.first.x))) {
+        final last = rows.lastOrNull;
+        final names = last == null ? const <String>[] : _members(last.label);
+        if (last != null &&
+            (onlyMetresAt(l.y) ||
+                names.length > 1 && names.contains(_base(l.text)))) {
+          last.metres.add(_Row([l], metresOnly: true));
+        } else if (last != null &&
+            last.metres.isEmpty &&
+            last.lines.last.y - l.y < 16) {
+          last.lines.add(l);
         } else {
-          rows.add([l]);
+          rows.add(_Row([l]));
         }
       }
       if (rows.isEmpty) {
         problems.add('$week: no groups were found.');
         continue;
       }
-      final middles = [for (final r in rows) (r.first.y + r.last.y) / 2];
+      // A metres row that is not for one of the groups above it.
+      for (final row in rows) {
+        final names = _members(row.label);
+        if (names.length < 2) continue;
+        for (final m in row.metres) {
+          if (!names.contains(_base(m.label))) {
+            problems.add(
+              '$week: "${m.label}" is not one of ${row.label}, so its metres '
+              'were left out.',
+            );
+          }
+        }
+      }
       for (final (c, column) in columns.indexed) {
-        final right = c + 1 < columns.length ? columns[c + 1].x : 1e9;
+        final metresLines = {
+          for (final row in rows)
+            for (final m in row.metres)
+              m: metresAt(inColumns[c], m.lines.first.y),
+        };
         final cells = _splitIntoRows(
-          _lines(words.where((w) => w.x >= column.x && w.x < right)),
-          middles,
+          [
+            for (final l in inColumns[c])
+              if (!metresLines.containsValue(l)) l,
+          ],
+          [for (final row in rows) row.middle],
         );
         for (final (r, cell) in cells.indexed) {
-          final name = rows[r].first.text;
-          final under = rows[r].length > 1 ? rows[r][1].text : null;
-          final easy =
-              under != null &&
-              RegExp('easy week', caseSensitive: false).hasMatch(under);
-          final group = groups.putIfAbsent(
-            name.toLowerCase(),
-            () => ParsedPlanGroup(name, null),
-          );
-          if (!easy) group.otherName ??= under;
+          final row = rows[r];
           if (cell.isEmpty) {
             problems.add(
-              '$name, ${formatDayShort(column.day)}: nothing was found.',
+              '${row.label}, ${formatDayShort(column.day)}: nothing was '
+              'found.',
             );
             continue;
           }
@@ -470,11 +547,11 @@ ParsedPlan parseTrainingPlan(
           final f = _first.firstMatch(cell.first)!;
           int? number(String? s) =>
               s == null ? null : int.parse(s.replaceAll(',', ''));
-          final from = number(f[2]);
           var focus = f[1]!;
           if (focus.length > 60) {
             problems.add(
-              '$name, ${formatDayShort(column.day)}: please check this day.',
+              '${row.label}, ${formatDayShort(column.day)}: please check this '
+              'day.',
             );
             focus = focus.substring(0, 60);
           }
@@ -485,17 +562,42 @@ ParsedPlan parseTrainingPlan(
                 '',
                 (a, b) => a.isEmpty || a.endsWith('-') ? a + b : '$a $b',
               );
-          group.days.add(
-            PlanDay(
-              day: column.day,
-              focus: focus,
-              from: from,
-              to: number(f[3]) ?? from,
-              optional: f[4] != null,
-              goal: goal.length > 500 ? goal.substring(0, 500) : goal,
-              easyWeek: easy,
-            ),
-          );
+          final names = _members(row.label);
+          final under = row.lines.length > 1 ? row.lines[1].text : null;
+          for (final name in names) {
+            // One group: the metres are its own, whatever the label says.
+            final own = row.metres
+                .where((m) => names.length == 1 || _base(m.label) == name)
+                .firstOrNull;
+            final line = own == null ? null : metresLines[own];
+            final m = line == null ? null : _onlyMetres.firstMatch(line.text);
+            final labels = [row.label, ?under, ?own?.label];
+            final easy = labels.any(_easyWeek.hasMatch);
+            final group = groups.putIfAbsent(
+              name.toLowerCase(),
+              () => ParsedPlanGroup(name, null),
+            );
+            // A smaller name for the same group, such as "Seniors".
+            final other = under ?? own?.label;
+            if (names.length == 1 &&
+                other != null &&
+                !_easyWeek.hasMatch(other) &&
+                _base(other) != name) {
+              group.otherName ??= other;
+            }
+            final from = number(m == null ? f[2] : m[1]);
+            group.days.add(
+              PlanDay(
+                day: column.day,
+                focus: focus,
+                from: from,
+                to: number(m == null ? f[3] : m[2]) ?? from,
+                optional: (m == null ? f[4] : m[3]) != null,
+                goal: goal.length > 500 ? goal.substring(0, 500) : goal,
+                easyWeek: easy,
+              ),
+            );
+          }
           if (focus.toLowerCase() == 'no training') {
             closed[column.day] = (closed[column.day] ?? 0) + 1;
           } else {
