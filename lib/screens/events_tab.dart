@@ -860,10 +860,15 @@ class _EventFormScreenState extends State<EventFormScreen> {
           TextField(
             controller: _link,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               isDense: true,
               labelText: 'Web link (optional)',
-              hintText: 'Meet information page',
+              hintText: _kind == 'meet'
+                  ? 'Sign-up or meet information page'
+                  : 'Information page',
+              helperText: _kind == 'meet'
+                  ? 'Parents open it with "Join this meet".'
+                  : null,
             ),
           ),
           const SizedBox(height: 4),

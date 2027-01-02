@@ -929,7 +929,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20270102000134', 'meets_for_boys_or_girls.sql', 'function_body', 'public', 'swimmer_events', '51057e36a616c49f034c15cc1a25b076'),
   ('20270102000134', 'meets_for_boys_or_girls.sql', 'column', 'public', 'events', 'meet_for'),
   ('20270102000134', 'meets_for_boys_or_girls.sql', 'constraint', 'public', 'events', 'events_meet_for_check'),
-  ('20270102000134', 'meets_for_boys_or_girls.sql', 'trigger', 'public', 'events', 'events_meet_for_changed')
+  ('20270102000134', 'meets_for_boys_or_girls.sql', 'trigger', 'public', 'events', 'events_meet_for_changed'),
+  ('20270102000135', 'who_is_going_for_parents.sql', 'function_body', 'public', 'swimmer_going_to', '4daa8f51fc5abebbb9b16d475668de35')
 ),
 results as (
   select c.*,

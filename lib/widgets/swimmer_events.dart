@@ -51,7 +51,7 @@ class EventTile extends StatelessWidget {
 }
 
 /// Opens a web page or map in the browser.
-Future<void> _open(BuildContext context, Uri uri) async {
+Future<void> openWebPage(BuildContext context, Uri uri) async {
   final messenger = ScaffoldMessenger.of(context);
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
   if (!ok) {
@@ -96,7 +96,7 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
                   leading: const Icon(Icons.place),
                   title: Text(e.venue!),
                   subtitle: const Text('Open in Maps'),
-                  onTap: () => _open(context, mapsLink(e.venue!)),
+                  onTap: () => openWebPage(context, mapsLink(e.venue!)),
                 ),
               if (e.course != null)
                 ListTile(
@@ -116,7 +116,10 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
                   leading: const Icon(Icons.link),
                   title: Text(e.link!),
                   subtitle: const Text('More information'),
-                  onTap: () => _open(context, Uri.parse(e.link!)),
+                  onTap: switch (e.webLink) {
+                    final uri? => () => openWebPage(context, uri),
+                    null => null,
+                  },
                 ),
               if (e.kind == 'meet') ...[
                 const SizedBox(height: 8),

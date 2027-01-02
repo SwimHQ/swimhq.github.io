@@ -93,6 +93,32 @@ select tests.ok('only the boy gets the alert about a new boys only meet',
   (select array_agg(user_id) from public.notifications where event_id = tests.v('bm_new')) = array[tests.who('hc1')]);
 rollback;
 
+-- ===== Families read who is going, for their own swimmer only =====
+-- Mia and Moe are ticked for Reef Cup. For this check only, hc2 (from
+-- club B) is Mia's parent, and swim3 has a login of their own.
+begin;
+insert into public.parent_links (swimmer_id, parent_user_id, club_id)
+  values (tests.v('mia'), tests.who('hc2'), tests.v('clubA'));
+set local role authenticated;
+select set_config('request.jwt.claim.sub', tests.who('hc2')::text, true);
+select tests.ok('a parent sees their child is going',
+  tests.v('bm_now') in (select event_id from public.swimmer_going_to(tests.v('mia'))));
+select tests.ok('not for a meet that is over',
+  tests.v('bm_past') not in (select event_id from public.swimmer_going_to(tests.v('mia'))));
+select tests.fails('a parent can''t see it for another child',
+  format('select * from public.swimmer_going_to(%L)', tests.v('moe')));
+select tests.eq('nor read the list itself',
+  (select count(*) from public.event_swimmers where event_id = tests.v('bm_now')), 0);
+select set_config('request.jwt.claim.sub', tests.who('swim3')::text, true);
+select tests.fails('a teammate can''t see it',
+  format('select * from public.swimmer_going_to(%L)', tests.v('mia')));
+select set_config('request.jwt.claim.sub', tests.who('asst1')::text, true);
+select tests.ok('a coach sees it',
+  tests.v('bm_now') in (select event_id from public.swimmer_going_to(tests.v('moe'))));
+select tests.ok('nothing for a swimmer who is not ticked',
+  tests.v('bm_now') not in (select event_id from public.swimmer_going_to(tests.v('max'))));
+rollback;
+
 select public.delete_event(tests.v('bm_' || k)) from unnest(array['now', 'past', 'mix', 'open']) k
  where set_config('request.jwt.claim.sub', tests.who('asst1')::text, false) is not null;
 drop table tests.before_update, tests.alerts_before;

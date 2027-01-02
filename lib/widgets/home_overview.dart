@@ -37,6 +37,7 @@ class HomeData {
     this.fasterByCs,
     this.points,
     this.meetSwims = const [],
+    this.goingTo = const {},
     this.group,
     this.dues,
     this.lastMeet,
@@ -57,6 +58,9 @@ class HomeData {
 
   /// Their heats and lanes at the soonest meet with a program.
   final List<Map<String, dynamic>> meetSwims;
+
+  /// The meets a coach ticked them for under "Swimmers going", by event id.
+  final Set<String> goingTo;
   final Group? group;
 
   /// This month's dues, for parents. Null when the club doesn't track them.
@@ -110,6 +114,20 @@ Future<Group?> loadGroup(String? id) async {
   }
 }
 
+/// The meets a coach ticked a swimmer for, by event id. Empty when it can't
+/// be read (the SQL update hasn't been run), so parents can still join.
+Future<Set<String>> loadGoingTo(String swimmerId) async {
+  try {
+    final rows = await db.rpc(
+      'swimmer_going_to',
+      params: {'p_swimmer_id': swimmerId},
+    );
+    return {for (final r in rows as List) (r as Map)['event_id'] as String};
+  } catch (_) {
+    return const {};
+  }
+}
+
 /// This month's dues of a parent's child. Null when the club doesn't track
 /// dues, or the dues SQL update hasn't been run yet.
 Future<ChildDues?> loadChildDues(String swimmerId) async {
@@ -143,6 +161,7 @@ Future<HomeData> loadHome(
     rows,
     points,
     swims,
+    goingTo,
     group,
     dues,
     lastMeet,
@@ -154,6 +173,7 @@ Future<HomeData> loadHome(
         ? loadSeasonImprovement(id, clubId)
         : Future<SeasonImprovement?>.value(),
     loadMeetSwims(id),
+    loadGoingTo(id),
     loadGroup(swimmer.currentGroupId),
     withDues ? loadChildDues(id) : Future<ChildDues?>.value(),
     withLastMeet ? loadLastMeet(clubId) : Future<LastMeet?>.value(),
@@ -168,6 +188,7 @@ Future<HomeData> loadHome(
     fasterByCs: best == null ? null : fasterThanBefore(results, best),
     points: points,
     meetSwims: swims,
+    goingTo: goingTo,
     group: group,
     dues: dues,
     lastMeet: lastMeet,
@@ -269,6 +290,7 @@ class _HomeOverviewState extends State<HomeOverview>
     }
     return HomeOverviewView(
       data: data,
+      forParent: !widget.ownPage,
       shortcuts: widget.shortcuts,
       place: widget.ownPage
           ? ImprovementPlace(
@@ -292,6 +314,7 @@ class HomeOverviewView extends StatelessWidget {
   const HomeOverviewView({
     super.key,
     required this.data,
+    this.forParent = false,
     this.shortcuts,
     this.place,
     required this.onSchedule,
@@ -300,6 +323,9 @@ class HomeOverviewView extends StatelessWidget {
     this.onAttendance,
   });
   final HomeData data;
+
+  /// A parent looking at their child's page.
+  final bool forParent;
   final Widget? shortcuts;
 
   /// Shown under the improvement points.
@@ -340,6 +366,7 @@ class HomeOverviewView extends StatelessWidget {
             left: [
               WeekCard(data: data, onTap: onSchedule),
               NextMeetCard(
+                canJoin: forParent,
                 groups: [
                   [data],
                 ],
@@ -602,7 +629,11 @@ class AllChildrenView extends StatelessWidget {
             ],
             right: [
               if (children.isNotEmpty)
-                NextMeetCard(groups: _byMeet(children), named: true),
+                NextMeetCard(
+                  groups: _byMeet(children),
+                  named: true,
+                  canJoin: true,
+                ),
               if (lastMeet case final meet?)
                 LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
@@ -1284,11 +1315,21 @@ Color _rateColour(BrandPalette c, int? percent) =>
 /// parent's children together ([named]), every child's name stands above
 /// their next meet, also when it is the same meet for all of them.
 class NextMeetCard extends StatelessWidget {
-  const NextMeetCard({super.key, required this.groups, this.named = false});
+  const NextMeetCard({
+    super.key,
+    required this.groups,
+    this.named = false,
+    this.canJoin = false,
+  });
 
   /// The swimmers who share their next meet together.
   final List<List<HomeData>> groups;
   final bool named;
+
+  /// Shows "Join this meet", which opens the web link the coach put on the
+  /// meet. For parents (Miguel, 2027-01-02); hidden when there is no link,
+  /// and for swimmers who are already going.
+  final bool canJoin;
 
   @override
   Widget build(BuildContext context) => TitledCard(
@@ -1309,7 +1350,7 @@ class NextMeetCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-          _NextMeet(all: group),
+          _NextMeet(all: group, canJoin: canJoin),
         ],
       ],
     ),
@@ -1318,8 +1359,9 @@ class NextMeetCard extends StatelessWidget {
 
 /// One meet on the [NextMeetCard], for the swimmers going to it.
 class _NextMeet extends StatelessWidget {
-  const _NextMeet({required this.all});
+  const _NextMeet({required this.all, required this.canJoin});
   final List<HomeData> all;
+  final bool canJoin;
 
   @override
   Widget build(BuildContext context) {
@@ -1336,6 +1378,11 @@ class _NextMeet extends StatelessWidget {
     final elsewhere = [
       for (final d in all)
         if (d.meetSwims.isNotEmpty && !here.contains(d)) d,
+    ];
+    // Ticked by a coach, or already in the heats: nothing left to join.
+    final toJoin = [
+      for (final d in all)
+        if (!d.goingTo.contains(meet?.id) && !here.contains(d)) d,
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1374,6 +1421,20 @@ class _NextMeet extends StatelessWidget {
               if (named) d.swimmer.firstName,
               d.meetSwims.first['title'] as String? ?? 'Meet',
             ].join(', '),
+          ),
+        ],
+        if (meet?.webLink case final link?
+            when canJoin && toJoin.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => openWebPage(context, link),
+            child: Text(
+              toJoin.length == all.length
+                  ? 'Join this meet'
+                  : 'Join this meet for '
+                        '${andList([for (final d in toJoin) d.swimmer.firstName])}',
+              textAlign: TextAlign.center,
+            ),
           ),
         ],
         if (meet != null)
