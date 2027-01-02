@@ -106,7 +106,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
   /// The swimmer's own record, or a parent's linked children.
   Future<List<Swimmer>> _load() async {
     final preview = widget.previewSwimmers;
-    if (preview != null) return preview;
+    if (preview != null) return _highestGroupFirst(preview);
     final clubId = widget.club.clubId;
     if (!_isSwimmer) return loadMyChildren(clubId);
     final rows = await db
@@ -332,7 +332,27 @@ class ChildPicker extends StatelessWidget {
   );
 }
 
-/// The signed-in parent's children in a club, by first name.
+/// A parent's children, highest group first ([childrenByLevel]). By first
+/// name when the groups can't be read.
+Future<List<Swimmer>> _highestGroupFirst(List<Swimmer> children) async {
+  if (children.length < 2) return children;
+  final ids = {for (final s in children) ?s.currentGroupId};
+  var levels = <String, int>{};
+  if (ids.isNotEmpty) {
+    try {
+      final rows = await db.from('groups').select('id, name, level').inFilter(
+        'id',
+        [...ids],
+      );
+      levels = {for (final g in rows.map(Group.fromRow)) g.id: g.level};
+    } catch (_) {
+      // The order is not worth an error page.
+    }
+  }
+  return childrenByLevel(children, levels);
+}
+
+/// The signed-in parent's children in a club, highest group first.
 Future<List<Swimmer>> loadMyChildren(String clubId) async {
   final links = await db
       .from('parent_links')
@@ -344,9 +364,8 @@ Future<List<Swimmer>> loadMyChildren(String clubId) async {
   final rows = await db
       .from('swimmers')
       .select(swimmerColumns)
-      .inFilter('id', ids)
-      .order('first_name');
-  return [for (final r in rows) Swimmer.fromRow(r)];
+      .inFilter('id', ids);
+  return _highestGroupFirst([for (final r in rows) Swimmer.fromRow(r)]);
 }
 
 /// The Home tab for one swimmer: name, group and details, then
