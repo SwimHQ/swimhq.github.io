@@ -67,4 +67,44 @@ void main() {
       expect(find.text('Upload attendance PDF'), findsNothing);
     });
   }
+
+  testWidgets('The X stays in the corner when the menu is scrolled', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var tapped = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: brandTheme(),
+        home: Scaffold(
+          appBar: AppBar(actions: const [CoachMenuButton()]),
+          endDrawer: CoachMenuDrawer(
+            clubName: 'Test Club',
+            sections: [
+              (
+                'Tools',
+                [
+                  for (var i = 0; i < 30; i++)
+                    (Icons.pool, 'Tool $i', () => tapped = 'Tool $i'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Menu'));
+    await tester.pumpAndSettle();
+    final corner = tester.getCenter(find.byTooltip('Close menu'));
+    await tester.drag(find.text('Tool 5'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('Tool 0').hitTestable(), findsNothing);
+
+    await tester.tapAt(corner);
+    await tester.pumpAndSettle();
+    expect(tapped, '');
+    expect(find.byType(CoachMenuDrawer), findsNothing);
+  });
 }

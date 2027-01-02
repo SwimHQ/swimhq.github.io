@@ -54,9 +54,9 @@ class CoachMenuDrawer extends StatelessWidget {
     return Drawer(
       width: width,
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
           children: [
+            // Stays put while the list scrolls, so the X is always there.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
               child: Row(
@@ -77,28 +77,35 @@ class CoachMenuDrawer extends StatelessWidget {
                 ],
               ),
             ),
-            for (final (title, items) in sections) ...[
-              const Divider(height: 16),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Text(
-                  title,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 16),
+                children: [
+                  for (final (title, items) in sections) ...[
+                    const Divider(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                      child: Text(
+                        title,
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                    for (final (icon, label, onTap) in items)
+                      ListTile(
+                        leading: Icon(icon),
+                        title: Text(label),
+                        onTap: () {
+                          // Close the menu first, then do the action.
+                          Navigator.of(context).pop();
+                          onTap();
+                        },
+                      ),
+                  ],
+                ],
               ),
-              for (final (icon, label, onTap) in items)
-                ListTile(
-                  leading: Icon(icon),
-                  title: Text(label),
-                  onTap: () {
-                    // Close the menu first, then do the action.
-                    Navigator.of(context).pop();
-                    onTap();
-                  },
-                ),
-            ],
+            ),
           ],
         ),
       ),
