@@ -89,6 +89,12 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
                 title: Text(eventWhen(e)),
                 subtitle: e.allDay ? const Text('All day') : null,
               ),
+              if (e.signUpBy case final day?)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.how_to_reg),
+                  title: Text(signUpByText(day)),
+                ),
               if (!e.endDate.isBefore(dateOnly())) AddToCalendarTile(event: e),
               if (e.venue != null)
                 ListTile(

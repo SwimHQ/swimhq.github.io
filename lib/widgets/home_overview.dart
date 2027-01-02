@@ -1382,6 +1382,8 @@ class _NextMeet extends StatelessWidget {
                   if (meet.course != null) meet.course!.toUpperCase(),
                 ].join(', '),
                 ?meet.venue,
+                if (meet.signUpBy case final day? when toJoin.isNotEmpty)
+                  signUpByText(day),
               ],
             ),
           ),

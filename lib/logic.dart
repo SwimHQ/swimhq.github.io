@@ -219,6 +219,11 @@ String timeRange(int start, int end) {
   return '$a-$b';
 }
 
+/// "Sign up by Fri 8 Jan", or that it closed.
+String signUpByText(DateTime day) => day.isBefore(dateOnly())
+    ? 'Sign-up closed ${formatDayShort(day)}'
+    : 'Sign up by ${formatDayShort(day)}';
+
 /// A date written like "Thu 27 Nov".
 String formatDayShort(DateTime d) =>
     '${weekdayShort(d.weekday)} ${d.day} ${_months[d.month - 1]}';

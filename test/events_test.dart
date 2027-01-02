@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/screens/events_tab.dart';
 import 'package:swimbase/widgets/swimmer_events.dart';
@@ -280,6 +281,76 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'Reef ALL BOYS Cup');
     await tester.pump();
     expect(find.text('Swimmers going (3)'), findsOneWidget);
+  });
+
+  testWidgets('a meet has a sign-up deadline with reminders', (tester) async {
+    tallScreen(tester);
+    final start = dateOnly().add(const Duration(days: 20));
+    Future<void> open(ClubEvent event, {bool ready = true}) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: EventFormScreen(
+            club: club,
+            groups: groups,
+            event: event,
+            canSetDeadline: ready,
+          ),
+        ),
+      );
+    }
+
+    ClubEvent meet({String? link, DateTime? by, DateTime? sent}) => ClubEvent(
+      id: 'e',
+      title: 'Reef Cup',
+      kind: 'meet',
+      startDate: start,
+      endDate: start,
+      link: link,
+      signUpBy: by,
+      signUpAlertAt: sent,
+    );
+    const again = 'Send sign-up alert again';
+
+    // No link yet: nothing to send. Reminders show once there is a deadline.
+    await open(meet());
+    expect(find.text(again), findsNothing);
+    expect(find.text('3 days before'), findsNothing);
+    await tester.tap(find.text('Add sign-up deadline'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign up by ${formatDayShort(start)}'), findsOneWidget);
+    bool ticked(String label) => tester
+        .widget<FilterChip>(find.widgetWithText(FilterChip, label))
+        .selected;
+    expect(ticked('3 days before'), isTrue);
+    expect(ticked('1 day before'), isTrue);
+    expect(ticked('1 week before'), isFalse);
+    await tester.tap(find.text('Remove'));
+    await tester.pump();
+    expect(find.text('Add sign-up deadline'), findsOneWidget);
+
+    await open(
+      meet(
+        link: 'https://example.com/join',
+        by: start.add(const Duration(days: 1)),
+        sent: DateTime(2027, 1, 2, 15, 5),
+      ),
+    );
+    expect(find.text(again), findsOneWidget);
+    expect(find.text('Last sent Sat 2 Jan, 3:05 PM.'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(
+      find.text('The sign-up deadline must be on or before the first day.'),
+      findsOneWidget,
+    );
+
+    // Nothing new before the database update.
+    await open(meet(link: 'https://example.com/join'), ready: false);
+    expect(find.text(again), findsNothing);
+    expect(find.text('Add sign-up deadline'), findsNothing);
   });
 
   testWidgets('no swimmers going picker before the database update', (
