@@ -214,6 +214,34 @@ select pg_temp.u('team' || t), pg_temp.u('club'), g, f from (values (1, 80, fals
 insert into playday_team_groups (group_id, team_id, club_id)
 select pg_temp.u('g' || g), pg_temp.u('team' || t), pg_temp.u('club') from (values (5, 1), (4, 1), (3, 2), (2, 3), (1, 3)) v(g, t);
 
+-- ---------- Training plan: 8 weeks, this is the third ----------
+create temp table plan on commit drop as
+select g.l as lvl, x::date as day, extract(isodow from x)::int as dow,
+  (x::date - (date_trunc('week', d.today)::date - 14)) / 7 + 1 as week
+from d, generate_series(1, 5) g(l),
+  generate_series(date_trunc('week', d.today) - interval '14 days', date_trunc('week', d.today) + interval '40 days', interval '1 day') x
+where extract(isodow from x) < 7;
+insert into training_plan_days (group_id, club_id, day, focus, metres_from, metres_to, optional, goal, easy_week)
+select pg_temp.u('g' || p.lvl), pg_temp.u('club'), p.day, v.focus, m.metres, m.metres + case when p.lvl = 1 then 300 else 0 end, p.dow = 6, v.goal, p.week = 4
+from plan p
+join (values
+  (1, 'Technique', 1.0, 'Same number of strokes on every length, with long glides off the wall.'),
+  (2, 'Aerobic',   1.2, 'Even pace from the first length to the last.'),
+  (3, 'Speed',     0.9, 'Full speed for 15 metres, then easy. Rest until it feels fresh again.'),
+  (4, 'Threshold', 1.1, 'Hold the same time on every repeat, hard but in control.'),
+  (5, 'Race pace', 0.9, 'Swim the speed of your goal time, with race turns.'),
+  (6, 'Easy',      0.6, 'Loosen up, then relays and games.')) v(dow, focus, share, goal) using (dow)
+cross join lateral (select (round((array[900, 1400, 2400, 3200, 4000])[p.lvl] * v.share * case when p.week = 4 then 0.7 else 1 end / 100) * 100)::int as metres) m;
+insert into training_plan_weeks (club_id, monday, note)
+select pg_temp.u('club'), date_trunc('week', d.today)::date + 7, 'Easy week' from d
+union all select pg_temp.u('club'), date_trunc('week', d.today)::date + 35, 'Test week: 200 free on Friday' from d;
+-- As planned on most days, a little less now and then.
+insert into training_swum (group_id, club_id, day, metres_from, metres_to, note, saved_by)
+select p.group_id, p.club_id, p.day, p.metres_from - less.m, p.metres_to - less.m,
+  case when less.m > 0 then 'Started late, so we skipped the last set.' end, pg_temp.u('coach1')
+from training_plan_days p, d, lateral (select case when extract(day from p.day)::int % 6 = 0 then 200 else 0 end as m) less
+where p.club_id = pg_temp.u('club') and p.day < d.today and not p.optional;
+
 -- ---------- Monthly dues ----------
 insert into dues_settings (club_id, monthly_fee, due_day, start_month, enabled, updated_by)
 select pg_temp.u('club'), 3000, 28, (date_trunc('month', today) - interval '4 months')::date, true, pg_temp.u('coach1') from d;
