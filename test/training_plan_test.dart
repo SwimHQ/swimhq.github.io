@@ -698,6 +698,44 @@ void main() {
       expect(find.text('January 25 to 30'), findsOneWidget);
     });
 
+    for (final width in [390.0, 1440.0]) {
+      testWidgets(
+        'Picking a group changes the days and the total, $width wide',
+        (tester) async {
+          tables['training_swum'] = [];
+          await _show(
+            tester,
+            page(null, DateTime(2027)),
+            size: Size(width, 2000),
+          );
+          Future<void> pick(String from, String to) async {
+            await _tap(tester, find.text(from).first);
+            await _tap(tester, find.text(to).last);
+          }
+
+          if (find.text('Aerobic').evaluate().isEmpty) {
+            await pick(
+              _groups.last['name']! as String,
+              _groups.first['name']! as String,
+            );
+          }
+          expect(_rich('10,700 m'), findsOneWidget);
+          await pick(
+            _groups.first['name']! as String,
+            _groups.last['name']! as String,
+          );
+          expect(find.text('Aerobic'), findsNothing);
+          expect(_rich('10,700 m'), findsNothing);
+          expect(_rich('1,000-1,300 m'), findsWidgets);
+          await pick(
+            _groups.last['name']! as String,
+            _groups.first['name']! as String,
+          );
+          expect(_rich('10,700 m'), findsOneWidget);
+        },
+      );
+    }
+
     testWidgets('A coach changes a day', (tester) async {
       functions['change_training_plan_day'] = null;
       await _show(tester, page(_assistant));
