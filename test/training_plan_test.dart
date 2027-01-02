@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
+import 'package:swimbase/export/zip.dart';
 import 'package:swimbase/logic.dart';
 import 'package:swimbase/models.dart';
 import 'package:swimbase/screens/attendance_screen.dart';
@@ -13,7 +14,7 @@ import 'package:swimbase/screens/training_plan_screen.dart';
 import 'package:swimbase/screens/training_plan_upload_screen.dart';
 import 'package:swimbase/settings/app_settings.dart';
 import 'package:swimbase/training_plan.dart';
-import 'package:swimbase/widgets/training_plan_parts.dart';
+import 'package:swimbase/training_plan_excel.dart';
 
 import 'support/pretend_supabase.dart';
 
@@ -96,6 +97,16 @@ final _pdf = jsonEncode([
     },
   ),
 ]);
+
+/// A small Excel file with these words on its only sheet.
+Uint8List _excel(List<List<String>> rows) => makeZip({
+  'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="A" r:id="a"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml':
+      '<worksheet><sheetData>${[
+        for (final r in rows) '<row>${[for (final c in r) '<c t="inlineStr"><is><t>$c</t></is></c>'].join()}</row>',
+      ].join()}</sheetData></worksheet>',
+});
 
 Membership _member(String role) => Membership(
   clubId: 'club-$role',
@@ -374,6 +385,108 @@ void main() {
     });
   });
 
+  group('The Excel template', () {
+    // Our template, filled in and saved by a spreadsheet program.
+    final plan = parsePlanExcel(
+      File('test/fixtures/training_plan_filled_in.xlsx').readAsBytesSync(),
+    )!;
+
+    test('reads what the coach filled in', () {
+      expect(plan.groups.map((g) => g.name), [
+        'Marlins & Rays (Seniors)',
+        'Guppies',
+      ]);
+      List<Object?> row(PlanDay d) => [
+        dbDate(d.day),
+        d.title,
+        d.optional,
+        d.easyWeek,
+      ];
+      expect(plan.groups.first.days.map(row), [
+        ['2027-01-06', 'Technique, 3,700 m', false, false],
+        ['2027-01-07', 'Aerobic, 4,000 m', false, false], // a sum
+        ['2027-01-09', 'Meet', false, false],
+      ]);
+      expect(plan.groups.last.days.map(row), [
+        ['2027-01-06', 'Technique, 1,000-1,300 m', false, true],
+        ['2027-01-07', 'No training', false, true],
+        ['2027-01-09', 'Easy, 800 m', true, true],
+        ['2027-01-11', 'Hard core', false, false],
+        ['2027-01-24', 'Easy, 500 m', false, false],
+      ]);
+      expect(
+        plan.groups.first.days.first.goal,
+        'Hold 14 strokes a length with strong push-offs.',
+      );
+      expect(plan.weeks, 3);
+      expect(plan.goals, 7);
+      expect(plan.weekNotes, {_jan(11): 'Time trial on Saturday'});
+    });
+
+    test('says what could not be read, and where', () {
+      expect(plan.problems, [
+        startsWith('Row 10 was left out: write the type of training'),
+        startsWith('Row 11: the metres "lots" can\'t be read'),
+        startsWith('Row 35 was left out: its date can\'t be read'),
+        startsWith('Row 36 was left out: Guppies already has'),
+      ]);
+    });
+
+    test('an empty template has nothing in it', () {
+      final bytes = buildPlanTemplate(
+        groups: ['Marlins', 'Ñandú "A" <B>'],
+        first: _jan(6),
+        last: _jan(16),
+      );
+      final empty = parsePlanExcel(bytes)!;
+      expect(empty.groups, isEmpty);
+      expect(empty.problems, isEmpty);
+    });
+
+    test('other files are not plans', () {
+      expect(
+        () => parsePlanExcel(Uint8List.fromList(utf8.encode('not a zip'))),
+        throwsA(anything),
+      );
+      expect(
+        parsePlanExcel(
+          _excel([
+            ['Name', 'Age'],
+            ['Coral', '12'],
+          ]),
+        ),
+        isNull,
+      );
+    });
+
+    test('a coach\'s own sheet, with dates as text', () {
+      final own = parsePlanExcel(
+        _excel([
+          ['Our plan'],
+          ['Goal', 'Training', 'Date', 'Group'],
+          for (final date in [
+            '2027-01-04',
+            'January 5, 2027',
+            'Wed 6 Jan 2027',
+            '25/01/2027',
+            '01/26/2027',
+            '02/03/2027', // February or March?
+            '31/02/2027',
+          ])
+            ['Glide.', 'Easy', date, 'Marlins'],
+        ]),
+      )!;
+      expect(own.groups.single.days.map((d) => dbDate(d.day)), [
+        '2027-01-04',
+        '2027-01-05',
+        '2027-01-06',
+        '2027-01-25',
+        '2027-01-26',
+      ]);
+      expect(own.problems, hasLength(2));
+    });
+  });
+
   test('Metres as coaches type them', () {
     expect(parseMetres('3,200'), (from: 3200, to: 3200));
     expect(parseMetres(' 3200 m'), (from: 3200, to: 3200));
@@ -551,6 +664,101 @@ void main() {
       await _show(tester, page(_assistant));
       expect(find.text('Upload a plan'), findsNothing);
       expect(find.text('No training plan yet'), findsOneWidget);
+    });
+  });
+
+  group('Uploading', () {
+    final filledIn = File('test/fixtures/training_plan_filled_in.xlsx');
+    setUp(() {
+      tables['groups'] = _groups;
+      functions['training_plan_span'] = [
+        {'first_day': null, 'last_day': null},
+      ];
+    });
+    Widget page() =>
+        UploadPlanScreen(club: _head, today: DateTime(2026, 12, 30));
+
+    for (final (width, text, dark) in _sizes) {
+      testWidgets('Fits: $width wide, text x$text', (tester) async {
+        pickPlanExcel = () async => (name: 'photo.xlsx', bytes: Uint8List(9));
+        await _show(
+          tester,
+          page(),
+          size: Size(width, 3000),
+          text: text,
+          dark: dark,
+        );
+        await _tap(tester, find.text('Upload the filled-in template'));
+        expect(find.textContaining('That file can\'t be read'), findsOneWidget);
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      });
+    }
+
+    testWidgets('The template starts next Monday, with the club\'s groups', (
+      tester,
+    ) async {
+      (String, Uint8List)? saved;
+      savePlanFile = (name, bytes, type) async => saved = (name, bytes);
+      await _show(tester, page());
+      expect(find.text('Starts Monday, January 4'), findsOneWidget);
+      expect(find.text('Ends Saturday, March 27, 2027'), findsOneWidget);
+      await _tap(tester, find.text('Get the template'));
+      expect(saved!.$1, 'Training plan from 2027-01-04.xlsx');
+      final text = latin1.decode(saved!.$2);
+      expect(text, contains('Marlins (Competitive Seniors)'));
+      expect(parsePlanExcel(saved!.$2)!.groups, isEmpty);
+    });
+
+    testWidgets('The next template starts after the plan there is', (
+      tester,
+    ) async {
+      functions['training_plan_span'] = [
+        {'first_day': '2027-01-04', 'last_day': '2027-06-30'},
+      ];
+      await _show(tester, page());
+      expect(find.text('Starts Monday, July 5'), findsOneWidget);
+    });
+
+    testWidgets('A filled-in template is checked, then saved', (tester) async {
+      functions['save_training_plan'] = 8;
+      pickPlanExcel = () async =>
+          (name: 'plan.xlsx', bytes: filledIn.readAsBytesSync());
+      await _show(tester, page());
+      await _tap(tester, find.text('Upload the filled-in template'));
+      expect(find.text('7 daily goals'), findsOneWidget);
+      expect(find.textContaining('Row 10 was left out'), findsOneWidget);
+      await _tap(tester, find.text('Save the plan'));
+      final days = sent['save_training_plan']!['p_days'] as List;
+      expect(days, hasLength(5)); // only the Guppies have the same name
+      expect(days.first, {
+        'group_id': 'g2',
+        'day': '2027-01-06',
+        'focus': 'Technique',
+        'metres_from': 1000,
+        'metres_to': 1300,
+        'optional': false,
+        'goal': 'Long glides.',
+        'easy_week': true,
+      });
+      expect(find.byType(CheckPlanScreen), findsNothing);
+    });
+
+    testWidgets('An empty template, and picking nothing', (tester) async {
+      pickPlanExcel = () async => null;
+      await _show(tester, page());
+      await _tap(tester, find.text('Upload the filled-in template'));
+      expect(find.text('That didn\'t work'), findsNothing);
+      pickPlanExcel = () async => (
+        name: 'plan.xlsx',
+        bytes: buildPlanTemplate(
+          groups: ['Marlins'],
+          first: _jan(4),
+          last: _jan(9),
+        ),
+      );
+      await _tap(tester, find.text('Upload the filled-in template'));
+      expect(find.textContaining('Fill in the template first'), findsOneWidget);
     });
   });
 

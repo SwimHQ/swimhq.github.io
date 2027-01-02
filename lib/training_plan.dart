@@ -16,6 +16,18 @@ String formatMetres(int from, [int? to]) =>
     '${withCommas(from)}${to == null || to == from ? '' : '-${withCommas(to)}'}'
     ' m';
 
+/// Reads "3,200", "3200 m" or "1,000-1,300". Null when it isn't metres, or
+/// more than anyone swims in a day.
+({int from, int to})? parseMetres(String text, {bool range = true}) {
+  final m = RegExp(r'^(\d+)(?:-(\d+))?m?$')
+      .firstMatch(text.replaceAll(RegExp(r'[,\s]'), '').toLowerCase());
+  if (m == null || m[2] != null && !range) return null;
+  final from = int.tryParse(m[1]!);
+  final to = m[2] == null ? from : int.tryParse(m[2]!);
+  if (from == null || to == null || to < from || to > 50000) return null;
+  return (from: from, to: to);
+}
+
 /// One group's plan for one day.
 class PlanDay {
   const PlanDay({
@@ -275,7 +287,8 @@ final _first = RegExp(
   caseSensitive: false,
 );
 
-int? _month(String name) {
+/// The month a word such as "Jan" or "January" is.
+int? monthNumber(String name) {
   for (var m = 1; m <= 12; m++) {
     if (name.length >= 3 &&
         monthName(m).toLowerCase().startsWith(name.toLowerCase())) {
@@ -340,7 +353,7 @@ ParsedPlan parseTrainingPlan(
     for (final (n, at) in starts.indexed) {
       final m = _heading.firstMatch(lines[at].text)!;
       final week = 'Week ${m[1]}';
-      final month = _month(m[2]!);
+      final month = monthNumber(m[2]!);
       if (month == null) {
         problems.add('$week: its dates could not be read.');
         continue;

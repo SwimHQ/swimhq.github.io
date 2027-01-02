@@ -6,6 +6,7 @@ import '../models.dart';
 import '../playday.dart';
 import '../settings/settings_button.dart';
 import '../training_plan.dart';
+import '../training_plan_excel.dart' show planFocuses;
 import '../widgets/brand_parts.dart';
 import '../widgets/common.dart';
 import '../widgets/training_plan_parts.dart';
@@ -120,8 +121,10 @@ class _TrainingPlanScreenState extends State<TrainingPlanScreen> {
   }
 
   Future<void> _upload() async {
-    final saved = await uploadTrainingPlan(context, widget.club);
-    if (!saved || !mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => UploadPlanScreen(club: widget.club)),
+    );
+    if (saved != true || !mounted) return;
     _monday = null;
     _day = null;
     _reload();
@@ -281,7 +284,7 @@ class _TrainingPlanScreenState extends State<TrainingPlanScreen> {
         const SizedBox(height: 4),
         Text(
           widget.club.isHeadCoach
-              ? 'Upload your plan as a PDF, or tap a day below to type it '
+              ? 'Upload your plan, or tap a day below to type it '
                     'in. Only coaches can see it.'
               : 'The head coach can upload one. You can also tap a day below '
                     'to type it in. Only coaches can see it.',
@@ -789,20 +792,6 @@ class _ChangeDayScreen extends StatefulWidget {
 }
 
 class _ChangeDayScreenState extends State<_ChangeDayScreen> {
-  static const _focuses = [
-    'Technique',
-    'Easy',
-    'Aerobic',
-    'Threshold',
-    'IM',
-    'VO2',
-    'Race pace',
-    'Speed',
-    'Power',
-    'Test',
-    'Meet',
-    'No training',
-  ];
   late final _focus = TextEditingController(text: widget.plan?.focus);
   late final _metres = TextEditingController(
     text: widget.plan?.metres?.replaceAll(' m', ''),
@@ -898,7 +887,7 @@ class _ChangeDayScreenState extends State<_ChangeDayScreen> {
           label: const Text('Type of training'),
           errorText: _focusError,
           dropdownMenuEntries: [
-            for (final f in _focuses) DropdownMenuEntry(value: f, label: f),
+            for (final f in planFocuses) DropdownMenuEntry(value: f, label: f),
           ],
         ),
         TextField(

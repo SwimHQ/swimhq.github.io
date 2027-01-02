@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:web/web.dart' as web;
 
 import '../export/report_doc.dart' show docxMimeType;
+import '../training_plan_excel.dart' show xlsxMimeType;
 
 bool get canPickImages => true;
 
@@ -16,6 +17,10 @@ Future<Uint8List?> pickImageBytes() async =>
 /// The same for a Word file (.docx).
 Future<({String name, Uint8List bytes})?> pickWordFile() =>
     _pick('$docxMimeType,.docx');
+
+/// The same for an Excel file (.xlsx).
+Future<({String name, Uint8List bytes})?> pickExcelFile() =>
+    _pick('$xlsxMimeType,.xlsx');
 
 Future<({String name, Uint8List bytes})?> _pick(String accept) {
   final result = Completer<({String name, Uint8List bytes})?>();
