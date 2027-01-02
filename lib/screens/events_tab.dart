@@ -894,7 +894,11 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   ? 'Notify families'
                   : 'Notify families of the change',
             ),
-            subtitle: const Text('Notifications start in a later update.'),
+            subtitle: Text(
+              _kind == 'meet'
+                  ? 'The first alert with a web link asks them to sign up.'
+                  : 'They get an alert on their phone.',
+            ),
             value: _notify,
             onChanged: (v) => setState(() => _notify = v ?? true),
           ),

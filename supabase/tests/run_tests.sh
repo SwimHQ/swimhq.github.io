@@ -154,6 +154,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_nicknames_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meets_for_boys_or_girls_test.sql
+# (the test above re-ran an older update, so this one goes again)
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000136_meet_sign_up_alert.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_sign_up_alert_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_logos_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_warm_up_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/faster_times_test.sql
