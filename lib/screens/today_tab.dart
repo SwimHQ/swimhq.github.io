@@ -2,17 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../brand/brand_colors.dart';
 import '../brand/brand_tokens.dart';
+import '../settings/app_settings.dart';
 import '../settings/settings_button.dart';
 import '../logic.dart';
 import '../models.dart';
+import '../training_plan.dart';
 import '../widgets/attendance_dashboard.dart'
     show MonthRates, loadMonthRates, rateChange;
 import '../widgets/brand_parts.dart';
 import '../widgets/dues_summary_card.dart' show DuesSummary, loadDuesSummary;
 import '../widgets/common.dart';
 import '../widgets/dashboard_cards.dart' show EqualHeights, sideBySideWidth;
+import '../widgets/training_plan_parts.dart';
 import 'attendance_screen.dart';
 import 'dashboard_pages.dart';
+import 'training_plan_screen.dart';
 
 /// Loads the club's sessions between two dates with their attendance.
 Future<List<SessionOverview>> loadOverview(
@@ -86,6 +90,34 @@ bool toTakeToday(SessionOverview s, DateTime now) =>
     s.swimmers > 0 &&
     dateOnly(s.date) == dateOnly(now);
 
+/// Whether a session was called off for a break, by what the coach wrote.
+bool isBreakReason(String? note) =>
+    note != null &&
+    RegExp(
+      r'\b(break|holidays?|vacation)\b',
+      caseSensitive: false,
+    ).hasMatch(note);
+
+/// What the group does today, by the training plan: "Technique, 3,700 m"
+/// and the goal under it.
+class _PlanLines extends StatelessWidget {
+  const _PlanLines({required this.plan, this.goalStyle});
+  final PlanDay plan;
+  final TextStyle? goalStyle;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '${plan.title}${plan.metres != null && plan.optional ? ', optional' : ''}',
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      if (plan.goal.isNotEmpty) Text(plan.goal, style: goalStyle),
+    ],
+  );
+}
+
 /// One session as a list row, with its attendance status under the time, so
 /// that every row lines up whatever the length of the names.
 class SessionAttendanceTile extends StatelessWidget {
@@ -95,6 +127,7 @@ class SessionAttendanceTile extends StatelessWidget {
     required this.onTap,
     this.showDate = false,
     this.showToTake = true,
+    this.plan,
     this.padding = const EdgeInsets.symmetric(horizontal: 16),
   });
   final SessionOverview session;
@@ -104,6 +137,9 @@ class SessionAttendanceTile extends StatelessWidget {
   /// Whether to say "Not taken" or when it starts. The Today card says how
   /// many are not taken once, at the top, when it is the same for all.
   final bool showToTake;
+
+  /// The group's training plan for the day, when the coach wants to see it.
+  final PlanDay? plan;
 
   /// Zero inside a card, which has its own space at the sides.
   final EdgeInsets padding;
@@ -194,6 +230,10 @@ class SessionAttendanceTile extends StatelessWidget {
                         ],
                       ),
                     ],
+                    if (plan != null) ...[
+                      const SizedBox(height: 6),
+                      _PlanLines(plan: plan!, goalStyle: quietText(context)),
+                    ],
                   ],
                 ),
               ),
@@ -212,8 +252,9 @@ class SessionAttendanceTile extends StatelessWidget {
 /// The training that is on right now, with a big button to take its
 /// attendance.
 class _TrainingNow extends StatelessWidget {
-  const _TrainingNow({required this.session, required this.onOpen});
+  const _TrainingNow({required this.session, required this.onOpen, this.plan});
   final SessionOverview session;
+  final PlanDay? plan;
   final VoidCallback onOpen;
 
   @override
@@ -249,6 +290,10 @@ class _TrainingNow extends StatelessWidget {
             ),
           ],
         ),
+        if (plan != null) ...[
+          const SizedBox(height: 10),
+          _PlanLines(plan: plan!),
+        ],
         const SizedBox(height: 14),
         LayoutBuilder(
           builder: (context, box) => Align(
@@ -378,9 +423,17 @@ class _TodayTabState extends State<TodayTab> {
   /// left out of the Today card; one cancelled by itself still shows there.
   Set<String> _onBreak = const {};
 
+  /// When the training plan starts and ends. Null when it can't be read.
+  PlanSpan? _plan;
+
+  /// Today's plan by group id.
+  Map<String, PlanDay> _planToday = const {};
+
   Future<List<SessionOverview>> _load() async {
     final today = dateOnly();
     final onBreak = _loadOnBreak(today);
+    final plan = loadPlanSpan(widget.club.clubId);
+    final planToday = loadPlanOfDay(widget.club.clubId, today);
     final sessions = await loadOverview(
       widget.club.clubId,
       today.subtract(const Duration(days: 7)),
@@ -388,6 +441,8 @@ class _TodayTabState extends State<TodayTab> {
       today.add(const Duration(days: 14)),
     );
     _onBreak = await onBreak;
+    _plan = await plan;
+    _planToday = await planToday;
     return sessions;
   }
 
@@ -504,7 +559,7 @@ class _TodayTabState extends State<TodayTab> {
         child: _column([
           _attendanceCard(context, rate),
           if (dues != null) _paymentsCard(context, dues),
-          _rows(_recordRows()),
+          _rows([..._recordRows(), ?_planRow()]),
         ]),
       ),
     ],
@@ -530,10 +585,28 @@ class _TodayTabState extends State<TodayTab> {
         for (final row in _recordRows()) _rows([row]),
       ],
     ),
+    if (_planRow() case final row?) _rows([row]),
     _upcomingCard(sessions),
   ]);
 
-  Widget _todayCard(BuildContext context, List<SessionOverview> sessions) {
+  /// Only when there is a plan that isn't over: the switch on the Today
+  /// card that shows it under each group.
+  bool get _hasPlan {
+    final last = _plan?.last;
+    return last != null && !dateOnly().isAfter(last);
+  }
+
+  Widget _todayCard(BuildContext context, List<SessionOverview> sessions) =>
+      ValueListenableBuilder<bool>(
+        valueListenable: AppSettings.planOnToday,
+        builder: (context, on, _) => _today(context, sessions, _hasPlan && on),
+      );
+
+  Widget _today(
+    BuildContext context,
+    List<SessionOverview> sessions,
+    bool showPlan,
+  ) {
     final c = BrandPalette.of(context);
     final text = Theme.of(context).textTheme;
     final now = DateTime.now();
@@ -541,7 +614,8 @@ class _TodayTabState extends State<TodayTab> {
     final todays = [
       for (final s in sessions)
         if (dateOnly(s.date) == today &&
-            !(s.cancelled && _onBreak.contains(s.sessionId)))
+            !(s.cancelled &&
+                (_onBreak.contains(s.sessionId) || isBreakReason(s.note))))
           s,
     ];
     final onNow = [
@@ -557,27 +631,39 @@ class _TodayTabState extends State<TodayTab> {
         .length;
     // When all of them are not taken, saying it once is enough.
     final mixed = late > 0 && late < todays.length;
+    final lastOnes = showPlan ? lastSessionsOfDay(todays) : const <String>{};
+    PlanDay? planOf(SessionOverview s) =>
+        lastOnes.contains(s.sessionId) ? _planToday[s.groupId] : null;
     final missed = missedSessions(sessions)
         .fold(0, (n, group) => n + group.$2.length);
     return TitledCard(
       title: 'Today',
-      action: Text.rich(
-        TextSpan(
-          text:
-              '${weekdayNames[today.weekday - 1].substring(0, 3)} '
-              '${formatDayShort(today).substring(4)}',
-          style: quietText(context),
-          children: [
-            if (late > 0)
-              TextSpan(
-                text: '   $late not taken',
-                style: text.bodyMedium?.copyWith(
-                  color: c.dangerText,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-          ],
-        ),
+      keepRight: _hasPlan,
+      action: Wrap(
+        spacing: 12,
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text.rich(
+            TextSpan(
+              text:
+                  '${weekdayNames[today.weekday - 1].substring(0, 3)} '
+                  '${formatDayShort(today).substring(4)}',
+              style: quietText(context),
+              children: [
+                if (late > 0)
+                  TextSpan(
+                    text: '   $late not taken',
+                    style: text.bodyMedium?.copyWith(
+                      color: c.dangerText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_hasPlan) _PlanSwitch(on: showPlan),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,10 +676,26 @@ class _TodayTabState extends State<TodayTab> {
                 'off, Coach.',
               ),
             ),
+          if (showPlan &&
+              todays.isNotEmpty &&
+              !todays.any((s) => planOf(s) != null))
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                dateOnly().isBefore(_plan!.first!)
+                    ? 'The plan starts ${formatDayShort(_plan!.first!)}.'
+                    : 'Nothing in the plan today.',
+                style: quietText(context),
+              ),
+            ),
           for (final s in onNow)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: _TrainingNow(session: s, onOpen: () => _open(s)),
+              child: _TrainingNow(
+                session: s,
+                plan: planOf(s),
+                onOpen: () => _open(s),
+              ),
             ),
           LinedRows(
             rows: [
@@ -601,6 +703,7 @@ class _TodayTabState extends State<TodayTab> {
                 SessionAttendanceTile(
                   session: s,
                   showToTake: mixed && _started(s, now),
+                  plan: planOf(s),
                   padding: EdgeInsets.zero,
                   onTap: () => _open(s),
                 ),
@@ -741,6 +844,25 @@ class _TodayTabState extends State<TodayTab> {
       ),
   ];
 
+  /// Opens the training plan. Left out where there is nothing to open: no
+  /// plan, for someone who can't add one.
+  Widget? _planRow() {
+    final plan = _plan;
+    if (plan == null) return null; // can't be read
+    if (plan.last == null && !widget.club.isCoach) return null;
+    return DashboardRow(
+      title: 'Training plan',
+      hint: Text(
+        plan.last != null
+            ? planProgress(plan.first!, plan.last!)
+            : widget.club.isHeadCoach
+            ? 'Upload your plan'
+            : 'No plan yet',
+      ),
+      onTap: () => _openPage(TrainingPlanScreen(club: widget.club)),
+    );
+  }
+
   Widget _rows(List<Widget> rows) => Card(
     margin: EdgeInsets.zero,
     clipBehavior: Clip.antiAlias,
@@ -800,8 +922,33 @@ class _TodayTabState extends State<TodayTab> {
         hint: const Text('Hall of Fame, rankings, leaderboards'),
         onTap: () => _openPage(RecordsPage(club: widget.club)),
       ),
+      ?_planRow(),
     ]);
   }
+}
+
+/// Shows the training plan on the Today card, or hides it. Remembered on
+/// this phone or computer.
+class _PlanSwitch extends StatelessWidget {
+  const _PlanSwitch({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: InkWell(
+      borderRadius: BorderRadius.circular(BrandRadius.md),
+      onTap: () => AppSettings.setPlanOnToday(!on),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 8),
+          Text('Plan', style: quietText(context)),
+          const SizedBox(width: 4),
+          Switch(value: on, onChanged: AppSettings.setPlanOnToday),
+        ],
+      ),
+    ),
+  );
 }
 
 /// A card with one big number, a bar and a line about it. The whole card

@@ -194,6 +194,9 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_basics_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000131_report_templates.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/report_templates_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000132_training_plan.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000132_training_plan.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/training_plan_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/improvement_points_rule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saved_club_lists_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/saturday_playday_test.sql

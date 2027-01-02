@@ -281,6 +281,7 @@ class TitledCard extends StatelessWidget {
     required this.title,
     this.icon,
     this.action,
+    this.keepRight = false,
     required this.child,
     this.onTap,
   });
@@ -289,6 +290,10 @@ class TitledCard extends StatelessWidget {
   /// In front of the title, when the card needs attention.
   final Widget? icon;
   final Widget? action;
+
+  /// Keeps [action] at the right, breaking its own lines when there is
+  /// little room, in place of moving it under the title. For short titles.
+  final bool keepRight;
   final Widget child;
 
   /// Makes the whole card tappable.
@@ -305,35 +310,45 @@ class TitledCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[icon!, const SizedBox(width: 8)],
-                    Flexible(
-                      child: Semantics(
-                        container: true,
-                        header: true,
-                        child: Text(
-                          title,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
+            if (keepRight)
+              Row(
+                children: [
+                  _heading(context),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: action,
                     ),
-                  ],
-                ),
-                ?action,
-              ],
-            ),
+                  ),
+                ],
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [_heading(context), ?action],
+              ),
             child,
           ],
         ),
       ),
     ),
+  );
+
+  Widget _heading(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (icon != null) ...[icon!, const SizedBox(width: 8)],
+      Flexible(
+        child: Semantics(
+          container: true,
+          header: true,
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+      ),
+    ],
   );
 }
 
