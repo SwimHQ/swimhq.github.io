@@ -77,8 +77,7 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
 
   // ----- The tutorial (lib/tutorial/) -----
 
-  final _scaffold = GlobalKey<ScaffoldState>();
-  final _menuKey = GlobalKey();
+  final _sideMenu = CoachMenu();
   final _progress = TutorialProgress(db.auth.currentUser?.id ?? '');
   bool _touring = false;
 
@@ -88,16 +87,21 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
   }
 
   @override
-  void openMenu() => _scaffold.currentState?.openEndDrawer();
-
-  @override
-  void closeMenu() {
-    final page = _scaffold.currentState;
-    if (page?.isEndDrawerOpen ?? false) page!.closeEndDrawer();
+  void openMenu() {
+    if (!mounted) return;
+    _sideMenu.open(
+      context,
+      clubName: _club.clubName,
+      sections: _menu(_club),
+      takeFocus: !_touring,
+    );
   }
 
   @override
-  Element? get menu => _menuKey.currentContext as Element?;
+  void closeMenu() => _sideMenu.close();
+
+  @override
+  Element? get menu => _sideMenu.panel;
 
   /// After the setup pages: the first tour, which has to be finished too,
   /// then the list with the other lessons.
@@ -539,8 +543,7 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
         },
       );
     }
-    return Scaffold(
-      key: _scaffold,
+    final page = Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
         toolbarHeight: clubBarHeight,
@@ -548,17 +551,12 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
           clubName: club.clubName,
           wide: MediaQuery.sizeOf(context).width >= sideBySideWidth,
         ),
-        actions: const [
-          NotificationBell(),
-          TopBarEnd(),
+        actions: [
+          const NotificationBell(),
+          const TopBarEnd(),
           // Opens the side menu (attendance tools, reports, rankings).
-          CoachMenuButton(),
+          CoachMenuButton(onPressed: openMenu),
         ],
-      ),
-      endDrawer: CoachMenuDrawer(
-        key: _menuKey,
-        clubName: club.clubName,
-        sections: _menu(club),
       ),
       body: IndexedStack(
         key: ValueKey(_version),
@@ -594,6 +592,7 @@ class _ClubScreenState extends State<ClubScreen> implements TourStage {
         onSelected: (i) => setState(() => _tab = i),
       ),
     );
+    return CoachMenuEdge(onOpen: openMenu, child: page);
   }
 }
 
