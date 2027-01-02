@@ -114,6 +114,8 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000127_attendance_goa
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000128_season_and_age_groups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000129_fun_extras.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
+# (older updates above re-created functions this one adds to)
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000134_meets_for_boys_or_girls.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
@@ -150,6 +152,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/tests/extra_sessions_half_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_birthdays_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/coach_nicknames_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/meet_swimmers_test.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/tests/meets_for_boys_or_girls_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_logos_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/club_warm_up_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/faster_times_test.sql

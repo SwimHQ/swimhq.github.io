@@ -147,7 +147,7 @@ Future<HomeData> loadHome(
     dues,
     lastMeet,
   ) = await (
-    loadChildSummary(id),
+    loadChildSummary(swimmer),
     loadSwimmerAbsences(id),
     db.from('swim_results').select(swimResultColumns).eq('swimmer_id', id),
     withPoints

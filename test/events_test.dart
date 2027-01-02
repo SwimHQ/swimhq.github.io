@@ -166,6 +166,122 @@ void main() {
     expect(find.text('Swimmers going (2)'), findsNothing);
   });
 
+  test('who a meet is for, going by its name', () {
+    for (final (name, want) in [
+      ('Reef Interschool ALL BOYS', 'male'),
+      ('all-girls sprint meet', 'female'),
+      ('Harbor Cup (Boys only)', 'male'),
+      ('Girls Only Invitational', 'female'),
+      ('Harbor Cup', 'everyone'),
+      ('Boys and girls relays', 'everyone'),
+      ('All boys and all girls finals', 'everyone'),
+      ('All boys / women open', 'everyone'),
+      ('Cowboys Town Boys Cup', 'everyone'),
+      ('Overall Boys Trophy', 'everyone'),
+    ]) {
+      expect(meetForFromName(name), want, reason: name);
+    }
+  });
+
+  test('families only get meets their swimmer can be in', () {
+    final row = {
+      'event_id': 'e',
+      'title': 'Reef Cup ALL BOYS',
+      'kind': 'meet',
+      'start_date': '2027-01-10',
+      'end_date': '2027-01-10',
+    };
+    // Before the database update the name decides; after it, the coach does.
+    expect(ClubEvent.fromRow(row).isFor('female'), isFalse);
+    expect(ClubEvent.fromRow(row).isFor('male'), isTrue);
+    expect(
+      ClubEvent.fromRow({...row, 'meet_for': 'everyone'}).isFor('female'),
+      isTrue,
+    );
+    expect(ClubEvent.fromRow({...row, 'meet_for': null}).onlyLabel, isNull);
+    expect(ClubEvent.fromRow({...row, 'kind': 'social'}).onlyLabel, isNull);
+  });
+
+  final mixed = [
+    for (final (id, first, gender) in [
+      ('b1', 'Finn', 'male'),
+      ('b2', 'Reef', 'male'),
+      ('g1', 'Coral', 'female'),
+      ('g2', 'Pearl', 'female'),
+    ])
+      Swimmer(
+        id: id,
+        firstName: first,
+        lastName: 'Test',
+        birthDate: DateTime(2012),
+        gender: gender,
+        currentGroupId: 'g1',
+      ),
+  ];
+
+  testWidgets('tick all only ticks the boys or girls shown', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PickSwimmersGoingScreen(
+          swimmers: mixed,
+          groups: groups,
+          groupIds: const {'g1'},
+          picked: const {'g1'},
+        ),
+      ),
+    );
+    await tester.tap(find.text('Boys'));
+    await tester.pump();
+    expect(find.text('Test, Coral'), findsNothing);
+    expect(find.text('1 girl is also ticked.'), findsOneWidget);
+    await tester.tap(find.text('Tick all shown'));
+    await tester.pump();
+    expect(find.text('Swimmers going (3)'), findsOneWidget);
+    await tester.tap(find.text('Show'));
+    await tester.pump();
+    expect(find.text('Test, Finn'), findsNothing);
+    expect(find.text('2 boys are also ticked.'), findsOneWidget);
+  });
+
+  testWidgets('a boys only meet takes girls off, and back', (tester) async {
+    tallScreen(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EventFormScreen(
+          club: club,
+          groups: groups,
+          swimmers: mixed,
+          goingIds: const ['b1', 'g1'],
+          canPickMeetFor: true,
+        ),
+      ),
+    );
+    expect(find.text('Swimmers going (2)'), findsOneWidget);
+    // A new meet follows its title.
+    await tester.enterText(find.byType(TextField).first, 'Reef Cup ALL BOYS');
+    await tester.pump();
+    expect(find.text('Swimmers going (1)'), findsOneWidget);
+    expect(
+      find.text('1 girl ticked before will come off when you save.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test, Coral'), findsNothing);
+    await tester.tap(find.text('Test, Reef'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Everyone'));
+    await tester.pump();
+    expect(find.text('Swimmers going (3)'), findsOneWidget);
+    // The coach's own pick stays when the title changes.
+    await tester.enterText(find.byType(TextField).first, 'Reef ALL BOYS Cup');
+    await tester.pump();
+    expect(find.text('Swimmers going (3)'), findsOneWidget);
+  });
+
   testWidgets('no swimmers going picker before the database update', (
     tester,
   ) async {

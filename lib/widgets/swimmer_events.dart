@@ -79,6 +79,7 @@ Future<void> showEventDetails(BuildContext context, ClubEvent e) {
               Text(
                 [
                   eventKindLabel(e.kind),
+                  ?e.onlyLabel,
                   if (recentlyUpdated(e)) 'Updated recently',
                 ].join('  ·  '),
               ),
@@ -187,7 +188,11 @@ class _SwimmerEventsState extends State<SwimmerEvents> {
             );
             return (
               s.firstName,
-              [for (final r in rows as List) ClubEvent.fromRow(r)],
+              [
+                for (final r in rows as List)
+                  if (ClubEvent.fromRow(r) case final e when e.isFor(s.gender))
+                    e,
+              ],
             );
           }(),
       ]),
