@@ -733,6 +733,13 @@ class ClubEvent {
 
   bool get allDay => start == null;
 
+  /// The web link, when it is a web address that can be opened.
+  Uri? get webLink {
+    final uri = Uri.tryParse(link?.trim() ?? '');
+    final web = uri != null && (uri.isScheme('https') || uri.isScheme('http'));
+    return web && uri.host.isNotEmpty ? uri : null;
+  }
+
   /// "Boys only" or "Girls only"; null when it is for everyone.
   String? get onlyLabel => switch (meetFor) {
     'male' => 'Boys only',

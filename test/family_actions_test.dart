@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:swimbase/app.dart';
@@ -488,6 +489,112 @@ void main() {
     await _show(tester, 'parent');
     expect(inMeetCard('Coral, Finn and Reef'), findsOneWidget);
     expect(inMeetCard('No meet coming up'), findsOneWidget);
+  });
+
+  testWidgets('Parents join a meet on the web page the coach linked', (
+    tester,
+  ) async {
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final opened = <String>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') {
+        opened.add((call.arguments as Map)['url'] as String);
+      }
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final join = find.text('Join this meet');
+
+    // Two children at two meets: each button opens its own page.
+    functions['swimmer_events'] = (Map<String, dynamic> body) => [
+      body['p_swimmer_id'] == 'a'
+          ? {..._event('cup', 'Cup', 9), 'link': 'https://example.com/boys'}
+          : {
+              ..._event('open', 'Open', 10),
+              'link': 'https://example.com/girls',
+            },
+    ];
+    await _show(tester, 'parent');
+    expect(join, findsNWidgets(2));
+    await _tap(tester, join.last);
+    await _tap(tester, join.first);
+    expect(opened, ['https://example.com/girls', 'https://example.com/boys']);
+
+    // One child's own page has it too.
+    tables['parent_links'] = [
+      {'swimmer_id': 'a'},
+    ];
+    tables['swimmers'] = [_row('a', 'Finn')];
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, 'parent');
+    expect(join, findsOneWidget);
+
+    // No button without a link, or with one that is not a web address.
+    for (final link in [null, 'javascript:alert(1)', 'https://']) {
+      functions['swimmer_events'] = [
+        {..._event('cup', 'Cup', 9), 'link': link},
+      ];
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, 'parent');
+      expect(find.text('Meet details'), findsOneWidget);
+      expect(join, findsNothing);
+    }
+  });
+
+  testWidgets('Join this meet goes away for children already going', (
+    tester,
+  ) async {
+    functions['swimmer_events'] = [
+      {..._event('cup', 'Cup', 9), 'link': 'https://example.com/cup'},
+    ];
+    final join = find.textContaining('Join this meet');
+    Future<void> show(
+      List<String> ticked, {
+      List<String> swims = const [],
+    }) async {
+      functions['swimmer_going_to'] = (Map<String, dynamic> body) => [
+        {'event_id': 'another'},
+        if (ticked.contains(body['p_swimmer_id'])) {'event_id': 'cup'},
+      ];
+      functions['swimmer_meet_swims'] = (Map<String, dynamic> body) => [
+        if (swims.contains(body['p_swimmer_id']))
+          {'event_id': 'cup', 'title': 'Cup', 'race': '50 Free'},
+      ];
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, 'parent');
+      expect(find.text('Meet details'), findsOneWidget);
+    }
+
+    await show([]);
+    expect(find.text('Join this meet'), findsOneWidget);
+    // One is ticked: the button says who it is still for.
+    await show(['a']);
+    expect(join, findsOneWidget);
+    expect(find.text('Join this meet for Coral'), findsOneWidget);
+    // Being in the heats counts as going too.
+    await show(['a'], swims: ['b']);
+    expect(join, findsNothing);
+    await show(['a', 'b']);
+    expect(join, findsNothing);
+
+    // The SQL update hasn't been run: parents can still join.
+    functions['swimmer_going_to'] = Exception();
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, 'parent');
+    expect(find.text('Join this meet'), findsOneWidget);
+  });
+
+  testWidgets('Swimmers don\'t get the parents\' Join this meet button', (
+    tester,
+  ) async {
+    one(login: true);
+    functions['swimmer_events'] = [
+      {..._event('cup', 'Cup', 9), 'link': 'https://example.com/boys'},
+    ];
+    await _show(tester, 'swimmer');
+    expect(find.text('Meet details'), findsOneWidget);
+    expect(find.text('Join this meet'), findsNothing);
   });
 
   testWidgets('Heats at a meet that already started keep its name', (

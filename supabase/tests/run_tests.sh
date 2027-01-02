@@ -116,6 +116,7 @@ $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000129_fun_extras.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261230000130_club_time_zone_and_currency.sql
 # (older updates above re-created functions this one adds to)
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000134_meets_for_boys_or_girls.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000135_who_is_going_for_parents.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/privacy_rules_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/schedule_test.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/tests/attendance_test.sql
