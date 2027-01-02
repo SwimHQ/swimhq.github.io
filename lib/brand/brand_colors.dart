@@ -94,6 +94,12 @@ abstract final class BrandColors {
   static const silver = Color(0xFFC0C7D0);
   static const bronze = Color(0xFFCD7F32);
 
+  /// A swimmer's time standard, and the seconds to drop for the next one.
+  /// Miguel chose these, the same in light and dark mode (Jan 2027), so
+  /// each is a middle shade that shows on white, navy and the blue row.
+  static const timeStandard = Color(0xFF0C9A40);
+  static const timeToDrop = Color(0xFFF34343);
+
   /// The medal colour of a [place], or null from 4th on.
   static Color? medal(int place) => switch (place) {
     1 => gold,

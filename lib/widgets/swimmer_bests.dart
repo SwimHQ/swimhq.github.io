@@ -942,6 +942,10 @@ class StandardMarkLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall;
+    final standard = small?.copyWith(
+      color: BrandColors.timeStandard,
+      fontWeight: FontWeight.bold,
+    );
     final level = mark.level;
     final next = mark.nextLevel;
     return Padding(
@@ -963,22 +967,29 @@ class StandardMarkLine extends StatelessWidget {
                 ),
                 child: Text(
                   level,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: scheme.onPrimaryContainer,
+                    color: BrandColors.timeStandard,
                   ),
                 ),
               ),
             ),
           if (next != null)
-            Text(
-              'Next $next: ${formatSwimTime(mark.nextTimeCs!)} '
-              '(drop ${formatSwimTime(mark.dropCs!)})',
-              style: small,
+            Text.rich(
+              TextSpan(
+                text: 'Next $next: ${formatSwimTime(mark.nextTimeCs!)} ',
+                children: [
+                  TextSpan(
+                    text: '(drop ${formatSwimTime(mark.dropCs!)})',
+                    style: const TextStyle(color: BrandColors.timeToDrop),
+                  ),
+                ],
+              ),
+              style: standard,
             )
           else
-            Text('Top level', style: small),
+            Text('Top level', style: standard),
         ],
       ),
     );
