@@ -100,6 +100,36 @@ class ParsedStandard {
       if (t.levels.length < levels.length) t,
   ];
 
+  /// Levels the PDF itself misprints, per table: "Boys 8 (AA)" when a
+  /// level's time is slower than an easier level's, or far too fast.
+  /// Those times are never used (see [soundLevels]).
+  List<String> get misprints {
+    final out = <String>[];
+    for (final t in tables) {
+      final bad = <String>{};
+      for (final e in t.events.nonNulls.toSet()) {
+        final times = {
+          for (final c in cuts)
+            if (c.gender == t.gender &&
+                c.ageMin == t.ageMin &&
+                c.stroke == e.stroke &&
+                c.distance == e.distance)
+              c.level: c.timeCs,
+        };
+        final order = [
+          for (final l in levels)
+            if (times.containsKey(l)) l,
+        ];
+        final sound = soundLevels(order, times);
+        bad.addAll(order.where((l) => !sound.contains(l)));
+      }
+      if (bad.isNotEmpty) {
+        out.add('${t.label} (${levels.where(bad.contains).join(', ')})');
+      }
+    }
+    return out;
+  }
+
   /// Single ages between the youngest and oldest table that no table
   /// covers (for boys or girls).
   List<String> get missingAges {
@@ -411,6 +441,34 @@ class StandardMark {
 int seasonAge(DateTime birthDate, DateTime swimDate) =>
     swimDate.year - birthDate.year;
 
+/// The levels of [order] (fastest first) whose times make sense: each
+/// level must be as slow as, or slower than, the one before it. The
+/// national PDF prints age 8 AA as "39:43.29" for a 50 Free, between AAA
+/// 46.68 and A 49.63; without this every 8-year-old would reach AA.
+/// Keeps as many levels as possible, and the faster ones in a draw.
+List<String> soundLevels(List<String> order, Map<String, int> times) {
+  // best[i]: the longest run of levels that starts at i.
+  final best = List.filled(order.length, 1);
+  final next = List.filled(order.length, -1);
+  for (var i = order.length - 1; i >= 0; i--) {
+    for (var j = i + 1; j < order.length; j++) {
+      if (times[order[j]]! >= times[order[i]]! && best[j] + 1 > best[i]) {
+        best[i] = best[j] + 1;
+        next[i] = j;
+      }
+    }
+  }
+  var at = -1;
+  for (var i = 0; i < order.length; i++) {
+    if (at < 0 || best[i] > best[at]) at = i;
+  }
+  final out = <String>[];
+  for (; at >= 0; at = next[at]) {
+    out.add(order[at]);
+  }
+  return out;
+}
+
 /// The level [timeCs] reaches in [standard] for this event and age, and
 /// what the next level needs. Null when the standard has no times for
 /// that event and age.
@@ -428,10 +486,10 @@ StandardMark? markFor(
         c.level: c.timeCs,
   };
   if (times.isEmpty) return null;
-  final order = [
+  final order = soundLevels([
     for (final l in standard.levels)
       if (times.containsKey(l)) l,
-  ];
+  ], times);
   String? reached;
   var index = order.length;
   for (var i = 0; i < order.length; i++) {

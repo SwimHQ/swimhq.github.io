@@ -264,6 +264,7 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
     final theme = Theme.of(context);
     final short = p.shortTables;
     final missing = p.missingAges;
+    final misprints = p.misprints;
     return Scaffold(
       appBar: AppBar(
         actions: const [TopBarEnd()],
@@ -323,6 +324,15 @@ class _CheckStandardScreenState extends State<_CheckStandardScreen> {
               'Some levels are missing in: '
               '${short.map((t) => '${t.label} (${t.levels.length} of ${p.levels.length})').join(', ')}. '
               'Those are saved as they are in the PDF.',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+          ],
+          if (misprints.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              'The PDF seems to have wrong times in: ${misprints.join(', ')}. '
+              'A level is out of order there in at least one event, so '
+              'the app skips that level for that event.',
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ],

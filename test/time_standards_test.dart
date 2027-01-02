@@ -169,4 +169,47 @@ void main() {
       2752,
     );
   });
+
+  test('a misprinted level is skipped, not given to everyone', () {
+    // As printed for age 8 in the national PDF: AA is 39:43.29.
+    const text =
+        'GIRLS 8  50FR  100FR  800FR\n'
+        'AAAA  00:45.21  01:36.50  15:50.29\n'
+        'AAA  00:46.68  01:39.64  16:21.27\n'
+        'AA  39:43.29  24:46.68  05:46.85\n'
+        'A  00:49.63  01:45.93  17:23.25\n'
+        'BBBB  00:51.11  01:49.08  17:54.24\n';
+    final p = parseTimeStandards(text);
+    expect(p.misprints, ['Girls 8 (AA)']);
+    final s = SwimmerStandard('id', 'National', 'scm', p.levels)
+      ..cuts.addAll(p.cuts);
+    const free50 = SwimEvent('free', 50);
+    final m = markFor(s, free50, 8, 5110)!;
+    expect(m.level, 'BBBB');
+    expect(m.nextLevel, 'A');
+    expect(markFor(s, free50, 8, 5300)!.level, isNull);
+    final a = markFor(s, free50, 8, 4800)!;
+    expect(a.level, 'A');
+    expect(a.nextLevel, 'AAA');
+    // Too fast instead of too slow.
+    expect(
+      markFor(s, const SwimEvent('free', 800), 8, 100000)!.nextLevel,
+      'AAA',
+    );
+  });
+
+  test('levels with the same time both count, and a draw keeps the faster', () {
+    expect(soundLevels(['A', 'B', 'C'], {'A': 10, 'B': 20, 'C': 20}), [
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(
+      soundLevels(
+        ['AAAA', 'AAA', 'AA', 'A', 'B'],
+        {'AAAA': 4030, 'AAA': 4060, 'AA': 3520, 'A': 3630, 'B': 4550},
+      ),
+      ['AAAA', 'AAA', 'B'],
+    );
+  });
 }
