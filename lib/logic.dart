@@ -1125,9 +1125,13 @@ String coachesInCharge(List<CoachName> coaches) {
           ? 'Coach'
           : 'Coach ${c.name.trim().split(RegExp(r'\s+')).first}',
   ];
-  if (names.length <= 1) return names.join();
-  return '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
+  return andList(names);
 }
+
+/// Names written for people: "Mia", "Mia and Leo", "Mia, Leo and Ana".
+String andList(List<String> names) => names.length < 2
+    ? names.join()
+    : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 /// When a notification came, for people: "Just now", "5 min ago",
 /// "3 h ago", "Yesterday", "4 days ago", then the date ("26 Nov 2026").

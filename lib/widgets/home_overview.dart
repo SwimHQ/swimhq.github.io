@@ -339,7 +339,11 @@ class HomeOverviewView extends StatelessWidget {
           _TwoColumns(
             left: [
               WeekCard(data: data, onTap: onSchedule),
-              NextMeetCard(all: [data]),
+              NextMeetCard(
+                groups: [
+                  [data],
+                ],
+              ),
               if (data.lastMeet case final meet?)
                 LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
@@ -597,12 +601,8 @@ class AllChildrenView extends StatelessWidget {
                 ),
             ],
             right: [
-              for (final group in _byMeet(children))
-                NextMeetCard(
-                  all: group,
-                  named: children.length > 1,
-                  only: group.length < children.length,
-                ),
+              if (children.isNotEmpty)
+                NextMeetCard(groups: _byMeet(children), named: true),
               if (lastMeet case final meet?)
                 LastMeetCard(meet: meet, onOpen: onLastMeet),
             ],
@@ -1280,38 +1280,52 @@ class TodaysNotes extends StatelessWidget {
 Color _rateColour(BrandPalette c, int? percent) =>
     (percent ?? 0) >= lowAttendancePercent ? c.success : c.text;
 
-/// The next meet, with each swimmer's events, heats and lanes. For more
-/// than one child, their names stand above their swims.
+/// The next meet, with each swimmer's events, heats and lanes. For a
+/// parent's children together ([named]), every child's name stands above
+/// their next meet, also when it is the same meet for all of them.
 class NextMeetCard extends StatelessWidget {
-  const NextMeetCard({
-    super.key,
-    required this.all,
-    this.named = false,
-    this.only = false,
-  });
+  const NextMeetCard({super.key, required this.groups, this.named = false});
 
-  /// The swimmers going to the same meet.
-  final List<HomeData> all;
-
-  /// Puts each swimmer's name above their swims.
+  /// The swimmers who share their next meet together.
+  final List<List<HomeData>> groups;
   final bool named;
 
-  /// Says who the card is for, when it isn't for all the children.
-  final bool only;
+  @override
+  Widget build(BuildContext context) => TitledCard(
+    title: 'Next meet',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, group) in groups.indexed) ...[
+          if (i > 0) ...[
+            const SizedBox(height: 8),
+            Divider(height: 1, color: BrandPalette.of(context).border),
+          ],
+          if (named)
+            Padding(
+              padding: EdgeInsets.only(top: i > 0 ? 12 : 8),
+              child: Text(
+                andList([for (final d in group) d.swimmer.firstName]),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+          _NextMeet(all: group),
+        ],
+      ],
+    ),
+  );
+}
+
+/// One meet on the [NextMeetCard], for the swimmers going to it.
+class _NextMeet extends StatelessWidget {
+  const _NextMeet({required this.all});
+  final List<HomeData> all;
 
   @override
   Widget build(BuildContext context) {
     final meet = all.first.summary.nextMeet;
-    final title = only
-        ? 'Next meet for '
-              '${[for (final d in all) d.swimmer.firstName].join(' and ')}'
-        : 'Next meet';
-    if (meet == null && all.every((d) => d.meetSwims.isEmpty)) {
-      return TitledCard(
-        title: title,
-        child: Text('No meet coming up', style: _soft(context)),
-      );
-    }
+    // One swimmer's name is already above the meet.
+    final named = all.length > 1;
     // Swims at another meet than the one shown here (one that already
     // started) keep that meet's name.
     final here = [
@@ -1323,68 +1337,65 @@ class NextMeetCard extends StatelessWidget {
       for (final d in all)
         if (d.meetSwims.isNotEmpty && !here.contains(d)) d,
     ];
-    return TitledCard(
-      title: title,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (meet == null)
-            Text('No meet coming up', style: _soft(context))
-          else ...[
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: () => showEventDetails(context, meet),
-              child: _MeetLine(
-                icon: Icons.emoji_events,
-                name: meet.title,
-                about: [
-                  [
-                    eventWhen(meet),
-                    if (meet.course != null) meet.course!.toUpperCase(),
-                  ].join(', '),
-                  ?meet.venue,
-                ],
-              ),
-            ),
-          ],
-          for (final d in here) ...[
-            const SizedBox(height: 12),
-            MeetSwimsTable(
-              rows: d.meetSwims,
-              heading: named ? d.swimmer.firstName : null,
-            ),
-          ],
-          for (final d in elsewhere) ...[
-            const SizedBox(height: 12),
-            MeetSwimsTable(
-              rows: d.meetSwims,
-              heading: [
-                if (named) d.swimmer.firstName,
-                d.meetSwims.first['title'] as String? ?? 'Meet',
-              ].join(', '),
-            ),
-          ],
-          if (meet != null)
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: 12,
-              children: [
-                AddToCalendarTile(
-                  event: meet,
-                  builder: (add) => CardLink(
-                    label: 'Add to my calendar',
-                    icon: Icons.edit_calendar,
-                    onPressed: add,
-                  ),
-                ),
-                CardLink(
-                  label: 'Meet details',
-                  onPressed: () => showEventDetails(context, meet),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (meet == null)
+          Text('No meet coming up', style: _soft(context))
+        else ...[
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => showEventDetails(context, meet),
+            child: _MeetLine(
+              icon: Icons.emoji_events,
+              name: meet.title,
+              about: [
+                [
+                  eventWhen(meet),
+                  if (meet.course != null) meet.course!.toUpperCase(),
+                ].join(', '),
+                ?meet.venue,
               ],
             ),
+          ),
         ],
-      ),
+        for (final d in here) ...[
+          const SizedBox(height: 12),
+          MeetSwimsTable(
+            rows: d.meetSwims,
+            heading: named ? d.swimmer.firstName : null,
+          ),
+        ],
+        for (final d in elsewhere) ...[
+          const SizedBox(height: 12),
+          MeetSwimsTable(
+            rows: d.meetSwims,
+            heading: [
+              if (named) d.swimmer.firstName,
+              d.meetSwims.first['title'] as String? ?? 'Meet',
+            ].join(', '),
+          ),
+        ],
+        if (meet != null)
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 12,
+            children: [
+              AddToCalendarTile(
+                event: meet,
+                builder: (add) => CardLink(
+                  label: 'Add to my calendar',
+                  icon: Icons.edit_calendar,
+                  onPressed: add,
+                ),
+              ),
+              CardLink(
+                label: 'Meet details',
+                onPressed: () => showEventDetails(context, meet),
+              ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -1456,7 +1467,7 @@ class LastMeetCard extends StatelessWidget {
         _MeetLine(
           icon: Icons.assignment_turned_in,
           name: meet.name,
-          about: [meet.when, 'The team\'s meet report is ready.'],
+          about: [meet.when, 'The whole team\'s meet report is ready.'],
         ),
         Align(
           alignment: Alignment.centerRight,
