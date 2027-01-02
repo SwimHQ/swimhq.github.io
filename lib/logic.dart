@@ -924,6 +924,49 @@ int? parseSwimTime(String text) {
   return cs > 0 && cs < 360000 ? cs : null;
 }
 
+/// A time in hundredths as MM:SS.hh: 6542 -> "01:05.42".
+String padSwimTime(int cs) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(cs ~/ 6000)}:${two(cs % 6000 ~/ 100)}.${two(cs % 100)}';
+}
+
+/// What was typed so far as MM:SS.hh, or null if it can't be a time.
+/// With a dot or colon each part keeps its place: "32.2" -> "00:32.20",
+/// "1:32" -> "01:32.00". Only digits fill in from the right, like a
+/// stopwatch: "13220" -> "01:32.20".
+String? typedSwimTime(String typed) {
+  if (typed.isEmpty) return '';
+  final m = RegExp(r'^(\d+)(?:([:.])(\d*)(?:[:.](\d*))?)?$')
+      .firstMatch(typed.replaceAll(',', '.').replaceAll(';', ':'));
+  if (m == null) return null;
+  final first = m.group(1)!;
+  final String minutes, seconds, hundredths;
+  if (m.group(2) == null) {
+    if (first.length > 6) return null;
+    final d = first.padLeft(6, '0');
+    minutes = d.substring(0, 2);
+    seconds = d.substring(2, 4);
+    hundredths = d.substring(4);
+  } else if (m.group(2) == ':' || m.group(4) != null) {
+    // "1:32.20", and "1.32.20" which means the same.
+    minutes = first;
+    seconds = m.group(3)!;
+    hundredths = m.group(4) ?? '';
+  } else {
+    // "32.20", and "132.20" which means 1:32.20.
+    if (first.length > 4) return null;
+    final d = first.padLeft(4, '0');
+    minutes = d.substring(0, 2);
+    seconds = d.substring(2);
+    hundredths = m.group(3)!;
+  }
+  if (minutes.length > 2 || seconds.length > 2 || hundredths.length > 2) {
+    return null;
+  }
+  return '${minutes.padLeft(2, '0')}:${seconds.padLeft(2, '0')}'
+      '.${hundredths.padRight(2, '0')}';
+}
+
 /// The fastest swim (earliest if tied) per event in [course]: the
 /// swimmer's personal bests, in the usual event order.
 List<SwimResult> personalBests(Iterable<SwimResult> results, String course) {
