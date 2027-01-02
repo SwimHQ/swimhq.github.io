@@ -74,6 +74,28 @@ List<Group> sortGroups(Iterable<Group> groups) {
   return list;
 }
 
+/// A parent's children by their group's level, highest first, then by first
+/// name. [levels] is each group's level by its id; children without a group
+/// come last.
+List<Swimmer> childrenByLevel(
+  Iterable<Swimmer> children,
+  Map<String, int> levels,
+) {
+  return [...children]..sort((a, b) {
+    final levelA = levels[a.currentGroupId];
+    final levelB = levels[b.currentGroupId];
+    if (levelA != levelB) {
+      if (levelA == null) return 1;
+      if (levelB == null) return -1;
+      return levelB.compareTo(levelA);
+    }
+    final byName = a.firstName.toLowerCase().compareTo(
+      b.firstName.toLowerCase(),
+    );
+    return byName != 0 ? byName : a.id.compareTo(b.id);
+  });
+}
+
 /// The group(s) one step up from [from]: the active groups at the next
 /// higher level. Empty for the top group. Two groups may share a level,
 /// so this can return more than one.

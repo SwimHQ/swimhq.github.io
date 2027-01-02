@@ -164,6 +164,45 @@ void main() {
     ];
   }
 
+  for (final preview in [false, true]) {
+    testWidgets('children go by group level, highest first'
+        '${preview ? ' (View as)' : ''}', (tester) async {
+      final rows = [
+        _row('a', 'Coral', group: 'low'),
+        _row('b', 'Dory', group: null),
+        _row('c', 'Finn', group: 'high'),
+        _row('d', 'Marina', group: 'g'),
+      ];
+      tables['swimmers'] = rows;
+      tables['parent_links'] = [
+        for (final r in rows) {'swimmer_id': r['id']},
+      ];
+      tables['groups'] = [
+        {'id': 'low', 'name': 'Devs 2', 'level': 2},
+        {'id': 'g', 'name': 'Juniors 1', 'level': 3},
+        {'id': 'high', 'name': 'Juniors 2', 'level': 5},
+      ];
+      await _show(
+        tester,
+        'parent',
+        preview: preview ? [for (final r in rows) Swimmer.fromRow(r)] : null,
+      );
+      // The name buttons, and the rows of the Next training card.
+      final buttons = [
+        for (final n in ['Finn', 'Marina', 'Coral', 'Dory'])
+          tester.getTopLeft(find.text(n).first).dx,
+      ];
+      expect(buttons, [...buttons]..sort());
+      expect(buttons.toSet(), hasLength(4));
+      final lines = [
+        for (final n in ['Finn', 'Marina', 'Coral', 'Dory'])
+          tester.getTopLeft(find.text(n).at(1)).dy,
+      ];
+      expect(lines, [...lines]..sort());
+      expect(lines.toSet(), hasLength(4));
+    });
+  }
+
   testWidgets('A parent says who can\'t make it, from All', (tester) async {
     await _show(tester, 'parent');
     for (final tab in ['Home', 'Schedule']) {
