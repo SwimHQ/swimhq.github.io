@@ -37,4 +37,42 @@ set role authenticated;
 select tests.eq('a stranger doesn''t see it',
   (select count(*) from public.profiles where id = tests.who('asst1')), 0);
 reset role;
+-- The head coach sets nicknames for the coaches in their own club.
+select tests.set_v('cnickmember',
+  (select id from public.club_members where club_id = tests.v('clubA') and role = 'assistant_coach' order by id limit 1));
+select tests.set_v('cnickcoach', (select user_id from public.club_members where id = tests.v('cnickmember')));
+-- (earlier tests hand the head coach role over, so look up who has it now)
+select tests.set_v('cnickhead',
+  (select user_id from public.club_members where club_id = tests.v('clubA') and role = 'head_coach'));
+select tests.set_v('cnickparmember',
+  (select id from public.club_members where club_id = tests.v('clubA') and user_id = tests.who('cnickpar')));
+
+select set_config('request.jwt.claim.sub', tests.v('cnickhead')::text, false);
+set role authenticated;
+select public.set_coach_nickname(tests.v('cnickmember'), '  Coach   M ');
+select tests.eq('the head coach sets a coach''s nickname',
+  (select count(*) from public.profiles where id = tests.v('cnickcoach') and nickname = 'Coach M'), 1);
+select tests.fails('the head coach can''t use more than 30 letters',
+  format('select public.set_coach_nickname(%L, repeat(''a'', 31))', tests.v('cnickmember')));
+select tests.fails('the head coach can''t nickname a parent',
+  format('select public.set_coach_nickname(%L, ''Mum'')', tests.v('cnickparmember')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('cnickcoach')::text, false);
+set role authenticated;
+select tests.fails('an assistant can''t set nicknames this way',
+  format('select public.set_coach_nickname(%L, ''Nope'')', tests.v('cnickmember')));
+reset role;
+select set_config('request.jwt.claim.sub', tests.who('stranger')::text, false);
+set role authenticated;
+select tests.fails('someone outside the club can''t either',
+  format('select public.set_coach_nickname(%L, ''Nope'')', tests.v('cnickmember')));
+reset role;
+
+select set_config('request.jwt.claim.sub', tests.v('cnickhead')::text, false);
+set role authenticated;
+select public.set_coach_nickname(tests.v('cnickmember'), ' ');
+select tests.eq('an empty box takes the nickname away',
+  (select count(*) from public.profiles where id = tests.v('cnickcoach') and nickname is null), 1);
+reset role;
 \echo All coach nickname tests passed.

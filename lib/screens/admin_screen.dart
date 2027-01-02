@@ -121,6 +121,7 @@ const _changeWords = {
   'club_plan_changed': 'Plan changed',
   'club_registered': 'Club registered',
   'club_status_changed': 'Club status changed',
+  'coach_nickname_changed': 'Coach nickname changed',
   'coach_permissions_changed': 'Coach permissions changed',
   'coach_secretary_changed': 'Secretary role changed',
   'dues_fee_type_deleted': 'Fee deleted',

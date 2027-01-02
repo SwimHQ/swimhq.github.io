@@ -918,7 +918,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20270102000132', 'training_plan.sql', 'index', 'public', 'training_swum_club_idx', null),
   ('20270102000132', 'training_plan.sql', 'policy', 'public', 'training_plan_days', 'Only coaches read the training plan'),
   ('20270102000132', 'training_plan.sql', 'policy', 'public', 'training_plan_weeks', 'Only coaches read the week notes'),
-  ('20270102000132', 'training_plan.sql', 'policy', 'public', 'training_swum', 'Only coaches read what was swum')
+  ('20270102000132', 'training_plan.sql', 'policy', 'public', 'training_swum', 'Only coaches read what was swum'),
+  ('20270102000133', 'head_coach_sets_nicknames.sql', 'function_body', 'public', 'set_coach_nickname', '7a97c82c3a2c5db812ed441c35b9b5af')
 ),
 results as (
   select c.*,

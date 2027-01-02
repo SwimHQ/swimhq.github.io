@@ -89,6 +89,7 @@ $PSQL -d "$DB" -f supabase/migrations/20261223000103_extra_sessions_half.sql
 $PSQL -d "$DB" -f supabase/migrations/20261224000104_safer_sign_ups.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000105_swimmer_nicknames.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000106_coach_nicknames.sql
+$PSQL -d "$DB" -o /dev/null -f supabase/migrations/20270102000133_head_coach_sets_nicknames.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000107_join_by_typed_name.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261225000108_faster_privacy_checks.sql
 $PSQL -d "$DB" -o /dev/null -f supabase/migrations/20261227000109_parent_consent.sql

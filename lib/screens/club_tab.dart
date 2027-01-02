@@ -38,6 +38,7 @@ class _Coach {
     this.isSecretary = false,
     this.showsAsCoach = true,
     this.canDeleteSwimmers = false,
+    this.nickname,
   });
   final String memberId;
   final String userId;
@@ -56,6 +57,9 @@ class _Coach {
 
   /// Can delete swimmers for good and merge two records of one swimmer.
   final bool canDeleteSwimmers;
+
+  /// Set by the coach or the head coach. Shows on their training groups.
+  final String? nickname;
 
   bool get isHead => role == 'head_coach';
 
@@ -222,7 +226,7 @@ class _ClubTabState extends State<ClubTab> {
         ? const <Map<String, dynamic>>[]
         : await db
               .from('profiles')
-              .select('id, full_name, email')
+              .select('id, full_name, email, nickname')
               .inFilter('id', ids);
     final byId = {for (final p in people) p['id']: p};
     final groupsOf = <String, List<String>>{};
@@ -251,6 +255,9 @@ class _ClubTabState extends State<ClubTab> {
               isSecretary: secretaries.contains(m['id']),
               showsAsCoach: !shownAsSecretary.contains(m['id']),
               canDeleteSwimmers: canDelete.contains(m['id']),
+              nickname: tidyCoachNickname(
+                byId[m['user_id']]?['nickname'] as String?,
+              ),
             ),
         ]..sort(
           (a, b) => a.isHead != b.isHead
@@ -402,7 +409,9 @@ class _ClubTabState extends State<ClubTab> {
     if (ok) _refresh();
   }
 
-  void _refresh() => setState(() => _info = _load());
+  void _refresh() => setState(() {
+    _info = _load();
+  });
 
   /// The head coach picks a JPG or PNG; the app shrinks it and saves it.
   Future<void> _uploadLogo() async {
@@ -538,6 +547,28 @@ class _ClubTabState extends State<ClubTab> {
       },
     );
     if (ok) _refresh();
+  }
+
+  Future<void> _editNickname(_Coach c) async {
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          CoachNicknameDialog(coachName: c.name, nickname: c.nickname),
+    );
+    if (typed == null || !mounted) return;
+    final nickname = tidyCoachNickname(typed);
+    if (nickname == c.nickname) return;
+    final ok = await runAction(
+      context,
+      () => db.rpc(
+        'set_coach_nickname',
+        params: {'p_member_id': c.memberId, 'p_nickname': nickname ?? ''},
+      ),
+      done: nickname == null
+          ? '${c.name} no longer has a nickname.'
+          : 'Groups now show ${c.name} as Coach $nickname.',
+    );
+    if (ok && mounted) _refresh();
   }
 
   Future<void> _setSecretary(_Coach c, bool on) async {
@@ -833,7 +864,7 @@ class _ClubTabState extends State<ClubTab> {
         children: [
           ListTile(
             leading: Icon(c.isHead ? Icons.star : Icons.sports),
-            title: Text(c.name),
+            title: Text(withNickname(c.name, c.nickname)),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -867,6 +898,16 @@ class _ClubTabState extends State<ClubTab> {
                 else
                   Text(role),
                 if (details.isNotEmpty) Text(details.join('\n')),
+                // The head coach names every coach, themselves included.
+                if (_isHead)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => _editNickname(c),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: Text(
+                      c.nickname == null ? 'Add nickname' : 'Change nickname',
+                    ),
+                  ),
               ],
             ),
             trailing: canEdit
@@ -960,6 +1001,63 @@ class _ClubTabState extends State<ClubTab> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _cancelInvite(inv),
             ),
+    );
+  }
+}
+
+/// Where the head coach types a coach's nickname. Pops with what was typed
+/// (empty to take the nickname away), or null when cancelled.
+class CoachNicknameDialog extends StatefulWidget {
+  const CoachNicknameDialog({
+    super.key,
+    required this.coachName,
+    this.nickname,
+  });
+  final String coachName;
+  final String? nickname;
+
+  @override
+  State<CoachNicknameDialog> createState() => _CoachNicknameDialogState();
+}
+
+class _CoachNicknameDialogState extends State<CoachNicknameDialog> {
+  late final _nickname = TextEditingController(text: widget.nickname ?? '');
+
+  @override
+  void dispose() {
+    _nickname.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.pop(context, _nickname.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Nickname for ${widget.coachName}'),
+      content: TextField(
+        controller: _nickname,
+        autofocus: true,
+        maxLength: 30,
+        textCapitalization: TextCapitalization.words,
+        onSubmitted: (_) => _save(),
+        decoration: const InputDecoration(
+          labelText: 'Nickname',
+          prefixText: 'Coach ',
+          helperText:
+              'Shows under Coaches in charge. Leave it empty to use their '
+              'first name.',
+          helperMaxLines: 3,
+          counterText: '',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _save, child: const Text('Save')),
+      ],
     );
   }
 }
