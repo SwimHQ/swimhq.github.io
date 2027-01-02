@@ -97,17 +97,29 @@ void main() {
     expect(p.course, isNull);
   });
 
-  test('ages with no table', () {
+  test('the age is the one on Dec 31 of the current year', () {
+    final birth = DateTime(2013, 12, 31);
+    expect(standardAge(birth, today: DateTime.utc(2026, 12, 31)), 13);
+    expect(standardAge(birth, today: DateTime.utc(2027, 1, 1)), 14);
+
+    // A time swum at 15 is held to the age 16 table the year after.
     final p = parseTimeStandards(_sample);
     final s = SwimmerStandard('id', 'National', 'scm', p.levels)
       ..cuts.addAll(p.cuts.where((c) => c.gender == 'male'));
-    expect(
-      agesWithoutCuts(s, DateTime(2014, 5, 1), [
-        DateTime(2026, 3, 1),
-        DateTime(2030, 3, 1),
-      ]),
-      [12],
+    final age = standardAge(
+      DateTime(2011, 5, 1),
+      today: DateTime.utc(2027, 1, 2),
     );
+    final marks = marksForTime(
+      [s],
+      'scm',
+      const SwimEvent('free', 50),
+      age,
+      3020,
+    );
+    expect(marks.single.level, 'A');
+    expect(hasCutsFor(s, 16), isTrue);
+    expect(hasCutsFor(s, 12), isFalse);
   });
 
   test('times run together and a heading on the title line', () {

@@ -137,8 +137,8 @@ class _TimeStandardsScreenState extends State<TimeStandardsScreen> {
                 child: Text(
                   'Each best time shows the level it reaches (for example '
                   'AA) and the time needed for the next level. The '
-                  'swimmer\'s age is their age on Dec 31 of the year of '
-                  'the swim.${_forSchool ? ' Standards here apply to every '
+                  'swimmer\'s age is their age on Dec 31 of this year, '
+                  'whenever the time was swum.${_forSchool ? ' Standards here apply to every '
                             'club in the school.' : ''}'
                   '${head ? '' : ' Only the head coach can upload '
                             'or delete standards.'}',
