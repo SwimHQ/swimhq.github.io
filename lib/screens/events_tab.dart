@@ -867,7 +867,7 @@ class _EventFormScreenState extends State<EventFormScreen> {
                   ? 'Sign-up or meet information page'
                   : 'Information page',
               helperText: _kind == 'meet'
-                  ? 'Parents open it with "Join this meet".'
+                  ? 'Families open it with "Join this meet".'
                   : null,
             ),
           ),

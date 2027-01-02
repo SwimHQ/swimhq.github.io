@@ -585,13 +585,18 @@ void main() {
     expect(find.text('Join this meet'), findsOneWidget);
   });
 
-  testWidgets('Swimmers don\'t get the parents\' Join this meet button', (
-    tester,
-  ) async {
+  testWidgets('Swimmers can join a meet until they are going', (tester) async {
     one(login: true);
     functions['swimmer_events'] = [
-      {..._event('cup', 'Cup', 9), 'link': 'https://example.com/boys'},
+      {..._event('cup', 'Cup', 9), 'link': 'https://example.com/cup'},
     ];
+    await _show(tester, 'swimmer');
+    expect(find.text('Join this meet'), findsOneWidget);
+
+    functions['swimmer_going_to'] = [
+      {'event_id': 'cup'},
+    ];
+    await tester.pumpWidget(const SizedBox());
     await _show(tester, 'swimmer');
     expect(find.text('Meet details'), findsOneWidget);
     expect(find.text('Join this meet'), findsNothing);
