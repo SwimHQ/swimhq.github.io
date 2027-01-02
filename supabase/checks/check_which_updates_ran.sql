@@ -904,7 +904,8 @@ with checks(file_no, file_ends_with, kind, sch, obj, detail) as (values
   ('20261230000130', 'club_time_zone_and_currency.sql', 'trigger', 'public', 'clubs', 'club_timezone_exists'),
   ('20261230000131', 'report_templates.sql', 'function_body', 'public', 'save_report_template', '1f6fbf213d8c5b27b020eef899503c31'),
   ('20261230000131', 'report_templates.sql', 'table', 'public', 'club_report_templates', null),
-  ('20261230000131', 'report_templates.sql', 'policy', 'public', 'club_report_templates', 'Coaches read the report templates')
+  ('20261230000131', 'report_templates.sql', 'policy', 'public', 'club_report_templates', 'Coaches read the report templates'),
+  ('20270102000133', 'head_coach_sets_nicknames.sql', 'function_body', 'public', 'set_coach_nickname', '7a97c82c3a2c5db812ed441c35b9b5af')
 ),
 results as (
   select c.*,
